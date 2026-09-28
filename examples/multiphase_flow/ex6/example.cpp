@@ -297,6 +297,15 @@ main(int argc, char* argv[])
                 "phi_bc_coef", app_initializer->getComponentDatabase("PhiBcCoefs"), grid_geometry);
             adv_diff_integrator->setPhysicalBcCoef(phi_var, phi_bc_coef);
         }
+
+        RobinBcCoefStrategy<NDIM>* vof_bc_coef = nullptr;
+        if (!(periodic_shift.min() > 0) && input_db->keyExists("PhiBcCoefs"))
+        {
+            vof_bc_coef = new muParserRobinBcCoefs(
+                "phi_bc_coef", app_initializer->getComponentDatabase("PhiBcCoefs"), grid_geometry);
+            adv_diff_integrator->setPhysicalBcCoef(vof_var, vof_bc_coef);
+        }
+
         // level_set_ops->registerPhysicalBoundaryCondition(phi_bc_coef);
 
         RobinBcCoefStrategy<NDIM>* rho_bc_coef = nullptr;

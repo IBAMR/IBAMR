@@ -113,6 +113,7 @@ private:
 
 
     TimeSteppingType d_ts_type = MIDPOINT_RULE;
+    std::string d_kernel_fcn = "IB_4";
 
     // // maybe shift the above two functions to protected?
     VOFSurfaceTensionForceFunction() = delete;
@@ -134,7 +135,8 @@ private:
     
     double d_sigma = 1.0;
 
-    int d_hf_column_half_width = 3;
+    // Maximum adaptive half-width used by the generalized height function.
+    int d_hf_column_half_width = 7;
     double d_pure_cell_tol = 1.0e-6;
     double d_gradient_tol = 1.0e-12;
 

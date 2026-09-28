@@ -444,9 +444,10 @@ c
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
-c     Height-function curvature for a 2-D Cartesian grid.
+c     Legacy fixed-width height-function curvature for a 2-D Cartesian grid.
 c
-c     A fixed 3 x 7 or 7 x 3 stencil is used.
+c     The VOF surface-tension class uses the generalized routine
+c     ghf_curvature_2d below.
 c
 c     K_valid = 1 when height-function curvature is available.
 c     K_valid = 0 otherwise.
@@ -502,16 +503,6 @@ c
       REAL clow,chigh
       REAL hd,hdd
       REAL denom
-
-c
-c     This implementation is specifically the standard 3 x 7
-c     height function.
-c
-      
-      if (hf_radius .ne. 3) then
-         write(*,*) 'hf_curvature_2d requires hf_radius = 3'
-         stop
-      endif
 
       do i1 = ilower1-1,iupper1+1
          do i0 = ilower0-1,iupper0+1
@@ -709,27 +700,235 @@ c
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
-c     Compute side-centered VOF surface tension force.
+c     Generalized/adaptive height-function curvature for a 2-D Cartesian
+c     grid.  This is deliberately separate from the original fixed-width
+c     hf_curvature_2d routine above so that the old entry point remains
+c     available while the VOF surface-tension class uses this implementation.
 c
-c     Cell-centered curvature is interpolated to the face using
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+      subroutine ghf_curvature_2d(
+     &     K,K_valid,K_gcw,
+     &     C,C_gcw,
+     &     ilower0,iupper0,
+     &     ilower1,iupper1,
+     &     dx,hf_radius,vof_tol,gradient_tol)
+
+      implicit none
+
+      INTEGER ilower0,iupper0
+      INTEGER ilower1,iupper1
+      INTEGER K_gcw,C_gcw
+      INTEGER hf_radius
+
+      REAL K(CELL2d(ilower,iupper,K_gcw))
+      REAL K_valid(CELL2d(ilower,iupper,K_gcw))
+      REAL C(CELL2d(ilower,iupper,C_gcw))
+
+      REAL dx(0:NDIM-1)
+      REAL vof_tol
+      REAL gradient_tol
+
+      INTEGER i0,i1
+      INTEGER r,dir_try,use_y,increasing
+      INTEGER m,all_ok,ok,found
+      REAL alpha,gx,gy,gmag
+      REAL h(-1:1)
+      REAL hd,hdd,denom
+
+      do i1 = ilower1-1,iupper1+1
+         do i0 = ilower0-1,iupper0+1
+
+            K(i0,i1) = 0.d0
+            K_valid(i0,i1) = 0.d0
+            alpha = max(0.d0,min(1.d0,C(i0,i1)))
+
+            if (alpha .gt. vof_tol .and.
+     &          alpha .lt. 1.d0-vof_tol .and.
+     &          hf_radius .ge. 1) then
+
+               gx = (C(i0+1,i1)-C(i0-1,i1))
+     &              /(2.d0*dx(0))
+               gy = (C(i0,i1+1)-C(i0,i1-1))
+     &              /(2.d0*dx(1))
+               gmag = sqrt(gx*gx+gy*gy)
+
+               if (gmag .gt. gradient_tol) then
+
+                  if (abs(gy) .ge. abs(gx)) then
+                     use_y = 1
+                  else
+                     use_y = 0
+                  endif
+
+                  found = 0
+
+c                 Try the direction closest to the normal first, then
+c                 try the transverse direction if the first one fails.
+                  do dir_try = 1,2
+
+                     if (dir_try .eq. 2) use_y = 1-use_y
+
+                     if (use_y .eq. 1) then
+                        increasing = 1
+                        if (gy .lt. 0.d0) increasing = 0
+                     else
+                        increasing = 1
+                        if (gx .lt. 0.d0) increasing = 0
+                     endif
+
+                     do r = 1,hf_radius
+                        all_ok = 1
+
+                        do m = -1,1
+                           call ghf_column_2d(
+     &                       C,C_gcw,ilower0,iupper0,
+     &                       ilower1,iupper1,i0,i1,use_y,m,r,
+     &                       increasing,ok,h(m),dx,vof_tol)
+                           if (ok .eq. 0) all_ok = 0
+                        enddo
+
+                        if (all_ok .eq. 1) then
+                           if (use_y .eq. 1) then
+                              hd = (h(1)-h(-1))
+     &                             /(2.d0*dx(0))
+                              hdd = (h(1)-2.d0*h(0)+h(-1))
+     &                              /(dx(0)*dx(0))
+                           else
+                              hd = (h(1)-h(-1))
+     &                             /(2.d0*dx(1))
+                              hdd = (h(1)-2.d0*h(0)+h(-1))
+     &                              /(dx(1)*dx(1))
+                           endif
+
+                           denom = (1.d0+hd*hd)**1.5d0
+                           K(i0,i1) = -hdd/denom
+                           K_valid(i0,i1) = 1.d0
+                           found = 1
+                           exit
+                        endif
+                     enddo
+
+                     if (found .eq. 1) exit
+                  enddo
+
+               endif
+            endif
+         enddo
+      enddo
+
+      return
+      end
+
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+c     Check and integrate one adaptive height-function column.
+c
+c     use_y = 1: integrate in y and offset in x.
+c     use_y = 0: integrate in x and offset in y.
+c     increasing = 1: pure states must go from 0 to 1.
+c     increasing = 0: pure states must go from 1 to 0.
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+      subroutine ghf_column_2d(
+     &     C,C_gcw,ilower0,iupper0,
+     &     ilower1,iupper1,i0,i1,use_y,offset,r,
+     &     increasing,valid,height,dx,vof_tol)
+
+      implicit none
+
+      INTEGER C_gcw
+      INTEGER ilower0,iupper0
+      INTEGER ilower1,iupper1
+      INTEGER i0,i1
+      INTEGER use_y,offset,r,increasing
+      INTEGER valid
+      INTEGER kk,phase
+      INTEGER has_low,has_high,seen_low,seen_high
+
+      REAL C(CELL2d(ilower,iupper,C_gcw))
+      REAL dx(0:NDIM-1)
+      REAL vof_tol,height
+      REAL value,spacing
+
+      valid = 1
+      height = 0.d0
+      has_low = 0
+      has_high = 0
+      seen_low = 0
+      seen_high = 0
+
+      if (use_y .eq. 1) then
+         spacing = dx(1)
+      else
+         spacing = dx(0)
+      endif
+
+      do kk = -r,r
+
+         if (use_y .eq. 1) then
+            value = C(i0+offset,i1+kk)
+         else
+            value = C(i0+kk,i1+offset)
+         endif
+
+         value = max(0.d0,min(1.d0,value))
+         height = height + spacing*value
+
+         if (value .le. vof_tol) then
+            phase = 0
+            has_low = 1
+            if (increasing .eq. 1 .and. seen_high .eq. 1) valid = 0
+            seen_low = 1
+         else if (value .ge. 1.d0-vof_tol) then
+            phase = 1
+            has_high = 1
+            if (increasing .eq. 0 .and. seen_low .eq. 1) valid = 0
+            seen_high = 1
+         else
+            phase = 2
+         endif
+
+         if (kk .eq. -r) then
+            if (increasing .eq. 1 .and. phase .ne. 0) valid = 0
+            if (increasing .eq. 0 .and. phase .ne. 1) valid = 0
+         endif
+
+         if (kk .eq. r) then
+            if (increasing .eq. 1 .and. phase .ne. 1) valid = 0
+            if (increasing .eq. 0 .and. phase .ne. 0) valid = 0
+         endif
+
+      enddo
+
+      if (has_low .eq. 0 .or. has_high .eq. 0) valid = 0
+
+      return
+      end
+
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+c     Compute side-centered VOF surface tension force using the final
+c     hybrid cell-centered curvature supplied by the C++ caller.
+c
+c     Face-centered curvature is interpolated with the Patel et al.
+c     weighting
 c
 c             w = C*(1-C)
 c
-c     whenever curvature is valid in both adjacent cells.
+c     and the balanced-force CSF term is
 c
-c     If curvature is available in only one adjacent cell, use
-c     that curvature directly.
+c             F = kappa_f * grad(C).
 c
-c     The returned force does NOT include sigma. The caller is
-c     responsible for multiplying by the surface tension coefficient.
-c
-c                 F = kappa_f * grad(C)
+c     The returned force does NOT include sigma. The caller multiplies
+c     by the surface tension coefficient.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine sc_surface_tension_force_vof_2d(
      &     F0,F1,F_gcw,
-     &     K,K_valid,K_gcw,
+     &     K,K_gcw,
      &     C,C_gcw,
      &     N00,N11,N_gcw,
      &     ilower0,iupper0,
@@ -737,243 +936,86 @@ c
 
       implicit none
 
-c
 c     Patch information.
-c
       INTEGER ilower0,iupper0
       INTEGER ilower1,iupper1
-
       INTEGER F_gcw
       INTEGER K_gcw
       INTEGER C_gcw
       INTEGER N_gcw
 
-c
 c     Side-centered force.
-c
       REAL F0(SIDE2d0(ilower,iupper,F_gcw))
       REAL F1(SIDE2d1(ilower,iupper,F_gcw))
 
+c     Final cell-centered hybrid curvature.  K has already been formed as
 c
-c     Cell-centered curvature and validity.
+c           K = K_CV
+c           if (K_HF .ne. 0) K = K_HF
 c
+c     by the C++ caller. There is intentionally no validity mask here.
       REAL K(CELL2d(ilower,iupper,K_gcw))
-      REAL K_valid(CELL2d(ilower,iupper,K_gcw))
 
-c
-c     Raw VOF field.
-c
+c     Raw VOF field and its side-centered gradient.
       REAL C(CELL2d(ilower,iupper,C_gcw))
-
-c
-c     Side-centered gradient of raw VOF.
-c
       REAL N00(SIDE2d0(ilower,iupper,N_gcw))
       REAL N11(SIDE2d1(ilower,iupper,N_gcw))
 
-c
 c     Local variables.
-c
       INTEGER i0,i1
-      INTEGER vl,vr
-
       REAL al,ar
-      REAL wl,wr
-      REAL wsum
+      REAL wl,wr,wsum
       REAL kappa
       REAL eps
 
       eps = 1.d-14
 
 c
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c     X faces. Face i0 lies between (i0-1,i1) and (i0,i1).
 c
-c     X faces.
-c
-c     Face i0 lies between cells:
-c
-c             (i0-1,i1) | (i0,i1)
-c
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-c
-
       do i1 = ilower1,iupper1
          do i0 = ilower0,iupper0+1
 
-            vl = 0
-            vr = 0
+            al = max(0.d0,min(1.d0,C(i0-1,i1)))
+            ar = max(0.d0,min(1.d0,C(i0,i1)))
 
-            wl = 0.d0
-            wr = 0.d0
+            wl = al*(1.d0-al)
+            wr = ar*(1.d0-ar)
+            wsum = wl+wr
 
-c
-c           Left cell.
-c
-            if (K_valid(i0-1,i1) .gt. 0.5d0) then
-
-               vl = 1
-
-               al = max(0.d0,
-     &                  min(1.d0,C(i0-1,i1)))
-
-               wl = al*(1.d0-al)
-
-            endif
-
-c
-c           Right cell.
-c
-            if (K_valid(i0,i1) .gt. 0.5d0) then
-
-               vr = 1
-
-               ar = max(0.d0,
-     &                  min(1.d0,C(i0,i1)))
-
-               wr = ar*(1.d0-ar)
-
-            endif
-
-c
-c           Determine face-centered curvature.
-c
-            if (vl+vr .eq. 2) then
-
-               wsum = wl+wr
-
-               if (wsum .gt. eps) then
-
-                  kappa =
-     &               (wl*K(i0-1,i1)
-     &               +wr*K(i0,i1))/wsum
-
-               else
-
-c
-c                 Both curvatures are valid but both weights
-c                 are extremely small. Use symmetric fallback.
-c
-                  kappa =
-     &               0.5d0*(K(i0-1,i1)
-     &                     +K(i0,i1))
-
-               endif
-
-            else if (vl .eq. 1) then
-
-               kappa = K(i0-1,i1)
-
-            else if (vr .eq. 1) then
-
-               kappa = K(i0,i1)
-
+c           Patel et al. weighted interpolation, Eqs. (10)-(11).
+            if (wsum .gt. eps) then
+               kappa = (wl*K(i0-1,i1)+wr*K(i0,i1))/wsum
             else
-
-               kappa = 0.d0
-
+c              Both weights vanish. Use a symmetric finite fallback.
+c              If grad(C) also vanishes, the CSF force is exactly zero.
+               kappa = 0.5d0*(K(i0-1,i1)+K(i0,i1))
             endif
 
-c
-c           Balanced-force CSF:
-c
-c                 Fx = kappa_f * dC/dx
-c
             F0(i0,i1) = kappa*N00(i0,i1)
 
          enddo
       enddo
 
 c
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c     Y faces. Face i1 lies between (i0,i1-1) and (i0,i1).
 c
-c     Y faces.
-c
-c     Face i1 lies between cells:
-c
-c             (i0,i1-1)
-c                 ---
-c              (i0,i1)
-c
-ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-c
-
       do i1 = ilower1,iupper1+1
          do i0 = ilower0,iupper0
 
-            vl = 0
-            vr = 0
+            al = max(0.d0,min(1.d0,C(i0,i1-1)))
+            ar = max(0.d0,min(1.d0,C(i0,i1)))
 
-            wl = 0.d0
-            wr = 0.d0
+            wl = al*(1.d0-al)
+            wr = ar*(1.d0-ar)
+            wsum = wl+wr
 
-c
-c           Lower cell.
-c
-            if (K_valid(i0,i1-1) .gt. 0.5d0) then
-
-               vl = 1
-
-               al = max(0.d0,
-     &                  min(1.d0,C(i0,i1-1)))
-
-               wl = al*(1.d0-al)
-
-            endif
-
-c
-c           Upper cell.
-c
-            if (K_valid(i0,i1) .gt. 0.5d0) then
-
-               vr = 1
-
-               ar = max(0.d0,
-     &                  min(1.d0,C(i0,i1)))
-
-               wr = ar*(1.d0-ar)
-
-            endif
-
-c
-c           Determine face-centered curvature.
-c
-            if (vl+vr .eq. 2) then
-
-               wsum = wl+wr
-
-               if (wsum .gt. eps) then
-
-                  kappa =
-     &               (wl*K(i0,i1-1)
-     &               +wr*K(i0,i1))/wsum
-
-               else
-
-                  kappa =
-     &               0.5d0*(K(i0,i1-1)
-     &                     +K(i0,i1))
-
-               endif
-
-            else if (vl .eq. 1) then
-
-               kappa = K(i0,i1-1)
-
-            else if (vr .eq. 1) then
-
-               kappa = K(i0,i1)
-
+            if (wsum .gt. eps) then
+               kappa = (wl*K(i0,i1-1)+wr*K(i0,i1))/wsum
             else
-
-               kappa = 0.d0
-
+               kappa = 0.5d0*(K(i0,i1-1)+K(i0,i1))
             endif
 
-c
-c           Balanced-force CSF:
-c
-c                 Fy = kappa_f * dC/dy
-c
             F1(i0,i1) = kappa*N11(i0,i1)
 
          enddo

@@ -30,7 +30,7 @@
 // FORTRAN ROUTINES
 #if (NDIM == 2)
 #define MOLLIFY_IB_4_FC IBAMR_FC_FUNC_(mollify_ib_4_2d, MOLLIFY_IB_4_2D)
-#define HF_CURVATURE_FC IBAMR_FC_FUNC_(hf_curvature_2d, HF_CURVATURE_2D)
+#define GHF_CURVATURE_FC IBAMR_FC_FUNC_(ghf_curvature_2d, GHF_CURVATURE_2D)
 #define SC_NORMAL_FC IBAMR_FC_FUNC_(sc_normal_2d, SC_NORMAL_2D)
 #define CC_CURVATURE_FC IBAMR_FC_FUNC_(cc_curvature_2d, CC_CURVATURE_2D)
 #define SC_SURFACE_TENSION_FORCE_FC IBAMR_FC_FUNC_(sc_surface_tension_force_2d, SC_SURFACE_TENSION_FORCE_2D)
@@ -40,7 +40,7 @@
 
 #if (NDIM == 3)
 #define MOLLIFY_IB_4_FC IBAMR_FC_FUNC_(mollify_ib_4_3d, MOLLIFY_IB_4_3D)
-#define HF_CURVATURE_FC IBAMR_FC_FUNC_(hf_curvature_2d, HF_CURVATURE_2D) // Add 3D version of HF_CURVATURE_FC if needed
+#define GHF_CURVATURE_FC IBAMR_FC_FUNC_(ghf_curvature_2d, GHF_CURVATURE_2D) // Add 3D version if needed
 #define SC_NORMAL_FC IBAMR_FC_FUNC_(sc_normal_3d, SC_NORMAL_3D)
 #define CC_CURVATURE_FC IBAMR_FC_FUNC_(cc_curvature_3d, CC_CURVATURE_3D)
 #define SC_SURFACE_TENSION_FORCE_FC IBAMR_FC_FUNC_(sc_surface_tension_force_3d, SC_SURFACE_TENSION_FORCE_3D)
@@ -124,7 +124,7 @@ const int& iupper2
 #endif
 );
 
-    void HF_CURVATURE_FC(double* K,
+    void GHF_CURVATURE_FC(double* K,
                          double* K_valid,
                          const int& K_gcw,
                          const double* alpha,
@@ -175,7 +175,6 @@ const int& iupper2
                         double* F1,
                         const int& F_gcw,
                         const double* K,
-                        const double* K_valid,
                         const int& K_gcw,
                         const double* C,
                         const int& C_gcw,
@@ -218,10 +217,10 @@ VOFSurfaceTensionForceFunction::VOFSurfaceTensionForceFunction(
             d_ts_type = string_to_enum<TimeSteppingType>(input_db->getString("time_stepping_type"));
         }
 
-        // d_kernel_fcn = input_db->getStringWithDefault("kernel", d_kernel_fcn);
-        // d_kernel_fcn = input_db->getStringWithDefault("smoother", d_kernel_fcn);
-        // d_kernel_fcn = input_db->getStringWithDefault("kernel_fcn", d_kernel_fcn);
-        // d_kernel_fcn = input_db->getStringWithDefault("smoother_fcn", d_kernel_fcn);
+        d_kernel_fcn = input_db->getStringWithDefault("kernel", d_kernel_fcn);
+        d_kernel_fcn = input_db->getStringWithDefault("smoother", d_kernel_fcn);
+        d_kernel_fcn = input_db->getStringWithDefault("kernel_fcn", d_kernel_fcn);
+        d_kernel_fcn = input_db->getStringWithDefault("smoother_fcn", d_kernel_fcn);
 
         d_sigma = input_db->getDoubleWithDefault("sigma", d_sigma);
         d_sigma = input_db->getDoubleWithDefault("surface_tension_coef", d_sigma);
@@ -229,6 +228,19 @@ VOFSurfaceTensionForceFunction::VOFSurfaceTensionForceFunction(
         d_hf_column_half_width = input_db->getIntegerWithDefault("hf_column_half_width", d_hf_column_half_width);
         d_pure_cell_tol = input_db->getDoubleWithDefault("pure_cell_tol", d_pure_cell_tol);
         d_gradient_tol = input_db->getDoubleWithDefault("gradient_tol", d_gradient_tol);
+    }
+
+    if (d_hf_column_half_width < 1)
+    {
+        TBOX_ERROR(d_object_name << "::hf_column_half_width must be at least one.\n");
+    }
+    if (d_pure_cell_tol < 0.0 || d_pure_cell_tol >= 0.5)
+    {
+        TBOX_ERROR(d_object_name << "::pure_cell_tol must lie in [0, 0.5).\n");
+    }
+    if (d_gradient_tol < 0.0)
+    {
+        TBOX_ERROR(d_object_name << "::gradient_tol must be nonnegative.\n");
     }
 
 
@@ -262,8 +274,9 @@ if (!d_ls_var.isNull())
 int
 VOFSurfaceTensionForceFunction::getPhiGhostWidth() const
 {
-
-    return d_hf_column_half_width + 2;// +2 for the gradient computation ( since alpha is computed from phi). Can also make it return getAlphaGhostWidth() + 1;
+    // Alpha needs one extra ghost layer for its centered gradient; phi needs
+    // one more layer because alpha itself is computed from phi.
+    return d_hf_column_half_width + 2;
 }
 
 int
@@ -661,77 +674,46 @@ TBOX_ASSERT(patch->checkAllocated(d_alpha_smooth_idx));
     TBOX_ASSERT(alpha);
 #endif
 
-    CellData<NDIM, double> K_data(patch_box, 1, IntVector<NDIM>(2));  // cell centered curvature
-    CellData<NDIM, double> K_valid(patch_box, 1, IntVector<NDIM>(2)); // cell centered curvature validity
+    // ---------------------------------------------------------------------
+    // 1. CV curvature is the baseline EVERYWHERE.
+    // ---------------------------------------------------------------------
+    SideData<NDIM, double> grad_alpha_smooth(patch_box, NDIM, IntVector<NDIM>(2));
 
-    K_data.fillAll(0.0);  // initialize curvature to zero
-    K_valid.fillAll(0.0); // initialize curvature to zero
+    SC_NORMAL_FC(grad_alpha_smooth.getPointer(0, 0),
+                 grad_alpha_smooth.getPointer(0, 1),
+                 grad_alpha_smooth.getPointer(1, 0),
+                 grad_alpha_smooth.getPointer(1, 1),
+                 grad_alpha_smooth.getGhostCellWidth().max(),
+                 alpha_smooth->getPointer(),
+                 alpha_smooth->getGhostCellWidth().max(),
+                 patch_box.lower(0),
+                 patch_box.upper(0),
+                 patch_box.lower(1),
+                 patch_box.upper(1),
+                 dx);
 
-    HF_CURVATURE_FC(K_data.getPointer(),
-                    K_valid.getPointer(),
-                    K_data.getGhostCellWidth().max(), // Add here #if (NDIM == 2)
-                    alpha->getPointer(),
-                    alpha->getGhostCellWidth().max(),
-                    patch_box.lower(0),
-                    patch_box.upper(0),
-                    patch_box.lower(1),
-                    patch_box.upper(1),
-                    dx,
-                    d_hf_column_half_width,
-                    d_pure_cell_tol,
-                    d_gradient_tol);
+    // K_data is the final curvature field. Start by filling it with CV
+    // curvature on the complete one-cell-grown region required by the
+    // side-centered force interpolation.
+    CellData<NDIM, double> K_data(patch_box, 1, IntVector<NDIM>(2));
+    K_data.fillAll(0.0);
 
-
-
-    // SC_SURFACE_TENSION_FORCE_FC(F_data->getPointer(0), // Add here #if (NDIM == 2)
-    //                             F_data->getPointer(1),
-    //                             F_data->getGhostCellWidth().max(),
-    //                             K_data.getPointer(),
-    //                             K_data.getGhostCellWidth().max(),
-    //                             grad_alpha.getPointer(0, 0),
-    //                             grad_alpha.getPointer(1, 1),
-    //                             grad_alpha.getGhostCellWidth().max(),
-    //                             patch_box.lower(0),
-    //                             patch_box.upper(0),
-    //                             patch_box.lower(1),
-    //                             patch_box.upper(1));
-
-    SideData<NDIM, double> grad_alpha_smooth(patch_box, NDIM, IntVector<NDIM>(2)); // side centered surface tension force
-
-SC_NORMAL_FC(grad_alpha_smooth.getPointer(0, 0), // Add here #if (NDIM == 2)
-grad_alpha_smooth.getPointer(0, 1),
-grad_alpha_smooth.getPointer(1, 0),
-             grad_alpha_smooth.getPointer(1, 1),
-             grad_alpha_smooth.getGhostCellWidth().max(),
-             alpha_smooth->getPointer(),
-             alpha_smooth->getGhostCellWidth().max(),
-             patch_box.lower(0),
-             patch_box.upper(0),
-             patch_box.lower(1),
-             patch_box.upper(1),
-             dx);
-             
-
-    CellData<NDIM, double> K_cv(patch_box, 1, IntVector<NDIM>(1));  // cell centered curvature
-
-    K_cv.fillAll(0.0);
-
-    CC_CURVATURE_FC(K_cv.getPointer(),
-                    K_cv.getGhostCellWidth().max(),
+    CC_CURVATURE_FC(K_data.getPointer(),
+                    K_data.getGhostCellWidth().max(),
                     grad_alpha_smooth.getPointer(0, 0),
                     grad_alpha_smooth.getPointer(0, 1),
 #if (NDIM == 3)
-grad_alpha_smooth.getPointer(0, 2),
+                    grad_alpha_smooth.getPointer(0, 2),
 #endif
-grad_alpha_smooth.getPointer(1, 0),
-grad_alpha_smooth.getPointer(1, 1),
+                    grad_alpha_smooth.getPointer(1, 0),
+                    grad_alpha_smooth.getPointer(1, 1),
 #if (NDIM == 3)
-grad_alpha_smooth.getPointer(1, 2),
-grad_alpha_smooth.getPointer(2, 0),
-grad_alpha_smooth.getPointer(2, 1),
-grad_alpha_smooth.getPointer(2, 2),
+                    grad_alpha_smooth.getPointer(1, 2),
+                    grad_alpha_smooth.getPointer(2, 0),
+                    grad_alpha_smooth.getPointer(2, 1),
+                    grad_alpha_smooth.getPointer(2, 2),
 #endif
-grad_alpha_smooth.getGhostCellWidth().max(),
+                    grad_alpha_smooth.getGhostCellWidth().max(),
                     patch_box.lower(0),
                     patch_box.upper(0),
                     patch_box.lower(1),
@@ -742,145 +724,83 @@ grad_alpha_smooth.getGhostCellWidth().max(),
 #endif
                     dx);
 
-Box<NDIM> K_box = patch_box;
-K_box.grow(IntVector<NDIM>(1));
+    // ---------------------------------------------------------------------
+    // 2. Compute HF curvature separately from the UNSMOOTHED VOF.
+    // ---------------------------------------------------------------------
+    CellData<NDIM, double> K_hf(patch_box, 1, IntVector<NDIM>(2));
+    CellData<NDIM, double> K_hf_valid(patch_box, 1, IntVector<NDIM>(2));
 
-for (Box<NDIM>::Iterator it(K_box); it; it++)
-{
-    const CellIndex<NDIM> ci(it());
+    K_hf.fillAll(0.0);
+    K_hf_valid.fillAll(0.0);
 
-    const double a = (*alpha)(ci);
+    GHF_CURVATURE_FC(K_hf.getPointer(),
+                     K_hf_valid.getPointer(),
+                     K_hf.getGhostCellWidth().max(),
+                     alpha->getPointer(),
+                     alpha->getGhostCellWidth().max(),
+                     patch_box.lower(0),
+                     patch_box.upper(0),
+                     patch_box.lower(1),
+                     patch_box.upper(1),
+                     dx,
+                     d_hf_column_half_width,
+                     d_pure_cell_tol,
+                     d_gradient_tol);
 
-    const bool interface_cell =
-        a > d_pure_cell_tol &&
-        a < 1.0 - d_pure_cell_tol;
+    // ---------------------------------------------------------------------
+    // 3. User-requested hybrid rule:
+    //       K = K_CV everywhere
+    //       if K_HF != 0, replace K_CV by K_HF
+    //
+    // There is intentionally NO interface-cell test, NO K_hf_valid test,
+    // and NO magnitude tolerance here. In particular, a valid HF result of
+    // exactly zero does NOT overwrite the CV curvature.
+    // ---------------------------------------------------------------------
+    Box<NDIM> K_box = patch_box;
+    K_box.grow(IntVector<NDIM>(1));
 
-    if (interface_cell &&
-        K_valid(ci) < 0.5)
+    for (Box<NDIM>::Iterator it(K_box); it; it++)
     {
-        K_data(ci) = K_cv(ci);
+        const CellIndex<NDIM> ci(it());
 
-        /*
-         * From this point onward K_valid means that K_data contains
-         * usable curvature, either SHF or CV.
-         */
-        K_valid(ci) = 1.0;
+        if (K_hf(ci) != 0.0)
+        {
+            K_data(ci) = K_hf(ci);
+        }
+
     }
-}
 
-SideData<NDIM, double> grad_alpha(patch_box, NDIM, IntVector<NDIM>(2)); // side centered surface tension force
+    // Use the raw/transported VOF gradient in the balanced-force CSF term.
+    SideData<NDIM, double> grad_alpha(patch_box, NDIM, IntVector<NDIM>(2));
 
-SC_NORMAL_FC(grad_alpha.getPointer(0, 0), // Add here #if (NDIM == 2)
-             grad_alpha.getPointer(0, 1),
-             grad_alpha.getPointer(1, 0),
-             grad_alpha.getPointer(1, 1),
-             grad_alpha.getGhostCellWidth().max(),
-             alpha->getPointer(),
-             alpha->getGhostCellWidth().max(),
-             patch_box.lower(0),
-             patch_box.upper(0),
-             patch_box.lower(1),
-             patch_box.upper(1),
-             dx);
+    SC_NORMAL_FC(grad_alpha.getPointer(0, 0),
+                 grad_alpha.getPointer(0, 1),
+                 grad_alpha.getPointer(1, 0),
+                 grad_alpha.getPointer(1, 1),
+                 grad_alpha.getGhostCellWidth().max(),
+                 alpha->getPointer(),
+                 alpha->getGhostCellWidth().max(),
+                 patch_box.lower(0),
+                 patch_box.upper(0),
+                 patch_box.lower(1),
+                 patch_box.upper(1),
+                 dx);
 
-//         SC_SURFACE_TENSION_FORCE_FC(F_data->getPointer(0),
-//         F_data->getPointer(1),
-// #if (NDIM == 3)
-//         F_data->getPointer(2),
-// #endif
-//         F_data->getGhostCellWidth().max(),
-//         K.getPointer(),
-//         K.getGhostCellWidth().max(),
-//         N.getPointer(0, 0),
-//         N.getPointer(1, 1),
-// #if (NDIM == 3)
-//         N.getPointer(2, 2),
-// #endif
-//         N.getGhostCellWidth().max(),
-//         patch_box.lower(0),
-//         patch_box.upper(0),
-//         patch_box.lower(1),
-//         patch_box.upper(1)
-// #if (NDIM == 3)
-//             ,
-//         patch_box.lower(2),
-//         patch_box.upper(2)
-// #endif
-//     );
-
-
-//     CellData<NDIM, double> K(patch_box, 1, IntVector<NDIM>(1));
-
-//     CC_CURVATURE_FC(K.getPointer(),
-//                     K.getGhostCellWidth().max(),
-//                     N.getPointer(0, 0),
-//                     N.getPointer(0, 1),
-// #if (NDIM == 3)
-//                     N.getPointer(0, 2),
-// #endif
-//                     N.getPointer(1, 0),
-//                     N.getPointer(1, 1),
-// #if (NDIM == 3)
-//                     N.getPointer(1, 2),
-//                     N.getPointer(2, 0),
-//                     N.getPointer(2, 1),
-//                     N.getPointer(2, 2),
-// #endif
-//                     N.getGhostCellWidth().max(),
-//                     patch_box.lower(0),
-//                     patch_box.upper(0),
-//                     patch_box.lower(1),
-//                     patch_box.upper(1),
-// #if (NDIM == 3)
-//                     patch_box.lower(2),
-//                     patch_box.upper(2),
-// #endif
-//                     dx);
-
-//     Pointer<CellData<NDIM, double>> C = patch->getPatchData(d_C_idx);
-//     // N = Grad C
-//     SC_NORMAL_FC(N.getPointer(0, 0),
-//                  N.getPointer(0, 1),
-// #if (NDIM == 3)
-//                  N.getPointer(0, 2),
-// #endif
-//                  N.getPointer(1, 0),
-//                  N.getPointer(1, 1),
-// #if (NDIM == 3)
-//                  N.getPointer(1, 2),
-//                  N.getPointer(2, 0),
-//                  N.getPointer(2, 1),
-//                  N.getPointer(2, 2),
-// #endif
-//                  N.getGhostCellWidth().max(),
-//                  C->getPointer(),
-//                  C->getGhostCellWidth().max(),
-//                  patch_box.lower(0),
-//                  patch_box.upper(0),
-//                  patch_box.lower(1),
-//                  patch_box.upper(1),
-// #if (NDIM == 3)
-//                  patch_box.lower(2),
-//                  patch_box.upper(2),
-// #endif
-//                  dx);
-
-SC_SURFACE_TENSION_FORCE_VOF_FC(
-    F_data->getPointer(0),
-    F_data->getPointer(1),
-    F_data->getGhostCellWidth().max(),
-    K_data.getPointer(),
-    K_valid.getPointer(),
-    K_data.getGhostCellWidth().max(),
-    alpha->getPointer(),
-    alpha->getGhostCellWidth().max(),
-    grad_alpha.getPointer(0, 0),
-    grad_alpha.getPointer(1, 1),
-    grad_alpha.getGhostCellWidth().max(),
-    patch_box.lower(0),
-    patch_box.upper(0),
-    patch_box.lower(1),
-    patch_box.upper(1));
+    SC_SURFACE_TENSION_FORCE_VOF_FC(
+        F_data->getPointer(0),
+        F_data->getPointer(1),
+        F_data->getGhostCellWidth().max(),
+        K_data.getPointer(),
+        K_data.getGhostCellWidth().max(),
+        alpha->getPointer(),
+        alpha->getGhostCellWidth().max(),
+        grad_alpha.getPointer(0, 0),
+        grad_alpha.getPointer(1, 1),
+        grad_alpha.getGhostCellWidth().max(),
+        patch_box.lower(0),
+        patch_box.upper(0),
+        patch_box.lower(1),
+        patch_box.upper(1));
 
     #else
     TBOX_ERROR("Only implemented for 2D");
@@ -898,7 +818,17 @@ VOFSurfaceTensionForceFunction::mollifyData(int smooth_C_idx,
                                                  Pointer<PatchHierarchy<NDIM>> hierarchy,
                                                  Pointer<HierarchyGhostCellInterpolation> fill_op)
 {
-   
+    if (d_kernel_fcn == "none")
+    {
+        if (fill_op) fill_op->fillData(data_time);
+        return;
+    }
+
+    if (d_kernel_fcn != "IB_4")
+    {
+        TBOX_ERROR(d_object_name << "::mollifyData(): unknown VOF smoother '" << d_kernel_fcn
+                                 << "'. Supported values are 'none' and 'IB_4'.\n");
+    }
 
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
