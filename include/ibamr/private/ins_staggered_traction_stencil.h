@@ -20,6 +20,8 @@
 
 #include <ibamr/config.h>
 
+#include <ibtk/ibtk_enums.h>
+
 #include <tbox/Pointer.h>
 
 #include <ArrayData.h>

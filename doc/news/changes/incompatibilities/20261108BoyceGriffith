@@ -1,0 +1,3 @@
+Changed: An IBAMR::VCStaggeredStokesOperator that is used directly now stops in initializeOperatorState() if it has TRACTION or PSEUDO_TRACTION conditions for the normal velocity and the boundary interpolation type QUADRATIC. Set bdry_interp_type to LINEAR. IBAMR::INSVCStaggeredHierarchyIntegrator always uses LINEAR.
+<br>
+(Boyce Griffith, 2026/11/08)
