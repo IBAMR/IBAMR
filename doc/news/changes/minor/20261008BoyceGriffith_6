@@ -1,0 +1,3 @@
+Deprecated: The overload of IBAMR::StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp() without the pressure boundary condition object. Its matrix omits the ghost pressure at open boundaries. Pass the pressure boundary condition object.
+<br>
+(Boyce Griffith, 2026/10/08)
