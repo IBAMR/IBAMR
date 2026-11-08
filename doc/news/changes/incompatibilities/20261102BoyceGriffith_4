@@ -1,0 +1,3 @@
+Changed: IBAMR::IIMethod stops with an error if the ghost cell width is too small for the points at which use_u_interp_correction interpolates the velocity (wss_calc_width) or compute_fluid_traction interpolates the pressure (p_calc_width). The message states the required width; raise min_ghost_cell_width to it.
+<br>
+(Boyce Griffith, 2026/11/02)
