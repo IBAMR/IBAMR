@@ -325,6 +325,10 @@ main(int argc, char* argv[])
     SAMRAI_MPI::setCommunicator(PETSC_COMM_WORLD);
     SAMRAI_MPI::setCallAbortInSerialInsteadOfExit();
     SAMRAIManager::startup();
+
+    // Increase maximum patch data component indices
+    SAMRAIManager::setMaxNumberPatchDataEntries(2500);
+
     std::array<double, 3> u_err;
     std::array<double, 3> p_err;
 
@@ -469,8 +473,31 @@ main(int argc, char* argv[])
             Pointer<CartGridFunction> mu_init = new muParserCartGridFunction(
                 "mu_init", app_initializer->getComponentDatabase("ViscosityInitialConditions"), grid_geometry);
             vc_integrator->registerViscosityInitialConditions(mu_init);
-            vc_integrator->registerResetFluidViscosityFcn(&callSetFluidPropertyCallbackFunction,
-                                                          static_cast<void*>(mu_init.getPointer()));
+            const auto get_test_bool = [&](const std::string& key, const bool default_value)
+            {
+                return input_db->keyExists("test") ?
+                           input_db->getDatabase("test")->getBoolWithDefault(key, default_value) :
+                           default_value;
+            };
+            if (get_test_bool("register_density", false))
+            {
+                // If register_density_reset is FALSE, nothing sets the variable density at the new time.
+                Pointer<CellVariable<NDIM, double>> rho_var = new CellVariable<NDIM, double>("rho");
+                vc_integrator->registerMassDensityVariable(rho_var);
+                Pointer<CartGridFunction> rho_init = new muParserCartGridFunction(
+                    "rho_init", app_initializer->getComponentDatabase("DensityInitialConditions"), grid_geometry);
+                vc_integrator->registerMassDensityInitialConditions(rho_init);
+                if (get_test_bool("register_density_reset", true))
+                {
+                    vc_integrator->registerResetFluidDensityFcn(&callSetFluidPropertyCallbackFunction,
+                                                                static_cast<void*>(rho_init.getPointer()));
+                }
+            }
+            if (get_test_bool("register_viscosity_reset", true))
+            {
+                vc_integrator->registerResetFluidViscosityFcn(&callSetFluidPropertyCallbackFunction,
+                                                              static_cast<void*>(mu_init.getPointer()));
+            }
             mu_bc_coef = std::make_unique<muParserRobinBcCoefs>(
                 "mu_bc_coef", app_initializer->getComponentDatabase("ViscosityBcCoefs"), grid_geometry);
             vc_integrator->registerViscosityBoundaryConditions(mu_bc_coef.get());
