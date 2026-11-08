@@ -1,0 +1,3 @@
+Fixed: IBTK::MarkerPatchHierarchy::reinit() now maps a marker that crossed a periodic boundary into the domain exactly; rounding could leave it outside the domain.
+<br>
+(Boyce Griffith, 2026/11/23)

@@ -354,9 +354,7 @@ MarkerPatchHierarchy::reinit(const std::vector<IBTK::Point>& positions, const st
             {
                 if (periodic_shift[d])
                 {
-                    const double domain_length = domain_x_upper[d] - domain_x_lower[d];
-                    if (X[d] < domain_x_lower[d]) X[d] += domain_length;
-                    if (X[d] >= domain_x_upper[d]) X[d] -= domain_length;
+                    X[d] = wrap_into_periodic_interval(X[d], domain_x_lower[d], domain_x_upper[d]);
                 }
             }
         }
