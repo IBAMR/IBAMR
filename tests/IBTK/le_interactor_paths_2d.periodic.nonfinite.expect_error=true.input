@@ -1,0 +1,17 @@
+// The periodic case with a point whose first coordinate is not finite, which must stop the program with an error. The
+// input parser reads 1.0e400 as infinity.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+N = 12
+
+points = 1.0e400, 0.5
+
+CartesianGeometry {
+   domain_boxes = [ (0,0),(N - 1,N - 1) ]
+   x_lo = 0.1, 0.1
+   x_up = 1.1, 1.1
+   periodic_dimension = 1, 1
+}
