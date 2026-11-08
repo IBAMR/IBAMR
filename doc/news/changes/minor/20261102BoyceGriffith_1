@@ -1,0 +1,3 @@
+Fixed: IBTK::LDataManager::interp() interpolates each point on the patch whose box contains its current position, also after the point has moved to another patch or across a periodic boundary, so the result no longer depends on the patch layout. IBTK::LDataManager redistributes its levels at the initial time, as at a regrid, which wraps or clamps positions outside the domain before the first interpolation.
+<br>
+(Boyce Griffith, 2026/11/02)

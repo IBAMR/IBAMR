@@ -1,0 +1,3 @@
+Changed: The IBTK::LEInteractor::interpolate() and spread() overloads that take IBTK::LIndexSetData no longer take a periodic shift; remove that argument. IBTK::LIndexSetData::cacheLocalIndices() takes the grid geometry and the refinement ratio of the level instead of the periodic shift and stops with an error unless the physical domain is a single rectangular box. After IBTK::LDataManager::interp(), the ghost values of its output are invalid. The new optional argument X_data_ghost_node_update of interp() determines whether it updates the ghost positions.
+<br>
+(Boyce Griffith, 2026/11/02)
