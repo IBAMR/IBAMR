@@ -533,54 +533,29 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
                           var_db->mapVariableAndContextToIndex(p_var, d_fluid_solver->getCurrentContext()) :
                       use_new_ctx ? var_db->mapVariableAndContextToIndex(p_var, d_fluid_solver->getNewContext()) :
                                     IBTK::invalid_index;
-    auto p_ins_bc_coef = dynamic_cast<INSStaggeredPressureBcCoef*>(d_fluid_solver->getPressureBoundaryConditions());
-    auto p_vc_ins_bc_coef =
-        dynamic_cast<INSVCStaggeredPressureBcCoef*>(d_fluid_solver->getPressureBoundaryConditions());
-    InterpolationTransactionComponent p_transaction_comp;
-    if (p_ins_bc_coef)
-    {
-        // The first coarse-fine ghost layer of p enters the normal averages of the surface force, so this fill uses
-        // quadratic coarse-fine interpolation with refine type NONE.
-        InterpolationTransactionComponent p_transaction_comp(d_p_idx,
-                                                             p_idx,
-                                                             /*DATA_REFINE_TYPE*/ "NONE",
-                                                             /*USE_CF_INTERPOLATION*/ true,
-                                                             /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
-                                                             /*BDRY_EXTRAP_TYPE*/ "LINEAR",
-                                                             /*CONSISTENT_TYPE_2_BDRY*/ false,
-                                                             p_ins_bc_coef,
-                                                             Pointer<VariableFillPattern<NDIM>>(nullptr));
-        Pointer<HierarchyGhostCellInterpolation> hier_p_bdry_fill = new HierarchyGhostCellInterpolation();
-        hier_p_bdry_fill->initializeOperatorState(p_transaction_comp, patch_hierarchy);
-        hier_p_bdry_fill->setHomogeneousBc(false);
-        hier_p_bdry_fill->fillData(fill_time);
-    }
-    else if (p_vc_ins_bc_coef)
-    {
-        p_vc_ins_bc_coef->setTargetVelocityPatchDataIndex(d_u_idx);
-        // The first coarse-fine ghost layer of p enters the normal averages of the surface force, so this fill uses
-        // quadratic coarse-fine interpolation with refine type NONE.
-        InterpolationTransactionComponent p_transaction_comp(d_p_idx,
-                                                             p_idx,
-                                                             /*DATA_REFINE_TYPE*/ "NONE",
-                                                             /*USE_CF_INTERPOLATION*/ true,
-                                                             /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
-                                                             /*BDRY_EXTRAP_TYPE*/ "LINEAR",
-                                                             /*CONSISTENT_TYPE_2_BDRY*/ false,
-                                                             p_vc_ins_bc_coef,
-                                                             Pointer<VariableFillPattern<NDIM>>(nullptr));
-
-        Pointer<HierarchyGhostCellInterpolation> hier_p_bdry_fill = new HierarchyGhostCellInterpolation();
-        hier_p_bdry_fill->initializeOperatorState(p_transaction_comp, patch_hierarchy);
-        hier_p_bdry_fill->setHomogeneousBc(false);
-        hier_p_bdry_fill->fillData(fill_time);
-    }
-    else
+    RobinBcCoefStrategy<NDIM>* p_bc_coef = d_fluid_solver->getPressureBoundaryConditions();
+    if (!dynamic_cast<INSStaggeredPressureBcCoef*>(p_bc_coef) &&
+        !dynamic_cast<INSVCStaggeredPressureBcCoef*>(p_bc_coef))
     {
         TBOX_ERROR(d_object_name << "::IBHydrodynamicSurfaceForceEvaluator():\n"
                                  << " no valid pressure boundary condition object registered with INS integrator.\n"
                                  << " This statement should not have been reached");
     }
+    // The first coarse-fine ghost layer of p enters the normal averages of the surface force, so this fill uses
+    // quadratic coarse-fine interpolation with refine type NONE.
+    InterpolationTransactionComponent p_transaction_comp(d_p_idx,
+                                                         p_idx,
+                                                         /*DATA_REFINE_TYPE*/ "NONE",
+                                                         /*USE_CF_INTERPOLATION*/ true,
+                                                         /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
+                                                         /*BDRY_EXTRAP_TYPE*/ "LINEAR",
+                                                         /*CONSISTENT_TYPE_2_BDRY*/ false,
+                                                         p_bc_coef,
+                                                         Pointer<VariableFillPattern<NDIM>>(nullptr));
+    Pointer<HierarchyGhostCellInterpolation> hier_p_bdry_fill = new HierarchyGhostCellInterpolation();
+    hier_p_bdry_fill->initializeOperatorState(p_transaction_comp, patch_hierarchy);
+    hier_p_bdry_fill->setHomogeneousBc(false);
+    hier_p_bdry_fill->fillData(fill_time);
 
     return;
 } // fillPatchData
