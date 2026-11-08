@@ -1,0 +1,3 @@
+Fixed: IBTK::MarkerPatchHierarchy no longer stops at an assertion when rounding places a marker that crosses a periodic boundary just outside the domain.
+<br>
+(Boyce Griffith, 2026/11/23)
