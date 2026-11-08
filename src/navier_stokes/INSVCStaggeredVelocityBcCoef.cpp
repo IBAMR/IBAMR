@@ -352,7 +352,7 @@ INSVCStaggeredVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef
             {
                 // Set du/dn = 0.
                 //
-                // NOTE: The Stokes operator uses this reflection. For the IB fills,
+                // NOTE: The Stokes operator uses this reflection. For the IB and convective fills,
                 // INSStaggeredDivergenceFreePhysBdryOp sets the normal velocity ghost value so that div u = 0 in the
                 // ghost cell.
                 alpha = 0.0;
