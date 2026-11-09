@@ -1,0 +1,3 @@
+Fixed: The QUADRATIC Dirichlet condition of IBTK::CartSideRobinPhysBdryOp now sets correct ghost values of the normal component beyond the first ghost layer. The values in the first layer are unchanged.
+<br>
+(Boyce Griffith, 2026/11/04)
