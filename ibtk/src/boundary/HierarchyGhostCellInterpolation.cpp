@@ -809,6 +809,32 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
         if (d_robin_fills[comp_idx]) d_robin_fills[comp_idx]->setHomogeneousBc(d_homogeneous_bc);
     }
 
+    // Set the data of the in-place side-centered fills at Dirichlet boundaries before the coarsening and the
+    // coarse-fine interpolation use them. A fill of level 0 alone uses none of them.
+    if (d_finest_ln > 0)
+    {
+        for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                if (!patch->getPatchGeometry()->getTouchesRegularBoundary())
+                {
+                    continue;
+                }
+                for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
+                {
+                    const InterpolationTransactionComponent& comp = d_transaction_comps[comp_idx];
+                    if (d_robin_fills[comp_idx] && comp.d_src_data_idx == comp.d_dst_data_idx)
+                    {
+                        d_robin_fills[comp_idx]->setDataAtDirichletBoundaries(*patch, fill_time);
+                    }
+                }
+            }
+        }
+    }
+
     // Synchronize data on the patch hierarchy prior to filling ghost cell
     // values.
     IBTK_TIMER_START(t_fill_data_coarsen);
