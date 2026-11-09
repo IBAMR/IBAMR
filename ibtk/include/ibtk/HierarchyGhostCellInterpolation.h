@@ -362,7 +362,8 @@ public:
      *
      * The component must have the same data centering, depth, and fill width, the same use of coarse-fine
      * interpolation, an equivalent fill pattern, and the same in-place refine fill as the component given to
-     * initializeOperatorState(). Otherwise call initializeOperatorState().
+     * initializeOperatorState(). If that component had equal source and destination, the new component must too.
+     * Otherwise call initializeOperatorState().
      */
     void resetTransactionComponent(const InterpolationTransactionComponent& transaction_comps);
 
@@ -371,7 +372,8 @@ public:
      *
      * Each component must have the same data centering, depth, and fill width, the same use of coarse-fine
      * interpolation, an equivalent fill pattern, and the same in-place refine fill as the corresponding component given
-     * to initializeOperatorState(). Otherwise call initializeOperatorState().
+     * to initializeOperatorState(). If that component had equal source and destination, the new component must too.
+     * Otherwise call initializeOperatorState().
      */
     void resetTransactionComponents(const std::vector<InterpolationTransactionComponent>& transaction_comps);
 
@@ -425,6 +427,9 @@ private:
 
     // The component interpolation operations to perform.
     std::vector<InterpolationTransactionComponent> d_transaction_comps;
+
+    // Whether the refine schedules of each component were built with its source as its destination.
+    std::vector<bool> d_refine_scheds_built_in_place;
 
     // Hierarchy configuration.
     SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> d_hierarchy;
