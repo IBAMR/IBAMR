@@ -20,6 +20,8 @@
 
 #include <ibtk/config.h>
 
+#include <ibtk/ibtk_enums.h>
+
 #include <petscksp.h>
 #include <petscsnes.h>
 
@@ -37,6 +39,7 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <SideData.h>
 
 #include <array>
+#include <string>
 #include <vector>
 
 namespace SAMRAI
@@ -71,6 +74,14 @@ reportPETScSNESConvergedReason(const std::string& object_name, const SNESConverg
  */
 void set_fixed_iteration_ksp_defaults(GeneralSolver* solver,
                                       const SAMRAI::tbox::Pointer<SAMRAI::tbox::Database>& solver_db);
+
+/*!
+ * \brief Return the interpolation type at physical boundaries, "LINEAR" or "QUADRATIC", that the string entry \a key
+ * of \a db sets. Stop with an error that begins with \a location if the value is not an interpolation type.
+ */
+BdryInterpType get_bdry_interp_type(const SAMRAI::tbox::Pointer<SAMRAI::tbox::Database>& db,
+                                    const std::string& key,
+                                    const std::string& location);
 
 /*!
  * \brief Initialize Hypre if it is not already initialized, and then finalize it when PETSc is finalized.
