@@ -233,7 +233,7 @@ private:
     std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_bc_coefs;
 
     // Cached communications operators.
-    std::string d_bdry_extrap_type = "CONSTANT";
+    std::string d_bdry_extrap_type = "LINEAR";
     std::vector<IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent> d_transaction_comps;
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_hier_bdry_fill;
 
