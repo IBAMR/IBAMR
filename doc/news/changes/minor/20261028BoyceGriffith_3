@@ -1,0 +1,3 @@
+New: IBAMR::StaggeredStokesPETScLevelSolver and the Stokes FAC preconditioners apply bdry_interp_type = "QUADRATIC" at physical boundaries, including TRACTION and PSEUDO_TRACTION boundaries. A Stokes FAC preconditioner uses the integrator's type in its residual and coarse level solver, and "LINEAR" in its smoother unless smoother_bdry_interp_type sets another type.
+<br>
+(Boyce Griffith, 2026/10/28)
