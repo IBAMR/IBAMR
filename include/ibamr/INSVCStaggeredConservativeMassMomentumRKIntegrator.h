@@ -219,7 +219,7 @@ protected:
     IBTK::RobinPhysBdryPatchStrategy* d_u_phys_bdry_op = nullptr;
 
     // Cached communications operators.
-    std::string d_velocity_bdry_extrap_type = "CONSTANT";
+    std::string d_velocity_bdry_extrap_type = "LINEAR";
     std::vector<IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent> d_v_transaction_comps;
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_hier_v_bdry_fill;
 
