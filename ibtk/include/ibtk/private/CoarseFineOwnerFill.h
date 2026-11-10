@@ -66,7 +66,8 @@ class CoarseFineOwnerFill : public SAMRAI::xfer::RefinePatchStrategy<NDIM>
 public:
     /*!
      * \brief Constructor. Sets up the levels coarsest_ln to finest_ln of the hierarchy (level 0 has no coarse-fine
-     * interface).
+     * interface). If one_sided_at_physical_boundaries is true, the tangential interpolation at the ends of the
+     * interface next to a physical boundary uses a one-sided stencil where the coarser level allows it.
      */
     CoarseFineOwnerFill(SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
                         int coarsest_ln,
@@ -74,7 +75,8 @@ public:
                         int dst_data_idx,
                         int src_data_idx,
                         SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> fill_pattern,
-                        bool has_refine_op = false);
+                        bool has_refine_op = false,
+                        bool one_sided_at_physical_boundaries = false);
 
     /*!
      * \brief Use other patch data indices and fill pattern. The centering, depth, and fill width of the data must not
@@ -172,6 +174,10 @@ private:
         SAMRAI::hier::Box<NDIM> kernel_box;
         //! The values that the kernels compute.
         std::unique_ptr<SAMRAI::pdat::ArrayData<NDIM, double>> owned;
+        //! The coarsened kernel box and, for each of its coarse cells and each axis, the shift of the center of the
+        //! tangential stencil: +1 (-1) where the stencil is one-sided at a lower (upper) physical boundary, else 0.
+        SAMRAI::hier::Box<NDIM> offset_box;
+        std::vector<int> offsets;
     };
 
     /*!
@@ -316,6 +322,10 @@ private:
 
     //! Whether the refine schedule has a refine operator.
     bool d_has_refine_op = false;
+
+    //! Whether the tangential interpolation at the ends of the interface next to a physical boundary uses a one-sided
+    //! stencil instead of the coarse values beyond the boundary.
+    bool d_one_sided_at_physical_boundaries = false;
 
     //! The components: -1 for cell data, else the axes.
     std::vector<int> d_comps;

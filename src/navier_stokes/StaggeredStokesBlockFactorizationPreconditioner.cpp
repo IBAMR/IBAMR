@@ -16,6 +16,7 @@
 #include <ibamr/StaggeredStokesBlockFactorizationPreconditioner.h>
 #include <ibamr/StaggeredStokesBlockPreconditioner.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/staggered_pressure_extension.h>
 
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/GeneralSolver.h>
@@ -251,7 +252,9 @@ StaggeredStokesBlockFactorizationPreconditioner::solveSystem(SAMRAIVectorReal<ND
                                                          BDRY_EXTRAP_TYPE,
                                                          CONSISTENT_TYPE_2_BDRY,
                                                          d_P_bc_coef,
-                                                         fill_pattern);
+                                                         fill_pattern,
+                                                         "LINEAR",
+                                                         detail::EXTEND_P_COARSE_DATA_LINEARLY);
     InterpolationTransactionComponent P_scratch_transaction_comp(d_P_scratch_idx,
                                                                  DATA_REFINE_TYPE,
                                                                  USE_CF_INTERPOLATION,
@@ -259,7 +262,9 @@ StaggeredStokesBlockFactorizationPreconditioner::solveSystem(SAMRAIVectorReal<ND
                                                                  BDRY_EXTRAP_TYPE,
                                                                  CONSISTENT_TYPE_2_BDRY,
                                                                  d_P_bc_coef,
-                                                                 fill_pattern);
+                                                                 fill_pattern,
+                                                                 "LINEAR",
+                                                                 detail::EXTEND_P_COARSE_DATA_LINEARLY);
 
     // Allocate scratch data.
     for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
@@ -394,7 +399,9 @@ StaggeredStokesBlockFactorizationPreconditioner::initializeSolverState(const SAM
                                                           BDRY_EXTRAP_TYPE,
                                                           CONSISTENT_TYPE_2_BDRY,
                                                           d_P_bc_coef,
-                                                          fill_pattern);
+                                                          fill_pattern,
+                                                          "LINEAR",
+                                                          detail::EXTEND_P_COARSE_DATA_LINEARLY);
     d_P_bdry_fill_op = new HierarchyGhostCellInterpolation();
     d_P_bdry_fill_op->setHomogeneousBc(true);
     d_P_bdry_fill_op->initializeOperatorState(P_scratch_component, d_hierarchy);

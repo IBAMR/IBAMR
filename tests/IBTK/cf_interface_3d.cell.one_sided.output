@@ -1,0 +1,11 @@
+Checked 256 ghost values at coarse-fine interfaces against the quadratic function.
+Compared 0 ghost cells that several patches contain, set B (first ghost layer, within one cell of the tangential range): 0 differ.
+Compared 0 ghost cells that several patches contain, set A (all ghost cells outside the fine level): 0 differ.
+Compared 0 cells of the fine level that several patches contain: 0 differ.
+Compared 256 ghost values of the no-corners fill with the default fill: 0 differ.
+Compared 4096 interior values of the patches with their values before the fill: 0 changed.
+ghost locations = 256
+coarse-fine ghost locations = 256
+sum of coarse-fine ghost values = 1042.75
+sum of squares of coarse-fine ghost values = 4626.4990234375
+largest absolute coarse-fine ghost value = 7.349609375

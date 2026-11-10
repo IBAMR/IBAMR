@@ -21,6 +21,13 @@ c
 c     Compute a cell-centered quadratic interpolation in the tangential
 c     direction at coarse-fine interfaces.
 c
+c     The interpolation is the tensor product of quadratic interpolations
+c     along the two tangential axes. At the coarse cell (i_c,j_c,k_c),
+c     the interpolation along the axis a uses the three coarse cells
+c     centered o cells from the cell along a, where o is the offset
+c     offsets(a,i_c,j_c,k_c): 0 (centered), +1 (one-sided at a lower
+c     boundary), or -1 (one-sided at an upper boundary).
+c
 c     NOTE: This routine imposes a maximum refinement ratio of 16.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
@@ -35,7 +42,11 @@ c
      &     ilowerc1,iupperc1,
      &     ilowerc2,iupperc2,
      &     location_index,ratio_to_coarser,
-     &     blowerf,bupperf)
+     &     blowerf,bupperf,
+     &     offsets,
+     &     olower0,oupper0,
+     &     olower1,oupper1,
+     &     olower2,oupper2)
 c
       implicit none
 c
@@ -52,11 +63,17 @@ c
       INTEGER ilowerc0,iupperc0
       INTEGER ilowerc1,iupperc1
       INTEGER ilowerc2,iupperc2
+      INTEGER olower0,oupper0
+      INTEGER olower1,oupper1
+      INTEGER olower2,oupper2
       INTEGER U_fine_gcw,U_crse_gcw
 
       INTEGER location_index,ratio_to_coarser(0:NDIM-1)
 
       INTEGER blowerf(0:NDIM-1), bupperf(0:NDIM-1)
+
+      INTEGER offsets(0:NDIM-1,olower0:oupper0,olower1:oupper1,
+     &     olower2:oupper2)
 
       REAL U_crse(CELL3d(ilowerc,iupperc,U_crse_gcw))
 c
@@ -67,13 +84,13 @@ c
 c     Local variables.
 c
       INTEGER ia,ja,ka
-      INTEGER i_wgt0,i_wgt1
+      INTEGER i_wgt0,i_wgt1,o,o0,o1
       INTEGER i,ibeg,iend,i_c,i_p
       INTEGER j,jbeg,jend,j_c,j_p
       INTEGER k,kbeg,kend,k_c,k_p
       REAL R0,R1,R2,t0,t1,t2,U_intrp(-1:1,-1:1)
-      REAL wgt0(-1:1,0:MAX_RATIO-1)
-      REAL wgt1(-1:1,0:MAX_RATIO-1)
+      REAL wgt0(-1:1,0:MAX_RATIO-1,-1:1)
+      REAL wgt1(-1:1,0:MAX_RATIO-1,-1:1)
 c
 c     Set the values along the appropriate side.
 c
@@ -112,18 +129,22 @@ c     Pre-compute the quadratic interpolation weights.
 c
          R1 = dble(ratio_to_coarser(1))
          do j_p = 0,ratio_to_coarser(1) - 1
-            t1 = dble(j_p) + 0.5d0 - 0.5d0*R1
-            wgt0(-1,j_p) = 0.5d0*t1*t1/(R1*R1)-0.5d0*t1/R1
-            wgt0( 0,j_p) = -t1*t1/(R1*R1)+1.d0
-            wgt0(+1,j_p) = 0.5d0*t1*t1/(R1*R1)+0.5d0*t1/R1
+            do o = -1,1
+               t1 = dble(j_p) + 0.5d0 - 0.5d0*R1 - dble(o)*R1
+               wgt0(-1,j_p,o) = 0.5d0*t1*t1/(R1*R1)-0.5d0*t1/R1
+               wgt0( 0,j_p,o) = -t1*t1/(R1*R1)+1.d0
+               wgt0(+1,j_p,o) = 0.5d0*t1*t1/(R1*R1)+0.5d0*t1/R1
+            enddo
          enddo
 
          R2 = dble(ratio_to_coarser(2))
          do k_p = 0,ratio_to_coarser(2) - 1
-            t2 = dble(k_p) + 0.5d0 - 0.5d0*R2
-            wgt1(-1,k_p) = 0.5d0*t2*t2/(R2*R2)-0.5d0*t2/R2
-            wgt1( 0,k_p) = -t2*t2/(R2*R2)+1.d0
-            wgt1(+1,k_p) = 0.5d0*t2*t2/(R2*R2)+0.5d0*t2/R2
+            do o = -1,1
+               t2 = dble(k_p) + 0.5d0 - 0.5d0*R2 - dble(o)*R2
+               wgt1(-1,k_p,o) = 0.5d0*t2*t2/(R2*R2)-0.5d0*t2/R2
+               wgt1( 0,k_p,o) = -t2*t2/(R2*R2)+1.d0
+               wgt1(+1,k_p,o) = 0.5d0*t2*t2/(R2*R2)+0.5d0*t2/R2
+            enddo
          enddo
 c
 c     Set the values along the upper/lower x side of the patch.
@@ -149,10 +170,12 @@ c
                      i_c = i/ratio_to_coarser(0)
                   endif
 
+                  o0 = offsets(1,i_c,j_c,k_c)
+                  o1 = offsets(2,i_c,j_c,k_c)
                   do i_wgt1 = -1,1
                      do i_wgt0 = -1,1
                         U_intrp(i_wgt0,i_wgt1) =
-     &                       U_crse(i_c,j_c+i_wgt0,k_c+i_wgt1)
+     &                       U_crse(i_c,j_c+o0+i_wgt0,k_c+o1+i_wgt1)
                      enddo
                   enddo
 
@@ -165,7 +188,8 @@ c
                            do i_wgt0 = -1,1
                               U_fine(i,j+j_p,k+k_p) =
      &                             U_fine(i,j+j_p,k+k_p) +
-     &                             wgt0(i_wgt0,j_p)*wgt1(i_wgt1,k_p)*
+     &                             wgt0(i_wgt0,j_p,o0)*
+     &                             wgt1(i_wgt1,k_p,o1)*
      &                             U_intrp(i_wgt0,i_wgt1)
                            enddo
                         enddo
@@ -185,18 +209,22 @@ c     Pre-compute the quadratic interpolation weights.
 c
          R0 = dble(ratio_to_coarser(0))
          do i_p = 0,ratio_to_coarser(0) - 1
-            t0 = dble(i_p) + 0.5d0 - 0.5d0*R0
-            wgt0(-1,i_p) = 0.5d0*t0*t0/(R0*R0)-0.5d0*t0/R0
-            wgt0( 0,i_p) = -t0*t0/(R0*R0)+1.d0
-            wgt0(+1,i_p) = 0.5d0*t0*t0/(R0*R0)+0.5d0*t0/R0
+            do o = -1,1
+               t0 = dble(i_p) + 0.5d0 - 0.5d0*R0 - dble(o)*R0
+               wgt0(-1,i_p,o) = 0.5d0*t0*t0/(R0*R0)-0.5d0*t0/R0
+               wgt0( 0,i_p,o) = -t0*t0/(R0*R0)+1.d0
+               wgt0(+1,i_p,o) = 0.5d0*t0*t0/(R0*R0)+0.5d0*t0/R0
+            enddo
          enddo
 
          R2 = dble(ratio_to_coarser(2))
          do k_p = 0,ratio_to_coarser(2) - 1
-            t2 = dble(k_p) + 0.5d0 - 0.5d0*R2
-            wgt1(-1,k_p) = 0.5d0*t2*t2/(R2*R2)-0.5d0*t2/R2
-            wgt1( 0,k_p) = -t2*t2/(R2*R2)+1.d0
-            wgt1(+1,k_p) = 0.5d0*t2*t2/(R2*R2)+0.5d0*t2/R2
+            do o = -1,1
+               t2 = dble(k_p) + 0.5d0 - 0.5d0*R2 - dble(o)*R2
+               wgt1(-1,k_p,o) = 0.5d0*t2*t2/(R2*R2)-0.5d0*t2/R2
+               wgt1( 0,k_p,o) = -t2*t2/(R2*R2)+1.d0
+               wgt1(+1,k_p,o) = 0.5d0*t2*t2/(R2*R2)+0.5d0*t2/R2
+            enddo
          enddo
 c
 c     Set the values along the upper/lower y side of the patch.
@@ -222,10 +250,12 @@ c
                      i_c = i/ratio_to_coarser(0)
                   endif
 
+                  o0 = offsets(0,i_c,j_c,k_c)
+                  o1 = offsets(2,i_c,j_c,k_c)
                   do i_wgt1 = -1,1
                      do i_wgt0 = -1,1
                         U_intrp(i_wgt0,i_wgt1) =
-     &                       U_crse(i_c+i_wgt0,j_c,k_c+i_wgt1)
+     &                       U_crse(i_c+o0+i_wgt0,j_c,k_c+o1+i_wgt1)
                      enddo
                   enddo
 
@@ -238,7 +268,8 @@ c
                            do i_wgt0 = -1,1
                               U_fine(i+i_p,j,k+k_p) =
      &                             U_fine(i+i_p,j,k+k_p) +
-     &                             wgt0(i_wgt0,i_p)*wgt1(i_wgt1,k_p)*
+     &                             wgt0(i_wgt0,i_p,o0)*
+     &                             wgt1(i_wgt1,k_p,o1)*
      &                             U_intrp(i_wgt0,i_wgt1)
                            enddo
                         enddo
@@ -258,18 +289,22 @@ c     Pre-compute the quadratic interpolation weights.
 c
          R0 = dble(ratio_to_coarser(0))
          do i_p = 0,ratio_to_coarser(0) - 1
-            t0 = dble(i_p) + 0.5d0 - 0.5d0*R0
-            wgt0(-1,i_p) = 0.5d0*t0*t0/(R0*R0)-0.5d0*t0/R0
-            wgt0( 0,i_p) = -t0*t0/(R0*R0)+1.d0
-            wgt0(+1,i_p) = 0.5d0*t0*t0/(R0*R0)+0.5d0*t0/R0
+            do o = -1,1
+               t0 = dble(i_p) + 0.5d0 - 0.5d0*R0 - dble(o)*R0
+               wgt0(-1,i_p,o) = 0.5d0*t0*t0/(R0*R0)-0.5d0*t0/R0
+               wgt0( 0,i_p,o) = -t0*t0/(R0*R0)+1.d0
+               wgt0(+1,i_p,o) = 0.5d0*t0*t0/(R0*R0)+0.5d0*t0/R0
+            enddo
          enddo
 
          R1 = dble(ratio_to_coarser(1))
          do j_p = 0,ratio_to_coarser(1) - 1
-            t1 = dble(j_p) + 0.5d0 - 0.5d0*R1
-            wgt1(-1,j_p) = 0.5d0*t1*t1/(R1*R1)-0.5d0*t1/R1
-            wgt1( 0,j_p) = -t1*t1/(R1*R1)+1.d0
-            wgt1(+1,j_p) = 0.5d0*t1*t1/(R1*R1)+0.5d0*t1/R1
+            do o = -1,1
+               t1 = dble(j_p) + 0.5d0 - 0.5d0*R1 - dble(o)*R1
+               wgt1(-1,j_p,o) = 0.5d0*t1*t1/(R1*R1)-0.5d0*t1/R1
+               wgt1( 0,j_p,o) = -t1*t1/(R1*R1)+1.d0
+               wgt1(+1,j_p,o) = 0.5d0*t1*t1/(R1*R1)+0.5d0*t1/R1
+            enddo
          enddo
 c
 c     Set the values along the upper/lower z side of the patch.
@@ -295,10 +330,12 @@ c
                      i_c = i/ratio_to_coarser(0)
                   endif
 
+                  o0 = offsets(0,i_c,j_c,k_c)
+                  o1 = offsets(1,i_c,j_c,k_c)
                   do i_wgt1 = -1,1
                      do i_wgt0 = -1,1
                         U_intrp(i_wgt0,i_wgt1) =
-     &                       U_crse(i_c+i_wgt0,j_c+i_wgt1,k_c)
+     &                       U_crse(i_c+o0+i_wgt0,j_c+o1+i_wgt1,k_c)
                      enddo
                   enddo
 
@@ -311,7 +348,8 @@ c
                            do i_wgt0 = -1,1
                               U_fine(i+i_p,j+j_p,k) =
      &                             U_fine(i+i_p,j+j_p,k) +
-     &                             wgt0(i_wgt0,i_p)*wgt1(i_wgt1,j_p)*
+     &                             wgt0(i_wgt0,i_p,o0)*
+     &                             wgt1(i_wgt1,j_p,o1)*
      &                             U_intrp(i_wgt0,i_wgt1)
                            enddo
                         enddo
@@ -526,6 +564,16 @@ c
 c     Compute a side-centered quadratic interpolation in the tangential
 c     direction at coarse-fine interfaces.
 c
+c     Each component is the tensor product of interpolations along the
+c     two tangential axes: quadratic along an axis on which the component
+c     is cell-centered, cubic along its own axis. At the coarse cell
+c     (i_c,j_c,k_c), the stencil along the axis a is shifted by the
+c     offset o = offsets(a,i_c,j_c,k_c): 0 (centered), +1 (one-sided at a
+c     lower boundary), or -1 (one-sided at an upper boundary). The
+c     quadratic interpolation uses the three coarse faces centered o
+c     cells from the cell, the cubic one the faces o-1 to o+2 from the
+c     lower face of the cell.
+c
 c     NOTE: This routine imposes a maximum refinement ratio of 16.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
@@ -541,7 +589,11 @@ c
      &     ilowerc1,iupperc1,
      &     ilowerc2,iupperc2,
      &     location_index,ratio_to_coarser,
-     &     blowerf,bupperf)
+     &     blowerf,bupperf,
+     &     offsets,
+     &     olower0,oupper0,
+     &     olower1,oupper1,
+     &     olower2,oupper2)
 c
       implicit none
 c
@@ -563,11 +615,17 @@ c
       INTEGER ilowerc0,iupperc0
       INTEGER ilowerc1,iupperc1
       INTEGER ilowerc2,iupperc2
+      INTEGER olower0,oupper0
+      INTEGER olower1,oupper1
+      INTEGER olower2,oupper2
       INTEGER U_fine_gcw,U_crse_gcw,indicator_gcw
 
       INTEGER location_index,ratio_to_coarser(0:NDIM-1)
 
       INTEGER blowerf(0:NDIM-1), bupperf(0:NDIM-1)
+
+      INTEGER offsets(0:NDIM-1,olower0:oupper0,olower1:oupper1,
+     &     olower2:oupper2)
 
       REAL U_crse0(
      &     SIDE3d0(ilowerc,iupperc,U_crse_gcw)
@@ -604,17 +662,17 @@ c
 c     Local variables.
 c
       INTEGER ia,ja,ka
-      INTEGER i_wgt,j_wgt,k_wgt
+      INTEGER i_wgt,j_wgt,k_wgt,o,o0,o1,o2
       INTEGER i,ibeg,iend,i_c,i_f,i_p
       INTEGER j,jbeg,jend,j_c,j_f,j_p
       INTEGER k,kbeg,kend,k_c,k_f,k_p
-      REAL R0,R1,R2,t0,t1,t2,U_intrp(-1:2,-1:2)
-      REAL quad_wgt0(-1:1,0:MAX_RATIO-1)
-      REAL quad_wgt1(-1:1,0:MAX_RATIO-1)
-      REAL quad_wgt2(-1:1,0:MAX_RATIO-1)
-      REAL cubic_wgt0(-1:2,0:MAX_RATIO)
-      REAL cubic_wgt1(-1:2,0:MAX_RATIO)
-      REAL cubic_wgt2(-1:2,0:MAX_RATIO)
+      REAL R0,R1,R2,t0,t1,t2,x,U_intrp(-1:2,-1:2)
+      REAL quad_wgt0(-1:1,0:MAX_RATIO-1,-1:1)
+      REAL quad_wgt1(-1:1,0:MAX_RATIO-1,-1:1)
+      REAL quad_wgt2(-1:1,0:MAX_RATIO-1,-1:1)
+      REAL cubic_wgt0(-1:2,0:MAX_RATIO,-1:1)
+      REAL cubic_wgt1(-1:2,0:MAX_RATIO,-1:1)
+      REAL cubic_wgt2(-1:2,0:MAX_RATIO,-1:1)
 c
 c     Set the values along the appropriate side.
 c
@@ -654,47 +712,75 @@ c
          R1 = dble(ratio_to_coarser(1))
          do j_p = 0,ratio_to_coarser(1) - 1
             t1 = dble(j_p) + 0.5d0
-            quad_wgt1(-1,j_p) =
+            quad_wgt1(-1,j_p,0) =
      &           eighth*(4.d0*t1*t1-8.d0*t1*R1+3.d0*R1*R1)/(R1*R1)
-            quad_wgt1( 0,j_p) =
+            quad_wgt1( 0,j_p,0) =
      &           fourth*(-4.d0*t1*t1+4.d0*t1*R1+3.d0*R1*R1)/(R1*R1)
-            quad_wgt1(+1,j_p) =
+            quad_wgt1(+1,j_p,0) =
      &           -eighth*(-4.d0*t1*t1+R1*R1)/(R1*R1)
+            do o = -1,1,2
+               x = t1/R1-0.5d0-dble(o)
+               quad_wgt1(-1,j_p,o) = 0.5d0*x*(x-1.d0)
+               quad_wgt1( 0,j_p,o) = 1.d0-x*x
+               quad_wgt1(+1,j_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
          enddo
          do j_p = 0,ratio_to_coarser(1)
             t1 = dble(j_p)
-            cubic_wgt1(-1,j_p) =
+            cubic_wgt1(-1,j_p,0) =
      &           -sixth*t1*(t1*t1-3.d0*t1*R1+2.d0*R1*R1)/(R1*R1*R1)
-            cubic_wgt1( 0,j_p) =
+            cubic_wgt1( 0,j_p,0) =
      &           half*(t1*t1*t1-2.d0*t1*t1*R1-t1*R1*R1+2.d0*R1*R1*R1)/
      &           (R1*R1*R1)
-            cubic_wgt1(+1,j_p) =
+            cubic_wgt1(+1,j_p,0) =
      &           half*t1*(-t1*t1+t1*R1+2.d0*R1*R1)/(R1*R1*R1)
-            cubic_wgt1(+2,j_p) =
+            cubic_wgt1(+2,j_p,0) =
      &           -sixth*t1*(-t1*t1+R1*R1)/(R1*R1*R1)
+            do o = -1,1,2
+               x = t1/R1-dble(o)
+               cubic_wgt1(-1,j_p,o) = -x*(x-1.d0)*(x-2.d0)/6.d0
+               cubic_wgt1( 0,j_p,o) =
+     &              0.5d0*(x+1.d0)*(x-1.d0)*(x-2.d0)
+               cubic_wgt1(+1,j_p,o) = -0.5d0*(x+1.d0)*x*(x-2.d0)
+               cubic_wgt1(+2,j_p,o) = (x+1.d0)*x*(x-1.d0)/6.d0
+            enddo
          enddo
 
          R2 = dble(ratio_to_coarser(2))
          do k_p = 0,ratio_to_coarser(2) - 1
             t2 = dble(k_p) + 0.5d0
-            quad_wgt2(-1,k_p) =
+            quad_wgt2(-1,k_p,0) =
      &           eighth*(4.d0*t2*t2-8.d0*t2*R2+3.d0*R2*R2)/(R2*R2)
-            quad_wgt2( 0,k_p) =
+            quad_wgt2( 0,k_p,0) =
      &           fourth*(-4.d0*t2*t2+4.d0*t2*R2+3.d0*R2*R2)/(R2*R2)
-            quad_wgt2(+1,k_p) =
+            quad_wgt2(+1,k_p,0) =
      &           -eighth*(-4.d0*t2*t2+R2*R2)/(R2*R2)
+            do o = -1,1,2
+               x = t2/R2-0.5d0-dble(o)
+               quad_wgt2(-1,k_p,o) = 0.5d0*x*(x-1.d0)
+               quad_wgt2( 0,k_p,o) = 1.d0-x*x
+               quad_wgt2(+1,k_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
          enddo
          do k_p = 0,ratio_to_coarser(2)
             t2 = dble(k_p)
-            cubic_wgt2(-1,k_p) =
+            cubic_wgt2(-1,k_p,0) =
      &           -sixth*t2*(t2*t2-3.d0*t2*R2+2.d0*R2*R2)/(R2*R2*R2)
-            cubic_wgt2( 0,k_p) =
+            cubic_wgt2( 0,k_p,0) =
      &           half*(t2*t2*t2-2.d0*t2*t2*R2-t2*R2*R2+2.d0*R2*R2*R2)/
      &           (R2*R2*R2)
-            cubic_wgt2(+1,k_p) =
+            cubic_wgt2(+1,k_p,0) =
      &           half*t2*(-t2*t2+t2*R2+2.d0*R2*R2)/(R2*R2*R2)
-            cubic_wgt2(+2,k_p) =
+            cubic_wgt2(+2,k_p,0) =
      &           -sixth*t2*(-t2*t2+R2*R2)/(R2*R2*R2)
+            do o = -1,1,2
+               x = t2/R2-dble(o)
+               cubic_wgt2(-1,k_p,o) = -x*(x-1.d0)*(x-2.d0)/6.d0
+               cubic_wgt2( 0,k_p,o) =
+     &              0.5d0*(x+1.d0)*(x-1.d0)*(x-2.d0)
+               cubic_wgt2(+1,k_p,o) = -0.5d0*(x+1.d0)*x*(x-2.d0)
+               cubic_wgt2(+2,k_p,o) = (x+1.d0)*x*(x-1.d0)/6.d0
+            enddo
          enddo
 c
 c     Set the values along the upper/lower x side of the patch.
@@ -720,6 +806,10 @@ c
                i_c = i/ratio_to_coarser(0)
             endif
 
+            o0 = offsets(0,i_c,j_c,k_c)
+            o1 = offsets(1,i_c,j_c,k_c)
+            o2 = offsets(2,i_c,j_c,k_c)
+
 c     Shift i_c and i_f for interpolating the normal component along the
 c     coarse-fine interface.
 
@@ -735,7 +825,8 @@ c     Perform quadratic interpolation in the y- and z-directions.
 
             do k_wgt = -1,1
                do j_wgt = -1,1
-                  U_intrp(j_wgt,k_wgt)=U_crse0(i_c,j_c+j_wgt,k_c+k_wgt)
+                  U_intrp(j_wgt,k_wgt) =
+     &                 U_crse0(i_c,j_c+o1+j_wgt,k_c+o2+k_wgt)
                enddo
             enddo
 
@@ -749,8 +840,8 @@ c     Perform quadratic interpolation in the y- and z-directions.
                         do j_wgt = -1,1
                            U_fine0(i_f,j+j_p,k+k_p) =
      &                          U_fine0(i_f,j+j_p,k+k_p) +
-     &                          quad_wgt1(j_wgt,j_p)*
-     &                          quad_wgt2(k_wgt,k_p)*
+     &                          quad_wgt1(j_wgt,j_p,o1)*
+     &                          quad_wgt2(k_wgt,k_p,o2)*
      &                          U_intrp(j_wgt,k_wgt)
                         enddo
                      enddo
@@ -774,7 +865,8 @@ c     interpolation in the z-direction.
 
             do k_wgt = -1,1
                do j_wgt = -1,2
-                  U_intrp(j_wgt,k_wgt)=U_crse1(i_c,j_c+j_wgt,k_c+k_wgt)
+                  U_intrp(j_wgt,k_wgt) =
+     &                 U_crse1(i_c,j_c+o1+j_wgt,k_c+o2+k_wgt)
                enddo
             enddo
 
@@ -788,8 +880,8 @@ c     interpolation in the z-direction.
                         do j_wgt = -1,2
                            U_fine1(i_f,j+j_p,k+k_p) =
      &                          U_fine1(i_f,j+j_p,k+k_p) +
-     &                          cubic_wgt1(j_wgt,j_p)*
-     &                          quad_wgt2( k_wgt,k_p)*
+     &                          cubic_wgt1(j_wgt,j_p,o1)*
+     &                          quad_wgt2( k_wgt,k_p,o2)*
      &                          U_intrp(j_wgt,k_wgt)
                         enddo
                      enddo
@@ -802,7 +894,8 @@ c     interpolation in the z-direction.
 
             do k_wgt = -1,2
                do j_wgt = -1,1
-                  U_intrp(j_wgt,k_wgt)=U_crse2(i_c,j_c+j_wgt,k_c+k_wgt)
+                  U_intrp(j_wgt,k_wgt) =
+     &                 U_crse2(i_c,j_c+o1+j_wgt,k_c+o2+k_wgt)
                enddo
             enddo
 
@@ -816,8 +909,8 @@ c     interpolation in the z-direction.
                         do j_wgt = -1,1
                            U_fine2(i_f,j+j_p,k+k_p) =
      &                          U_fine2(i_f,j+j_p,k+k_p) +
-     &                          quad_wgt1( j_wgt,j_p)*
-     &                          cubic_wgt2(k_wgt,k_p)*
+     &                          quad_wgt1( j_wgt,j_p,o1)*
+     &                          cubic_wgt2(k_wgt,k_p,o2)*
      &                          U_intrp(j_wgt,k_wgt)
                         enddo
                      enddo
@@ -837,47 +930,75 @@ c
          R0 = dble(ratio_to_coarser(0))
          do i_p = 0,ratio_to_coarser(0) - 1
             t0 = dble(i_p) + 0.5d0
-            quad_wgt0(-1,i_p) =
+            quad_wgt0(-1,i_p,0) =
      &           eighth*(4.d0*t0*t0-8.d0*t0*R0+3.d0*R0*R0)/(R0*R0)
-            quad_wgt0( 0,i_p) =
+            quad_wgt0( 0,i_p,0) =
      &           fourth*(-4.d0*t0*t0+4.d0*t0*R0+3.d0*R0*R0)/(R0*R0)
-            quad_wgt0(+1,i_p) =
+            quad_wgt0(+1,i_p,0) =
      &           -eighth*(-4.d0*t0*t0+R0*R0)/(R0*R0)
+            do o = -1,1,2
+               x = t0/R0-0.5d0-dble(o)
+               quad_wgt0(-1,i_p,o) = 0.5d0*x*(x-1.d0)
+               quad_wgt0( 0,i_p,o) = 1.d0-x*x
+               quad_wgt0(+1,i_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
          enddo
          do i_p = 0,ratio_to_coarser(0)
             t0 = dble(i_p)
-            cubic_wgt0(-1,i_p) =
+            cubic_wgt0(-1,i_p,0) =
      &           -sixth*t0*(t0*t0-3.d0*t0*R0+2.d0*R0*R0)/(R0*R0*R0)
-            cubic_wgt0( 0,i_p) =
+            cubic_wgt0( 0,i_p,0) =
      &           half*(t0*t0*t0-2.d0*t0*t0*R0-t0*R0*R0+2.d0*R0*R0*R0)/
      &           (R0*R0*R0)
-            cubic_wgt0(+1,i_p) =
+            cubic_wgt0(+1,i_p,0) =
      &           half*t0*(-t0*t0+t0*R0+2.d0*R0*R0)/(R0*R0*R0)
-            cubic_wgt0(+2,i_p) =
+            cubic_wgt0(+2,i_p,0) =
      &           -sixth*t0*(-t0*t0+R0*R0)/(R0*R0*R0)
+            do o = -1,1,2
+               x = t0/R0-dble(o)
+               cubic_wgt0(-1,i_p,o) = -x*(x-1.d0)*(x-2.d0)/6.d0
+               cubic_wgt0( 0,i_p,o) =
+     &              0.5d0*(x+1.d0)*(x-1.d0)*(x-2.d0)
+               cubic_wgt0(+1,i_p,o) = -0.5d0*(x+1.d0)*x*(x-2.d0)
+               cubic_wgt0(+2,i_p,o) = (x+1.d0)*x*(x-1.d0)/6.d0
+            enddo
          enddo
 
          R2 = dble(ratio_to_coarser(2))
          do k_p = 0,ratio_to_coarser(2) - 1
             t2 = dble(k_p) + 0.5d0
-            quad_wgt2(-1,k_p) =
+            quad_wgt2(-1,k_p,0) =
      &           eighth*(4.d0*t2*t2-8.d0*t2*R2+3.d0*R2*R2)/(R2*R2)
-            quad_wgt2( 0,k_p) =
+            quad_wgt2( 0,k_p,0) =
      &           fourth*(-4.d0*t2*t2+4.d0*t2*R2+3.d0*R2*R2)/(R2*R2)
-            quad_wgt2(+1,k_p) =
+            quad_wgt2(+1,k_p,0) =
      &           -eighth*(-4.d0*t2*t2+R2*R2)/(R2*R2)
+            do o = -1,1,2
+               x = t2/R2-0.5d0-dble(o)
+               quad_wgt2(-1,k_p,o) = 0.5d0*x*(x-1.d0)
+               quad_wgt2( 0,k_p,o) = 1.d0-x*x
+               quad_wgt2(+1,k_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
          enddo
          do k_p = 0,ratio_to_coarser(2)
             t2 = dble(k_p)
-            cubic_wgt2(-1,k_p) =
+            cubic_wgt2(-1,k_p,0) =
      &           -sixth*t2*(t2*t2-3.d0*t2*R2+2.d0*R2*R2)/(R2*R2*R2)
-            cubic_wgt2( 0,k_p) =
+            cubic_wgt2( 0,k_p,0) =
      &           half*(t2*t2*t2-2.d0*t2*t2*R2-t2*R2*R2+2.d0*R2*R2*R2)/
      &           (R2*R2*R2)
-            cubic_wgt2(+1,k_p) =
+            cubic_wgt2(+1,k_p,0) =
      &           half*t2*(-t2*t2+t2*R2+2.d0*R2*R2)/(R2*R2*R2)
-            cubic_wgt2(+2,k_p) =
+            cubic_wgt2(+2,k_p,0) =
      &           -sixth*t2*(-t2*t2+R2*R2)/(R2*R2*R2)
+            do o = -1,1,2
+               x = t2/R2-dble(o)
+               cubic_wgt2(-1,k_p,o) = -x*(x-1.d0)*(x-2.d0)/6.d0
+               cubic_wgt2( 0,k_p,o) =
+     &              0.5d0*(x+1.d0)*(x-1.d0)*(x-2.d0)
+               cubic_wgt2(+1,k_p,o) = -0.5d0*(x+1.d0)*x*(x-2.d0)
+               cubic_wgt2(+2,k_p,o) = (x+1.d0)*x*(x-1.d0)/6.d0
+            enddo
          enddo
 c
 c     Set the values along the upper/lower y side of the patch.
@@ -903,6 +1024,10 @@ c
                i_c = i/ratio_to_coarser(0)
             endif
 
+            o0 = offsets(0,i_c,j_c,k_c)
+            o1 = offsets(1,i_c,j_c,k_c)
+            o2 = offsets(2,i_c,j_c,k_c)
+
 c     Shift j_c and j_f for interpolating the normal component along the
 c     coarse-fine interface.
 
@@ -918,7 +1043,8 @@ c     Perform quadratic interpolation in the x- and z-directions.
 
             do k_wgt = -1,1
                do i_wgt = -1,1
-                  U_intrp(i_wgt,k_wgt)=U_crse1(i_c+i_wgt,j_c,k_c+k_wgt)
+                  U_intrp(i_wgt,k_wgt) =
+     &                 U_crse1(i_c+o0+i_wgt,j_c,k_c+o2+k_wgt)
                enddo
             enddo
 
@@ -932,8 +1058,8 @@ c     Perform quadratic interpolation in the x- and z-directions.
                         do i_wgt = -1,1
                            U_fine1(i+i_p,j_f,k+k_p) =
      &                          U_fine1(i+i_p,j_f,k+k_p) +
-     &                          quad_wgt0(i_wgt,i_p)*
-     &                          quad_wgt2(k_wgt,k_p)*
+     &                          quad_wgt0(i_wgt,i_p,o0)*
+     &                          quad_wgt2(k_wgt,k_p,o2)*
      &                          U_intrp(i_wgt,k_wgt)
                         enddo
                      enddo
@@ -957,7 +1083,8 @@ c     interpolation in the z-direction.
 
             do k_wgt = -1,1
                do i_wgt = -1,2
-                  U_intrp(i_wgt,k_wgt)=U_crse0(i_c+i_wgt,j_c,k_c+k_wgt)
+                  U_intrp(i_wgt,k_wgt) =
+     &                 U_crse0(i_c+o0+i_wgt,j_c,k_c+o2+k_wgt)
                enddo
             enddo
 
@@ -971,8 +1098,8 @@ c     interpolation in the z-direction.
                         do i_wgt = -1,2
                            U_fine0(i+i_p,j_f,k+k_p) =
      &                          U_fine0(i+i_p,j_f,k+k_p) +
-     &                          cubic_wgt0(i_wgt,i_p)*
-     &                          quad_wgt2( k_wgt,k_p)*
+     &                          cubic_wgt0(i_wgt,i_p,o0)*
+     &                          quad_wgt2( k_wgt,k_p,o2)*
      &                          U_intrp(i_wgt,k_wgt)
                         enddo
                      enddo
@@ -985,7 +1112,8 @@ c     interpolation in the z-direction.
 
             do k_wgt = -1,2
                do i_wgt = -1,1
-                  U_intrp(i_wgt,k_wgt)=U_crse2(i_c+i_wgt,j_c,k_c+k_wgt)
+                  U_intrp(i_wgt,k_wgt) =
+     &                 U_crse2(i_c+o0+i_wgt,j_c,k_c+o2+k_wgt)
                enddo
             enddo
 
@@ -999,8 +1127,8 @@ c     interpolation in the z-direction.
                         do i_wgt = -1,1
                            U_fine2(i+i_p,j_f,k+k_p) =
      &                          U_fine2(i+i_p,j_f,k+k_p) +
-     &                          quad_wgt0( i_wgt,i_p)*
-     &                          cubic_wgt2(k_wgt,k_p)*
+     &                          quad_wgt0( i_wgt,i_p,o0)*
+     &                          cubic_wgt2(k_wgt,k_p,o2)*
      &                          U_intrp(i_wgt,k_wgt)
                         enddo
                      enddo
@@ -1020,47 +1148,75 @@ c
          R0 = dble(ratio_to_coarser(0))
          do i_p = 0,ratio_to_coarser(0) - 1
             t0 = dble(i_p) + 0.5d0
-            quad_wgt0(-1,i_p) =
+            quad_wgt0(-1,i_p,0) =
      &           eighth*(4.d0*t0*t0-8.d0*t0*R0+3.d0*R0*R0)/(R0*R0)
-            quad_wgt0( 0,i_p) =
+            quad_wgt0( 0,i_p,0) =
      &           fourth*(-4.d0*t0*t0+4.d0*t0*R0+3.d0*R0*R0)/(R0*R0)
-            quad_wgt0(+1,i_p) =
+            quad_wgt0(+1,i_p,0) =
      &           -eighth*(-4.d0*t0*t0+R0*R0)/(R0*R0)
+            do o = -1,1,2
+               x = t0/R0-0.5d0-dble(o)
+               quad_wgt0(-1,i_p,o) = 0.5d0*x*(x-1.d0)
+               quad_wgt0( 0,i_p,o) = 1.d0-x*x
+               quad_wgt0(+1,i_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
          enddo
          do i_p = 0,ratio_to_coarser(0)
             t0 = dble(i_p)
-            cubic_wgt0(-1,i_p) =
+            cubic_wgt0(-1,i_p,0) =
      &           -sixth*t0*(t0*t0-3.d0*t0*R0+2.d0*R0*R0)/(R0*R0*R0)
-            cubic_wgt0( 0,i_p) =
+            cubic_wgt0( 0,i_p,0) =
      &           half*(t0*t0*t0-2.d0*t0*t0*R0-t0*R0*R0+2.d0*R0*R0*R0)/
      &           (R0*R0*R0)
-            cubic_wgt0(+1,i_p) =
+            cubic_wgt0(+1,i_p,0) =
      &           half*t0*(-t0*t0+t0*R0+2.d0*R0*R0)/(R0*R0*R0)
-            cubic_wgt0(+2,i_p) =
+            cubic_wgt0(+2,i_p,0) =
      &           -sixth*t0*(-t0*t0+R0*R0)/(R0*R0*R0)
+            do o = -1,1,2
+               x = t0/R0-dble(o)
+               cubic_wgt0(-1,i_p,o) = -x*(x-1.d0)*(x-2.d0)/6.d0
+               cubic_wgt0( 0,i_p,o) =
+     &              0.5d0*(x+1.d0)*(x-1.d0)*(x-2.d0)
+               cubic_wgt0(+1,i_p,o) = -0.5d0*(x+1.d0)*x*(x-2.d0)
+               cubic_wgt0(+2,i_p,o) = (x+1.d0)*x*(x-1.d0)/6.d0
+            enddo
          enddo
 
          R1 = dble(ratio_to_coarser(1))
          do j_p = 0,ratio_to_coarser(1) - 1
             t1 = dble(j_p) + 0.5d0
-            quad_wgt1(-1,j_p) =
+            quad_wgt1(-1,j_p,0) =
      &           eighth*(4.d0*t1*t1-8.d0*t1*R1+3.d0*R1*R1)/(R1*R1)
-            quad_wgt1( 0,j_p) =
+            quad_wgt1( 0,j_p,0) =
      &           fourth*(-4.d0*t1*t1+4.d0*t1*R1+3.d0*R1*R1)/(R1*R1)
-            quad_wgt1(+1,j_p) =
+            quad_wgt1(+1,j_p,0) =
      &           -eighth*(-4.d0*t1*t1+R1*R1)/(R1*R1)
+            do o = -1,1,2
+               x = t1/R1-0.5d0-dble(o)
+               quad_wgt1(-1,j_p,o) = 0.5d0*x*(x-1.d0)
+               quad_wgt1( 0,j_p,o) = 1.d0-x*x
+               quad_wgt1(+1,j_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
          enddo
          do j_p = 0,ratio_to_coarser(1)
             t1 = dble(j_p)
-            cubic_wgt1(-1,j_p) =
+            cubic_wgt1(-1,j_p,0) =
      &           -sixth*t1*(t1*t1-3.d0*t1*R1+2.d0*R1*R1)/(R1*R1*R1)
-            cubic_wgt1( 0,j_p) =
+            cubic_wgt1( 0,j_p,0) =
      &           half*(t1*t1*t1-2.d0*t1*t1*R1-t1*R1*R1+2.d0*R1*R1*R1)/
      &           (R1*R1*R1)
-            cubic_wgt1(+1,j_p) =
+            cubic_wgt1(+1,j_p,0) =
      &           half*t1*(-t1*t1+t1*R1+2.d0*R1*R1)/(R1*R1*R1)
-            cubic_wgt1(+2,j_p) =
+            cubic_wgt1(+2,j_p,0) =
      &           -sixth*t1*(-t1*t1+R1*R1)/(R1*R1*R1)
+            do o = -1,1,2
+               x = t1/R1-dble(o)
+               cubic_wgt1(-1,j_p,o) = -x*(x-1.d0)*(x-2.d0)/6.d0
+               cubic_wgt1( 0,j_p,o) =
+     &              0.5d0*(x+1.d0)*(x-1.d0)*(x-2.d0)
+               cubic_wgt1(+1,j_p,o) = -0.5d0*(x+1.d0)*x*(x-2.d0)
+               cubic_wgt1(+2,j_p,o) = (x+1.d0)*x*(x-1.d0)/6.d0
+            enddo
          enddo
 c
 c     Set the values along the upper/lower z side of the patch.
@@ -1086,6 +1242,10 @@ c
                i_c = i/ratio_to_coarser(0)
             endif
 
+            o0 = offsets(0,i_c,j_c,k_c)
+            o1 = offsets(1,i_c,j_c,k_c)
+            o2 = offsets(2,i_c,j_c,k_c)
+
 c     Shift k_c and k_f for interpolating the normal component along the
 c     coarse-fine interface.
 
@@ -1101,7 +1261,8 @@ c     Perform quadratic interpolation in the x- and y-directions.
 
             do j_wgt = -1,1
                do i_wgt = -1,1
-                  U_intrp(i_wgt,j_wgt)=U_crse2(i_c+i_wgt,j_c+j_wgt,k_c)
+                  U_intrp(i_wgt,j_wgt) =
+     &                 U_crse2(i_c+o0+i_wgt,j_c+o1+j_wgt,k_c)
                enddo
             enddo
 
@@ -1115,8 +1276,8 @@ c     Perform quadratic interpolation in the x- and y-directions.
                         do i_wgt = -1,1
                            U_fine2(i+i_p,j+j_p,k_f) =
      &                          U_fine2(i+i_p,j+j_p,k_f) +
-     &                          quad_wgt0(i_wgt,i_p)*
-     &                          quad_wgt1(j_wgt,j_p)*
+     &                          quad_wgt0(i_wgt,i_p,o0)*
+     &                          quad_wgt1(j_wgt,j_p,o1)*
      &                          U_intrp(i_wgt,j_wgt)
                         enddo
                      enddo
@@ -1140,7 +1301,8 @@ c     interpolation in the y-direction.
 
             do j_wgt = -1,1
                do i_wgt = -1,2
-                  U_intrp(i_wgt,j_wgt)=U_crse0(i_c+i_wgt,j_c+j_wgt,k_c)
+                  U_intrp(i_wgt,j_wgt) =
+     &                 U_crse0(i_c+o0+i_wgt,j_c+o1+j_wgt,k_c)
                enddo
             enddo
 
@@ -1154,8 +1316,8 @@ c     interpolation in the y-direction.
                         do i_wgt = -1,2
                            U_fine0(i+i_p,j+j_p,k_f) =
      &                          U_fine0(i+i_p,j+j_p,k_f) +
-     &                          cubic_wgt0(i_wgt,i_p)*
-     &                          quad_wgt1( j_wgt,j_p)*
+     &                          cubic_wgt0(i_wgt,i_p,o0)*
+     &                          quad_wgt1( j_wgt,j_p,o1)*
      &                          U_intrp(i_wgt,j_wgt)
                         enddo
                      enddo
@@ -1168,7 +1330,8 @@ c     interpolation in the y-direction.
 
             do j_wgt = -1,2
                do i_wgt = -1,1
-                  U_intrp(i_wgt,j_wgt)=U_crse1(i_c+i_wgt,j_c+j_wgt,k_c)
+                  U_intrp(i_wgt,j_wgt) =
+     &                 U_crse1(i_c+o0+i_wgt,j_c+o1+j_wgt,k_c)
                enddo
             enddo
 
@@ -1182,8 +1345,8 @@ c     interpolation in the y-direction.
                         do i_wgt = -1,1
                            U_fine1(i+i_p,j+j_p,k_f) =
      &                          U_fine1(i+i_p,j+j_p,k_f) +
-     &                          quad_wgt0( i_wgt,i_p)*
-     &                          cubic_wgt1(j_wgt,j_p)*
+     &                          quad_wgt0( i_wgt,i_p,o0)*
+     &                          cubic_wgt1(j_wgt,j_p,o1)*
      &                          U_intrp(i_wgt,j_wgt)
                         enddo
                      enddo

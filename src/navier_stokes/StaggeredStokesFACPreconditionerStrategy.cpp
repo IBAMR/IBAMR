@@ -19,6 +19,7 @@
 #include <ibamr/StaggeredStokesSolverManager.h>
 #include <ibamr/ibamr_utilities.h>
 #include <ibamr/private/ins_staggered_traction_stencil.h>
+#include <ibamr/private/staggered_pressure_extension.h>
 
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
@@ -579,7 +580,9 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                           BDRY_EXTRAP_TYPE,
                                                           CONSISTENT_TYPE_2_BDRY,
                                                           d_P_bc_coef,
-                                                          d_P_op_stencil_fill_pattern);
+                                                          d_P_op_stencil_fill_pattern,
+                                                          "LINEAR",
+                                                          detail::EXTEND_P_COARSE_DATA_LINEARLY);
     std::vector<InterpolationTransactionComponent> U_P_components(2);
     U_P_components[0] = U_scratch_component;
     U_P_components[1] = P_scratch_component;
@@ -612,7 +615,9 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                                   BDRY_EXTRAP_TYPE,
                                                                   CONSISTENT_TYPE_2_BDRY,
                                                                   d_P_bc_coef,
-                                                                  d_P_op_stencil_fill_pattern);
+                                                                  d_P_op_stencil_fill_pattern,
+                                                                  "LINEAR",
+                                                                  detail::EXTEND_P_COARSE_DATA_LINEARLY);
     std::vector<InterpolationTransactionComponent> default_U_P_components(2);
     default_U_P_components[0] = default_U_scratch_component;
     default_U_P_components[1] = default_P_scratch_component;

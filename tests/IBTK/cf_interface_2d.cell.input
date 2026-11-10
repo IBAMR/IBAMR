@@ -3,6 +3,7 @@ N = 8
 REF_RATIO = 2
 
 test {
+   GHOST_WIDTH = 2
    CENTERING = "CELL"
 }
 

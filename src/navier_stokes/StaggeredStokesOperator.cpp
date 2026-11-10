@@ -17,6 +17,7 @@
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/ibamr_utilities.h>
 #include <ibamr/private/ins_staggered_traction_stencil.h>
+#include <ibamr/private/staggered_pressure_extension.h>
 
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -225,7 +226,8 @@ StaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorRe
                                                              /*consistent_type_2_bdry*/ false,
                                                              d_P_bc_coef,
                                                              d_P_fill_pattern,
-                                                             IBTK::enum_to_string(d_bdry_interp_type));
+                                                             IBTK::enum_to_string(d_bdry_interp_type),
+                                                             detail::EXTEND_P_COARSE_DATA_LINEARLY);
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(d_homogeneous_bc);
     StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
@@ -335,7 +337,8 @@ StaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, do
                                                                /*consistent_type_2_bdry*/ false,
                                                                d_P_bc_coef,
                                                                d_P_fill_pattern,
-                                                               IBTK::enum_to_string(d_bdry_interp_type));
+                                                               IBTK::enum_to_string(d_bdry_interp_type),
+                                                               detail::EXTEND_P_COARSE_DATA_LINEARLY);
 
     // Initialize the interpolation operators.
     d_hier_bdry_fill = new HierarchyGhostCellInterpolation();
