@@ -17,6 +17,8 @@
 #include <ibamr/StaggeredStokesPETScMatUtilities.h>
 #include <ibamr/StaggeredStokesPETScVecUtilities.h>
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
+#include <ibamr/StokesBcCoefStrategy.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 #include <ibamr/private/ins_velocity_bc.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
@@ -62,6 +64,7 @@
 #include <VariableDatabase.h>
 
 #include <algorithm>
+#include <array>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -184,6 +187,123 @@ adjust_rhs_for_ghost_pressure(SideData<NDIM, double>& rhs_data,
     }
     return;
 } // adjust_rhs_for_ghost_pressure
+
+// Move the gamma part of the normal-stress term D/h^2*(u_I - u_div) (get_normal_stress_stencil()) at
+// a TRACTION boundary to the right-hand side. A tangential ghost value is f_i*u + f_g*gamma, in which f_i and f_g are
+// weights computed from the Robin coefficients and the grid spacing, u is the value on the face inside the domain, and
+// gamma is the inhomogeneous coefficient. The matrix contains the u terms, except those of faces that are not on the
+// level, which this function also moves to the right-hand side.
+void
+adjust_rhs_for_normal_stress(SideData<NDIM, double>& rhs_data,
+                             const SideData<NDIM, double>& u_data,
+                             const SideData<NDIM, int>& u_dof_index_data,
+                             Patch<NDIM>& patch,
+                             const std::vector<RobinBcCoefStrategy<NDIM>*>& U_bc_coefs,
+                             const double D,
+                             const double data_time,
+                             const bool homogeneous_bc)
+{
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    const double* const dx = pgeom->getDx();
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+    {
+        const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
+        const unsigned int location_index = bdry_box.getLocationIndex();
+        const unsigned int bdry_normal_axis = location_index / 2;
+        const bool is_lower = location_index % 2 == 0;
+        const auto normal_bc_coef = dynamic_cast<StokesBcCoefStrategy*>(U_bc_coefs[bdry_normal_axis]);
+        if (!normal_bc_coef || normal_bc_coef->getTractionBcType() != TRACTION)
+        {
+            continue;
+        }
+        const BoundaryBox<NDIM> trimmed_bdry_box = PhysicalBoundaryUtilities::trimBoundaryCodim1Box(bdry_box, patch);
+        const Box<NDIM> normal_bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+
+        // The boundary conditions of the tangential components at the locations of their ghost values.
+        std::array<Pointer<ArrayData<NDIM, double>>, NDIM> acoef_data, bcoef_data, gcoef_data;
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            if (axis == bdry_normal_axis)
+            {
+                continue;
+            }
+            Box<NDIM> bc_coef_box = normal_bc_coef_box;
+            bc_coef_box.upper()(axis) += 1;
+            acoef_data[axis] = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            bcoef_data[axis] = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            gcoef_data[axis] = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(U_bc_coefs[axis]);
+            detail::set_component_bc_coefs(*U_bc_coefs[axis],
+                                           axis,
+                                           patch,
+                                           trimmed_bdry_box,
+                                           acoef_data[axis],
+                                           bcoef_data[axis],
+                                           gcoef_data[axis],
+                                           data_time);
+            if (homogeneous_bc && !extended_bc_coef)
+            {
+                gcoef_data[axis]->fillAll(0.0);
+            }
+        }
+
+        // The normal velocity is not prescribed where the velocity boundary condition is a traction condition.
+        Pointer<ArrayData<NDIM, double>> normal_acoef_data = new ArrayData<NDIM, double>(normal_bc_coef_box, 1);
+        Pointer<ArrayData<NDIM, double>> normal_bcoef_data = new ArrayData<NDIM, double>(normal_bc_coef_box, 1);
+        Pointer<ArrayData<NDIM, double>> normal_gcoef_data;
+        normal_bc_coef->setBcCoefs(
+            normal_acoef_data, normal_bcoef_data, normal_gcoef_data, nullptr, patch, trimmed_bdry_box, data_time);
+        const double h = dx[bdry_normal_axis];
+        for (Box<NDIM>::Iterator b(normal_bc_coef_box); b; b++)
+        {
+            const hier::Index<NDIM>& i = b();
+            if (detail::classify_velocity_bc((*normal_acoef_data)(i, 0), (*normal_bcoef_data)(i, 0)) !=
+                detail::VelocityBcType::TRACTION)
+            {
+                continue;
+            }
+            double normal_stress_datum = 0.0;
+            const auto add_off_level_term = [&](const SideIndex<NDIM>& i_s, const double value)
+            {
+                if (u_dof_index_data(i_s) < 0)
+                {
+                    TBOX_ASSERT(u_data.getArrayData(i_s.getAxis()).getBox().contains(i_s));
+                    normal_stress_datum += value * u_data(i_s);
+                }
+            };
+            for (const auto& entry : detail::get_normal_stress_stencil(i, bdry_normal_axis, is_lower, dx))
+            {
+                const unsigned int axis = entry.first.getAxis();
+                if (axis == bdry_normal_axis)
+                {
+                    add_off_level_term(entry.first, entry.second);
+                    continue;
+                }
+                hier::Index<NDIM> i_bc = entry.first;
+                SideIndex<NDIM> i_s_inside = entry.first;
+                if (is_lower)
+                {
+                    i_bc(bdry_normal_axis) += 1;
+                    i_s_inside(bdry_normal_axis) += 1;
+                }
+                else
+                {
+                    i_s_inside(bdry_normal_axis) -= 1;
+                }
+                const double a = (*acoef_data[axis])(i_bc, 0);
+                const double b_coef = (*bcoef_data[axis])(i_bc, 0);
+                const PoissonUtilities::GhostValueWeights w =
+                    PoissonUtilities::computeGhostValueWeights(BdryInterpType::LINEAR, a, b_coef, h);
+                normal_stress_datum += entry.second * (h * w.g_num / w.g_den) * (*gcoef_data[axis])(i_bc, 0);
+                add_off_level_term(i_s_inside, entry.second * w.f_i);
+            }
+            rhs_data(SideIndex<NDIM>(i, bdry_normal_axis, SideIndex<NDIM>::Lower)) -= D / (h * h) * normal_stress_datum;
+        }
+    }
+    return;
+} // adjust_rhs_for_normal_stress
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -477,6 +597,7 @@ StaggeredStokesPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
         Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
         Pointer<CellData<NDIM, double>> p_data = patch->getPatchData(p_idx);
         Pointer<CellData<NDIM, int>> p_dof_index_data = patch->getPatchData(d_p_dof_index_idx);
+        Pointer<SideData<NDIM, int>> u_dof_index_data = patch->getPatchData(d_u_dof_index_idx);
         Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_idx);
         Pointer<CellData<NDIM, double>> h_data = patch->getPatchData(h_idx);
         Pointer<SideData<NDIM, double>> f_adj_data = patch->getPatchData(f_adj_idx);
@@ -504,7 +625,6 @@ StaggeredStokesPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
             Pointer<SideData<NDIM, double>> u_bc_target_data = patch->getPatchData(d_u_bc_target_idx);
             if (at_cf_bdry)
             {
-                Pointer<SideData<NDIM, int>> u_dof_index_data = patch->getPatchData(d_u_dof_index_idx);
                 for (unsigned int axis = 0; axis < NDIM; ++axis)
                 {
                     // Only faces of cells in the ghost box enter the traction stencils.
@@ -520,6 +640,14 @@ StaggeredStokesPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
             }
             PoissonUtilities::adjustRHSAtPhysicalBoundary(
                 *f_adj_data, patch, d_U_problem_coefs, d_U_bc_coefs, d_solution_time, d_homogeneous_bc);
+            adjust_rhs_for_normal_stress(*f_adj_data,
+                                         *u_data,
+                                         *u_dof_index_data,
+                                         *patch,
+                                         d_U_bc_coefs,
+                                         d_U_problem_coefs.getDConstant(),
+                                         d_solution_time,
+                                         d_homogeneous_bc);
             if (at_cf_bdry)
             {
                 u_bc_target_data->fillAll(0.0);
