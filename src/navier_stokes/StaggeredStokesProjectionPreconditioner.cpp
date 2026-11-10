@@ -381,6 +381,14 @@ StaggeredStokesProjectionPreconditioner::initializeSolverState(const SAMRAIVecto
 
     if (d_is_initialized) deallocateSolverState();
 
+    // Skipping the velocity solve divides by C, which is zero in a steady Stokes problem.
+    if (!d_needs_velocity_solver && is_steady_state(d_U_problem_coefs))
+    {
+        TBOX_ERROR(d_object_name << "::initializeSolverState():\n"
+                                 << "  skip_velocity_solve = TRUE requires a nonzero C coefficient\n"
+                                 << "  the velocity equations are steady, so set skip_velocity_solve = FALSE\n");
+    }
+
     // Parent class initialization.
     StaggeredStokesBlockPreconditioner::initializeSolverState(x, b);
 
