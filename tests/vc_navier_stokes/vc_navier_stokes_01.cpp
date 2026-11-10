@@ -109,6 +109,9 @@ main(int argc, char* argv[])
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
     Logger::getInstance()->setAbortAppender(new TestAppender());
 
+    // Suppress the warnings, because they contain a path.
+    Logger::getInstance()->setWarning(false);
+
     // Increase maximum patch data component indices
     SAMRAIManager::setMaxNumberPatchDataEntries(2500);
 
@@ -268,10 +271,6 @@ main(int argc, char* argv[])
 
         // Deallocate initialization objects.
         app_initializer.setNull();
-
-        // Print the input database contents to the log file.
-        plog << "Input database:\n";
-        input_db->printClassData(plog);
 
         // Write out initial visualization data.
         int iteration_num = time_integrator->getIntegratorStep();
