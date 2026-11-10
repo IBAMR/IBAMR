@@ -1,0 +1,3 @@
+Fixed: The coarse-fine ghost values of IBTK::HierarchyGhostCellInterpolation within one coarse cell of a physical boundary no longer depend on the partition and are third-order accurate, except for linearly extended components such as the pressure and for components without Robin coefficients whose data have one ghost cell. Results change on grids with a refined region at a physical boundary.
+<br>
+(Boyce Griffith, 2026/10/13)
