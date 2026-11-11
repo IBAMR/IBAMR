@@ -65,6 +65,9 @@ main(int argc, char* argv[])
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
     Logger::getInstance()->setAbortAppender(new TestAppender());
 
+    // Print the message of an error without file names or line numbers.
+    Logger::getInstance()->setAbortAppender(Pointer<Logger::Appender>(new TestAppender()));
+
     { // cleanup dynamically allocated objects prior to shutdown
         // prevent a warning about timer initializations
         TimerManager::createManager(nullptr);
