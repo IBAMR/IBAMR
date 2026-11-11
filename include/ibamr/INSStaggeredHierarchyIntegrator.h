@@ -83,6 +83,11 @@ namespace IBAMR
 /*!
  * \brief Class INSStaggeredHierarchyIntegrator provides a staggered-grid solver
  * for the incompressible Navier-Stokes equations on an AMR grid hierarchy.
+ *
+ * This integrator reads the input key <code>bdry_interp_type</code>, "LINEAR" (default) or "QUADRATIC", the
+ * interpolation type of the velocity and pressure ghost values at physical boundaries. It writes it into
+ * <code>stokes_solver_db</code> if that database does not set it, and stops with an error if its Stokes solver applies
+ * another type.
  */
 class INSStaggeredHierarchyIntegrator : public INSHierarchyIntegrator
 {
@@ -510,8 +515,6 @@ private:
 
     std::string d_N_coarsen_type = "CONSERVATIVE_COARSEN";
     std::string d_N_refine_type = "CONSERVATIVE_LINEAR_REFINE";
-
-    std::string d_U_P_bdry_interp_type = "LINEAR";
 
     /*!
      * Variables for graphical output.

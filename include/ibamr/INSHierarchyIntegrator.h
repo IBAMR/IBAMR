@@ -68,6 +68,7 @@ namespace IBAMR
 {
 class INSIntermediateVelocityBcCoef;
 class INSProjectionBcCoef;
+class StaggeredStokesSolver;
 } // namespace IBAMR
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
@@ -575,6 +576,22 @@ protected:
                                 const SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>& sol_vec);
 
     /*!
+     * Read the input key <code>bdry_interp_type</code>, if \a input_db sets it, into d_bdry_interp_type.
+     */
+    void readBoundaryInterpType(SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db);
+
+    /*!
+     * Write d_bdry_interp_type into \a stokes_solver_db as the key <code>bdry_interp_type</code>, unless the database
+     * already sets that key.
+     */
+    void setStokesSolverBoundaryInterpType(SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> stokes_solver_db);
+
+    /*!
+     * Stop with an error if \a stokes_solver applies a boundary interpolation type other than d_bdry_interp_type.
+     */
+    void checkStokesSolverBoundaryInterpType(const StaggeredStokesSolver& stokes_solver) const;
+
+    /*!
      * Return the maximum stable time step size.
      */
     double getMaximumTimeStepSizeSpecialized() override;
@@ -766,6 +783,11 @@ protected:
     std::string d_regrid_projection_solver_type, d_regrid_projection_precond_type, d_regrid_projection_sub_precond_type;
     SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> d_regrid_projection_solver_db, d_regrid_projection_precond_db,
         d_regrid_projection_sub_precond_db;
+
+    /*!
+     * The interpolation type of the velocity and pressure ghost values at physical boundaries.
+     */
+    std::string d_bdry_interp_type = "LINEAR";
 
 private:
     /*!

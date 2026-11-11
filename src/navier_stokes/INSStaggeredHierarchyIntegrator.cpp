@@ -581,7 +581,15 @@ INSStaggeredHierarchyIntegrator::INSStaggeredHierarchyIntegrator(const std::stri
     }
     d_staggered_pressure_bc_coef = new INSStaggeredPressureBcCoef(this, d_bc_coefs, d_traction_bc_type);
     d_P_bc_coef = d_staggered_pressure_bc_coef;
-    d_U_P_bdry_interp_type = input_db->getStringWithDefault("U_P_bdry_interp_type", d_U_P_bdry_interp_type);
+    if (input_db->keyExists("U_P_bdry_interp_type"))
+    {
+        TBOX_WARNING(d_object_name << "::INSStaggeredHierarchyIntegrator():\n"
+                                   << "  input key U_P_bdry_interp_type is deprecated\n"
+                                   << "  set bdry_interp_type instead\n");
+        d_bdry_interp_type = input_db->getString("U_P_bdry_interp_type");
+    }
+    readBoundaryInterpType(input_db);
+    setStokesSolverBoundaryInterpType(d_stokes_solver_db);
 
     // Initialize all variables.  The velocity, pressure, body force, and fluid
     // source variables were created above in the constructor for the
@@ -707,6 +715,7 @@ INSStaggeredHierarchyIntegrator::setStokesSolver(Pointer<StaggeredStokesSolver> 
 #if !defined(NDEBUG)
     TBOX_ASSERT(!d_stokes_solver);
 #endif
+    checkStokesSolverBoundaryInterpType(*stokes_solver);
     d_stokes_solver = stokes_solver;
     d_stokes_solver_needs_init = true;
     return;
@@ -1063,6 +1072,7 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
 
     // Setup the Stokes solver.
     d_stokes_solver = getStokesSolver();
+    checkStokesSolverBoundaryInterpType(*d_stokes_solver);
     Pointer<LinearSolver> p_stokes_linear_solver = d_stokes_solver;
     if (!p_stokes_linear_solver)
     {
@@ -1118,7 +1128,7 @@ INSStaggeredHierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarchy
 
     // The viscous term of the TRACTION conditions requires the boundary interpolation type LINEAR.
     d_bc_helper->checkNormalTractionBdryInterpType(
-        d_U_bc_coefs, d_U_P_bdry_interp_type, d_problem_coefs.getMu() != 0.0, d_integrator_time, d_hierarchy);
+        d_U_bc_coefs, d_bdry_interp_type, d_problem_coefs.getMu() != 0.0, d_integrator_time, d_hierarchy);
 
     // When necessary, initialize the value of the advection velocity registered
     // with a coupled advection-diffusion solver.
@@ -2037,7 +2047,7 @@ INSStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      CONSISTENT_TYPE_2_BDRY,
                                                      d_U_bc_coefs,
                                                      nullptr,
-                                                     d_U_P_bdry_interp_type);
+                                                     d_bdry_interp_type);
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
 

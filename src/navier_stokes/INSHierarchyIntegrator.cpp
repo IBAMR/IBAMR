@@ -18,6 +18,7 @@
 #include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 #include <ibamr/INSProjectionBcCoef.h>
+#include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/private/ins_staggered_traction_stencil.h>
@@ -938,6 +939,39 @@ INSHierarchyIntegrator::updateNullSpaceVectors(const double current_time,
     }
     return;
 } // updateNullSpaceVectors
+
+void
+INSHierarchyIntegrator::readBoundaryInterpType(Pointer<Database> input_db)
+{
+    d_bdry_interp_type = input_db->getStringWithDefault("bdry_interp_type", d_bdry_interp_type);
+    return;
+} // readBoundaryInterpType
+
+void
+INSHierarchyIntegrator::setStokesSolverBoundaryInterpType(Pointer<Database> stokes_solver_db)
+{
+    // The Stokes operator of the Krylov Stokes solver reads stokes_solver_db.
+    if (!stokes_solver_db->keyExists("bdry_interp_type"))
+    {
+        stokes_solver_db->putString("bdry_interp_type", d_bdry_interp_type);
+    }
+    return;
+} // setStokesSolverBoundaryInterpType
+
+void
+INSHierarchyIntegrator::checkStokesSolverBoundaryInterpType(const StaggeredStokesSolver& stokes_solver) const
+{
+    if (stokes_solver.getBoundaryInterpType() != d_bdry_interp_type)
+    {
+        TBOX_ERROR(d_object_name << "::checkStokesSolverBoundaryInterpType():\n"
+                                 << "  the Stokes solver applies bdry_interp_type = "
+                                 << stokes_solver.getBoundaryInterpType()
+                                 << ", but the integrator uses bdry_interp_type = " << d_bdry_interp_type << "\n"
+                                 << "  set the integrator's value in stokes_solver_db, or use a Stokes solver that "
+                                    "applies it\n");
+    }
+    return;
+} // checkStokesSolverBoundaryInterpType
 
 double
 INSHierarchyIntegrator::getMaximumTimeStepSizeSpecialized()
