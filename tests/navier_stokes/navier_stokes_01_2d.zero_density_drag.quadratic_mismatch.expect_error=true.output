@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    INSStaggeredHierarchyIntegrator::checkStokesSolverBoundaryInterpType():
+  the Stokes solver applies bdry_interp_type = LINEAR, but the integrator uses bdry_interp_type = QUADRATIC
+  set the integrator's value in stokes_solver_db, or use a Stokes solver that applies it
+

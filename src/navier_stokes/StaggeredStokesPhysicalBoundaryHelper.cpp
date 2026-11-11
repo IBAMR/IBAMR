@@ -522,8 +522,7 @@ StaggeredStokesPhysicalBoundaryHelper::checkNormalTractionBdryInterpType(
                                    << "  " << enum_to_string<TractionBcType>(traction_type)
                                    << " conditions for the normal velocity require the boundary interpolation type "
                                       "\"LINEAR\"\n"
-                                   << "  set bdry_interp_type of the Stokes operator or U_P_bdry_interp_type of the "
-                                      "integrator to \"LINEAR\"\n");
+                                   << "  set bdry_interp_type to \"LINEAR\"\n");
                     }
                 }
             }
