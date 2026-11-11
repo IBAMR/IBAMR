@@ -1,0 +1,13 @@
+INSStaggeredHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+At beginning of timestep # 0
+Simulation time is 0
+Program abort called with error message
+
+    INSStaggeredHierarchyIntegrator::stokes_solver::initializeSolverState():
+  bdry_interp_type = QUADRATIC with ksp_type = preonly applies only the preconditioner, whose boundary interpolation is LINEAR
+  use a Krylov method or bdry_interp_type = LINEAR
+

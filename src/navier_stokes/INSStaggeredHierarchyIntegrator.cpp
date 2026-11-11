@@ -52,6 +52,7 @@
 #include <ibtk/SideDataSynchronization.h>
 #include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/solver_utilities.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -572,15 +573,15 @@ INSStaggeredHierarchyIntegrator::INSStaggeredHierarchyIntegrator(const std::stri
     }
     d_staggered_pressure_bc_coef = new INSStaggeredPressureBcCoef(this, d_bc_coefs, d_traction_bc_type);
     d_P_bc_coef = d_staggered_pressure_bc_coef;
-    const std::string U_P_bdry_interp_type =
-        input_db->getStringWithDefault("U_P_bdry_interp_type", IBTK::enum_to_string(d_U_P_bdry_interp_type));
-    d_U_P_bdry_interp_type = IBTK::string_to_enum<BdryInterpType>(U_P_bdry_interp_type);
-    if (d_U_P_bdry_interp_type == BdryInterpType::UNKNOWN_BDRY_INTERP_TYPE)
+    if (input_db->keyExists("U_P_bdry_interp_type"))
     {
-        TBOX_ERROR(d_object_name << "::INSStaggeredHierarchyIntegrator():\n"
-                                 << "  unknown U_P_bdry_interp_type \"" << U_P_bdry_interp_type << "\"\n"
-                                 << "  valid values are \"LINEAR\" and \"QUADRATIC\"\n");
+        TBOX_WARNING(d_object_name << "::INSStaggeredHierarchyIntegrator():\n"
+                                   << "  input key U_P_bdry_interp_type is deprecated\n"
+                                   << "  set bdry_interp_type instead\n");
+        d_bdry_interp_type = IBTK::get_bdry_interp_type(
+            input_db, "U_P_bdry_interp_type", d_object_name + "::INSStaggeredHierarchyIntegrator()");
     }
+    getBoundaryInterpTypeFromInput(input_db, d_stokes_solver_db);
 
     // Initialize all variables.  The velocity, pressure, body force, and fluid
     // source variables were created above in the constructor for the
@@ -708,6 +709,7 @@ INSStaggeredHierarchyIntegrator::setStokesSolver(Pointer<StaggeredStokesSolver> 
 #if !defined(NDEBUG)
     TBOX_ASSERT(!d_stokes_solver);
 #endif
+    checkStokesSolverBoundaryInterpType(*stokes_solver);
     d_stokes_solver = stokes_solver;
     d_stokes_solver_needs_init = true;
     return;
@@ -1042,6 +1044,7 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
 
     // Setup the Stokes solver.
     d_stokes_solver = getStokesSolver();
+    checkStokesSolverBoundaryInterpType(*d_stokes_solver);
     Pointer<LinearSolver> p_stokes_linear_solver = d_stokes_solver;
     if (!p_stokes_linear_solver)
     {
@@ -1097,7 +1100,7 @@ INSStaggeredHierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarchy
 
     // The viscous term of the TRACTION conditions requires the boundary interpolation type LINEAR.
     d_bc_helper->checkNormalTractionBdryInterpType(
-        d_U_bc_coefs, d_U_P_bdry_interp_type, d_problem_coefs.getMu() != 0.0, d_integrator_time, d_hierarchy);
+        d_U_bc_coefs, d_bdry_interp_type, d_problem_coefs.getMu() != 0.0, d_integrator_time, d_hierarchy);
 
     // When necessary, initialize the value of the advection velocity registered
     // with a coupled advection-diffusion solver.
@@ -1241,7 +1244,7 @@ INSStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(const double curre
         // Add the viscous part of the TRACTION conditions before synchronizeCoarseFineBoundary(), so that the fine
         // values it restricts include it.
         d_bc_helper->addNormalTractionViscousTerm(
-            U_rhs_idx, d_U_scratch_idx, U_rhs_problem_coefs.getDConstant(), d_U_bc_coefs, d_U_P_bdry_interp_type);
+            U_rhs_idx, d_U_scratch_idx, U_rhs_problem_coefs.getDConstant(), d_U_bc_coefs, d_bdry_interp_type);
         d_hier_math_ops->synchronizeCoarseFineBoundary({ U_rhs_idx });
     }
 
@@ -2016,7 +2019,7 @@ INSStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      CONSISTENT_TYPE_2_BDRY,
                                                      d_U_bc_coefs,
                                                      nullptr,
-                                                     IBTK::enum_to_string(d_U_P_bdry_interp_type));
+                                                     IBTK::enum_to_string(d_bdry_interp_type));
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
 
@@ -2028,7 +2031,7 @@ INSStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      CONSISTENT_TYPE_2_BDRY,
                                                      d_P_bc_coef,
                                                      nullptr,
-                                                     IBTK::enum_to_string(d_U_P_bdry_interp_type));
+                                                     IBTK::enum_to_string(d_bdry_interp_type));
     d_P_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_P_bdry_bc_fill_op->initializeOperatorState(P_bc_component, d_hierarchy);
 
