@@ -19,7 +19,7 @@
 #include <ibamr/config.h>
 
 #include <ibtk/AppInitializer.h>
-#include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/muParserCartGridFunction.h>
@@ -274,8 +274,7 @@ setup_hierarchy(SAMRAI::tbox::Pointer<IBTK::AppInitializer> app_initializer,
 
     // More questionable SAMRAI design decisions - we have to register refine
     // operations associated with different variables with the grid geometry class
-    grid_geometry->addSpatialRefineOperator(new geom::CartesianCellDoubleLinearRefine<spacedim>());
-    grid_geometry->addSpatialRefineOperator(new IBTK::CartSideDoubleSpecializedLinearRefine());
+    grid_geometry->addSpatialRefineOperator(new IBTK::CartSideDoubleLinearRefine());
 
     tbox::Pointer<hier::PatchHierarchy<spacedim>> patch_hierarchy =
         new hier::PatchHierarchy<spacedim>("PatchHierarchy", grid_geometry);
@@ -382,7 +381,7 @@ setup_hierarchy(SAMRAI::tbox::Pointer<IBTK::AppInitializer> app_initializer,
 
         using ITC = IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         std::vector<ITC> ghost_cell_components(1);
-        const std::string refine_type = f_data_type == "CELL" ? "LINEAR_REFINE" : "SPECIALIZED_LINEAR_REFINE";
+        const std::string refine_type = "LINEAR_REFINE";
         ghost_cell_components[0] = ITC(f_idx,
                                        refine_type,
                                        true,
