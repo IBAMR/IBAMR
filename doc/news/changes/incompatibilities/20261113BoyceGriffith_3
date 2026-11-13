@@ -1,0 +1,3 @@
+Changed: IBTK::HierarchyGhostCellInterpolation stops with an error if a transaction component sets consistent_type_2_bdry to true. The coarse-fine interpolation no longer treats type 2 ghost cells separately. Set the option to false.
+<br>
+(Boyce Griffith, 2026/11/13)
