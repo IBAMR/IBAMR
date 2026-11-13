@@ -1,0 +1,3 @@
+Fixed: IBTK::LDataManager::spread() and IBAMR::IMPMethod::spreadForce() spread each marker once and sum the ghost values into the patches that own them, also across periodic and physical boundaries, so spreading is the transpose of interpolation and IMPMethod no longer drops force near domain boundaries.
+<br>
+(Boyce Griffith, 2026/10/06)
