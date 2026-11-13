@@ -1,0 +1,3 @@
+Changed: The quadratic coarse-fine interpolation of IBTK::HierarchyGhostCellInterpolation stops with an error on a patch one cell thick in a direction in which it has coarse-fine ghost cells, except along the component axis of side-centered data, on a refinement ratio below 2, and when it fills more ghost cell layers than the refinement ratio. Use patches of at least two cells and a ghost width of at most the refinement ratio.
+<br>
+(Boyce Griffith, 2026/11/13)
