@@ -46,18 +46,23 @@
 #include <RefineAlgorithm.h>
 #include <RefineSchedule.h>
 #include <StandardTagAndInitStrategy.h>
+#include <Variable.h>
 #include <VariableContext.h>
 #include <VisItDataWriter.h>
 
+#include <array>
 #include <map>
+#include <memory>
 #include <ostream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 namespace IBTK
 {
 class LData;
+class SAMRAIGhostDataAccumulator;
 class LMesh;
 class LNode;
 class RobinPhysBdryPatchStrategy;
@@ -288,6 +293,13 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * For cell- and side-centered data, each point is spread once, from the patch whose box contains it, the transpose
+     * of the physical boundary fill of \a f_phys_bdry_op is applied on that patch, and the ghost values are summed into
+     * their owners, after which they are unspecified. The ghost cell width must be at least the minimum ghost width of
+     * the kernel, and the patches must meet the requirements of SAMRAIGhostDataAccumulator, or the function stops with
+     * an error. Points must move at most one cell width between redistributions. Edge- and node-centered data are
+     * spread from all points in the ghost region of the Lagrangian index data, without summing ghost values.
      */
     void spread(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
@@ -314,6 +326,8 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
@@ -341,6 +355,8 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -368,6 +384,8 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -396,6 +414,8 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
@@ -420,6 +440,8 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
@@ -445,6 +467,8 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -470,6 +494,8 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -1036,7 +1062,8 @@ protected:
 
 private:
     /*!
-     * \brief Emit an error unless each point of the level is selected on exactly one patch, as in interp().
+     * \brief Emit an error unless each point of the level is processed on exactly one patch, as in interp() and
+     * spread().
      *
      * This function is collective. The arrays of X_data must not be in use.
      */
@@ -1074,6 +1101,15 @@ private:
      * scatterLagrangianToPETSc().
      */
     void scatterData(Vec& lagrangian_vec, Vec& petsc_vec, int level_number, ScatterMode mode) const;
+
+    /*!
+     * \brief Return the accumulator that sums the ghost values of spread() for the given variable, ghost cell width,
+     * and levels, creating it if none exists.
+     */
+    SAMRAIGhostDataAccumulator& getGhostDataAccumulator(const SAMRAI::tbox::Pointer<SAMRAI::hier::Variable<NDIM>>& var,
+                                                        const SAMRAI::hier::IntVector<NDIM>& gcw,
+                                                        int coarsest_ln,
+                                                        int finest_ln);
 
     /*!
      * \brief Begin the process of refilling nonlocal Lagrangian quantities over
@@ -1172,6 +1208,15 @@ private:
      * Cached Eulerian data to reduce the number of allocations/deallocations.
      */
     SAMRAIDataCache d_cached_eulerian_data;
+
+    /*
+     * Objects that sum ghost values into their owners in spread(), by variable name, ghost cell width, and range of
+     * levels. The accumulators are destroyed when
+     * the patches change. The width is a std::array because IBSAMRAI2's IntVector operator< is
+     * componentwise, not a strict weak order.
+     */
+    std::map<std::tuple<std::string, std::array<int, NDIM>, int, int>, std::unique_ptr<SAMRAIGhostDataAccumulator>>
+        d_ghost_data_accumulators;
 
     /*
      * We cache a pointer to the visualization data writers to register plot
