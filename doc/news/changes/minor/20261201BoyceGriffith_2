@@ -1,0 +1,3 @@
+Fixed: The one-layer quadratic coarse-fine interpolation is no longer applied in ghost fills for WENO reconstructions, curvature, nodal plot data, and IB interpolation, because it supports only differences normal to a coarse-fine interface through the first ghost layer.
+<br>
+(Boyce Griffith, 2026/12/01)
