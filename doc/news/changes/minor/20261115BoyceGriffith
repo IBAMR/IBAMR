@@ -1,0 +1,3 @@
+Fixed: The coarse-fine ghost values of the FAC smoothers no longer depend on the patch layout and agree with those of the FAC residual.
+<br>
+(Boyce Griffith, 2026/11/15)
