@@ -399,10 +399,23 @@ callConservedWaveAbsorbingCallbackFunction(double current_time,
     int phi_new_idx =
         var_db->mapVariableAndContextToIndex(phi_cc_var, ptr_wave_damper->d_adv_diff_hier_integrator->getNewContext());
 
-    // Allocate scratch data
-    IntVector<NDIM> cell_ghosts = 1;
-    const int phi_scratch_idx = var_db->registerVariableAndContext(
-        phi_cc_var, var_db->getContext("callConservedWaveAbsorbingCallbackFunction::phi_cc_var::SCRATCH"), cell_ghosts);
+    // Register the scratch index once, and again only for a new level set variable. The cached fill uses the index,
+    // so release it first. A fill reset to an index registered anew can find the old slot holding other data.
+    if (ptr_wave_damper->d_phi_scratch_var != ptr_wave_damper->d_phi_var)
+    {
+        ptr_wave_damper->d_phi_fill.setNull();
+        if (ptr_wave_damper->d_phi_scratch_idx != IBTK::invalid_index)
+        {
+            var_db->removePatchDataIndex(ptr_wave_damper->d_phi_scratch_idx);
+        }
+        IntVector<NDIM> cell_ghosts = 1;
+        ptr_wave_damper->d_phi_scratch_idx = var_db->registerVariableAndContext(
+            phi_cc_var,
+            var_db->getContext("callConservedWaveAbsorbingCallbackFunction::phi_cc_var::SCRATCH"),
+            cell_ghosts);
+        ptr_wave_damper->d_phi_scratch_var = ptr_wave_damper->d_phi_var;
+    }
+    const int phi_scratch_idx = ptr_wave_damper->d_phi_scratch_idx;
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
@@ -421,9 +434,14 @@ callConservedWaveAbsorbingCallbackFunction(double current_time,
                                                       "LINEAR",
                                                       false,
                                                       phi_bc_coef);
-    Pointer<HierarchyGhostCellInterpolation> hier_bdry_fill = new HierarchyGhostCellInterpolation();
-    hier_bdry_fill->initializeOperatorState(phi_transaction, patch_hierarchy);
-    hier_bdry_fill->fillData(new_time);
+    // Rebuild the cached fill if it was released or the levels change.
+    if (ptr_wave_damper->d_fill_levels.changed(*patch_hierarchy, coarsest_ln, finest_ln) ||
+        !ptr_wave_damper->d_phi_fill)
+    {
+        ptr_wave_damper->d_phi_fill = new HierarchyGhostCellInterpolation();
+        ptr_wave_damper->d_phi_fill->initializeOperatorState(phi_transaction, patch_hierarchy);
+    }
+    ptr_wave_damper->d_phi_fill->fillData(new_time);
 
     // Create the functor and set its options
     MassConservationFunctor mass_eval_functor;
@@ -528,7 +546,7 @@ callConservedWaveAbsorbingCallbackFunction(double current_time,
         }
     }
 
-    // Deallocate patch data and remove indices
+    // Deallocate patch data and remove the integrand indices. The scratch level set index stays registered.
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         patch_hierarchy->getPatchLevel(ln)->deallocatePatchData(I_idx);
@@ -537,7 +555,6 @@ callConservedWaveAbsorbingCallbackFunction(double current_time,
     }
     var_db->removePatchDataIndex(I_idx);
     var_db->removePatchDataIndex(dI_idx);
-    var_db->removePatchDataIndex(phi_scratch_idx);
 
     return;
 
