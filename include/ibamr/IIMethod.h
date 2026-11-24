@@ -374,6 +374,8 @@ public:
 
     /*!
      * A wrapper to compute the interfacial pressure and fluid traction from the jumps.
+     *
+     * \note Between regrids, every call must pass the same \a p_data_idx.
      */
     void calculateInterfacialFluidForces(int p_data_idx, double data_time);
 
@@ -620,6 +622,14 @@ protected:
      * patches that own those cells.
      */
     std::unique_ptr<IBTK::SAMRAIGhostDataAccumulator> d_ghost_data_accumulator;
+
+    /*
+     * The schedule that fills d_p_scratch_idx for the traction and the source
+     * index it reads, both set on first use and reset in
+     * beginDataRedistribution().
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_p_ghost_fill_schedule;
+    int d_p_ghost_fill_source_idx = IBTK::invalid_index;
 
     /*
      * The current time step interval.
