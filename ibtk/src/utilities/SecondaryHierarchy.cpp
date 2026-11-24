@@ -130,7 +130,7 @@ class CopyRefinementTags : public SAMRAI::mesh::StandardTagAndInitStrategy<NDIM>
 };
 } // namespace
 
-SecondaryHierarchy::SecondaryHierarchy(std::string name,
+SecondaryHierarchy::SecondaryHierarchy(const std::string& name,
                                        SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> gridding_algorithm_db,
                                        SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> load_balancer_db)
     : d_object_name(name),

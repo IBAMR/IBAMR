@@ -61,10 +61,8 @@ namespace IBAMR
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
-IBFEPostProcessor::IBFEPostProcessor(std::string name, FEDataManager* fe_data_manager)
-    : d_name(std::move(name)),
-      d_mesh(&fe_data_manager->getEquationSystems()->get_mesh()),
-      d_fe_data_manager(fe_data_manager)
+IBFEPostProcessor::IBFEPostProcessor(const std::string& name, FEDataManager* fe_data_manager)
+    : d_name(name), d_mesh(&fe_data_manager->getEquationSystems()->get_mesh()), d_fe_data_manager(fe_data_manager)
 {
     // intentionally blank
     return;
