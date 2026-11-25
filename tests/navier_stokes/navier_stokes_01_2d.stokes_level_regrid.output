@@ -1,0 +1,43 @@
+INSStaggeredHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 1
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+At beginning of timestep # 0
+Simulation time is 0
+
+At end       of timestep # 0
+Simulation time is 0.00260626
++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+At beginning of timestep # 1
+Simulation time is 0.00260626
+
+At end       of timestep # 1
+Simulation time is 0.00521516
++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+At beginning of timestep # 2
+Simulation time is 0.00521516
+
+At end       of timestep # 2
+Simulation time is 0.0075
++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+Computing error norms.
+
+Error in u at time 0.0075:
+  L1-norm:  0.004198624135
+  L2-norm:  0.00497557302
+  max-norm: 0.03158715266
+Error in p at time 0.006357581408:
+  L1-norm:  0.008328699961
+  L2-norm:  0.01140737548
+  max-norm: 0.13688368
++++++++++++++++++++++++++++++++++++++++++++++++++++
