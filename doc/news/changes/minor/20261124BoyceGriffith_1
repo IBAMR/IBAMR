@@ -1,0 +1,3 @@
+Fixed: IBTK::PETScLevelSolver no longer leaks PETSc objects if its null space is changed, if it uses a field split, or on a process with no subdomains.
+<br>
+(Boyce Griffith, 2026/11/24)
