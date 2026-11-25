@@ -1,0 +1,3 @@
+Fixed: IBTK::PETScLevelSolver no longer leaks its null space, its field-split index sets, or the placeholder submatrices of a process that owns no subdomains.
+<br>
+(Boyce Griffith, 2026/11/24)

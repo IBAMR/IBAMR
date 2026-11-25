@@ -128,6 +128,8 @@ public:
 
     /*!
      * \brief Set the nullspace of the linear system.
+     *
+     * \note The nullspace takes effect at the next initializeSolverState() or solveSystem().
      */
     void setNullSpace(
         bool contains_constant_vec,
@@ -322,6 +324,7 @@ protected:
     KSP d_petsc_ksp = nullptr;
     Mat d_petsc_mat = nullptr, d_petsc_pc = nullptr;
     MatNullSpace d_petsc_nullsp = nullptr;
+    bool d_nullspace_out_of_date = false;
     Vec d_petsc_x = nullptr, d_petsc_b = nullptr;
     //\}
 
@@ -335,7 +338,7 @@ protected:
     std::vector<IS> d_overlap_is, d_nonoverlap_is, d_local_overlap_is, d_local_nonoverlap_is;
     std::vector<VecScatter> d_restriction, d_prolongation;
     std::vector<KSP> d_sub_ksp;
-    Mat *d_sub_mat, *d_sub_bc_mat;
+    Mat *d_sub_mat = nullptr, *d_sub_bc_mat = nullptr;
     std::vector<Vec> d_sub_x, d_sub_y;
     //\}
 
