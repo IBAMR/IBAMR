@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    MarkerPoints::interpolateInCurrentPatches():
+  a marker is owned by rank 2, which is not a neighbor of rank 0
+  markers may move at most one cell of the finest level in a time step
+
