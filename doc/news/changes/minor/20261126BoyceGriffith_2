@@ -1,0 +1,3 @@
+Fixed: Re-initializing an IBAMR::StaggeredStokesBoxRelaxationFACOperator, IBAMR::StaggeredStokesLevelRelaxationFACOperator, or IBAMR::StaggeredStokesIBLevelRelaxationFACOperator after a regrid removes the finest level no longer accesses the removed level.
+<br>
+(Boyce Griffith, 2026/11/26)
