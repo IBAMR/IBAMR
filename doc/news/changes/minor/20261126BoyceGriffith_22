@@ -1,0 +1,3 @@
+Improved: IBAMR::FastSweepingLSMethod and IBAMR::RelaxationLSMethod now build their ghost-cell fill operators only after a regrid replaces a level, instead of at every reinitialization.
+<br>
+(Boyce Griffith, 2026/11/26)
