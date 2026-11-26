@@ -1,0 +1,3 @@
+Fixed: The Fortran kernels, including the IB_3 delta function, the quadratic coarse-fine interpolation, and the advection, convective, and level set kernels, now use exact values of 1/6, 1/3, 2/3, and 4/3 instead of decimal constants with 13 to 15 digits. The weights of the IB_3 kernel and of the coarse-fine interpolation now sum to one to round-off.
+<br>
+(Boyce Griffith, 2026/11/26)
