@@ -1,0 +1,11 @@
+number_of_patches = 2
+subclass_initializations = 1
+subclass_initializations = 2
+number_of_values = 336
+iterations_first = 24
+iterations_reinitialized = 24
+iterations_fresh = 24
+max_difference_reinitialized_fresh = 0
+max_change_from_first_problem = 0.995721
+solution_min = 1.38303
+solution_max = 2.99382

@@ -1,0 +1,3 @@
+Improved: The PETSc and hypre level solvers reuse the data that depend only on the patch layout, such as DOF indices, subdomain index sets, and matrix preallocation, when they are initialized again with an unchanged level, vectors, and options, and recompute only the matrices, preconditioners, and null spaces. IBTK::PETScKrylovLinearSolver and IBTK::PETScNewtonKrylovSolver reuse their vector clones in that case. Results are unchanged.
+<br>
+(Boyce Griffith, 2026/11/25)

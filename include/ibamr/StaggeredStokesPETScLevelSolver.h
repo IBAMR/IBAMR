@@ -131,6 +131,11 @@ protected:
                                           const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;
 
     /*!
+     * \brief Append the velocity and pressure null space flags to \a key.
+     */
+    void getLayoutKeySpecialized(std::vector<int>& key) const override;
+
+    /*!
      * \brief Remove all hierarchy dependent data allocated by
      * initializeSolverStateSpecialized().
      */
@@ -183,6 +188,11 @@ private:
      * \return A reference to this object.
      */
     StaggeredStokesPETScLevelSolver& operator=(const StaggeredStokesPETScLevelSolver& that) = delete;
+
+    /*!
+     * \brief Compute the matrix and the pressure null space, which depend on the coefficients and boundary conditions.
+     */
+    void initializeCoefficientData();
 
     /*!
      * \name PETSc objects.

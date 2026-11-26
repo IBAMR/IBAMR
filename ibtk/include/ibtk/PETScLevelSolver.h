@@ -23,6 +23,8 @@
 #include <ibtk/LinearSolver.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineBoundaryCache.h>
+#include <ibtk/private/HierarchyLevelsIdentity.h>
+#include <ibtk/private/VectorSignature.h>
 
 #include <tbox/Pointer.h>
 
@@ -213,7 +215,10 @@ public:
      *
      * \note It is safe to call initializeSolverState() when the state is
      * already initialized.  In this case, the solver state is first deallocated
-     * and then reinitialized.
+     * and then reinitialized.  If the level and the inputs of the data that
+     * depend only on the layout are unchanged, the solver instead calls
+     * deallocateSolverStateSpecialized() and initializeSolverStateSpecialized()
+     * with reusingLayout() true, which reuse those data and recompute the rest.
      *
      * \note Subclasses of class PETScLevelSolver should \em not override this
      * method.  Instead, they should override the protected method
@@ -261,15 +266,32 @@ protected:
 
     /*!
      * \brief Compute hierarchy dependent data required for solving \f$Ax=b\f$.
+     *
+     * If reusingLayout() is true, compute only the data that do not depend only on the layout.
      */
     virtual void initializeSolverStateSpecialized(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
                                                   const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) = 0;
 
     /*!
+     * \brief Append to \a key the inputs, besides the level, the vectors, and the options, of the data that
+     * initializeSolverStateSpecialized() computes from the layout. The default appends nothing.
+     */
+    virtual void getLayoutKeySpecialized(std::vector<int>& key) const;
+
+    /*!
      * \brief Remove all hierarchy dependent data allocated by
      * initializeSolverStateSpecialized().
+     *
+     * If reusingLayout() is true, remove only the data that do not depend only on the layout.
      */
     virtual void deallocateSolverStateSpecialized() = 0;
+
+    /*!
+     * \brief Return true inside deallocateSolverStateSpecialized() and initializeSolverStateSpecialized() if the
+     * solver reuses its layout data. Each call of either function must call reusingLayout(), directly or through the
+     * function it overrides.
+     */
+    bool reusingLayout();
 
     /*!
      * \brief Copy a generic vector to the PETSc representation.
@@ -330,13 +352,13 @@ protected:
      * \name Support for additive and multiplicative Schwarz preconditioners.
      */
     //\{
-    Vec d_local_x, d_local_y;
+    Vec d_local_x = nullptr, d_local_y = nullptr;
     SAMRAI::hier::IntVector<NDIM> d_box_size, d_overlap_size;
-    int d_n_local_subdomains, d_n_subdomains_max;
+    int d_n_local_subdomains = 0, d_n_subdomains_max = 0;
     std::vector<IS> d_overlap_is, d_nonoverlap_is, d_local_overlap_is, d_local_nonoverlap_is;
     std::vector<VecScatter> d_restriction, d_prolongation;
     std::vector<KSP> d_sub_ksp;
-    Mat *d_sub_mat, *d_sub_bc_mat;
+    Mat *d_sub_mat = nullptr, *d_sub_bc_mat = nullptr;
     std::vector<Vec> d_sub_x, d_sub_y;
     //\}
 
@@ -347,6 +369,12 @@ protected:
     std::vector<std::string> d_field_name;
     std::vector<IS> d_field_is;
     //\}
+
+    /*!
+     * Whether the solver reuses the data that depend only on the layout when the level and the inputs of those data
+     * are unchanged. A subclass constructor sets it.
+     */
+    bool d_reuse_layout = false;
 
 private:
     /*!
@@ -390,9 +418,76 @@ private:
     static PetscErrorCode PCApply_RedBlackMultiplicative(PC pc, Vec x, Vec y);
 
     /*!
+     * \brief Destroy the KSP, the Mat objects, the null space, and the subdomain matrices and KSP objects of the shell
+     * preconditioner, which depend on the coefficients and boundary conditions.
+     */
+    void deallocateCoefficientState();
+
+    /*!
+     * \brief Set the entries of the PETSc vectors, and of the vectors of the shell preconditioner, to zero.
+     */
+    void zeroLayoutVectors();
+
+    /*!
+     * \brief Generate the subdomain index sets, field index sets, and communication objects of the preconditioner,
+     * which depend only on the layout.
+     */
+    void generatePreconditionerLayout();
+
+    /*!
+     * \brief Return true on every process if the subclass generates the subdomains and fields of the reused index
+     * sets.
+     */
+    bool subdomainsAreUnchanged();
+
+    /*!
+     * \brief Stop with an error if \a function_name did not call reusingLayout() while the solver reused the layout
+     * data.
+     */
+    void checkReusingLayoutCalled(const std::string& function_name) const;
+
+    /*!
+     * \brief The inputs that the data computed from the layout depend on, apart from the levels.
+     */
+    struct LayoutInputs
+    {
+        bool operator==(const LayoutInputs& other) const;
+
+        IBTK::detail::VectorSignature x, b;
+        std::string shell_pc_type;
+        SAMRAI::hier::IntVector<NDIM> box_size, overlap_size;
+        std::vector<int> specialized;
+    };
+
+    /*!
+     * \brief Set \a inputs to the present inputs of the layout data.
+     *
+     * \return false if the solver reuses no layout data.
+     */
+    bool getLayoutInputs(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
+                         const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b,
+                         LayoutInputs& inputs) const;
+
+    /*!
      * \brief Keeps the C-F boundary across reinitializations on an unchanged level.
      */
     IBTK::detail::CoarseFineBoundaryCache d_coarse_fine_boundary_cache;
+
+    /*!
+     * \name The layout and inputs of the layout data of the last initialization that computed them. A
+     * reinitialization with the same record reuses the layout data.
+     */
+    //\{
+    IBTK::detail::HierarchyLevelsIdentity d_level_identity, d_level_0_identity;
+    LayoutInputs d_layout_inputs;
+    bool d_layout_nullspace_contains_constant_vec = false;
+    std::size_t d_layout_n_nullspace_basis_vecs = 0;
+    //\}
+
+    /*
+     * Whether the specialized functions run on reused layout data, and whether the current one called reusingLayout().
+     */
+    bool d_reusing_layout = false, d_reusing_layout_called = false;
 };
 } // namespace IBTK
 
