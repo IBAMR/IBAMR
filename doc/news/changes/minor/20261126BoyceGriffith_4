@@ -1,0 +1,3 @@
+Fixed: IBAMR::AdvDiffWavePropConvectiveOperator and IBAMR::CFUpperConvectiveOperator no longer crash when they are re-initialized after a regrid removes the finest level.
+<br>
+(Boyce Griffith, 2026/11/26)
