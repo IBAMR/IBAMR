@@ -1,0 +1,3 @@
+Fixed: IBTK::HierarchyAveragedDataManager with output_data = TRUE no longer aborts for a variable of depth less than NDIM. It plots the mean and deviation as one scalar for depth 1 and as one scalar per component for depths between 1 and NDIM.
+<br>
+(Boyce Griffith, 2026/11/26)
