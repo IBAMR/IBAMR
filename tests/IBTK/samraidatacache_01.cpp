@@ -193,5 +193,20 @@ main(int argc, char* argv[])
         }
         print_patch_descriptor_data(patch_hierarchy->getPatchDescriptor());
 
+        {
+            // Remove the finest level, as regridding does, while two caches store cloned data. Reset only the first
+            // cache, so that destroying the second one calls setPatchHierarchy(nullptr) with the old finest level.
+            SAMRAIDataCache cached_data, unreset_cached_data;
+            for (SAMRAIDataCache* cache : { &cached_data, &unreset_cached_data })
+            {
+                cache->setPatchHierarchy(patch_hierarchy);
+                cache->resetLevels(0, patch_hierarchy->getFinestLevelNumber());
+                for (auto idx : double_idxs) cache->getCachedPatchDataIndex(idx);
+            }
+
+            patch_hierarchy->removePatchLevel(patch_hierarchy->getFinestLevelNumber());
+            cached_data.resetLevels(0, patch_hierarchy->getFinestLevelNumber());
+        }
+
     } // cleanup dynamically allocated objects prior to shutdown
 } // main
