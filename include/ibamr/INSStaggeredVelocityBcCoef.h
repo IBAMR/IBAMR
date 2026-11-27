@@ -175,6 +175,15 @@ public:
      */
     void setHomogeneousBc(bool homogeneous_bc) override;
 
+    /*!
+     * \brief Return whether the type of the traction conditions is TRACTION and the Robin coefficient b of the boundary
+     * condition object of the component is nonzero at a face of \a bdry_box of \a patch, at the current time of the
+     * fluid solver. The normal stress term of such conditions reads the normal velocity two cells beyond a patch face.
+     * The coefficients are tested exactly, and no patch data are read.
+     */
+    bool requiresTwoGhostLayers(const SAMRAI::hier::Patch<NDIM>& patch,
+                                const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box) const override;
+
     //\}
 
     /*!

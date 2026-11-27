@@ -1,0 +1,9 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+patches on the level = 16
+evaluation points = 36
+max |u| in the domain = 1.7542702
+max |div u| in the domain = 1.78e-15
+max |div u| of the interpolated velocity / (max |u| / h) = 7.75e-13

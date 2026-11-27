@@ -1106,7 +1106,16 @@ INSStaggeredDivergenceFreePhysBdryOp::ExtensionMap::evaluateDataPoints(
         // getExtensionMap() checks that the fill ghost width is at most the ghost width of the viscosity data.
         TBOX_ASSERT(mu_array.getBox().contains(point.mu_index));
 #endif
-        return mu_array(point.mu_index, 0);
+        const double value = mu_array(point.mu_index, 0);
+        if (!(value > 0.0))
+        {
+            TBOX_ERROR(
+                "INSStaggeredDivergenceFreePhysBdryOp::Extension::evaluateDataPoints():\n"
+                << "  the viscosity " << value << " at index " << point.mu_index << " of patch "
+                << patch.getPatchNumber() << " of level " << patch.getPatchLevelNumber() << " is not positive\n"
+                << "  register initial conditions for the viscosity if only reset functions set it at the new time\n");
+        }
+        return value;
     };
     for (const auto& batch : batches)
     {
@@ -1312,6 +1321,18 @@ INSStaggeredDivergenceFreePhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<N
     }
     return;
 } // accumulateFromPhysicalBoundaryData
+
+std::set<int>
+INSStaggeredDivergenceFreePhysBdryOp::getOperatorCoefficientPatchDataIndices() const
+{
+    if (!d_is_initialized)
+    {
+        TBOX_ERROR("INSStaggeredDivergenceFreePhysBdryOp::getOperatorCoefficientPatchDataIndices():\n"
+                   << "  the operator is not initialized\n"
+                   << "  call initializeOperatorState() with the viscosity patch data index first\n");
+    }
+    return d_mu_interp_idx == invalid_index ? std::set<int>() : std::set<int>{ d_mu_interp_idx };
+} // getOperatorCoefficientPatchDataIndices
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
 

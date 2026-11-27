@@ -193,6 +193,14 @@ INSStaggeredVelocityBcCoef::setHomogeneousBc(bool homogeneous_bc)
     return;
 } // setHomogeneousBc
 
+bool
+INSStaggeredVelocityBcCoef::requiresTwoGhostLayers(const Patch<NDIM>& patch, const BoundaryBox<NDIM>& bdry_box) const
+{
+    return d_traction_bc_type == TRACTION && d_bc_coefs[d_comp_idx] &&
+           detail::has_nonzero_robin_b(
+               d_bc_coefs[d_comp_idx], d_comp_idx, patch, bdry_box, d_fluid_solver->getIntegratorTime());
+} // requiresTwoGhostLayers
+
 void
 INSStaggeredVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,
                                        Pointer<ArrayData<NDIM, double>>& bcoef_data,
