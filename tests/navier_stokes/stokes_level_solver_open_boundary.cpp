@@ -65,7 +65,8 @@ check_level_solver(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                    const vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
                    Pointer<Database> solver_db,
                    const bool pressure_has_null_space,
-                   const int solution_velocity_ghost_width)
+                   const int solution_velocity_ghost_width,
+                   const bool print_errors)
 {
     const double solution_time = 0.5;
     const double mu = ins_integrator->getStokesSpecifications()->getMu();
@@ -228,6 +229,11 @@ check_level_solver(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
     }
     plog << std::setprecision(10) << "Largest magnitude of the momentum right-hand side: " << f_norm
          << "\nLargest magnitude of the continuity right-hand side: " << h_norm << "\n";
+    if (print_errors)
+    {
+        plog << std::fixed << std::setprecision(10) << "Largest velocity error: " << u_error
+             << "\nLargest pressure error: " << p_error << "\n";
+    }
 } // check_level_solver
 } // namespace
 
@@ -282,6 +288,7 @@ main(int argc, char* argv[])
             app_initializer->getComponentDatabase("level_solver_db"),
             app_initializer->getComponentDatabase("INSStaggeredHierarchyIntegrator")
                 ->getBoolWithDefault("normalize_pressure", false),
-            app_initializer->getInputDatabase()->getIntegerWithDefault("solution_velocity_ghost_width", 1));
+            app_initializer->getInputDatabase()->getIntegerWithDefault("solution_velocity_ghost_width", 1),
+            app_initializer->getInputDatabase()->getBoolWithDefault("print_errors", false));
     }
 } // main
