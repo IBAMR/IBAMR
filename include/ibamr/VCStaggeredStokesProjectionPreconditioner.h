@@ -106,6 +106,8 @@ public:
      * - vectors \a x and \a b must have same patch hierarchy
      * - vectors \a x and \a b must have same structure, depth, etc.
      *
+     * \note The coarsest level of the vectors must be level 0.
+     *
      * \note It is safe to call initializeSolverState() when the solver state is
      * already initialized.
      *

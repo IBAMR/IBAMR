@@ -80,6 +80,8 @@ public:
     /*!
      * \brief Compute hierarchy dependent data required for computing y=Ax.
      *
+     * \note The coarsest level of the vectors must be level 0.
+     *
      * \note CIBStaggeredStokesOperator requires a different communication pattern than StaggeredStokes operator.  In
      * particular, CIBStaggeredStokesOperator needs ghost cells to be filled in corners and (in 3D) edges.
      */
