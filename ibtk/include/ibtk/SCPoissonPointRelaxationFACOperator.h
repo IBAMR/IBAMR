@@ -238,6 +238,17 @@ private:
      * \return A reference to this object.
      */
     SCPoissonPointRelaxationFACOperator& operator=(const SCPoissonPointRelaxationFACOperator& that) = delete;
+
+    /*!
+     * \brief Set up the boundary condition helper, and allocate the mask data on levels \a coarsest_ln through
+     * \a finest_ln, if they are not allocated, and set the mask values.
+     */
+    void initializeBcHelper(int coarsest_ln, int finest_ln);
+
+    /*!
+     * \brief Initialize the coarse level solver.
+     */
+    void initializeCoarseSolver();
 };
 } // namespace IBTK
 

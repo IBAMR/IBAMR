@@ -1,0 +1,3 @@
+Improved: The Poisson FAC preconditioners reuse their schedules, coarse-fine fills, and vector clones when they are initialized again with an unchanged hierarchy and vectors, and rebuild only the data that depend on the coefficients and boundary conditions. Results are unchanged.
+<br>
+(Boyce Griffith, 2026/11/26)

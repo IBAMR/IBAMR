@@ -202,6 +202,12 @@ protected:
      */
     void deallocateOperatorStateSpecialized(int coarsest_reset_ln, int finest_reset_ln) override;
 
+    /*!
+     * \brief Append to \a key whether the diffusion coefficient is constant, which sets the kind of the operator
+     * stencil fill pattern.
+     */
+    void getLayoutKeySpecialized(std::vector<int>& key) const override;
+
 private:
     /*!
      * \brief Default constructor.
@@ -229,6 +235,17 @@ private:
      * \return A reference to this object.
      */
     CCPoissonLevelRelaxationFACOperator& operator=(const CCPoissonLevelRelaxationFACOperator& that) = delete;
+
+    /*!
+     * \brief Initialize the level solvers on levels \a coarsest_ln through \a finest_ln, except on the coarsest level
+     * of the solve.
+     */
+    void initializeLevelSolvers(int coarsest_ln, int finest_ln);
+
+    /*!
+     * \brief Initialize the coarse level solver.
+     */
+    void initializeCoarseSolver();
 
     /*
      * Level solvers and solver parameters.

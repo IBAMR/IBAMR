@@ -392,6 +392,8 @@ CCPoissonPointRelaxationFACOperator::CCPoissonPointRelaxationFACOperator(const s
         set_fixed_iteration_ksp_defaults(d_coarse_solver.getPointer(), d_coarse_solver_db);
     }
 
+    d_reuse_layout = true;
+
     // Setup Timers.
     IBTK_DO_ONCE(t_smooth_error =
                      TimerManager::getManager()->getTimer("IBTK::CCPoissonPointRelaxationFACOperator::smoothError()");
@@ -869,6 +871,17 @@ CCPoissonPointRelaxationFACOperator::initializeOperatorStateSpecialized(const SA
                                                                         const int coarsest_reset_ln,
                                                                         const int finest_reset_ln)
 {
+    // Rebuild only the data that depend on the coefficients and boundary conditions if the operator reuses its
+    // layout.
+    if (reusingLayout())
+    {
+        if (d_coarse_solver)
+        {
+            initializeCoarseSolver();
+        }
+        return;
+    }
+
     // Setup solution and rhs vectors.
     Pointer<CellVariable<NDIM, double>> solution_var = solution.getComponentVariable(0);
     Pointer<CellVariable<NDIM, double>> rhs_var = rhs.getComponentVariable(0);
@@ -899,16 +912,7 @@ CCPoissonPointRelaxationFACOperator::initializeOperatorStateSpecialized(const SA
     // Initialize the coarse level solvers when needed.
     if (coarsest_reset_ln == d_coarsest_ln && d_coarse_solver)
     {
-        // Note that since the coarse level solver is solving for the error, it
-        // must always employ homogeneous boundary conditions.
-        d_coarse_solver->setSolutionTime(d_solution_time);
-        d_coarse_solver->setTimeInterval(d_current_time, d_new_time);
-        d_coarse_solver->setPoissonSpecifications(d_poisson_spec);
-        d_coarse_solver->setPhysicalBcCoefs(d_bc_coefs);
-        d_coarse_solver->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
-        setSolverBdryInterpType(*d_coarse_solver, d_coarse_solver_db, d_bdry_interp_type);
-        d_coarse_solver->initializeSolverState(*getLevelSAMRAIVectorReal(*d_solution, d_coarsest_ln),
-                                               *getLevelSAMRAIVectorReal(*d_rhs, d_coarsest_ln));
+        initializeCoarseSolver();
     }
 
     // Setup specialized transfer operators.
@@ -958,17 +962,42 @@ void
 CCPoissonPointRelaxationFACOperator::deallocateOperatorStateSpecialized(const int /*coarsest_reset_ln*/,
                                                                         const int /*finest_reset_ln*/)
 {
+    // The operator frees nothing if it reuses its layout.
+    if (reusingLayout())
+    {
+        return;
+    }
+
     if (!d_is_initialized) return;
 
     if (!d_in_initialize_operator_state)
     {
         d_patch_neighbor_overlap.clear();
-        if (d_coarse_solver) d_coarse_solver->deallocateSolverState();
+        if (d_coarse_solver && !d_reinitializing)
+        {
+            d_coarse_solver->deallocateSolverState();
+        }
     }
     return;
 } // deallocateOperatorStateSpecialized
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+void
+CCPoissonPointRelaxationFACOperator::initializeCoarseSolver()
+{
+    // Note that since the coarse level solver is solving for the error, it
+    // must always employ homogeneous boundary conditions.
+    d_coarse_solver->setSolutionTime(d_solution_time);
+    d_coarse_solver->setTimeInterval(d_current_time, d_new_time);
+    d_coarse_solver->setPoissonSpecifications(d_poisson_spec);
+    d_coarse_solver->setPhysicalBcCoefs(d_bc_coefs);
+    d_coarse_solver->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    setSolverBdryInterpType(*d_coarse_solver, d_coarse_solver_db, d_bdry_interp_type);
+    d_coarse_solver->initializeSolverState(*getLevelSAMRAIVectorReal(*d_solution, d_coarsest_ln),
+                                           *getLevelSAMRAIVectorReal(*d_rhs, d_coarsest_ln));
+    return;
+} // initializeCoarseSolver
 
 //////////////////////////////////////////////////////////////////////////////
 

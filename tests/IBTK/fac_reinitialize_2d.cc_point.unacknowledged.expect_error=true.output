@@ -1,0 +1,9 @@
+number_of_levels = 2
+number_of_patches_on_finest_level = 2
+Program abort called with error message
+
+    reinitialized_operator::reinitializeOperatorState():
+  deallocateOperatorStateSpecialized() did not call reusingLayout() on reused layout data
+  an override must call the function it overrides or reusingLayout(), or the
+  subclass constructor must set d_reuse_layout to false
+
