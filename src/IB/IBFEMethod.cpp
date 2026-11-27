@@ -17,6 +17,7 @@
 #include <ibamr/IBFEDirectForcingKinematics.h>
 #include <ibamr/IBFEMethod.h>
 #include <ibamr/IBHierarchyIntegrator.h>
+#include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
 
@@ -690,8 +691,14 @@ IBFEMethod::interpolateVelocity(const int u_data_idx,
 
     if (d_use_scratch_hierarchy)
     {
+        // The velocity ghost fill reads other data at the physical boundaries, such as the interpolated viscosity, on
+        // the secondary patches.
         for (int ln = 0; ln <= getFinestPatchLevelNumber(); ++ln)
         {
+            for (const int idx : d_u_phys_bdry_op_read_idxs)
+            {
+                d_secondary_hierarchy->transferPrimaryToSecondary(ln, idx, idx, data_time, nullptr);
+            }
             d_secondary_hierarchy->transferPrimaryToSecondary(
                 ln, u_data_idx, u_data_idx, data_time, d_ib_solver->getVelocityPhysBdryOp());
         }
@@ -1444,6 +1451,13 @@ IBFEMethod::initializePatchHierarchy(Pointer<PatchHierarchy<NDIM>> hierarchy,
     // Cache pointers to the patch hierarchy and gridding algorithm.
     d_hierarchy = hierarchy;
     d_gridding_alg = gridding_alg;
+
+    // The fluid solver owns the velocity ghost fill operator for the life of the integrator, so get the operator
+    // coefficient indices once.
+    if (d_ib_solver->getVelocityPhysBdryOp())
+    {
+        d_u_phys_bdry_op_read_idxs = d_ib_solver->getVelocityPhysBdryOp()->getOperatorCoefficientPatchDataIndices();
+    }
 
     // The workload data are not stored in restart files, so allocate them
     // here when they are missing.

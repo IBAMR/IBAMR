@@ -19,6 +19,7 @@
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 #include <ibamr/INSProjectionBcCoef.h>
 #include <ibamr/INSStaggeredConvectiveOperatorManager.h>
+#include <ibamr/INSStaggeredDivergenceFreePhysBdryOp.h>
 #include <ibamr/INSStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSStaggeredPressureBcCoef.h>
 #include <ibamr/INSStaggeredVelocityBcCoef.h>
@@ -113,6 +114,7 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <memory>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -740,6 +742,18 @@ INSStaggeredHierarchyIntegrator::getPressureTime(const double current_time, cons
                new_time :
                INSHierarchyIntegrator::getPressureTime(current_time, new_time);
 } // getPressureTime
+
+IBTK::RobinPhysBdryPatchStrategy*
+INSStaggeredHierarchyIntegrator::getDivergenceFreeVelocityPhysBdryOp()
+{
+    if (!d_divergence_free_velocity_phys_bdry_op)
+    {
+        d_divergence_free_velocity_phys_bdry_op =
+            std::make_unique<INSStaggeredDivergenceFreePhysBdryOp>(this, /*homogeneous_bc*/ false);
+        d_divergence_free_velocity_phys_bdry_op->initializeOperatorState(invalid_index);
+    }
+    return d_divergence_free_velocity_phys_bdry_op.get();
+} // getDivergenceFreeVelocityPhysBdryOp
 
 void
 INSStaggeredHierarchyIntegrator::setStokesSolverNeedsInit()
@@ -1993,6 +2007,12 @@ INSStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
 
     d_hier_sc_data_ops->setPatchHierarchy(hierarchy);
     d_hier_sc_data_ops->resetLevels(0, finest_hier_level);
+
+    // Discard the extension maps of the patches that the regrid removed.
+    if (d_divergence_free_velocity_phys_bdry_op)
+    {
+        d_divergence_free_velocity_phys_bdry_op->resetHierarchyConfiguration(hierarchy);
+    }
 
     // Setup the patch boundary filling objects.
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;

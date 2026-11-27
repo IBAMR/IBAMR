@@ -127,7 +127,7 @@ GriddingAlgorithm {
       level_0 = 5,5,5
    }
    smallest_patch_size {
-      level_0 = 4,4,4
+      level_0 = 5,5,5
    }
 }
 

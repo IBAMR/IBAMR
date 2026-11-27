@@ -1,0 +1,3 @@
+Changed: The CIB saddle point solver, mobility solver, and Stokes operator set the velocity ghost values outside physical boundaries with IBAMR::CIBStrategy::fillVelocityPhysBdryGhostValues(). A class derived from IBAMR::CIBStrategy other than IBAMR::CIBMethod must override it, or these solvers stop with an error.
+<br>
+(Boyce Griffith, 2026/11/07)

@@ -151,6 +151,12 @@ RobinPhysBdryPatchStrategy::accumulateFromPhysicalBoundaryData(Patch<NDIM>& /*pa
     return;
 } // accumulateFromPhysicalBoundaryData
 
+std::set<int>
+RobinPhysBdryPatchStrategy::getOperatorCoefficientPatchDataIndices() const
+{
+    return {};
+} // getOperatorCoefficientPatchDataIndices
+
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
 /////////////////////////////// PRIVATE //////////////////////////////////////

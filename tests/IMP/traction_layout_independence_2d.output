@@ -10,4 +10,4 @@ WARNING: IMPMethod implementation currently requires that the initial velocity i
 IMPInitializer_two_halves:  Deallocating initialization data.
 points compared = 2592
 faces compared = 2112
-f_sum_squares = 712.9095478
+f_sum_squares = 782.0201476
