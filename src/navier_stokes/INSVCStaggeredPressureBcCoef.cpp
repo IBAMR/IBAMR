@@ -22,6 +22,7 @@
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/ibtk_enums.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 
 #include <tbox/Array.h>
 #include <tbox/MathUtilities.h>
@@ -184,6 +185,15 @@ INSVCStaggeredPressureBcCoef::setHomogeneousBc(bool homogeneous_bc)
     }
     return;
 } // setHomogeneousBc
+
+bool
+INSVCStaggeredPressureBcCoef::dependsOnTargetPatchData(const Patch<NDIM>& patch,
+                                                       const BoundaryBox<NDIM>& bdry_box,
+                                                       const double fill_time) const
+{
+    return IBTK::detail::depends_on_target_patch_data(
+        d_bc_coefs[bdry_box.getLocationIndex() / 2], patch, bdry_box, fill_time);
+} // dependsOnTargetPatchData
 
 void
 INSVCStaggeredPressureBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,
