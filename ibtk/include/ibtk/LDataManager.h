@@ -579,6 +579,25 @@ public:
                 int finest_ln = invalid_level_number);
 
     /*!
+     * \brief Emit an error unless each point of the level is processed on exactly one patch, as in interp() and
+     * spread().
+     *
+     * This function is collective. The arrays of X_data must not be in use.
+     */
+    void checkEachPointProcessedOnce(int level_number, SAMRAI::tbox::Pointer<LData> X_data) const;
+
+    /*!
+     * \brief Return the accumulator that sums spread ghost values into their owners for the given variable, ghost cell
+     * width, and levels, creating it if none exists.
+     *
+     * The accumulators are discarded when the patches change.
+     */
+    SAMRAIGhostDataAccumulator& getGhostDataAccumulator(const SAMRAI::tbox::Pointer<SAMRAI::hier::Variable<NDIM>>& var,
+                                                        const SAMRAI::hier::IntVector<NDIM>& gcw,
+                                                        int coarsest_ln,
+                                                        int finest_ln);
+
+    /*!
      * Register a concrete strategy object with the integrator that specifies
      * the initial configuration of the curvilinear mesh nodes.
      *
@@ -1062,14 +1081,6 @@ protected:
 
 private:
     /*!
-     * \brief Emit an error unless each point of the level is processed on exactly one patch, as in interp() and
-     * spread().
-     *
-     * This function is collective. The arrays of X_data must not be in use.
-     */
-    void checkEachPointProcessedOnce(int level_number, SAMRAI::tbox::Pointer<LData> X_data) const;
-
-    /*!
      * \brief Default constructor.
      *
      * \note This constructor is not implemented and should not be used.
@@ -1101,15 +1112,6 @@ private:
      * scatterLagrangianToPETSc().
      */
     void scatterData(Vec& lagrangian_vec, Vec& petsc_vec, int level_number, ScatterMode mode) const;
-
-    /*!
-     * \brief Return the accumulator that sums the ghost values of spread() for the given variable, ghost cell width,
-     * and levels, creating it if none exists.
-     */
-    SAMRAIGhostDataAccumulator& getGhostDataAccumulator(const SAMRAI::tbox::Pointer<SAMRAI::hier::Variable<NDIM>>& var,
-                                                        const SAMRAI::hier::IntVector<NDIM>& gcw,
-                                                        int coarsest_ln,
-                                                        int finest_ln);
 
     /*!
      * \brief Begin the process of refilling nonlocal Lagrangian quantities over

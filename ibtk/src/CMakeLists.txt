@@ -101,6 +101,7 @@ SET(CXX_SRC
   lagrangian/LNode.cpp
   lagrangian/LTransaction.cpp
   lagrangian/LEInteractor.cpp
+  lagrangian/axis_kernel_indices.cpp
   lagrangian/LNodeIndex.cpp
   lagrangian/LIndexSetData.cpp
   lagrangian/LSet.cpp
