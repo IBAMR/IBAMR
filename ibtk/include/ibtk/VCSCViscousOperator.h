@@ -161,6 +161,12 @@ private:
      * The interpolation type to be used in computing the variable coefficient viscous Laplacian.
      */
     IBTK::VCInterpType d_D_interp_type;
+
+    /*
+     * Whether initializeOperatorState() is deallocating the state to initialize it again. Then
+     * deallocateOperatorState() frees only what the initialization does not reuse.
+     */
+    bool d_reinitializing = false;
 };
 } // namespace IBTK
 

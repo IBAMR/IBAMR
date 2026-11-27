@@ -424,7 +424,14 @@ VCStaggeredStokesProjectionPreconditioner::initializeSolverState(const SAMRAIVec
 {
     IBAMR_TIMER_START(t_initialize_solver_state);
 
-    if (d_is_initialized) deallocateSolverState();
+    // Deallocate through the virtual function, which a subclass may extend; the library deallocation then frees
+    // only the data that the initialization does not reuse.
+    if (d_is_initialized)
+    {
+        d_reinitializing = true;
+        deallocateSolverState();
+        d_reinitializing = false;
+    }
 
     // Skipping the velocity solve divides by C, which a steady problem sets to zero.
     if (!d_needs_velocity_solver &&
@@ -451,9 +458,11 @@ VCStaggeredStokesProjectionPreconditioner::initializeSolverState(const SAMRAIVec
         d_P_bc_coef,
         fill_pattern,
         IBTK::enum_to_string(d_bdry_treatment.bdry_interp_type));
-    d_Phi_bdry_fill_op = new HierarchyGhostCellInterpolation();
-    d_Phi_bdry_fill_op->setHomogeneousBc(true);
-    d_Phi_bdry_fill_op->initializeOperatorState(P_scratch_component, d_hierarchy);
+    d_Phi_bdry_fill_op_cache.clearIfIndicesDiffer({ P_scratch_component });
+    d_Phi_bdry_fill_op = Pointer<HierarchyGhostCellInterpolation>(
+        &d_Phi_bdry_fill_op_cache.get(
+            { P_scratch_component }, d_hierarchy, invalid_level_number, invalid_level_number, /*homogeneous_bc*/ true),
+        /*managed*/ false);
 
     d_is_initialized = true;
 
@@ -466,6 +475,13 @@ VCStaggeredStokesProjectionPreconditioner::deallocateSolverState()
 {
     if (!d_is_initialized) return;
 
+    // A reinitialization reuses or rebuilds the state.
+    if (d_reinitializing)
+    {
+        d_is_initialized = false;
+        return;
+    }
+
     IBAMR_TIMER_START(t_deallocate_solver_state);
 
     // Parent class deallocation.
@@ -473,6 +489,7 @@ VCStaggeredStokesProjectionPreconditioner::deallocateSolverState()
 
     // Deallocate hierarchy operators.
     d_Phi_bdry_fill_op.setNull();
+    d_Phi_bdry_fill_op_cache.clear();
 
     d_is_initialized = false;
 

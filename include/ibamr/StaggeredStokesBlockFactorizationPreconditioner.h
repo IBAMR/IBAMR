@@ -26,6 +26,7 @@
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CachedGhostCellFill.h>
 
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
@@ -218,6 +219,8 @@ private:
     FactorizationType d_factorization_type = LOWER_TRIANGULAR;
 
     // Boundary condition objects.
+    IBTK::detail::CachedGhostCellFill d_P_bdry_fill_op_cache;
+    // d_P_bdry_fill_op refers to the object in d_P_bdry_fill_op_cache, which owns it.
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_P_bdry_fill_op, d_no_fill_op;
 
     // Scratch data.
@@ -225,6 +228,12 @@ private:
     int d_F_U_mod_idx = IBTK::invalid_index;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_P_var;
     int d_P_scratch_idx = IBTK::invalid_index, d_F_P_mod_idx = IBTK::invalid_index;
+
+    /*
+     * Whether initializeSolverState() is deallocating the state to initialize it again. Then deallocateSolverState()
+     * frees only what the initialization does not reuse.
+     */
+    bool d_reinitializing = false;
 };
 } // namespace IBAMR
 
