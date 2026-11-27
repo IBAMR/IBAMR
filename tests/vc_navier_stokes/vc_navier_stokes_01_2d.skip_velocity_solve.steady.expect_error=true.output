@@ -1,0 +1,22 @@
+INSVCStaggeredNonConservativeHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 1
+INSVCStaggeredNonConservativeHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+INSVCStaggeredNonConservativeHierarchyIntegrator::regridProjection(): regrid projection solve number of iterations = 8
+INSVCStaggeredNonConservativeHierarchyIntegrator::regridProjection(): regrid projection solve residual norm        = 8.10103e-23
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+At beginning of timestep # 0
+Simulation time is 0
+INSVCStaggeredNonConservativeHierarchyIntegrator::advanceHierarchy(): time interval = [0,0.001], dt = 0.001
+INSVCStaggeredNonConservativeHierarchyIntegrator::advanceHierarchy(): regridding prior to timestep 0
+INSVCStaggeredNonConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(): initializing convective operator
+INSVCStaggeredNonConservativeHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
+INSVCStaggeredNonConservativeHierarchyIntegrator::advanceHierarchy(): executing cycle 1 of 2
+INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
+INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
+Program abort called with error message
+
+    INSVCStaggeredNonConservativeHierarchyIntegrator::stokes_precond::initializeSolverState():
+  skip_velocity_solve = TRUE requires a nonzero C coefficient
+  the velocity problem is steady, so set skip_velocity_solve = FALSE
+
