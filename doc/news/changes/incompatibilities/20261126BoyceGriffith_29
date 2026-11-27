@@ -1,0 +1,3 @@
+Changed: With the GriddingAlgorithm input key keep_unchanged_levels = TRUE, persistent patch data that no integrator initializes are not deallocated on a level that a regrid leaves in place. Callbacks registered with IBTK::HierarchyIntegrator::registerRegridHierarchyCallback() must check whether data are allocated on levels 1 and finer.
+<br>
+(Boyce Griffith, 2026/11/26)

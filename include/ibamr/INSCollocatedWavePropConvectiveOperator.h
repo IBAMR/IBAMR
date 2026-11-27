@@ -25,6 +25,7 @@
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CachedGhostCellFill.h>
 
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
@@ -182,6 +183,8 @@ private:
     std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_bc_coefs;
     std::vector<IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent> d_transaction_comps;
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_hier_bdry_fill;
+    // Owner of the fill operator above.
+    IBTK::detail::CachedGhostCellFill d_hier_bdry_fill_cache;
 
     // Hierarchy configuration.
     SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> d_hierarchy;
@@ -194,6 +197,12 @@ private:
     // Reconstruction order (2*k-1)
     // Currently only avaible for 5th order
     int d_k = 3;
+
+    /*
+     * Whether initializeOperatorState() is deallocating the state to initialize it again. Then
+     * deallocateOperatorState() frees only what the initialization does not reuse.
+     */
+    bool d_reinitializing = false;
 };
 } // namespace IBAMR
 

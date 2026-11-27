@@ -1,0 +1,3 @@
+Changed: IBTK::HierarchyIntegrator overrides canKeepUnchangedLevels() and initializeKeptLevelData() of SAMRAI::mesh::StandardTagAndInitStrategy, and IBTK::StandardTagAndInitStrategySet forwards them. The ghost-fill operator members of the hierarchy integrators, the convective operators, IBAMR::INSVCStaggeredConservativeMassMomentumRKIntegrator, and IBAMR::AdvDiffConservativeMassScalarTransportRKIntegrator no longer own their operators, and these objects no longer deallocate them when initialized again. IBAMR requires the IBSAMRAI2 release that provides keep_unchanged_levels.
+<br>
+(Boyce Griffith, 2026/11/26)

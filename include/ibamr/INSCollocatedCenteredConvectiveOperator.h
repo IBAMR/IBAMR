@@ -24,6 +24,7 @@
 #include <ibamr/ibamr_enums.h>
 
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/HierarchyLevelsIdentity.h>
 
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
@@ -188,6 +189,11 @@ private:
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_ghostfill_strategy;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_ghostfill_scheds;
 
+    // The levels, the coarsest level, and the source patch data index that the algorithms and schedules were built
+    // from.
+    IBTK::detail::HierarchyLevelsIdentity d_schedules_levels;
+    int d_schedules_coarsest_ln = IBTK::invalid_level_number, d_schedules_src_idx = IBTK::invalid_index;
+
     // Hierarchy configuration.
     SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> d_hierarchy;
     int d_coarsest_ln = IBTK::invalid_level_number, d_finest_ln = IBTK::invalid_level_number;
@@ -197,6 +203,12 @@ private:
     int d_U_scratch_idx = IBTK::invalid_index;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::FaceVariable<NDIM, double>> d_u_extrap_var, d_u_flux_var;
     int d_u_extrap_idx = IBTK::invalid_index, d_u_flux_idx = IBTK::invalid_index;
+
+    /*
+     * Whether initializeOperatorState() is deallocating the state to initialize it again. Then
+     * deallocateOperatorState() frees only what the initialization does not reuse.
+     */
+    bool d_reinitializing = false;
 };
 } // namespace IBAMR
 
