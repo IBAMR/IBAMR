@@ -45,6 +45,7 @@
 #include <SAMRAIVectorReal.h>
 #include <SideVariable.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,7 @@ namespace IBAMR
 {
 class BrinkmanPenalizationStrategy;
 class ConvectiveOperator;
+class INSStaggeredDivergenceFreePhysBdryOp;
 class INSVCStaggeredPressureBcCoef;
 class INSVCStaggeredVelocityBcCoef;
 } // namespace IBAMR
@@ -169,6 +171,14 @@ public:
      * used by this solver class.
      */
     SAMRAI::tbox::Pointer<StaggeredStokesSolver> getStokesSolver();
+
+    /*!
+     * Get the divergence-free velocity boundary operator. It sets the velocity ghost values outside the physical
+     * boundaries so that each ghost cell has zero discrete divergence, or the divergence of the adjacent interior cell
+     * if a velocity divergence function is registered. The integrator owns the operator. The caller sets its patch data
+     * index and homogeneous flag before each use.
+     */
+    IBTK::RobinPhysBdryPatchStrategy* getDivergenceFreeVelocityPhysBdryOp() override;
 
     /*!
      * Indicate that the Stokes solver should be (re-)initialized before the
@@ -771,6 +781,11 @@ private:
      * on a domain of one box.
      */
     void limitMuGhostCells(double fill_time);
+
+    /*!
+     * The divergence-free velocity boundary operator.
+     */
+    std::unique_ptr<INSStaggeredDivergenceFreePhysBdryOp> d_divergence_free_velocity_phys_bdry_op;
 
     /*!
      * \brief Default constructor.
