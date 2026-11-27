@@ -434,12 +434,17 @@ callConservedWaveAbsorbingCallbackFunction(double current_time,
                                                       "LINEAR",
                                                       false,
                                                       phi_bc_coef);
-    // Rebuild the cached fill if it was released or the levels change.
+    // Rebuild the cached fill if it was released or the levels change. Otherwise reset its component at every call, so
+    // that it uses the current Robin boundary condition coefficient object.
     if (ptr_wave_damper->d_fill_levels.changed(*patch_hierarchy, coarsest_ln, finest_ln) ||
         !ptr_wave_damper->d_phi_fill)
     {
         ptr_wave_damper->d_phi_fill = new HierarchyGhostCellInterpolation();
         ptr_wave_damper->d_phi_fill->initializeOperatorState(phi_transaction, patch_hierarchy);
+    }
+    else
+    {
+        ptr_wave_damper->d_phi_fill->resetTransactionComponent(phi_transaction);
     }
     ptr_wave_damper->d_phi_fill->fillData(new_time);
 
