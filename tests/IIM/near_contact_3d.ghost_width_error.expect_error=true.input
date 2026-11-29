@@ -61,6 +61,7 @@ IIMethod {
    use_consistent_mass_matrix           = USE_CONSISTENT_MASS_MATRIX
    IB_point_density                     = IB_POINT_DENSITY
    min_ghost_cell_width                 = 1
+   wss_calc_width                       = 2.0
    enable_logging                       = ENABLE_LOGGING
    enable_logging_solver_iterations     = FALSE
 }

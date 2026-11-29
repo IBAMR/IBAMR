@@ -10,6 +10,6 @@ INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
 Program abort called with error message
 
     IIMethod::interpolateVelocity():
-  the velocity ghost cell width 3 is less than 5, the width that use_near_contact_u_interp_correction requires
+  the velocity ghost cell width 3 is less than 7, the width that use_near_contact_u_interp_correction requires
   increase min_ghost_cell_width
 
