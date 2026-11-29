@@ -1,0 +1,19 @@
+
+IBFEMethod: mesh part 0 is using SECOND order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+ndim = 3
+poroelastic_enabled = 1
+remove_normal_slip = 1
+clamp_bottom = 1
+J_exact = 0.681472
+max_slip_norm = 3.34152e+00
+max_bulk_vs_total_diff = 3.78319e+00
+max_slip_formula_err = 0.00000e+00
+rel_drag_balance = 0.00000e+00
+rel_virial_balance = 0.00000e+00
+max_top_normal_slip = 0.00000e+00
+max_top_tangential_slip = 1.24256e+00
+max_bottom_u = 0.00000e+00
