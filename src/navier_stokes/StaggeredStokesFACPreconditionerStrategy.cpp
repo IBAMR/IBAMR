@@ -1273,34 +1273,40 @@ void
 StaggeredStokesFACPreconditionerStrategy::xeqScheduleGhostFillNoCoarse(const std::pair<int, int>& dst_idxs,
                                                                        const int dst_ln)
 {
-    const int U_dst_idx = dst_idxs.first;
-    d_U_bc_op->setPatchDataIndex(U_dst_idx);
-    d_U_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
-
-    const int P_dst_idx = dst_idxs.second;
-    d_P_bc_op->setPatchDataIndex(P_dst_idx);
-    d_P_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
-
-    const bool dst_is_scratch =
-        U_dst_idx == d_side_scratch_idx && !d_ghostfill_nocoarse_scratch_refine_algorithm.isNull();
-    const Pointer<RefineAlgorithm<NDIM>>& algorithm =
-        dst_is_scratch ? d_ghostfill_nocoarse_scratch_refine_algorithm : d_ghostfill_nocoarse_refine_algorithm;
-    Pointer<RefineSchedule<NDIM>>& schedule = dst_is_scratch ? d_ghostfill_nocoarse_scratch_refine_schedules[dst_ln] :
-                                                               d_ghostfill_nocoarse_refine_schedules[dst_ln];
-    if (schedule.isNull())
-    {
-        schedule = algorithm->createSchedule(d_hierarchy->getPatchLevel(dst_ln), d_U_P_bc_op);
-    }
-    RefineAlgorithm<NDIM> refine_alg;
-    refine_alg.registerRefine(
-        U_dst_idx, U_dst_idx, U_dst_idx, Pointer<RefineOperator<NDIM>>(), d_U_op_stencil_fill_pattern);
-    refine_alg.registerRefine(
-        P_dst_idx, P_dst_idx, P_dst_idx, Pointer<RefineOperator<NDIM>>(), d_P_op_stencil_fill_pattern);
-    refine_alg.resetSchedule(schedule);
-    schedule->fillData(d_new_time);
-    algorithm->resetSchedule(schedule);
+    fillGhostValuesNoCoarse(dst_idxs, dst_ln, /*fill_physical_boundary*/ true);
     return;
 } // xeqScheduleGhostFillNoCoarse
+
+void
+StaggeredStokesFACPreconditionerStrategy::fillSmootherGhostValues(const std::pair<int, int>& error_idxs,
+                                                                  const int level_num,
+                                                                  const bool first_sweep)
+{
+    // The first sweep finds the values from the neighboring patches in place.
+    if (!first_sweep)
+    {
+        // Synchronize the copies of the velocity values on shared faces, which differ after a patch sweep.
+        xeqScheduleDataSynch(error_idxs.first, level_num);
+        fillGhostValuesNoCoarse(error_idxs, level_num, /*fill_physical_boundary*/ false);
+    }
+    fillCoarseFineValues(level_num);
+
+    // As in HierarchyGhostCellInterpolation::fillData(), set the physical boundary values last, from the coarse-fine
+    // values.
+    setUpBcOps(error_idxs);
+    Pointer<RefineSchedule<NDIM>>& schedule = getGhostFillNoCoarseSchedule(error_idxs.first, level_num);
+    Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_num);
+    level->setBoundaryBoxes();
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        if (patch->getPatchGeometry()->intersectsPhysicalBoundary())
+        {
+            d_U_P_bc_op->setPhysicalBoundaryConditions(*patch, d_new_time, schedule->getBoundaryFillGhostWidth());
+        }
+    }
+    return;
+} // fillSmootherGhostValues
 
 void
 StaggeredStokesFACPreconditionerStrategy::xeqScheduleDataSynch(const int U_dst_idx, const int dst_ln)
@@ -1393,6 +1399,56 @@ StaggeredStokesFACPreconditionerStrategy::setSolverBoundaryTreatment(StaggeredSt
 } // setSolverBoundaryTreatment
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+void
+StaggeredStokesFACPreconditionerStrategy::setUpBcOps(const std::pair<int, int>& dst_idxs)
+{
+    d_U_bc_op->setPatchDataIndex(dst_idxs.first);
+    d_U_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_P_bc_op->setPatchDataIndex(dst_idxs.second);
+    d_P_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    return;
+} // setUpBcOps
+
+Pointer<RefineSchedule<NDIM>>&
+StaggeredStokesFACPreconditionerStrategy::getGhostFillNoCoarseSchedule(const int U_dst_idx, const int dst_ln)
+{
+    const bool dst_is_scratch =
+        U_dst_idx == d_side_scratch_idx && !d_ghostfill_nocoarse_scratch_refine_algorithm.isNull();
+    const Pointer<RefineAlgorithm<NDIM>>& algorithm =
+        dst_is_scratch ? d_ghostfill_nocoarse_scratch_refine_algorithm : d_ghostfill_nocoarse_refine_algorithm;
+    Pointer<RefineSchedule<NDIM>>& schedule = dst_is_scratch ? d_ghostfill_nocoarse_scratch_refine_schedules[dst_ln] :
+                                                               d_ghostfill_nocoarse_refine_schedules[dst_ln];
+    if (schedule.isNull())
+    {
+        schedule = algorithm->createSchedule(d_hierarchy->getPatchLevel(dst_ln), d_U_P_bc_op);
+    }
+    return schedule;
+} // getGhostFillNoCoarseSchedule
+
+void
+StaggeredStokesFACPreconditionerStrategy::fillGhostValuesNoCoarse(const std::pair<int, int>& dst_idxs,
+                                                                  const int dst_ln,
+                                                                  const bool fill_physical_boundary)
+{
+    const int U_dst_idx = dst_idxs.first;
+    const int P_dst_idx = dst_idxs.second;
+    setUpBcOps(dst_idxs);
+    const bool dst_is_scratch =
+        U_dst_idx == d_side_scratch_idx && !d_ghostfill_nocoarse_scratch_refine_algorithm.isNull();
+    const Pointer<RefineAlgorithm<NDIM>>& algorithm =
+        dst_is_scratch ? d_ghostfill_nocoarse_scratch_refine_algorithm : d_ghostfill_nocoarse_refine_algorithm;
+    Pointer<RefineSchedule<NDIM>>& schedule = getGhostFillNoCoarseSchedule(U_dst_idx, dst_ln);
+    RefineAlgorithm<NDIM> refine_alg;
+    refine_alg.registerRefine(
+        U_dst_idx, U_dst_idx, U_dst_idx, Pointer<RefineOperator<NDIM>>(), d_U_op_stencil_fill_pattern);
+    refine_alg.registerRefine(
+        P_dst_idx, P_dst_idx, P_dst_idx, Pointer<RefineOperator<NDIM>>(), d_P_op_stencil_fill_pattern);
+    refine_alg.resetSchedule(schedule);
+    schedule->fillData(d_new_time, fill_physical_boundary);
+    algorithm->resetSchedule(schedule);
+    return;
+} // fillGhostValuesNoCoarse
 
 void
 StaggeredStokesFACPreconditionerStrategy::initializeCoarseSolver()

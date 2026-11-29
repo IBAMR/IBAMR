@@ -1,0 +1,3 @@
+Changed: The FAC point and box smoothers now set the physical boundary ghost values after the coarse-fine values at each sweep, the order of IBTK::HierarchyGhostCellInterpolation::fillData().
+<br>
+(Boyce Griffith, 2026/11/29)

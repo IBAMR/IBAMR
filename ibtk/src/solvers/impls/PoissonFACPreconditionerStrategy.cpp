@@ -807,36 +807,44 @@ PoissonFACPreconditionerStrategy::xeqScheduleRestriction(const int dst_idx, cons
 void
 PoissonFACPreconditionerStrategy::xeqScheduleGhostFillNoCoarse(const int dst_idx, const int dst_ln)
 {
-    d_bc_op->setPatchDataIndex(dst_idx);
-    d_bc_op->setPhysicalBcCoefs(d_bc_coefs);
-    d_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
-    for (const auto& bc_coef : d_bc_coefs)
-    {
-        auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
-        if (extended_bc_coef)
-        {
-            extended_bc_coef->setTargetPatchDataIndex(dst_idx);
-            extended_bc_coef->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
-        }
-    }
-    Pointer<RefineSchedule<NDIM>>& schedule = d_ghostfill_nocoarse_refine_schedules[dst_ln];
-    if (schedule.isNull())
-    {
-        schedule = d_ghostfill_nocoarse_refine_algorithm->createSchedule(d_hierarchy->getPatchLevel(dst_ln),
-                                                                         d_bc_op.getPointer());
-    }
-    RefineAlgorithm<NDIM> refiner;
-    refiner.registerRefine(dst_idx, dst_idx, dst_idx, Pointer<RefineOperator<NDIM>>(), d_op_stencil_fill_pattern);
-    refiner.resetSchedule(schedule);
-    schedule->fillData(d_solution_time);
-    d_ghostfill_nocoarse_refine_algorithm->resetSchedule(schedule);
-    for (const auto& bc_coef : d_bc_coefs)
-    {
-        auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
-        if (extended_bc_coef) extended_bc_coef->clearTargetPatchDataIndex();
-    }
+    fillGhostValuesNoCoarse(dst_idx, dst_ln, /*fill_physical_boundary*/ true);
     return;
 } // xeqScheduleGhostFillNoCoarse
+
+void
+PoissonFACPreconditionerStrategy::fillSmootherGhostValues(const int error_idx,
+                                                          const int level_num,
+                                                          const bool first_sweep)
+{
+    // The first sweep finds the values from the neighboring patches in place.
+    if (!first_sweep)
+    {
+        // Synchronize the copies of the values on shared faces, which differ after a patch sweep.
+        if (!d_synch_fill_pattern.isNull())
+        {
+            xeqScheduleDataSynch(error_idx, level_num);
+        }
+        fillGhostValuesNoCoarse(error_idx, level_num, /*fill_physical_boundary*/ false);
+    }
+    fillCoarseFineValues(level_num);
+
+    // As in HierarchyGhostCellInterpolation::fillData(), set the physical boundary values last, from the coarse-fine
+    // values.
+    setUpBcOp(error_idx);
+    Pointer<RefineSchedule<NDIM>>& schedule = getGhostFillNoCoarseSchedule(level_num);
+    Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_num);
+    level->setBoundaryBoxes();
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        if (patch->getPatchGeometry()->intersectsPhysicalBoundary())
+        {
+            d_bc_op->setPhysicalBoundaryConditions(*patch, d_solution_time, schedule->getBoundaryFillGhostWidth());
+        }
+    }
+    clearBcOp();
+    return;
+} // fillSmootherGhostValues
 
 void
 PoissonFACPreconditionerStrategy::xeqScheduleDataSynch(const int dst_idx, const int dst_ln)
@@ -931,6 +939,66 @@ PoissonFACPreconditionerStrategy::setSolverBdryInterpType(PoissonSolver& solver,
 } // setSolverBdryInterpType
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+void
+PoissonFACPreconditionerStrategy::setUpBcOp(const int dst_idx)
+{
+    d_bc_op->setPatchDataIndex(dst_idx);
+    d_bc_op->setPhysicalBcCoefs(d_bc_coefs);
+    d_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    for (const auto& bc_coef : d_bc_coefs)
+    {
+        auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
+        if (extended_bc_coef)
+        {
+            extended_bc_coef->setTargetPatchDataIndex(dst_idx);
+            extended_bc_coef->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+        }
+    }
+    return;
+} // setUpBcOp
+
+void
+PoissonFACPreconditionerStrategy::clearBcOp()
+{
+    for (const auto& bc_coef : d_bc_coefs)
+    {
+        auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
+        if (extended_bc_coef)
+        {
+            extended_bc_coef->clearTargetPatchDataIndex();
+        }
+    }
+    return;
+} // clearBcOp
+
+Pointer<RefineSchedule<NDIM>>&
+PoissonFACPreconditionerStrategy::getGhostFillNoCoarseSchedule(const int dst_ln)
+{
+    Pointer<RefineSchedule<NDIM>>& schedule = d_ghostfill_nocoarse_refine_schedules[dst_ln];
+    if (schedule.isNull())
+    {
+        schedule = d_ghostfill_nocoarse_refine_algorithm->createSchedule(d_hierarchy->getPatchLevel(dst_ln),
+                                                                         d_bc_op.getPointer());
+    }
+    return schedule;
+} // getGhostFillNoCoarseSchedule
+
+void
+PoissonFACPreconditionerStrategy::fillGhostValuesNoCoarse(const int dst_idx,
+                                                          const int dst_ln,
+                                                          const bool fill_physical_boundary)
+{
+    setUpBcOp(dst_idx);
+    Pointer<RefineSchedule<NDIM>>& schedule = getGhostFillNoCoarseSchedule(dst_ln);
+    RefineAlgorithm<NDIM> refiner;
+    refiner.registerRefine(dst_idx, dst_idx, dst_idx, Pointer<RefineOperator<NDIM>>(), d_op_stencil_fill_pattern);
+    refiner.resetSchedule(schedule);
+    schedule->fillData(d_solution_time, fill_physical_boundary);
+    d_ghostfill_nocoarse_refine_algorithm->resetSchedule(schedule);
+    clearBcOp();
+    return;
+} // fillGhostValuesNoCoarse
 
 //////////////////////////////////////////////////////////////////////////////
 
