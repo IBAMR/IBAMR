@@ -1,0 +1,26 @@
+This example implements the two-dimensional Lubricated Immersed Boundary
+(LIB) method of Fai & Rycroft (2018, J. Comput. Phys. 356:319-339,
+DOI 10.1016/j.jcp.2017.11.029) as a standalone IBAMR::IBMethod subclass
+(IBLubrication.h) without modifying core library headers.
+
+When two immersed curves approach within a grid spacing, standard 4-point
+Peskin delta interpolation smears velocity gradients across the gap.
+LubricatedIBMethod preserves the standard average velocity U_h + U_0 from IB
+interpolation and replaces the relative velocity U_h - U_0 using asymptotic
+thin-film momentum, jump conditions, and mass conservation (Eqs. 5-7), with
+piecewise cubic Hermite height finding (Sec. 3.3 and Appendix A) and outer
+velocity derivatives from exact derivatives of the 4-point Peskin kernel
+(Eqs. 63-64).
+
+Available benchmarks (set BENCHMARK in input2d):
+  PARALLEL_SHEAR       - Two parallel lines at gap h = 1/24 in [-1, 1]^2
+                         pulled in opposite directions by moving tether
+                         points (Sec. 4.1).
+  ECCENTRIC_CYLINDERS  - Counterclockwise rotation of an eccentric inner
+                         cylinder (r1 = 3/4, eps = 1/24, lambda = 3/4) inside
+                         a stationary outer cylinder (Sec. 4.2), comparing
+                         hydrodynamic lift and reverse flow against the exact
+                         Sommerfeld solution.
+
+To run after building target IB-ex8:
+  ./main2d input2d
