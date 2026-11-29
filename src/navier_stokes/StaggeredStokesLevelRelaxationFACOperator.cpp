@@ -125,6 +125,7 @@ StaggeredStokesLevelRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, do
     // Smooth the error by the specified number of sweeps.
     for (int isweep = 0; isweep < num_sweeps; ++isweep)
     {
+        // The level solver applies the physical boundary conditions, so only the coarse-fine values are filled.
         fillCoarseFineValues(level_num);
 
         // Smooth the error on the level.

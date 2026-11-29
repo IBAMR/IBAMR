@@ -421,6 +421,13 @@ protected:
      */
     void finishCoarseFineValues();
 
+    /*!
+     * \brief Fill the ghost values of the error with velocity and pressure patch data indices \a error_idxs on level
+     * \a level_num before a sweep of smoothError(), in the order of HierarchyGhostCellInterpolation::fillData(). If
+     * \a first_sweep is true, the values from the neighboring patches must already be set.
+     */
+    void fillSmootherGhostValues(const std::pair<int, int>& error_idxs, int level_num, bool first_sweep);
+
     /*
      * Problem specification.
      */
@@ -616,6 +623,24 @@ private:
      * that of StaggeredStokesOperator, after computeResidual() has evaluated its interior terms.
      */
     void setBoundaryMomentumResidual(int U_res_idx, int U_sol_idx, int U_rhs_idx, int coarsest_ln, int finest_ln);
+
+    /*!
+     * \brief Set up the physical boundary operators for the homogeneous fill of the velocity and pressure patch data
+     * indices \a dst_idxs.
+     */
+    void setupBcOps(const std::pair<int, int>& dst_idxs);
+
+    /*!
+     * \brief Return true if the fill of the ghost values of a level from that level only uses the scratch algorithm
+     * and schedules for the velocity patch data index \a U_dst_idx.
+     */
+    bool ghostFillNoCoarseUsesScratch(int U_dst_idx) const;
+
+    /*!
+     * \brief Return the schedule that fills the ghost values of level \a dst_ln from that level only, for the velocity
+     * patch data index \a U_dst_idx, built on first use.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>& getGhostFillNoCoarseSchedule(int U_dst_idx, int dst_ln);
 
     /*
      * Combined U & P physical boundary operator.
