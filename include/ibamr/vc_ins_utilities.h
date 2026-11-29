@@ -24,6 +24,7 @@
 
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
+#include <ibtk/private/FillBoundarySetup.h>
 #include <ibtk/private/HierarchyLevelsIdentity.h>
 
 #include <tbox/Pointer.h>
@@ -283,11 +284,12 @@ private:
 
     /*!
      * Scratch level set indices, registered on first use, and the cached ghost-cell fill of the scratch level sets with
-     * the hierarchy levels it was built for.
+     * the hierarchy levels and boundary set-up it was built for.
      */
     int d_ls_gas_scratch_idx = IBTK::invalid_index, d_ls_solid_scratch_idx = IBTK::invalid_index;
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_ls_fill;
     IBTK::detail::HierarchyLevelsIdentity d_fill_levels;
+    IBTK::detail::FillBoundarySetup d_fill_boundary;
 
 }; // SetFluidProperties
 
@@ -423,11 +425,12 @@ private:
 
     /*!
      * Scratch level set index, registered on first use, and the cached ghost-cell fill of the scratch level set with
-     * the hierarchy levels it was built for.
+     * the hierarchy levels and boundary set-up it was built for.
      */
     int d_ls_gas_scratch_idx = IBTK::invalid_index;
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_ls_fill;
     IBTK::detail::HierarchyLevelsIdentity d_fill_levels;
+    IBTK::detail::FillBoundarySetup d_fill_boundary;
 };
 
 } // namespace VCINSUtilities

@@ -31,17 +31,21 @@ namespace VCINSUtilities
 namespace
 {
 // Return the operator that fills the ghost cells of a scratch level set. Build it if the hierarchy levels differ from
-// those of fill_levels. Otherwise reset its components, so that it uses the current source indices and Robin boundary
-// condition coefficient objects, which resetTransactionComponents() sets without rebuilding the communication
-// schedules.
+// those of fill_levels or the boundary set-up of the components differs from that of fill_boundary. Otherwise reset its
+// components, so that it uses the current source indices and Robin boundary condition coefficient objects, which
+// resetTransactionComponents() sets without rebuilding the communication schedules.
 Pointer<HierarchyGhostCellInterpolation>
 get_level_set_fill(
     const std::vector<HierarchyGhostCellInterpolation::InterpolationTransactionComponent>& ls_transaction_comps,
     Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
     IBTK::detail::HierarchyLevelsIdentity& fill_levels,
+    IBTK::detail::FillBoundarySetup& fill_boundary,
     Pointer<HierarchyGhostCellInterpolation>& fill)
 {
-    if (fill_levels.changed(*patch_hierarchy, 0, patch_hierarchy->getFinestLevelNumber()))
+    // Call both changed() functions, so that each records the current state.
+    const bool levels_changed = fill_levels.changed(*patch_hierarchy, 0, patch_hierarchy->getFinestLevelNumber());
+    const bool boundary_changed = fill_boundary.changed(ls_transaction_comps);
+    if (levels_changed || boundary_changed)
     {
         fill.setNull();
     }
@@ -251,7 +255,8 @@ SetFluidProperties::setDensityPatchData2PhaseFlows(int rho_idx,
                                                          "LINEAR",
                                                          false,
                                                          ls_bc_coef);
-        get_level_set_fill({ ls_transaction }, patch_hierarchy, d_fill_levels, d_ls_fill)->fillData(time);
+        get_level_set_fill({ ls_transaction }, patch_hierarchy, d_fill_levels, d_fill_boundary, d_ls_fill)
+            ->fillData(time);
 
         for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
         {
@@ -445,7 +450,8 @@ SetFluidProperties::setDensityPatchData3PhaseFlows(int rho_idx,
                                                                     "LINEAR",
                                                                     false,
                                                                     ls_gas_bc_coef);
-        get_level_set_fill(ls_transaction_comps, patch_hierarchy, d_fill_levels, d_ls_fill)->fillData(time);
+        get_level_set_fill(ls_transaction_comps, patch_hierarchy, d_fill_levels, d_fill_boundary, d_ls_fill)
+            ->fillData(time);
 
         for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
         {
@@ -811,7 +817,8 @@ SetFluidProperties::setDensityPatchData3PhaseFlows(int rho_idx,
                                                   "LINEAR",
                                                   false,
                                                   d_adv_diff_hierarchy_integrator->getPhysicalBcCoefs(d_ls_gas_var));
-            get_level_set_fill(ls_transaction_comp, hierarchy, d_fill_levels, d_ls_fill)->fillData(data_time);
+            get_level_set_fill(ls_transaction_comp, hierarchy, d_fill_levels, d_fill_boundary, d_ls_fill)
+                ->fillData(data_time);
         }
 
         // Fill data on each patch level
