@@ -1007,6 +1007,10 @@ BrinkmanPenalizationRigidBodyDynamics::getGhostFill(const bool fill_velocity)
     }
 
     Pointer<HierarchyGhostCellInterpolation>& fill = fill_velocity ? d_ls_u_fill : d_ls_fill;
+    if ((fill_velocity ? d_ls_u_boundary : d_ls_boundary).changed(transaction_comps))
+    {
+        fill.setNull();
+    }
     if (!fill)
     {
         fill = new HierarchyGhostCellInterpolation();

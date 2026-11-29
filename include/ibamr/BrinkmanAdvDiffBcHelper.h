@@ -23,6 +23,7 @@
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/FillBoundarySetup.h>
 #include <ibtk/private/HierarchyLevelsIdentity.h>
 
 #include <tbox/Database.h>
@@ -272,8 +273,8 @@ private:
 
     /*!
      * Return the operator that fills the ghost cells of the scratch copies of the given level sets, building it if
-     * the hierarchy levels have changed since it was last built and otherwise resetting its components, so that it uses
-     * the current Robin boundary condition coefficient objects.
+     * the hierarchy levels or the boundary set-up have changed since it was last built and otherwise resetting its
+     * components, so that it uses the current Robin boundary condition coefficient objects.
      */
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation>
     getLevelSetFill(const std::vector<SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>>>& ls_solid_vars);
@@ -313,11 +314,15 @@ private:
     int d_variable_g_scratch_idx = IBTK::invalid_index;
 
     /*!
-     * Cached level set fill operators, keyed by the level sets they fill, and the levels they were built for.
+     * Cached level set fill operators with the boundary set-up they were built for, keyed by the level sets they
+     * fill, and the levels they were built for.
      */
-    std::map<std::vector<SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>>>,
-             SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation>>
-        d_ls_fills;
+    struct LevelSetFill
+    {
+        SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> fill;
+        IBTK::detail::FillBoundarySetup boundary;
+    };
+    std::map<std::vector<SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>>>, LevelSetFill> d_ls_fills;
     IBTK::detail::HierarchyLevelsIdentity d_fill_levels;
 };
 

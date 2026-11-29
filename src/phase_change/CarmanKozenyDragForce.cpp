@@ -353,6 +353,10 @@ CarmanKozenyDragForce::getGhostFill()
                                                                  false,
                                                                  d_adv_diff_solver->getPhysicalBcCoefs(d_H_var));
 
+    if (d_fill_boundary.changed(phi_transaction_comps))
+    {
+        d_fill.setNull();
+    }
     if (!d_fill)
     {
         d_fill = new HierarchyGhostCellInterpolation();

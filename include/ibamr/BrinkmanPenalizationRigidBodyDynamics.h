@@ -25,6 +25,7 @@
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/FillBoundarySetup.h>
 #include <ibtk/private/HierarchyLevelsIdentity.h>
 
 #include <tbox/Pointer.h>
@@ -395,16 +396,17 @@ private:
 
     /*!
      * Return the operator that fills the ghost cells of the level set, and of the velocity if \a fill_velocity is
-     * true, building it if the hierarchy levels have changed since it was last built and otherwise resetting its
-     * components, so that it uses the current Robin boundary condition coefficient objects.
+     * true, building it if the hierarchy levels or the boundary set-up have changed since it was last built and
+     * otherwise resetting its components, so that it uses the current Robin boundary condition coefficient objects.
      */
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> getGhostFill(bool fill_velocity);
 
     /*!
-     * Cached ghost-cell fill operators and the levels they were built for.
+     * Cached ghost-cell fill operators and the levels and boundary set-ups they were built for.
      */
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_ls_fill, d_ls_u_fill;
     IBTK::detail::HierarchyLevelsIdentity d_fill_levels;
+    IBTK::detail::FillBoundarySetup d_ls_boundary, d_ls_u_boundary;
 };
 
 } // namespace IBAMR

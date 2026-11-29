@@ -935,7 +935,12 @@ BrinkmanAdvDiffBcHelper::getLevelSetFill(const std::vector<Pointer<CellVariable<
                                            d_adv_diff_solver->getPhysicalBcCoefs(ls_solid_var));
     }
 
-    Pointer<HierarchyGhostCellInterpolation>& fill = d_ls_fills[ls_solid_vars];
+    LevelSetFill& entry = d_ls_fills[ls_solid_vars];
+    Pointer<HierarchyGhostCellInterpolation>& fill = entry.fill;
+    if (entry.boundary.changed(phi_transaction_comps))
+    {
+        fill.setNull();
+    }
     if (!fill)
     {
         fill = new HierarchyGhostCellInterpolation();

@@ -23,6 +23,7 @@
 #include <ibamr/BrinkmanPenalizationStrategy.h>
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
+#include <ibtk/private/FillBoundarySetup.h>
 #include <ibtk/private/HierarchyLevelsIdentity.h>
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
@@ -159,8 +160,8 @@ private:
 
     /*!
      * Return the operator that fills the ghost cells of the heaviside and liquid fraction, building it if the
-     * hierarchy levels have changed since it was last built and otherwise resetting its components, so that it uses the
-     * current Robin boundary condition coefficient objects.
+     * hierarchy levels or the boundary set-up have changed since it was last built and otherwise resetting its
+     * components, so that it uses the current Robin boundary condition coefficient objects.
      */
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> getGhostFill();
 
@@ -171,10 +172,11 @@ private:
     double d_avoid_division_by_zero_factor = 1e-3;
 
     /*!
-     * Cached ghost-cell fill operator and the levels it was built for.
+     * Cached ghost-cell fill operator and the levels and boundary set-up it was built for.
      */
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_fill;
     IBTK::detail::HierarchyLevelsIdentity d_fill_levels;
+    IBTK::detail::FillBoundarySetup d_fill_boundary;
 };
 
 } // namespace IBAMR
