@@ -11,7 +11,7 @@
 //
 // ---------------------------------------------------------------------
 
-// 2D shearing parallel plates near-contact benchmark
+// 2D and 3D shearing parallel plates near-contact benchmark
 // See Sec. 4.1 of M. J. Facci, Q. Sun, and B. E. Griffith,
 // "An immersed interface method for incompressible flows and near contact,"
 // J. Comput. Phys. 567 (2026) 115303 (DOI: 10.1016/j.jcp.2026.115303).
@@ -30,6 +30,7 @@
 #include <libmesh/edge_edge2.h>
 #include <libmesh/equation_systems.h>
 #include <libmesh/exodusII_io.h>
+#include <libmesh/face_tri3.h>
 #include <libmesh/mesh.h>
 #include <libmesh/numeric_vector.h>
 
@@ -79,18 +80,25 @@ plate_penalty_force(VectorValue<double>& F,
 {
     const auto* const data = static_cast<const PlateForceData*>(ctx);
     const std::vector<double>& U = *var_data[0];
-    const libMesh::Point xi(X(0) + data->v_x * time, X(1), 0.0);
-    double chi_x = x(0);
-    double chi_y = x(1);
+    const libMesh::Point xi(X(0) + data->v_x * time, X(1), (NDIM == 3) ? X(2) : 0.0);
+    std::vector<double> chi_curr(NDIM, 0.0);
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        chi_curr[d] = x(d);
+    }
     if (data->use_direct_forcing && var_data.size() > 1)
     {
         const std::vector<double>& chi = *var_data[1];
-        chi_x = chi[0] + 0.5 * data->dt * U[0];
-        chi_y = chi[1] + 0.5 * data->dt * U[1];
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            chi_curr[d] = chi[d] + 0.5 * data->dt * U[d];
+        }
     }
-    F(0) = data->kappa * (xi(0) - chi_x) + data->eta * (data->v_x - U[0]);
-    F(1) = data->kappa * (xi(1) - chi_y) - data->eta * U[1];
-    if (NDIM == 3) F(2) = 0.0;
+    F(0) = data->kappa * (xi(0) - chi_curr[0]) + data->eta * (data->v_x - U[0]);
+    for (unsigned int d = 1; d < NDIM; ++d)
+    {
+        F(d) = data->kappa * (xi(d) - chi_curr[d]) - data->eta * U[d];
+    }
 }
 
 double
@@ -111,19 +119,20 @@ shearing_plates_exact_u(const double y, const double L, const double gap, const 
 
 void
 build_horizontal_plate_mesh(Mesh& mesh,
-                            const double x_lo,
-                            const double x_up,
-                            const double y_pos,
+                            const double lo,
+                            const double up,
+                            const double coord_pos,
                             const int num_elems,
-                            const bool reverse_order)
+                            const bool flip_orientation)
 {
-    const double ds = (x_up - x_lo) / static_cast<double>(num_elems);
+    const double ds = (up - lo) / static_cast<double>(num_elems);
+#if (NDIM == 2)
     mesh.reserve_nodes(num_elems + 1);
     mesh.reserve_elem(num_elems);
     for (int i = 0; i <= num_elems; ++i)
     {
-        const double x = reverse_order ? (x_up - static_cast<double>(i) * ds) : (x_lo + static_cast<double>(i) * ds);
-        mesh.add_point(libMesh::Point(x, y_pos, 0.0), static_cast<dof_id_type>(i));
+        const double x = flip_orientation ? (up - static_cast<double>(i) * ds) : (lo + static_cast<double>(i) * ds);
+        mesh.add_point(libMesh::Point(x, coord_pos, 0.0), static_cast<dof_id_type>(i));
     }
     for (int i = 0; i < num_elems; ++i)
     {
@@ -136,6 +145,47 @@ build_horizontal_plate_mesh(Mesh& mesh,
         elem->set_node(1, mesh.node_ptr(static_cast<dof_id_type>(i + 1)));
 #endif
     }
+#elif (NDIM == 3)
+    const int n_nodes_1d = num_elems + 1;
+    mesh.reserve_nodes(n_nodes_1d * n_nodes_1d);
+    mesh.reserve_elem(2 * num_elems * num_elems);
+    for (int j = 0; j < n_nodes_1d; ++j)
+    {
+        const double y = lo + static_cast<double>(j) * ds;
+        for (int i = 0; i < n_nodes_1d; ++i)
+        {
+            const double x = lo + static_cast<double>(i) * ds;
+            const auto node_id = static_cast<dof_id_type>(j * n_nodes_1d + i);
+            mesh.add_point(libMesh::Point(x, y, coord_pos), node_id);
+        }
+    }
+    for (int j = 0; j < num_elems; ++j)
+    {
+        for (int i = 0; i < num_elems; ++i)
+        {
+            const auto n00 = static_cast<dof_id_type>(j * n_nodes_1d + i);
+            const auto n10 = static_cast<dof_id_type>(j * n_nodes_1d + (i + 1));
+            const auto n01 = static_cast<dof_id_type>((j + 1) * n_nodes_1d + i);
+            const auto n11 = static_cast<dof_id_type>((j + 1) * n_nodes_1d + (i + 1));
+            Elem* e0 = mesh.add_elem(new Tri3);
+            Elem* e1 = mesh.add_elem(new Tri3);
+            const std::array<dof_id_type, 3> ids0 = flip_orientation ? std::array<dof_id_type, 3>{ { n00, n11, n10 } } :
+                                                                       std::array<dof_id_type, 3>{ { n00, n10, n11 } };
+            const std::array<dof_id_type, 3> ids1 = flip_orientation ? std::array<dof_id_type, 3>{ { n00, n01, n11 } } :
+                                                                       std::array<dof_id_type, 3>{ { n00, n11, n01 } };
+            for (unsigned int k = 0; k < 3; ++k)
+            {
+#if LIBMESH_VERSION_LESS_THAN(1, 9, 0)
+                e0->set_node(k) = mesh.node_ptr(ids0[k]);
+                e1->set_node(k) = mesh.node_ptr(ids1[k]);
+#else
+                e0->set_node(k, mesh.node_ptr(ids0[k]));
+                e1->set_node(k, mesh.node_ptr(ids1[k]));
+#endif
+            }
+        }
+    }
+#endif
     mesh.prepare_for_use();
 }
 
@@ -162,7 +212,7 @@ compute_errors(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                                                            navier_stokes_integrator->getCurrentContext());
 
     double sum_sq = 0.0;
-    double area = 0.0;
+    double measure = 0.0;
     linf_err = 0.0;
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
     {
@@ -172,25 +222,35 @@ compute_errors(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
         const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
         const double* const x_lo = patch_geom->getXLower();
         const double* const dx = patch_geom->getDx();
-        const double dA = dx[0] * dx[1];
+        double dVol = 1.0;
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            dVol *= dx[d];
+        }
 
         Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
         const Box<NDIM> x_side_box = SideGeometry<NDIM>::toSideBox(patch_box, 0);
+        const int shear_axis = NDIM - 1;
         for (Box<NDIM>::Iterator b(x_side_box); b; b++)
         {
             const SideIndex<NDIM> i_s(b(), 0, SideIndex<NDIM>::Lower);
-            if (i_s(0) == patch_box.upper()(0) + 1) continue;
-            const double y = x_lo[1] + dx[1] * (static_cast<double>(i_s(1) - patch_lower(1)) + 0.5);
-            const double err = std::abs((*u_data)(i_s)-shearing_plates_exact_u(y, L, gap, u_lower, u_upper));
-            sum_sq += err * err * dA;
-            area += dA;
+            if (i_s(0) == patch_box.upper()(0) + 1)
+            {
+                continue;
+            }
+            const double s_coord =
+                x_lo[shear_axis] +
+                dx[shear_axis] * (static_cast<double>(i_s(shear_axis) - patch_lower(shear_axis)) + 0.5);
+            const double err = std::abs((*u_data)(i_s)-shearing_plates_exact_u(s_coord, L, gap, u_lower, u_upper));
+            sum_sq += err * err * dVol;
+            measure += dVol;
             linf_err = std::max(linf_err, err);
         }
     }
     IBTK_MPI::sumReduction(sum_sq);
-    IBTK_MPI::sumReduction(area);
+    IBTK_MPI::sumReduction(measure);
     linf_err = IBTK_MPI::maxReduction(linf_err);
-    l2_err = (area > 0.0) ? std::sqrt(sum_sq / area) : 0.0;
+    l2_err = (measure > 0.0) ? std::sqrt(sum_sq / measure) : 0.0;
 
     eps_x = 0.0;
     const std::array<double, 2> v_x_vals = { { v_x_lower, v_x_upper } };
@@ -206,14 +266,16 @@ compute_errors(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
         for (auto it = mesh.local_nodes_begin(); it != mesh.local_nodes_end(); ++it)
         {
             const Node* const node = *it;
-            std::vector<dof_id_type> dofs_x, dofs_y;
-            dof_map.dof_indices(node, dofs_x, 0);
-            dof_map.dof_indices(node, dofs_y, 1);
-            const double xi_x = X0_vec(dofs_x[0]) + v_x_vals[part] * eval_time;
-            const double xi_y = X0_vec(dofs_y[0]);
-            const double dx_node = xi_x - x_vec(dofs_x[0]);
-            const double dy_node = xi_y - x_vec(dofs_y[0]);
-            eps_x = std::max(eps_x, std::hypot(dx_node, dy_node));
+            double dsq = 0.0;
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                std::vector<dof_id_type> dofs;
+                dof_map.dof_indices(node, dofs, d);
+                const double xi_d = X0_vec(dofs[0]) + ((d == 0) ? (v_x_vals[part] * eval_time) : 0.0);
+                const double diff = xi_d - x_vec(dofs[0]);
+                dsq += diff * diff;
+            }
+            eps_x = std::max(eps_x, std::sqrt(dsq));
         }
     }
     eps_x = IBTK_MPI::maxReduction(eps_x);
@@ -246,10 +308,10 @@ main(int argc, char* argv[])
             app_initializer->getComponentDatabase("IIMethod")->getBoolWithDefault("use_direct_forcing", false);
         const int num_elems = static_cast<int>(std::ceil(L / ds));
 
-        Mesh lower_mesh(init.getLibMeshInit().comm(), 1);
-        Mesh upper_mesh(init.getLibMeshInit().comm(), 1);
-        build_horizontal_plate_mesh(lower_mesh, -0.5 * L, 0.5 * L, -0.5 * gap, num_elems, false);
-        build_horizontal_plate_mesh(upper_mesh, -0.5 * L, 0.5 * L, 0.5 * gap, num_elems, true);
+        Mesh lower_mesh(init.getLibMeshInit().comm(), NDIM - 1);
+        Mesh upper_mesh(init.getLibMeshInit().comm(), NDIM - 1);
+        build_horizontal_plate_mesh(lower_mesh, -0.5 * L, 0.5 * L, -0.5 * gap, num_elems, NDIM == 3);
+        build_horizontal_plate_mesh(upper_mesh, -0.5 * L, 0.5 * L, 0.5 * gap, num_elems, NDIM == 2);
 
         std::vector<MeshBase*> meshes = { &lower_mesh, &upper_mesh };
 
@@ -292,11 +354,17 @@ main(int argc, char* argv[])
                 System& chi_sys = es->add_system<System>("CHI_TRACKED");
                 chi_sys.add_variable("chi_0", FIRST, LAGRANGE);
                 chi_sys.add_variable("chi_1", FIRST, LAGRANGE);
+#if (NDIM == 3)
+                chi_sys.add_variable("chi_2", FIRST, LAGRANGE);
+#endif
             }
         }
 
         std::vector<int> vars(NDIM);
-        for (unsigned int d = 0; d < NDIM; ++d) vars[d] = static_cast<int>(d);
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            vars[d] = static_cast<int>(d);
+        }
         std::vector<SystemData> sys_data = { SystemData(IIMethod::VELOCITY_SYSTEM_NAME, vars) };
         if (use_direct_forcing)
         {

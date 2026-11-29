@@ -100,9 +100,12 @@ namespace IBAMR
  * scheme (E. M. Kolahdouz, A. P. S. Bhalla, B. A. Craven, and B. E. Griffith.
  * An immersed interface method for discrete surfaces. J Comput Phys,
  * 400:108854 (37 pages), 2020), with an optional two-correction near-contact
- * velocity interpolation operator in two spatial dimensions (M. J. Facci,
- * Q. Sun, and B. E. Griffith. An immersed interface method for incompressible
- * flows and near contact. J Comput Phys, 567:115303, 2026).
+ * velocity interpolation operator in two and three spatial dimensions (M. J.
+ * Facci, Q. Sun, and B. E. Griffith. An immersed interface method for
+ * incompressible flows and near contact. J Comput Phys, 567:115303, 2026). The
+ * near-contact operator supports EDGE2 and EDGE3 surface elements in two
+ * spatial dimensions, and TRI3, TRI6, QUAD4, and QUAD9 surface elements in
+ * three spatial dimensions.
  *
  * \note When using the IIM implementation, it is recommended that users set
  * all linear solvers to use tight relative tolerances (1e-10).

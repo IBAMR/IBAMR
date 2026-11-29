@@ -1,0 +1,3 @@
+New: Extend two-correction near-contact velocity interpolation in IBAMR::IIMethod to three spatial dimensions for TRI3, TRI6, QUAD4, and QUAD9 surface meshes.
+<br>
+(Hoseyn A. Amiri, 2026/11/28)

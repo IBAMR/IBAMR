@@ -1,4 +1,4 @@
-This example demonstrates the 2D two-correction immersed interface velocity
+This example demonstrates the 2D and 3D two-correction immersed interface velocity
 interpolation (`use_near_contact_u_interp_correction = TRUE`) on the shearing
 parallel-plates benchmark of Sec. 4.1 in:
 
@@ -6,12 +6,12 @@ M. J. Facci, Q. Sun, and B. E. Griffith, "An immersed interface method for
 incompressible flows and near contact," Journal of Computational Physics 567
 (2026) 115303 (https://doi.org/10.1016/j.jcp.2026.115303).
 
-Key input parameters in `input2d`:
+Key input parameters in `input2d` and `input3d`:
 - `GAP`: separation between the lower and upper plates (`1.0 / 24.0` by default;
   sweep down to `DX / 50.0` to exercise subgrid near-contact accuracy).
 - `USE_NEAR_CONTACT_U_INTERP_CORRECTION`: toggles the two-correction near-contact
-  bilinear velocity interpolation (`TRUE`) versus the single-correction operator
-  (`FALSE`).
-- `use_direct_forcing`: keeps the fluid-structure coupling frame at the
+  bilinear/trilinear velocity interpolation (`TRUE`) versus the single-correction
+  operator (`FALSE`).
+- `use_direct_forcing`: evaluates the fluid-structure coupling at the
   reference coordinates while tracking displaced configurations cleanly across
   periodic boundaries (Sec. 2 of Facci et al. 2026).
