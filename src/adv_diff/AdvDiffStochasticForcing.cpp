@@ -232,6 +232,10 @@ AdvDiffStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
         }
         const InterpolationTransactionComponent C_fill_component(
             C_fill_idx, "NONE", false, "NONE", "NONE", false, C_bc_coef);
+        if (d_fill_boundary.changed({ C_fill_component }))
+        {
+            d_C_ghost_fill.setNull();
+        }
         if (!d_C_ghost_fill)
         {
             d_C_ghost_fill = new HierarchyGhostCellInterpolation();
