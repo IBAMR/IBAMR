@@ -382,6 +382,13 @@ protected:
     void finishCoarseFineValues();
 
     /*!
+     * \brief Fill the ghost values of the error with patch data index \a error_idx on level \a level_num before a sweep
+     * of smoothError(), in the order of HierarchyGhostCellInterpolation::fillData(). If \a first_sweep is true, the
+     * values from the neighboring patches must already be set.
+     */
+    void fillSmootherGhostValues(int error_idx, int level_num, bool first_sweep);
+
+    /*!
      * \brief Set \a negated_spec to the Poisson specifications of -A, where A is the operator of this object.
      *
      * \pre The diffusion coefficient D is constant and the damping coefficient C is zero or constant.
@@ -564,6 +571,23 @@ private:
      * \return A reference to this object.
      */
     PoissonFACPreconditionerStrategy& operator=(const PoissonFACPreconditionerStrategy& that) = delete;
+
+    /*!
+     * \brief Set up the physical boundary operator and the boundary condition objects for the homogeneous fill of the
+     * patch data index \a dst_idx.
+     */
+    void setupBcOp(int dst_idx);
+
+    /*!
+     * \brief Clear the target patch data index of the boundary condition objects after a fill.
+     */
+    void clearBcCoefTargetPatchDataIndex();
+
+    /*!
+     * \brief Return the schedule that fills the ghost values of level \a dst_ln from that level only, built on first
+     * use.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>& getGhostFillNoCoarseSchedule(int dst_ln);
 
     /*!
      * \name Various refine and coarsen objects.
