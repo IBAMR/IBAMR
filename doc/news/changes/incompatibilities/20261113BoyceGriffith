@@ -1,0 +1,3 @@
+Changed: IBTK::HierarchyGhostCellInterpolation stops with an error if node-, edge-, or face-centered data are filled in place (equal source and destination indices) with a refine operator on a level that has a coarser level, because the refine operator overwrites their patch-border values. Give such a component a separate source patch data index.
+<br>
+(Boyce Griffith, 2026/11/13)

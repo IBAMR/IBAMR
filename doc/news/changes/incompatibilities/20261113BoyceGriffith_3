@@ -1,0 +1,3 @@
+Changed: The transaction component option consistent_type_2_bdry of IBTK::HierarchyGhostCellInterpolation no longer has an effect. Setting it, or the input keys consistent_type_2_bdry, use_consistent_type_2_bdry, or Phi_use_consistent_type_2_bdry, to true stops with an error; remove these settings. The protected members d_use_consistent_type_2_bdry and d_consistent_type_2_bdry of IBTK::SCLaplaceOperator and IBAMR::StaggeredStokesOperator are removed.
+<br>
+(Boyce Griffith, 2026/11/13)

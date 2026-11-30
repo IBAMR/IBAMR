@@ -1,0 +1,3 @@
+Changed: IBTK::HierarchyGhostCellInterpolation::resetTransactionComponents() stops with an error if a reset changes the centering, depth, or fill width of a component's data, its use of coarse-fine interpolation, the in-place fill of its side-centered data, or the shape of its fill pattern. Call initializeOperatorState() with the new components instead.
+<br>
+(Boyce Griffith, 2026/11/13)
