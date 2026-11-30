@@ -61,6 +61,7 @@ class HierarchyMathOps;
 namespace detail
 {
 class CoarseFineOwnerFill;
+class CoarseBoundaryDataExtension;
 } // namespace detail
 } // namespace IBTK
 namespace SAMRAI
@@ -593,6 +594,12 @@ protected:
     std::unique_ptr<IBTK::detail::CoarseFineOwnerFill> d_P_coarse_fine_fill_wide;
     IBTK::detail::CoarseFineOwnerFill* d_smoother_U_coarse_fine_fill = nullptr;
     IBTK::detail::CoarseFineOwnerFill* d_smoother_P_coarse_fine_fill = nullptr;
+
+    /*
+     * The extensions of the temporary coarse velocity (quadratic Robin) and pressure (linear) data of the prolongation
+     * beyond physical boundaries, as the residual's ghost fill makes them, ahead of the coarse-fine fills.
+     */
+    std::unique_ptr<IBTK::detail::CoarseBoundaryDataExtension> d_U_coarse_extension, d_P_coarse_extension;
 
     /*
      * For each level, the schedule of the coarse-fine ghost values of U and P of the smoother.

@@ -1,0 +1,2 @@
+post-smoothing: compares 64 velocity and 32 pressure coarse-fine ghost values
+zero-start smoothing: compares 64 velocity and 32 pressure coarse-fine ghost values

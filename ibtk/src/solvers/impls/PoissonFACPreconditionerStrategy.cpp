@@ -24,6 +24,7 @@
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseBoundaryDataExtension.h>
 #include <ibtk/private/CoarseFineOwnerFill.h>
 
 #include <tbox/Database.h>
@@ -506,14 +507,16 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
     // Make space for saving communication schedules.  There is no need to
     // delete the old schedules first because we have deallocated the solver
     // state above.
+    d_coarse_extension = std::make_unique<detail::CoarseBoundaryDataExtension>();
     std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
+    prolongation_refine_patch_strategies.push_back(d_coarse_extension.get());
     prolongation_refine_patch_strategies.push_back(d_coarse_fine_fill.get());
     prolongation_refine_patch_strategies.push_back(d_bc_op);
     d_prolongation_refine_patch_strategy = new RefinePatchStrategySet(
         prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     if (d_coarse_fine_fill_wide)
     {
-        prolongation_refine_patch_strategies[0] = d_coarse_fine_fill_wide.get();
+        prolongation_refine_patch_strategies[1] = d_coarse_fine_fill_wide.get();
         d_prolongation_wide_refine_patch_strategy = new RefinePatchStrategySet(
             prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     }
@@ -670,6 +673,8 @@ PoissonFACPreconditionerStrategy::xeqScheduleProlongation(const int dst_idx, con
     d_bc_op->setPatchDataIndex(dst_idx);
     d_bc_op->setPhysicalBcCoefs(d_bc_coefs);
     d_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_coarse_extension->setExtension(
+        dst_idx, d_bc_coefs, ALWAYS_HOMOGENEOUS_BC, d_solution_time, /*extend_linearly*/ false);
     for (const auto& bc_coef : d_bc_coefs)
     {
         auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);

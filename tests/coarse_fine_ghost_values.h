@@ -107,6 +107,19 @@ in_fine_level(const FineLevel& fine, const int axis, const hier::Index<NDIM>& i)
     return in_boxes(fine.boxes, axis, i);
 }
 
+// Whether the face i normal to axis lies on a physical boundary along a direction that is not periodic.
+inline bool
+on_physical_boundary(const FineLevel& fine, const IntVector<NDIM>& shift, const int axis, const hier::Index<NDIM>& i)
+{
+    if (axis < 0 || shift(axis) != 0)
+    {
+        return false;
+    }
+    hier::Index<NDIM> below = i;
+    below(axis) -= 1;
+    return in_boxes(fine.domain, -1, i) != in_boxes(fine.domain, -1, below);
+}
+
 // The image of the index i in the first period of the domain along each periodic direction.
 inline hier::Index<NDIM>
 periodic_image(const FineLevel& fine, const IntVector<NDIM>& shift, const hier::Index<NDIM>& i)
@@ -759,15 +772,18 @@ set_coarse_fine_ghost_test_data(Pointer<PatchHierarchy<NDIM>> hierarchy, const i
 
 // Compare bit for bit the values of the data with indices u_idx and w_idx on the cells (faces) next to the boxes of
 // the patches of level ln, without corners, that the level does not cover and that lie in the physical domain, at
-// least two cells of the next coarser level away from a physical boundary, because next to a physical boundary the
-// coarse data of the two fills still differ. Return the number of entries compared on all processes. Stop with an
-// error at the first difference.
+// least two cells of the next coarser level away from a physical boundary unless near_physical_boundaries is true,
+// for fills whose coarse data differ next to a physical boundary. In that case, skip the faces on a physical boundary
+// normal to it. The callers set Dirichlet conditions for side-centered data on every wall, so the operators have
+// identity rows there and read none of these values.
+// Return the number of entries compared on all processes. Stop with an error at the first difference.
 inline int
 compare_coarse_fine_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
                                  const int ln,
                                  const int u_idx,
                                  const int w_idx,
-                                 const std::string& name)
+                                 const std::string& name,
+                                 const bool near_physical_boundaries = false)
 {
     Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
     const FineLevel fine = make_fine_level(hierarchy, hierarchy->getGridGeometry(), ln);
@@ -815,7 +831,8 @@ compare_coarse_fine_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
                                }
                                BoxList<NDIM> stencil(Box<NDIM>::grow(Box<NDIM>(c, c), width));
                                stencil.removeIntersections(coarse_domain);
-                               if (!in_boxes(fine.domain, ax, j) || !stencil.isEmpty())
+                               if (!in_boxes(fine.domain, ax, j) || (!near_physical_boundaries && !stencil.isEmpty()) ||
+                                   (near_physical_boundaries && on_physical_boundary(fine, shift, ax, j)))
                                {
                                    return;
                                }

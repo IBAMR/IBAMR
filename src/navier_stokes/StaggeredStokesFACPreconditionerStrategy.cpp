@@ -34,6 +34,7 @@
 #include <ibtk/SideSynchCopyFillPattern.h>
 #include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseBoundaryDataExtension.h>
 #include <ibtk/private/CoarseFineOwnerFill.h>
 #include <ibtk/solver_utilities.h>
 
@@ -99,6 +100,10 @@ static const std::string DATA_COARSEN_TYPE = "CUBIC_COARSEN";
 // Whether to enforce consistent interpolated values at Type 2 coarse-fine
 // interface ghost cells; used only to evaluate composite grid residuals.
 static const bool CONSISTENT_TYPE_2_BDRY = false;
+
+// Whether the residual and the smoother extend the coarse pressure linearly beyond physical boundaries: the pressure
+// has no boundary condition where the velocity is prescribed.
+static const bool EXTEND_P_COARSE_DATA_LINEARLY = true;
 
 // Return the interpolation type that the input key of the database sets.
 IBTK::BdryInterpType
@@ -635,7 +640,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                           d_P_bc_coef,
                                                           d_P_op_stencil_fill_pattern,
                                                           IBTK::enum_to_string(d_bdry_treatment.bdry_interp_type),
-                                                          /*extend_coarse_data_linearly*/ true);
+                                                          EXTEND_P_COARSE_DATA_LINEARLY);
     std::vector<InterpolationTransactionComponent> U_P_components(2);
     U_P_components[0] = U_scratch_component;
     U_P_components[1] = P_scratch_component;
@@ -673,7 +678,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
         d_P_bc_coef,
         d_P_op_stencil_fill_pattern,
         IBTK::enum_to_string(d_bdry_treatment.bdry_interp_type),
-        /*extend_coarse_data_linearly*/ true);
+        EXTEND_P_COARSE_DATA_LINEARLY);
     std::vector<InterpolationTransactionComponent> default_U_P_components(2);
     default_U_P_components[0] = default_U_scratch_component;
     default_U_P_components[1] = default_P_scratch_component;
@@ -902,7 +907,11 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     // Make space for saving communication schedules.  There is no need to
     // delete the old schedules first because we have deallocated the solver
     // state above.
+    d_U_coarse_extension = std::make_unique<IBTK::detail::CoarseBoundaryDataExtension>();
+    d_P_coarse_extension = std::make_unique<IBTK::detail::CoarseBoundaryDataExtension>();
     std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
+    prolongation_refine_patch_strategies.push_back(d_U_coarse_extension.get());
+    prolongation_refine_patch_strategies.push_back(d_P_coarse_extension.get());
     prolongation_refine_patch_strategies.push_back(d_U_coarse_fine_fill.get());
     prolongation_refine_patch_strategies.push_back(d_P_coarse_fine_fill.get());
     prolongation_refine_patch_strategies.push_back(d_U_bc_op);
@@ -911,8 +920,8 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
         prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     if (d_U_coarse_fine_fill_wide)
     {
-        prolongation_refine_patch_strategies[0] = d_U_coarse_fine_fill_wide.get();
-        prolongation_refine_patch_strategies[1] = d_P_coarse_fine_fill_wide.get();
+        prolongation_refine_patch_strategies[2] = d_U_coarse_fine_fill_wide.get();
+        prolongation_refine_patch_strategies[3] = d_P_coarse_fine_fill_wide.get();
         d_prolongation_wide_refine_patch_strategy = new RefinePatchStrategySet(
             prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     }
@@ -1142,6 +1151,13 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleProlongation(const std::pai
     d_P_bc_op->setPatchDataIndex(P_dst_idx);
     d_P_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
     P_coarse_fine_fill->resetPatchDataIndex(P_dst_idx);
+    d_U_coarse_extension->setExtension(
+        U_dst_idx, d_U_bc_coefs, ALWAYS_HOMOGENEOUS_BC, d_new_time, /*extend_linearly*/ false);
+    d_P_coarse_extension->setExtension(P_dst_idx,
+                                       std::vector<RobinBcCoefStrategy<NDIM>*>(1, d_P_bc_coef),
+                                       ALWAYS_HOMOGENEOUS_BC,
+                                       d_new_time,
+                                       EXTEND_P_COARSE_DATA_LINEARLY);
 
     const Pointer<RefineAlgorithm<NDIM>>& algorithm =
         dst_is_wide ? d_prolongation_wide_refine_algorithm : d_prolongation_refine_algorithm;
