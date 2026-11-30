@@ -35,6 +35,7 @@
 #include <ibtk/SideSynchCopyFillPattern.h>
 #include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseBoundaryDataExtension.h>
 #include <ibtk/private/CoarseFineOwnerFill.h>
 #include <ibtk/solver_utilities.h>
 
@@ -843,7 +844,11 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     // Make space for saving communication schedules.  There is no need to
     // delete the old schedules first because we have deallocated the solver
     // state above.
+    d_U_coarse_extension = std::make_unique<IBTK::detail::CoarseBoundaryDataExtension>();
+    d_P_coarse_extension = std::make_unique<IBTK::detail::CoarseBoundaryDataExtension>();
     std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
+    prolongation_refine_patch_strategies.push_back(d_U_coarse_extension.get());
+    prolongation_refine_patch_strategies.push_back(d_P_coarse_extension.get());
     prolongation_refine_patch_strategies.push_back(d_U_coarse_fine_fill.get());
     prolongation_refine_patch_strategies.push_back(d_P_coarse_fine_fill.get());
     prolongation_refine_patch_strategies.push_back(d_U_bc_op);
@@ -852,8 +857,8 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
         prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     if (d_U_coarse_fine_fill_wide)
     {
-        prolongation_refine_patch_strategies[0] = d_U_coarse_fine_fill_wide.get();
-        prolongation_refine_patch_strategies[1] = d_P_coarse_fine_fill_wide.get();
+        prolongation_refine_patch_strategies[2] = d_U_coarse_fine_fill_wide.get();
+        prolongation_refine_patch_strategies[3] = d_P_coarse_fine_fill_wide.get();
         d_prolongation_wide_refine_patch_strategy = new RefinePatchStrategySet(
             prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     }
@@ -1083,6 +1088,13 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleProlongation(const std::pai
     d_P_bc_op->setPatchDataIndex(P_dst_idx);
     d_P_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
     P_coarse_fine_fill->resetPatchDataIndex(P_dst_idx);
+    d_U_coarse_extension->setExtension(
+        U_dst_idx, d_U_bc_coefs, ALWAYS_HOMOGENEOUS_BC, d_new_time, /*extend_linearly*/ false);
+    d_P_coarse_extension->setExtension(P_dst_idx,
+                                       std::vector<RobinBcCoefStrategy<NDIM>*>(1, d_P_bc_coef),
+                                       ALWAYS_HOMOGENEOUS_BC,
+                                       d_new_time,
+                                       detail::EXTEND_P_COARSE_DATA_LINEARLY);
 
     const Pointer<RefineAlgorithm<NDIM>>& algorithm =
         dst_is_wide ? d_prolongation_wide_refine_algorithm : d_prolongation_refine_algorithm;
