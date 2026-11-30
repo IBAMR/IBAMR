@@ -75,6 +75,7 @@ ENDFOREACH()
 #
 SET(CXX_SRC
   # boundary
+  boundary/CoarseDataExtension.cpp
   boundary/HierarchyGhostCellInterpolation.cpp
   boundary/cf_interface/CoarseFineOwnerFill.cpp
   boundary/cf_interface/InterfaceFaceGhostCopy.cpp
