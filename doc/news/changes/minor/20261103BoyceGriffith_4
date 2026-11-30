@@ -1,0 +1,3 @@
+New: IBTK::ExtendedRobinBcCoefStrategy::dependsOnTargetPatchData(). The Robin accumulations stop with an error when it returns true; a subclass whose boundary data depend on the target patch data must override it.
+<br>
+(Boyce Griffith, 2026/11/03)
