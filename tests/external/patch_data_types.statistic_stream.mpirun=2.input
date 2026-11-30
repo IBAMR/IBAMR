@@ -1,0 +1,7 @@
+// Two processes: statistics gathered to process 0 through a stream.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+   mode = "statistic_stream"
+}

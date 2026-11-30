@@ -1,0 +1,7 @@
+// One process: where a MessageStream places packed arrays of several types.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+   mode = "alignment"
+}
