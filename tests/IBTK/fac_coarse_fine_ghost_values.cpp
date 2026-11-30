@@ -12,36 +12,19 @@
 // ---------------------------------------------------------------------
 
 #include <ibtk/AppInitializer.h>
-#include <ibtk/CCPoissonBoxRelaxationFACOperator.h>
-#include <ibtk/CCPoissonLevelRelaxationFACOperator.h>
-#include <ibtk/CCPoissonPointRelaxationFACOperator.h>
-#include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTKInit.h>
-#include <ibtk/IBTK_MPI.h>
 #include <ibtk/PoissonFACPreconditionerStrategy.h>
-#include <ibtk/SCPoissonPointRelaxationFACOperator.h>
-#include <ibtk/SideNoCornersFillPattern.h>
-#include <ibtk/VCSCViscousOpPointRelaxationFACOperator.h>
 
-#include <tbox/MemoryDatabase.h>
 #include <tbox/Pointer.h>
 
-#include <BergerRigoutsos.h>
-#include <CartesianGridGeometry.h>
-#include <CellVariable.h>
 #include <EdgeVariable.h>
-#include <GriddingAlgorithm.h>
 #include <HierarchyDataOpsManager.h>
 #include <HierarchyDataOpsReal.h>
-#include <LoadBalancer.h>
 #include <LocationIndexRobinBcCoefs.h>
 #include <NodeVariable.h>
 #include <PoissonSpecifications.h>
-#include <ProcessorMapping.h>
 #include <SAMRAIVectorReal.h>
-#include <SideVariable.h>
-#include <StandardTagAndInitialize.h>
 #include <VariableDatabase.h>
 
 #include <algorithm>
@@ -263,21 +246,6 @@ main(int argc, char* argv[])
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "fac_coarse_fine_ghost_values.log");
         Pointer<Database> input_db = app_initializer->getInputDatabase();
         Pointer<Database> test_db = input_db->getDatabase("test");
-
-        Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
-            "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
-        Pointer<PatchHierarchy<NDIM>> hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
-        Pointer<StandardTagAndInitialize<NDIM>> error_detector = new StandardTagAndInitialize<NDIM>(
-            "StandardTagAndInitialize", nullptr, app_initializer->getComponentDatabase("StandardTagAndInitialize"));
-        Pointer<BergerRigoutsos<NDIM>> box_generator = new BergerRigoutsos<NDIM>();
-        Pointer<LoadBalancer<NDIM>> load_balancer =
-            new LoadBalancer<NDIM>("LoadBalancer", app_initializer->getComponentDatabase("LoadBalancer"));
-        Pointer<GriddingAlgorithm<NDIM>> gridding_algorithm =
-            new GriddingAlgorithm<NDIM>("GriddingAlgorithm",
-                                        app_initializer->getComponentDatabase("GriddingAlgorithm"),
-                                        error_detector,
-                                        box_generator,
-                                        load_balancer);
         const bool is_cell = test_db->getString("centering") == "CELL";
         const int ghost_width = test_db->getIntegerWithDefault("ghost_width", 1);
         const int depth = test_db->getIntegerWithDefault("depth", 1);
@@ -298,19 +266,9 @@ main(int argc, char* argv[])
 
         VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
         Pointer<VariableContext> ctx = var_db->getContext("CTX");
-        Pointer<Variable<NDIM>> u_var, f_var, w_var;
-        if (is_cell)
-        {
-            u_var = new CellVariable<NDIM, double>("u", depth);
-            f_var = new CellVariable<NDIM, double>("f", depth);
-            w_var = new CellVariable<NDIM, double>("w", depth);
-        }
-        else
-        {
-            u_var = new SideVariable<NDIM, double>("u", depth);
-            f_var = new SideVariable<NDIM, double>("f", depth);
-            w_var = new SideVariable<NDIM, double>("w", depth);
-        }
+        Pointer<Variable<NDIM>> u_var = make_fac_test_variable(is_cell, "u", depth);
+        Pointer<Variable<NDIM>> f_var = make_fac_test_variable(is_cell, "f", depth);
+        Pointer<Variable<NDIM>> w_var = make_fac_test_variable(is_cell, "w", depth);
         const int u_idx = var_db->registerVariableAndContext(u_var, ctx, IntVector<NDIM>(ghost_width));
         const int f_idx = var_db->registerVariableAndContext(f_var, ctx, IntVector<NDIM>(ghost_width));
         const int w_idx = var_db->registerVariableAndContext(w_var, ctx, IntVector<NDIM>(ghost_width));
@@ -325,23 +283,7 @@ main(int argc, char* argv[])
             mu_idx = var_db->registerVariableAndContext(mu_var, ctx, IntVector<NDIM>(ghost_width));
         }
 
-        // The fine level has the given boxes, spread over the processes.
-        gridding_algorithm->makeCoarsestLevel(hierarchy, 0.0);
-        const tbox::Array<tbox::DatabaseBox> db_boxes = test_db->getDatabaseBoxArray("fine_boxes");
-        const tbox::Array<int> ratio_values = test_db->getIntegerArray("ref_ratio");
-        IntVector<NDIM> ratio;
-        for (int d = 0; d < NDIM; ++d)
-        {
-            ratio(d) = ratio_values[ratio_values.size() == 1 ? 0 : d];
-        }
-        BoxArray<NDIM> fine_boxes(db_boxes.size());
-        ProcessorMapping mapping(db_boxes.size());
-        for (int k = 0; k < db_boxes.size(); ++k)
-        {
-            fine_boxes[k] = Box<NDIM>(db_boxes[k]);
-            mapping.setProcessorAssignment(k, k % IBTK_MPI::getNodes());
-        }
-        hierarchy->makeNewPatchLevel(1, ratio, fine_boxes, mapping);
+        Pointer<PatchHierarchy<NDIM>> hierarchy = make_fac_test_hierarchy(app_initializer, test_db);
         for (int ln = 0; ln <= 1; ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
@@ -387,54 +329,18 @@ main(int argc, char* argv[])
         Pointer<HierarchyDataOpsReal<NDIM, double>> ops =
             HierarchyDataOpsManager<NDIM>::getManager()->getOperationsDouble(u_var, hierarchy, true);
 
-        // The operators, with their names.
-        Pointer<Database> op_db = new MemoryDatabase("op_db");
-        op_db->putString("coarse_solver_type", "PATCH_GAUSS_SEIDEL");
-        if (affine_field && !is_cell)
-        {
-            // The side-centered operators prolong with constant refinement by default, which leaves level 1 not affine.
-            op_db->putString("prolongation_method", "CONSERVATIVE_LINEAR_REFINE");
-        }
-        Pointer<Database> level_op_db = new MemoryDatabase("level_op_db");
-        std::vector<std::pair<std::string, Pointer<PoissonFACPreconditionerStrategy>>> operators;
-        if (is_cell)
-        {
-            operators.emplace_back("point relaxation",
-                                   new CCPoissonPointRelaxationFACOperator("cc_point", op_db, "cc_point_"));
-            operators.emplace_back("box relaxation", new CCPoissonBoxRelaxationFACOperator("cc_box", op_db, "cc_box_"));
-            operators.emplace_back("level relaxation",
-                                   new CCPoissonLevelRelaxationFACOperator("cc_level", level_op_db, "cc_level_"));
-        }
-        else if (variable_viscosity)
-        {
-            operators.emplace_back("variable-viscosity point relaxation",
-                                   new VCSCViscousOpPointRelaxationFACOperator("vcsc_point", op_db, "vcsc_point_"));
-        }
-        else
-        {
-            operators.emplace_back("point relaxation",
-                                   new SCPoissonPointRelaxationFACOperator("sc_point", op_db, "sc_point_"));
-        }
-
-        // The ghost cell fill of the residual of the operators, without coarsening.
-        Pointer<VariableFillPattern<NDIM>> fill_pattern;
-        if (is_cell)
-        {
-            fill_pattern = new CellNoCornersFillPattern(1, /*overwrite_interior*/ false);
-        }
-        else
-        {
-            fill_pattern = new SideNoCornersFillPattern(1, /*overwrite_interior*/ false);
-        }
-        using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-        const InterpolationTransactionComponent w_comp(
-            w_idx, "NONE", /*use_cf_bdry_interpolation*/ true, "NONE", "LINEAR", false, bc_coefs, fill_pattern);
-
-        for (auto& entry : operators)
+        const auto w_comp = make_poisson_residual_fill_component(w_idx, is_cell, bc_coefs);
+        for (auto& entry : make_poisson_fac_operators(is_cell, variable_viscosity))
         {
             const std::string& name = entry.first;
             Pointer<PoissonFACPreconditionerStrategy> op = entry.second;
             op->setPoissonSpecifications(variable_viscosity ? vc_spec : poisson_spec);
+            if (affine_field && !is_cell)
+            {
+                // The side-centered operators prolong with constant refinement by default, which leaves level 1 not
+                // affine.
+                op->setProlongationMethod("CONSERVATIVE_LINEAR_REFINE");
+            }
             op->setPhysicalBcCoefs(bc_coefs);
             op->setSolutionTime(0.0);
             op->setTimeInterval(0.0, 1.0);
