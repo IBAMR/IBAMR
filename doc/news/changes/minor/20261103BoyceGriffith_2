@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSVCStaggeredHierarchyIntegrator sets the interpolated viscosity of its linear operators when the hierarchy is initialized and after each regrid, so the viscosity is available at the first IB interpolation, also on the scratch hierarchy of IBAMR::IBFEMethod.
+<br>
+(Boyce Griffith, 2026/11/03)
