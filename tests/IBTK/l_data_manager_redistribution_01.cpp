@@ -360,6 +360,10 @@ main(int argc, char** argv)
         // Displace the structures left of x = 0.5: marker 0 moves to another patch of the same rank, and the others
         // move across x = 0.5, so that nodes move from only one rank to the other.
         auto X_exact = get_initial_positions();
+        // Redistribute first, so that the ghost regions of the index data are filled, as after a regrid.
+        l_data_manager->beginDataRedistribution(0, 0);
+        l_data_manager->endDataRedistribution(0, 0);
+        X_data = l_data_manager->getLData(IBTK::LDataManager::POSN_DATA_NAME, 0);
         print_marker_data(X_data, l_data_manager, "before displacement", X_exact);
         for (int k = 0; k < N_MARKERS; ++k)
         {
