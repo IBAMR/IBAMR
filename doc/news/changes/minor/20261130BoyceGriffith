@@ -1,0 +1,3 @@
+Fixed: The IBTK side-centered refine and coarsen operators and CartSideDoubleDivPreservingRefine no longer accept side data that hold only some face normals; the operator lookup or the fill now stops with an error.
+<br>
+(Boyce Griffith, 2026/11/30)

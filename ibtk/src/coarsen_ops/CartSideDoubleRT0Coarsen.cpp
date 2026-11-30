@@ -147,8 +147,9 @@ CartSideDoubleRT0Coarsen::CartSideDoubleRT0Coarsen(IntVector<NDIM> gcw) : d_gcw(
 bool
 CartSideDoubleRT0Coarsen::findCoarsenOperator(const Pointer<Variable<NDIM>>& var, const std::string& op_name) const
 {
-    Pointer<SideVariable<NDIM, double>> sc_var = var;
-    return (sc_var && op_name == s_op_name);
+    // The operator reads every axis of the data.
+    const Pointer<SideVariable<NDIM, double>> sc_var = var;
+    return sc_var && sc_var->getDirectionVector() == IntVector<NDIM>(1) && op_name == s_op_name;
 } // findCoarsenOperator
 
 const std::string&

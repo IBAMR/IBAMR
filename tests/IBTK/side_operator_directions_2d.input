@@ -1,0 +1,14 @@
+// The side-centered refine and coarsen operators accept the variable that holds every face normal and reject the one
+// that holds only direction 0.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (7,7)]
+   x_lo               = 0, 0
+   x_up               = 1, 1
+   periodic_dimension = 0, 0
+}

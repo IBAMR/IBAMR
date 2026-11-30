@@ -157,6 +157,11 @@ CartSideDoubleDivPreservingRefine::postprocessRefine(Patch<NDIM>& fine,
 #if !defined(NDEBUG)
     TBOX_ASSERT(fdata);
 #endif
+    if (fdata->getDirectionVector() != IntVector<NDIM>(1))
+    {
+        TBOX_ERROR("CartSideDoubleDivPreservingRefine::postprocessRefine():\n"
+                   << "  the destination data must hold every face normal." << std::endl);
+    }
     const int fdata_ghosts = fdata->getGhostCellWidth().max();
 #if !defined(NDEBUG)
     TBOX_ASSERT(fdata_ghosts == fdata->getGhostCellWidth().min());
