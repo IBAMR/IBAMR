@@ -1,0 +1,3 @@
+Improved: IBTK::LEInteractor computes the kernel weights of the points of an IBTK::LIndexSetData from each point's offset in the level frame, so interpolated values no longer depend on the patch layout or the periodic image, bit for bit, wherever the ghost values do not. Interpolated values change in the last bits.
+<br>
+(Boyce Griffith, 2026/11/20)
