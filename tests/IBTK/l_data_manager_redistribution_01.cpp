@@ -323,9 +323,12 @@ main(int argc, char** argv)
 
     const bool displace_structures =
         app_initializer->getComponentDatabase("Main")->getBoolWithDefault("displace_structures", false);
-    if (IBTK_MPI::getNodes() != (displace_structures ? 2 : 4))
+    const bool reinit_structures =
+        app_initializer->getComponentDatabase("Main")->getBoolWithDefault("reinit_structures", false);
+    const bool move_structures = displace_structures || reinit_structures;
+    if (IBTK_MPI::getNodes() != (move_structures ? 2 : 4))
     {
-        TBOX_ERROR("This test must be run with exactly " << (displace_structures ? 2 : 4) << " MPI processes.\n");
+        TBOX_ERROR("This test must be run with exactly " << (move_structures ? 2 : 4) << " MPI processes.\n");
     }
 
     Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
@@ -355,10 +358,10 @@ main(int argc, char** argv)
 
     Pointer<IBTK::LData> X_data = l_data_manager->getLData(IBTK::LDataManager::POSN_DATA_NAME, 0);
     Pointer<IBTK::LData> U_data = l_data_manager->getLData(IBTK::LDataManager::VEL_DATA_NAME, 0);
-    if (displace_structures)
+    if (move_structures)
     {
-        // Displace the structures left of x = 0.5: marker 0 moves to another patch of the same rank, and the others
-        // move across x = 0.5, so that nodes move from only one rank to the other.
+        // Displace or reinitialize the structures left of x = 0.5: marker 0 moves to another patch of the same rank,
+        // and the others move across x = 0.5, so that nodes move from only one rank to the other.
         auto X_exact = get_initial_positions();
         // Redistribute first, so that the ghost regions of the index data are filled, as after a regrid.
         l_data_manager->beginDataRedistribution(0, 0);
@@ -370,7 +373,14 @@ main(int argc, char** argv)
             if (X_exact[k][0] > 0.5) continue;
             const IBTK::Vector dX = (k == 0) ? IBTK::Vector(0.0, 0.04) : IBTK::Vector(0.04, 0.0);
             X_exact[k] += dX;
-            l_data_manager->displaceLagrangianStructure(dX, k, 0);
+            if (displace_structures)
+            {
+                l_data_manager->displaceLagrangianStructure(dX, k, 0);
+            }
+            else
+            {
+                l_data_manager->reinitLagrangianStructure(X_exact[k], k, 0);
+            }
         }
         l_data_manager->beginDataRedistribution(0, 0);
         l_data_manager->endDataRedistribution(0, 0);

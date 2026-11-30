@@ -1029,6 +1029,9 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
     // For each node within the shifted structure: update the position of the
     // node; excise that node from the LNodeSetData patch data structure; and
     // collect that node into a set of shifted Lagrangian nodes.
+    //
+    // Ghost copies of the node are excised too, but are neither moved nor
+    // collected: the owning patch does both.
     boost::multi_array_ref<double, 2>& X_data = *d_lag_mesh_data[level_number][POSN_DATA_NAME]->getLocalFormVecArray();
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_number);
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
@@ -1036,9 +1039,10 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
         Pointer<Patch<NDIM>> patch = level->getPatch(p());
         const Box<NDIM>& patch_box = patch->getBox();
         const Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-        for (LNodeSetData::CellIterator it(patch_box); it; it++)
+        for (LNodeSetData::CellIterator it(idx_data->getGhostBox()); it; it++)
         {
             const hier::Index<NDIM>& i = *it;
+            const bool is_interior = patch_box.contains(i);
             LNodeSet* const node_set = idx_data->getItem(i);
             if (node_set)
             {
@@ -1049,6 +1053,7 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
                     const int lag_idx = node_idx->getLagrangianIndex();
                     if (lag_idx_range.first <= lag_idx && lag_idx < lag_idx_range.second)
                     {
+                        if (!is_interior) continue;
                         const int local_idx = node_idx->getLocalPETScIndex();
                         double* const X = &X_data[local_idx][0];
                         const double* const X0 = &X0_data[local_idx][0];
