@@ -93,10 +93,15 @@ component_arrays(SideData<NDIM, double>& data, const Box<NDIM>& patch_box)
 } // component_arrays
 
 // Check that the accumulation is the transpose of the fill: (f, E u) = (E^T f, u), in which E is the fill with
-// homogeneous conditions, u vanishes outside the patch and at Dirichlet boundary faces, and f is nonzero everywhere.
+// homogeneous conditions, u vanishes outside the patch, and f is nonzero everywhere. u also vanishes at Dirichlet
+// boundary faces unless boundary_values_in_u is true, in which case (E^T f, u) uses u from before the fill.
 template <class DataType>
 void
-check_transpose(Patch<NDIM>& patch, const int u_idx, const int f_idx, RobinPhysBdryPatchStrategy& homogeneous_bdry_op)
+check_transpose(Patch<NDIM>& patch,
+                const int u_idx,
+                const int f_idx,
+                RobinPhysBdryPatchStrategy& homogeneous_bdry_op,
+                const bool boundary_values_in_u = false)
 {
     Pointer<DataType> u_data = patch.getPatchData(u_idx);
     Pointer<DataType> f_data = patch.getPatchData(f_idx);
@@ -135,7 +140,19 @@ check_transpose(Patch<NDIM>& patch, const int u_idx, const int f_idx, RobinPhysB
             f(i, d) = std::cos(phase);
         });
     homogeneous_bdry_op.setPatchDataIndex(u_idx);
-    homogeneous_bdry_op.setPhysicalBoundaryConditions(patch, 0.0, u_data->getGhostCellWidth());
+    if (!boundary_values_in_u)
+        homogeneous_bdry_op.setPhysicalBoundaryConditions(patch, 0.0, u_data->getGhostCellWidth());
+    std::vector<double> u_interior;
+    for_each_value(
+        [&](ArrayData<NDIM, double>& u,
+            ArrayData<NDIM, double>& /*f*/,
+            const hier::Index<NDIM>& i,
+            const int d,
+            const double /*phase*/,
+            const bool is_interior)
+        {
+            if (is_interior) u_interior.push_back(u(i, d));
+        });
     for_each_value(
         [](ArrayData<NDIM, double>& u,
            ArrayData<NDIM, double>& /*f*/,
@@ -160,8 +177,9 @@ check_transpose(Patch<NDIM>& patch, const int u_idx, const int f_idx, RobinPhysB
     homogeneous_bdry_op.setPatchDataIndex(f_idx);
     homogeneous_bdry_op.accumulateFromPhysicalBoundaryData(patch, 0.0, f_data->getGhostCellWidth());
     double ETf_dot_u = 0.0;
+    std::size_t k = 0;
     for_each_value(
-        [&](ArrayData<NDIM, double>& u,
+        [&](ArrayData<NDIM, double>& /*u*/,
             ArrayData<NDIM, double>& f,
             const hier::Index<NDIM>& i,
             const int d,
@@ -170,7 +188,7 @@ check_transpose(Patch<NDIM>& patch, const int u_idx, const int f_idx, RobinPhysB
         {
             if (is_interior)
             {
-                ETf_dot_u += f(i, d) * u(i, d);
+                ETf_dot_u += f(i, d) * u_interior[k++];
             }
         });
 
@@ -242,6 +260,8 @@ main(int argc, char* argv[])
         // The data are a LINEAR or QUADRATIC function, of the degree of the extrapolation by default.
         const std::string function_type = input_db->getStringWithDefault("FUNCTION_TYPE", extrap_type);
         const int gcw = input_db->getIntegerWithDefault("GHOST_WIDTH", 1);
+        // With BOUNDARY_VALUES_IN_U = TRUE, u keeps nonzero values at Dirichlet boundary faces in the transpose check.
+        const bool boundary_values_in_u = input_db->getBoolWithDefault("BOUNDARY_VALUES_IN_U", false);
         TBOX_ASSERT(var_centering == "CELL" || var_centering == "SIDE");
         TBOX_ASSERT(extrap_type == "LINEAR" || extrap_type == "QUADRATIC");
         TBOX_ASSERT(function_type == "LINEAR" || function_type == "QUADRATIC");
@@ -399,7 +419,8 @@ main(int argc, char* argv[])
                     }
 
                     CartSideRobinPhysBdryOp homogeneous_bc_fill_op(s_idx, bc_coefs, true, extrap_type);
-                    check_transpose<SideData<NDIM, double>>(*patch, s_idx, s_f_idx, homogeneous_bc_fill_op);
+                    check_transpose<SideData<NDIM, double>>(
+                        *patch, s_idx, s_f_idx, homogeneous_bc_fill_op, boundary_values_in_u);
                 }
 
                 if (!warning)

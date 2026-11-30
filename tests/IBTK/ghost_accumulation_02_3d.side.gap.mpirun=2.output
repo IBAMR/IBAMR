@@ -3,5 +3,5 @@ number of patches on level 0: 8
 number of patches on level 1: 8
 number of ghost sides owned by a patch that shares no cell with the ghost region: 240
 number of values compared: 3392
-sum of accumulated values: -0.9690925846
+sum of accumulated values: -1.002102362
 number of active patches: 8
