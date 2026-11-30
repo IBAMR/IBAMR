@@ -14,7 +14,6 @@
 #include <ibamr/StaggeredStokesBoxRelaxationFACOperator.h>
 #include <ibamr/StaggeredStokesFACPreconditioner.h>
 #include <ibamr/StaggeredStokesLevelRelaxationFACOperator.h>
-#include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -27,7 +26,6 @@
 #include <HierarchyCellDataOpsReal.h>
 #include <HierarchySideDataOpsReal.h>
 #include <LocationIndexRobinBcCoefs.h>
-#include <PoissonSpecifications.h>
 #include <SAMRAIVectorReal.h>
 #include <SideVariable.h>
 #include <VariableDatabase.h>
@@ -38,10 +36,12 @@
 
 #include "../coarse_fine_ghost_values.h"
 #include "../tests.h"
+#include "stokes_fac_tests.h"
 
 #include <ibamr/app_namespaces.h>
 
 using namespace coarse_fine_ghost_values;
+using namespace stokes_fac_tests;
 
 // Restrict fine velocity data whose ghost cells contain arbitrary values with the restriction of the Stokes FAC
 // preconditioner on a two-level hierarchy. With check_coarse_fine_ghost_values, compare instead the coarse-fine ghost
@@ -128,19 +128,8 @@ main(int argc, char* argv[])
     {
         fac_op = new StaggeredStokesLevelRelaxationFACOperator("fac_op", fac_db, "fac_");
     }
-    StaggeredStokesFACPreconditioner fac("fac", fac_op, fac_db, "fac_");
-    PoissonSpecifications poisson_spec("poisson_spec");
-    poisson_spec.setCConstant(1.0);
-    poisson_spec.setDConstant(-1.0);
-    fac.setVelocityPoissonSpecifications(poisson_spec);
-    fac.setComponentsHaveNullSpace(false, true);
-    fac.setPhysicalBcCoefs(u_bc_coefs, nullptr);
-    Pointer<StaggeredStokesPhysicalBoundaryHelper> bc_helper = new StaggeredStokesPhysicalBoundaryHelper();
-    bc_helper->cacheBcCoefData(u_bc_coefs, 0.0, hierarchy);
-    fac.setPhysicalBoundaryHelper(bc_helper);
-    fac.setTimeInterval(0.0, 1.0);
-    fac.setSolutionTime(1.0);
-    fac.initializeSolverState(x_vec, f_vec);
+    std::unique_ptr<StaggeredStokesFACPreconditioner> fac =
+        make_stokes_fac_preconditioner(fac_op, fac_db, u_bc_coefs, nullptr, hierarchy, x_vec, f_vec);
     if (check_coarse_fine_ghost_values)
     {
         Pointer<SideVariable<NDIM, double>> w_u_var = new SideVariable<NDIM, double>("w_u");
@@ -221,11 +210,11 @@ main(int argc, char* argv[])
         fac_op->smoothError(x_vec, f_vec, 1, 1, /*performing_pre_sweeps*/ false, /*performing_post_sweeps*/ true);
         compare("zero-start smoothing");
         w_fill.deallocateOperatorState();
-        fac.deallocateSolverState();
+        fac->deallocateSolverState();
         return 0;
     }
     fac_op->restrictResidual(f_vec, r_vec, 0);
-    fac.deallocateSolverState();
+    fac->deallocateSolverState();
 
     plog << std::setprecision(12) << "restricted velocity: max norm = " << coarse_ops.maxNorm(r_u_idx)
          << ", L2 norm = " << coarse_ops.L2Norm(r_u_idx) << '\n'
