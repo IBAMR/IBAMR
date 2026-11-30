@@ -1,9 +1,13 @@
 // Three fine patches in an L shape with a reentrant corner, and vectors with ghost width 2.
 N = 16
 REF_RATIO = 2
-CENTERING = "CELL"
-GHOST_WIDTH = 2
-FINE_BOXES = [(8,8),(15,15)], [(16,8),(23,15)], [(16,16),(23,23)]
+
+test {
+   centering   = "CELL"
+   ghost_width = 2
+   fine_boxes  = [(8,8),(15,15)], [(16,8),(23,15)], [(16,16),(23,23)]
+   ref_ratio   = REF_RATIO
+}
 
 Main {
    log_file_name = "output"

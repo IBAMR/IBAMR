@@ -1,0 +1,6 @@
+point relaxation: post-smoothing, sweep 3, compares 40 coarse-fine and 20 physical ghost values
+point relaxation: zero-start smoothing, sweep 3, compares 40 coarse-fine and 20 physical ghost values
+box relaxation: post-smoothing, sweep 3, compares 40 coarse-fine and 20 physical ghost values
+box relaxation: zero-start smoothing, sweep 3, compares 40 coarse-fine and 20 physical ghost values
+level relaxation: post-smoothing, sweep 3, compares 40 coarse-fine ghost values
+level relaxation: zero-start smoothing, sweep 3, compares 40 coarse-fine ghost values

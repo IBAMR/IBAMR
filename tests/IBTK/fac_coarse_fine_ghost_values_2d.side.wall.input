@@ -1,8 +1,12 @@
 // An L-shaped fine level that touches the left and bottom boundaries.
 N = 16
 REF_RATIO = 2
-CENTERING = "SIDE"
-FINE_BOXES = [(0,0),(15,7)], [(0,8),(7,15)]
+
+test {
+   centering  = "SIDE"
+   fine_boxes = [(0,0),(15,7)], [(0,8),(7,15)]
+   ref_ratio  = REF_RATIO
+}
 
 Main {
    log_file_name = "output"
