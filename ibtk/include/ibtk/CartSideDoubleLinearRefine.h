@@ -54,6 +54,9 @@ namespace IBTK
  * operator is linear in the data, does not create new extrema, and is second
  * order accurate. It does not preserve the divergence of the coarse data; use
  * CartSideDoubleRT0Refine for that.
+ *
+ * The INS integrators register this operator; other users call
+ * addSpatialRefineOperator() on the grid geometry before looking it up.
  */
 class CartSideDoubleLinearRefine : public SAMRAI::xfer::RefineOperator<NDIM>
 {

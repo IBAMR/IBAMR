@@ -46,6 +46,8 @@
 #include <random>
 #include <vector>
 
+#include "../tests.h"
+
 // Set up application namespace declarations
 #include <ibtk/app_namespaces.h>
 
@@ -403,6 +405,10 @@ main(int argc, char* argv[])
     {
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "rt0.log");
         Pointer<Database> input_db = app_initializer->getInputDatabase();
+
+        // Do not print file names or line numbers to the output file.
+        Pointer<Logger::Appender> abort_append(new TestAppender());
+        Logger::getInstance()->setAbortAppender(abort_append);
         if (input_db->getBoolWithDefault("test_specialized_linear_refine", false))
         {
             IBTK_DISABLE_EXTRA_WARNINGS
@@ -474,6 +480,26 @@ main(int argc, char* argv[])
         {
             gridding_algorithm->makeFinerLevel(patch_hierarchy, 0.0, 0.0, tag_buffer);
             ++level_number;
+        }
+
+        // LINEAR_REFINE reads every axis, so its lookup must reject side data with only the x-normal faces.
+        if (input_db->getBoolWithDefault("masked_linear_refine", false))
+        {
+            Pointer<SideVariable<NDIM, double>> masked_var =
+                new SideVariable<NDIM, double>("masked", 1, /*fine_boundary_represents_var*/ true, /*direction*/ 0);
+            const int masked_idx = var_db->registerVariableAndContext(masked_var, ctx);
+            Pointer<RefineOperator<NDIM>> masked_op = grid_geometry->lookupRefineOperator(masked_var, "LINEAR_REFINE");
+            Pointer<PatchLevel<NDIM>> level_0 = patch_hierarchy->getPatchLevel(0);
+            Pointer<PatchLevel<NDIM>> level_1 = patch_hierarchy->getPatchLevel(1);
+            level_0->allocatePatchData(masked_idx, 0.0);
+            level_1->allocatePatchData(masked_idx, 0.0);
+            masked_op->refine(*level_1->getPatch(0),
+                              *level_0->getPatch(0),
+                              masked_idx,
+                              masked_idx,
+                              level_1->getPatch(0)->getBox(),
+                              level_1->getRatioToCoarserLevel());
+            return 0;
         }
 
         if (linear_fill)
