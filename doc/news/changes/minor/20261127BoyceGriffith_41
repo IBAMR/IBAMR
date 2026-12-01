@@ -1,0 +1,3 @@
+Improved: IBAMR::ConstraintIBMethod now builds its ghost-cell fill and synchronization operators only after a regrid replaces a level, instead of at every call.
+<br>
+(Boyce Griffith, 2026/11/27)
