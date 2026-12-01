@@ -557,7 +557,10 @@ FESurfaceDistanceEvaluator::calculateSurfaceNormals()
 #if (NDIM == 3)
         // for each node, store the current element in the node to element map.
         const std::size_t n_nodes = elem->n_nodes();
-        for (std::size_t node_n = 0; node_n < n_nodes; ++node_n) d_node_to_elem[elem->node_id(node_n)].insert(elem);
+        for (std::size_t node_n = 0; node_n < n_nodes; ++node_n)
+        {
+            d_node_to_elem[elem->node_id(node_n)].insert(elem);
+        }
 
         // for each edge, store the current element in the edge to element map.
         std::array<dof_id_type, 2> edge_nodes;

@@ -168,14 +168,20 @@ void
 copy_mesh_in_reverse_order(const MeshBase& src_mesh, MeshBase& dst_mesh)
 {
     std::vector<const Node*> nodes;
-    for (auto it = src_mesh.nodes_begin(); it != src_mesh.nodes_end(); ++it) nodes.push_back(*it);
+    for (auto it = src_mesh.nodes_begin(); it != src_mesh.nodes_end(); ++it)
+    {
+        nodes.push_back(*it);
+    }
     for (auto it = nodes.rbegin(); it != nodes.rend(); ++it)
     {
         dst_mesh.add_point(**it, (*it)->id(), (*it)->processor_id());
     }
 
     std::vector<const Elem*> elems;
-    for (auto it = src_mesh.elements_begin(); it != src_mesh.elements_end(); ++it) elems.push_back(*it);
+    for (auto it = src_mesh.elements_begin(); it != src_mesh.elements_end(); ++it)
+    {
+        elems.push_back(*it);
+    }
     for (auto it = elems.rbegin(); it != elems.rend(); ++it)
     {
         const Elem* const src_elem = *it;
@@ -211,8 +217,14 @@ check_same_results(FESurfaceDistanceEvaluator& eval,
     for (auto it = elem_map.begin(); it != elem_map.end(); ++it, ++reversed_it)
     {
         std::vector<dof_id_type> elem_ids, reversed_elem_ids;
-        for (const Elem* elem : it->second) elem_ids.push_back(elem->id());
-        for (const Elem* elem : reversed_it->second) reversed_elem_ids.push_back(elem->id());
+        for (const Elem* elem : it->second)
+        {
+            elem_ids.push_back(elem->id());
+        }
+        for (const Elem* elem : reversed_it->second)
+        {
+            reversed_elem_ids.push_back(elem->id());
+        }
         if (!(it->first == reversed_it->first) || !std::is_sorted(elem_ids.begin(), elem_ids.end()) ||
             !std::is_sorted(reversed_elem_ids.begin(), reversed_elem_ids.end()) || elem_ids != reversed_elem_ids)
         {
