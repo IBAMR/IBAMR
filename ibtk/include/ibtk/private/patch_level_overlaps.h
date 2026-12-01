@@ -34,8 +34,9 @@ namespace IBTK
 namespace detail
 {
 /**
- * Return the lowest-numbered pair of overlapping patches of @p level, or nothing. Every processor returns the same pair
- * without communication.
+ * Return the lowest-numbered pair of overlapping patches of @p level, or nothing. Every processor returns the same
+ * pair. Each processor checks only its own patches and two reductions combine the results, so every processor must call
+ * this.
  */
 std::optional<std::pair<int, int>>
 find_overlapping_patches(SAMRAI::tbox::Pointer<SAMRAI::hier::PatchLevel<NDIM>> level);
