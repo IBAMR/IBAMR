@@ -14,7 +14,10 @@
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/SideDataSynchronization.h>
+#include <ibtk/ibtk_utilities.h>
 
+#include <tbox/InputDatabase.h>
+#include <tbox/InputManager.h>
 #include <tbox/MemoryDatabase.h>
 
 #include <Box.h>
@@ -23,6 +26,7 @@
 #include <CartesianPatchGeometry.h>
 #include <CellData.h>
 #include <CellVariable.h>
+#include <CoarsenOperator.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
 #include <ProcessorMapping.h>
@@ -206,6 +210,51 @@ look_up_refine_operator(const std::string& name, const Mesh& mesh, const Indices
     Pointer<RefineOperator<NDIM>> refine_op = mesh.geometry->lookupRefineOperator(var, "RT0_REFINE");
     out << name << " refine operator = " << refine_op->getOperatorName() << "\n";
 }
+
+// Coarsen a user variable whose name is the one that the registration check uses internally. The variable is an
+// ordinary cell variable, so it must get the conservative coarsening, not the registration sentinel, which does
+// nothing.
+void
+coarsen_user_variable(const Mesh& mesh, std::ostream& out)
+{
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    Pointer<CellVariable<NDIM, double>> user_var =
+        new CellVariable<NDIM, double>("IBTK_TRANSFER_OPERATORS_REGISTRATION");
+    const int user_idx = var_db->registerVariableAndContext(user_var, var_db->getContext("USER"), IntVector<NDIM>(1));
+    for (int ln = 0; ln <= 1; ++ln)
+    {
+        mesh.hierarchy->getPatchLevel(ln)->allocatePatchData(user_idx);
+    }
+
+    // Zero on the coarse level, and the linear field on the fine level.
+    Pointer<Patch<NDIM>> coarse_patch = get_first_patch(mesh, 0);
+    Pointer<Patch<NDIM>> fine_patch = get_first_patch(mesh, 1);
+    Pointer<CellData<NDIM, double>> coarse_data = coarse_patch->getPatchData(user_idx);
+    Pointer<CellData<NDIM, double>> fine_data = fine_patch->getPatchData(user_idx);
+    coarse_data->fillAll(0.0);
+    Pointer<CartesianPatchGeometry<NDIM>> fine_geom = fine_patch->getPatchGeometry();
+    const double* const dx = fine_geom->getDx();
+    for (CellIterator<NDIM> ci(fine_patch->getBox()); ci; ci++)
+    {
+        VectorNd x;
+        for (int d = 0; d < NDIM; ++d)
+        {
+            x[d] = dx[d] * (static_cast<double>(ci()(d)) + 0.5);
+        }
+        (*fine_data)(ci()) = exact_value(x);
+    }
+
+    register_ibtk_transfer_operators(*mesh.geometry);
+    Pointer<CoarsenOperator<NDIM>> coarsen_op = mesh.geometry->lookupCoarsenOperator(user_var, "CONSERVATIVE_COARSEN");
+    out << "user variable coarsen operator = " << coarsen_op->getOperatorName() << "\n";
+    const IntVector<NDIM> ratio(2);
+    const Box<NDIM> coarse_box = Box<NDIM>::coarsen(fine_patch->getBox(), ratio);
+    coarsen_op->coarsen(*coarse_patch, *fine_patch, user_idx, user_idx, coarse_box, ratio);
+    out << "user variable coarse value at lower corner = " << (*coarse_data)(CellIndex<NDIM>(coarse_box.lower()))
+        << "\n";
+    out << "user variable coarse value at upper corner = " << (*coarse_data)(CellIndex<NDIM>(coarse_box.upper()))
+        << "\n";
+}
 } // namespace
 
 int
@@ -216,6 +265,9 @@ main(int argc, char* argv[])
         std::ofstream out("output");
         out << std::setprecision(10);
 
+        Pointer<Database> input_db = new InputDatabase("input_db");
+        InputManager::getManager()->parseInputFile(argv[1], input_db);
+
         VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
         Pointer<VariableContext> context = var_db->getContext("CTX");
         Pointer<CellVariable<NDIM, double>> cell_var = new CellVariable<NDIM, double>("cell");
@@ -225,6 +277,13 @@ main(int argc, char* argv[])
         indices.cell = var_db->registerVariableAndContext(cell_var, context, IntVector<NDIM>(1));
         indices.side = var_db->registerVariableAndContext(side_var, context, IntVector<NDIM>(1));
         indices.side_sync = var_db->registerVariableAndContext(side_sync_var, context, IntVector<NDIM>(1));
+
+        if (input_db->getBoolWithDefault("user_variable_named_sentinel", false))
+        {
+            Mesh mesh = make_mesh("geometry_user", indices);
+            coarsen_user_variable(mesh, out);
+            return 0;
+        }
 
         // Two geometries at the same time.
         Mesh mesh_0 = make_mesh("geometry_0", indices);
