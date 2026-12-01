@@ -1,0 +1,47 @@
+// Calling CartSideDoubleDivPreservingRefine with a source that holds only direction 0 stops with an error, because the
+// operator reads every face normal of the source. Without that check the operator reads the missing data.
+
+div_preserving_masked_source = TRUE
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (7,7)]
+   x_lo               = 0, 0
+   x_up               = 1, 1
+   periodic_dimension = 0, 0
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+
+   ratio_to_coarser {
+      level_1 = 2, 2
+   }
+
+   largest_patch_size {
+      level_0 = 8, 8
+   }
+
+   smallest_patch_size {
+      level_0 = 2, 2
+   }
+
+   efficiency_tolerance = 0.70e0
+   combine_efficiency   = 0.85e0
+}
+
+StandardTagAndInitialize {
+   tagging_method = "REFINE_BOXES"
+   RefineBoxes {
+      level_0 = [(2,2), (5,5)]
+   }
+}
+
+LoadBalancer {
+   bin_pack_method = "SPATIAL"
+   max_workload_factor = 1
+}

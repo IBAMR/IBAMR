@@ -29,6 +29,7 @@
 // Headers for application-specific algorithm/data structure objects
 #include <ibtk/AppInitializer.h>
 #include <ibtk/CartSideDoubleCubicCoarsen.h>
+#include <ibtk/CartSideDoubleDivPreservingRefine.h>
 #include <ibtk/CartSideDoubleRT0Coarsen.h>
 #include <ibtk/CartSideDoubleRT0Refine.h>
 #include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
@@ -40,7 +41,7 @@
 #include <ibtk/app_namespaces.h>
 
 // This test checks that the IBTK side-centered refine and coarsen operators accept a SideVariable that holds every face
-// normal and reject one that holds only some of them.
+// normal and reject one that holds only some of them. They also reject data with non-uniform ghost cell widths.
 
 namespace
 {
@@ -95,11 +96,25 @@ main(int argc, char* argv[])
             report(name, "direction 0", op->findCoarsenOperator(masked_var, name));
         }
 
-        if (input_db->getBoolWithDefault("lookup_masked", false))
+        const bool lookup_masked = input_db->getBoolWithDefault("lookup_masked", false);
+        const bool div_preserving_masked_source = input_db->getBoolWithDefault("div_preserving_masked_source", false);
+        const bool anisotropic_ghosts = input_db->getBoolWithDefault("anisotropic_ghosts", false);
+        if (lookup_masked || div_preserving_masked_source || anisotropic_ghosts)
         {
-            // Look up the operator for the masked variable and fill a fine level with it. The lookup stops with an
-            // error when the operator rejects the variable.
             grid_geometry->addSpatialRefineOperator(new CartSideDoubleRT0Refine());
+
+            // Register the data with ghost cell widths (1,2) before the hierarchy exists, because the grid geometry
+            // fixes its maximum ghost width when the hierarchy is built.
+            VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+            Pointer<VariableContext> context = var_db->getContext("context");
+            int aniso_idx = -1;
+            if (anisotropic_ghosts)
+            {
+                IntVector<NDIM> ghosts(1);
+                ghosts(1) = 2;
+                aniso_idx = var_db->registerVariableAndContext(full_var, context, ghosts);
+            }
+
             Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
             Pointer<StandardTagAndInitialize<NDIM>> error_detector = new StandardTagAndInitialize<NDIM>(
                 "StandardTagAndInitialize", nullptr, app_initializer->getComponentDatabase("StandardTagAndInitialize"));
@@ -115,25 +130,74 @@ main(int argc, char* argv[])
             gridding_algorithm->makeCoarsestLevel(patch_hierarchy, 0.0);
             gridding_algorithm->makeFinerLevel(patch_hierarchy, 0.0, 0.0, 1);
 
-            VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
-            const int u_idx =
-                var_db->registerVariableAndContext(masked_var, var_db->getContext("context"), IntVector<NDIM>(1));
-            for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
+            auto allocate_and_fill = [&](const int idx, const double value)
             {
-                Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
-                level->allocatePatchData(u_idx, 0.0);
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+                for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
                 {
-                    Pointer<SideData<NDIM, double>> data = level->getPatch(p())->getPatchData(u_idx);
-                    data->fillAll(1.0);
+                    Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+                    level->allocatePatchData(idx, 0.0);
+                    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+                    {
+                        Pointer<SideData<NDIM, double>> data = level->getPatch(p())->getPatchData(idx);
+                        data->fillAll(value);
+                    }
                 }
-            }
+            };
 
-            Pointer<RefineOperator<NDIM>> refine_op = grid_geometry->lookupRefineOperator(masked_var, "RT0_REFINE");
-            RefineAlgorithm<NDIM> refine_alg;
-            refine_alg.registerRefine(u_idx, u_idx, u_idx, refine_op);
-            refine_alg.createSchedule(patch_hierarchy->getPatchLevel(1), 0, patch_hierarchy)->fillData(0.0);
-            plog << "filled the fine level with the operator for the masked variable\n";
+            if (div_preserving_masked_source)
+            {
+                // Call the divergence- and curl-preserving operator on the first fine patch, with a source that holds
+                // only direction 0. The operator stops with an error when it rejects the source.
+                const int u_dst_idx = var_db->registerVariableAndContext(full_var, context, IntVector<NDIM>(1));
+                const int u_src_idx = var_db->registerVariableAndContext(masked_var, context, IntVector<NDIM>(1));
+                Pointer<SideVariable<NDIM, double>> indicator_var = new SideVariable<NDIM, double>("indicator");
+                const int indicator_idx =
+                    var_db->registerVariableAndContext(indicator_var, context, IntVector<NDIM>(1));
+                allocate_and_fill(u_dst_idx, 1.0);
+                allocate_and_fill(u_src_idx, 1.0);
+                allocate_and_fill(indicator_idx, 0.0);
+
+                CartSideDoubleDivPreservingRefine div_preserving_refine(u_dst_idx,
+                                                                        u_src_idx,
+                                                                        indicator_idx,
+                                                                        new CartSideDoubleRT0Refine(),
+                                                                        new CartSideDoubleRT0Coarsen(),
+                                                                        0.0,
+                                                                        nullptr);
+                Pointer<PatchLevel<NDIM>> coarse_level = patch_hierarchy->getPatchLevel(0);
+                Pointer<PatchLevel<NDIM>> fine_level = patch_hierarchy->getPatchLevel(1);
+                Pointer<Patch<NDIM>> coarse_patch = coarse_level->getPatch(0);
+                Pointer<Patch<NDIM>> fine_patch = fine_level->getPatch(0);
+                div_preserving_refine.postprocessRefine(
+                    *fine_patch, *coarse_patch, fine_patch->getBox(), IntVector<NDIM>(2));
+                plog << "refined the fine patch with the source that holds only direction 0\n";
+            }
+            else if (anisotropic_ghosts)
+            {
+                // Fill a fine level whose data has ghost cell widths (1,2). The operator stops with an error because
+                // it passes one ghost cell width per array to the kernel.
+                const int u_idx = aniso_idx;
+                allocate_and_fill(u_idx, 1.0);
+
+                Pointer<RefineOperator<NDIM>> refine_op = grid_geometry->lookupRefineOperator(full_var, "RT0_REFINE");
+                RefineAlgorithm<NDIM> refine_alg;
+                refine_alg.registerRefine(u_idx, u_idx, u_idx, refine_op);
+                refine_alg.createSchedule(patch_hierarchy->getPatchLevel(1), 0, patch_hierarchy)->fillData(0.0);
+                plog << "filled the fine level with ghost cell widths (1,2)\n";
+            }
+            else
+            {
+                // Look up the operator for the masked variable and fill a fine level with it. The lookup stops with
+                // an error when the operator rejects the variable.
+                const int u_idx = var_db->registerVariableAndContext(masked_var, context, IntVector<NDIM>(1));
+                allocate_and_fill(u_idx, 1.0);
+
+                Pointer<RefineOperator<NDIM>> refine_op = grid_geometry->lookupRefineOperator(masked_var, "RT0_REFINE");
+                RefineAlgorithm<NDIM> refine_alg;
+                refine_alg.registerRefine(u_idx, u_idx, u_idx, refine_op);
+                refine_alg.createSchedule(patch_hierarchy->getPatchLevel(1), 0, patch_hierarchy)->fillData(0.0);
+                plog << "filled the fine level with the operator for the masked variable\n";
+            }
         }
     } // cleanup dynamically allocated objects prior to shutdown
 }

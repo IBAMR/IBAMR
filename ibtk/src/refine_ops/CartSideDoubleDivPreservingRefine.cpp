@@ -160,19 +160,35 @@ CartSideDoubleDivPreservingRefine::postprocessRefine(Patch<NDIM>& fine,
     if (fdata->getDirectionVector() != IntVector<NDIM>(1))
     {
         TBOX_ERROR("CartSideDoubleDivPreservingRefine::postprocessRefine():\n"
-                   << "  the destination data must hold every face normal." << std::endl);
+                   << "  the destination data must hold every face normal.\n");
+    }
+    for (const int idx : { d_u_src_idx, d_indicator_idx })
+    {
+        const Pointer<SideData<NDIM, double>> data = fine.getPatchData(idx);
+        if (data && data->getDirectionVector() != IntVector<NDIM>(1))
+        {
+            TBOX_ERROR("CartSideDoubleDivPreservingRefine::postprocessRefine():\n"
+                       << "  the source and indicator data must hold every face normal.\n");
+        }
     }
     const int fdata_ghosts = fdata->getGhostCellWidth().max();
-#if !defined(NDEBUG)
-    TBOX_ASSERT(fdata_ghosts == fdata->getGhostCellWidth().min());
-#endif
+    if (fdata_ghosts != fdata->getGhostCellWidth().min())
+    {
+        TBOX_ERROR("CartSideDoubleDivPreservingRefine::postprocessRefine():\n"
+                   << "  the fine data must have uniform ghost cell widths.\n");
+    }
     const int fdata_depth = fdata->getDepth();
 
     Pointer<SideData<NDIM, double>> cdata = coarse.getPatchData(d_u_dst_idx);
 #if !defined(NDEBUG)
     TBOX_ASSERT(cdata);
-    const int cdata_ghosts = cdata->getGhostCellWidth().max();
-    TBOX_ASSERT(cdata_ghosts == cdata->getGhostCellWidth().min());
+#endif
+    if (cdata->getGhostCellWidth().max() != cdata->getGhostCellWidth().min())
+    {
+        TBOX_ERROR("CartSideDoubleDivPreservingRefine::postprocessRefine():\n"
+                   << "  the coarse data must have uniform ghost cell widths.\n");
+    }
+#if !defined(NDEBUG)
     const int cdata_depth = cdata->getDepth();
     TBOX_ASSERT(cdata_depth == fdata_depth);
 #endif
