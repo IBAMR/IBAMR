@@ -102,25 +102,45 @@ test_exact_refine(const RefineOperator<NDIM>& refine_op, const bool poison_zero_
             {
                 double value = 10.0 * (axis + 1) + depth;
                 if (linear)
+                {
                     for (int d = 0; d < NDIM; ++d)
+                    {
                         value += (axis + 1) * (d + 2) * (depth + 1) * (i(d) + (d == axis ? 0.0 : 0.5)) / scale(d);
+                    }
+                }
                 return value;
             };
             for (int axis = 0; axis < NDIM; ++axis)
+            {
                 for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(coarse_data->getGhostBox(), axis)); it; it++)
+                {
                     for (int depth = 0; depth < coarse_data->getDepth(); ++depth)
+                    {
                         (*coarse_data)(SideIndex<NDIM>(it(), axis, SideIndex<NDIM>::Lower), depth) =
                             exact(it(), axis, depth, IntVector<NDIM>(1));
+                    }
+                }
+            }
             if (poison_zero_weight)
             {
                 for (int axis = 0; axis < NDIM; ++axis)
+                {
                     for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(coarse_data->getGhostBox(), axis)); it;
                          it++)
+                    {
                         for (int d = 0; d < NDIM; ++d)
+                        {
                             if (d != axis && ratio(d) == 3 && it()(d) % 2 != 0)
+                            {
                                 for (int depth = 0; depth < coarse_data->getDepth(); ++depth)
+                                {
                                     (*coarse_data)(SideIndex<NDIM>(it(), axis, SideIndex<NDIM>::Lower), depth) =
                                         std::numeric_limits<double>::quiet_NaN();
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             double max_error = 0.0, upper_plane_max_error = 0.0;
@@ -142,6 +162,7 @@ test_exact_refine(const RefineOperator<NDIM>& refine_op, const bool poison_zero_
                     const Box<NDIM> side_box = SideGeometry<NDIM>::toSideBox(destination, axis);
                     for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(fine_data->getGhostBox(), axis)); it;
                          it++)
+                    {
                         for (int depth = 0; depth < fine_data->getDepth(); ++depth)
                         {
                             const double value =
@@ -150,26 +171,36 @@ test_exact_refine(const RefineOperator<NDIM>& refine_op, const bool poison_zero_
                             // weight on the odd (NaN) coarse row next to it.
                             bool uses_nan_row = false;
                             if (poison_zero_weight)
+                            {
                                 for (int d = 0; d < NDIM; ++d)
                                 {
                                     const int c = floor_divide(it()(d), ratio(d));
                                     if (d != axis && ratio(d) == 3 && (c % 2 != 0 || it()(d) - c * ratio(d) != 1))
+                                    {
                                         uses_nan_row = true;
+                                    }
                                 }
-                            if (uses_nan_row) continue;
+                            }
+                            if (uses_nan_row)
+                            {
+                                continue;
+                            }
                             if (side_box.contains(it()))
                             {
                                 if (!std::isfinite(value)) TBOX_ERROR("Refinement produced a nonfinite value.\n");
                                 const double error = std::abs(value - exact(it(), axis, depth, ratio));
                                 max_error = std::max(max_error, error);
                                 if (it()(axis) == side_box.upper(axis))
+                                {
                                     upper_plane_max_error = std::max(upper_plane_max_error, error);
+                                }
                             }
                             else
                             {
                                 outside_errors += value != SENTINEL;
                             }
                         }
+                    }
                 }
             }
             // Report only errors above round-off.
@@ -193,9 +224,15 @@ test_smooth_refine(const RefineOperator<NDIM>& refine_op)
     auto exact = [](const hier::Index<NDIM>& i, const int axis, const double dx)
     {
         double x[NDIM];
-        for (int d = 0; d < NDIM; ++d) x[d] = (i(d) + (d == axis ? 0.0 : 0.5)) * dx;
+        for (int d = 0; d < NDIM; ++d)
+        {
+            x[d] = (i(d) + (d == axis ? 0.0 : 0.5)) * dx;
+        }
         double value = std::sin(2.0 * M_PI * x[axis] + 0.3) * std::cos(2.0 * M_PI * x[(axis + 1) % NDIM] + 0.5);
-        if (NDIM == 3) value *= std::cos(2.0 * M_PI * x[(axis + 2) % NDIM] + 0.1);
+        if (NDIM == 3)
+        {
+            value *= std::cos(2.0 * M_PI * x[(axis + 2) % NDIM] + 0.1);
+        }
         return value;
     };
 
@@ -220,17 +257,23 @@ test_smooth_refine(const RefineOperator<NDIM>& refine_op)
             Pointer<SideData<NDIM, double>> coarse_data = coarse.getPatchData(u_idx);
             Pointer<SideData<NDIM, double>> fine_data = fine.getPatchData(u_idx);
             for (int axis = 0; axis < NDIM; ++axis)
+            {
                 for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(coarse_data->getGhostBox(), axis)); it; it++)
+                {
                     (*coarse_data)(SideIndex<NDIM>(it(), axis, SideIndex<NDIM>::Lower)) = exact(it(), axis, 1.0 / N);
+                }
+            }
 
             refine_op.refine(fine, coarse, u_idx, u_idx, fine_ghost_box, ratio);
             errors[k] = 0.0;
             for (int axis = 0; axis < NDIM; ++axis)
+            {
                 for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(fine_ghost_box, axis)); it; it++)
                 {
                     const double value = (*fine_data)(SideIndex<NDIM>(it(), axis, SideIndex<NDIM>::Lower));
                     errors[k] = std::max(errors[k], std::abs(value - exact(it(), axis, 1.0 / (N * r))));
                 }
+            }
         }
         plog << "smooth ratio " << ratio << ": max errors = " << errors[0] << ", " << errors[1]
              << ", observed order = " << std::log2(errors[0] / errors[1]) << '\n';
@@ -277,6 +320,7 @@ test_random_refine(const RefineOperator<NDIM>& refine_op)
         // Fields 0 and 1 are random; field 2 is their linear combination.
         double lower = 1.0e30, upper = -1.0e30;
         for (int axis = 0; axis < NDIM; ++axis)
+        {
             for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(coarse_data[0]->getGhostBox(), axis)); it; it++)
             {
                 const SideIndex<NDIM> i(it(), axis, SideIndex<NDIM>::Lower);
@@ -286,22 +330,33 @@ test_random_refine(const RefineOperator<NDIM>& refine_op)
                 lower = std::min(lower, (*coarse_data[0])(i));
                 upper = std::max(upper, (*coarse_data[0])(i));
             }
-        for (int k = 0; k < N_FIELDS; ++k) refine_op.refine(fine, coarse, u_idxs[k], u_idxs[k], fine_ghost_box, ratio);
+        }
+        for (int k = 0; k < N_FIELDS; ++k)
+        {
+            refine_op.refine(fine, coarse, u_idxs[k], u_idxs[k], fine_ghost_box, ratio);
+        }
 
         double defect = 0.0, scale = 0.0;
         int n_sides = 0;
         for (int axis = 0; axis < NDIM; ++axis)
+        {
             for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(fine_ghost_box, axis)); it; it++)
             {
                 const SideIndex<NDIM> i(it(), axis, SideIndex<NDIM>::Lower);
                 const double u0 = (*fine_data[0])(i);
                 if (u0 < lower - TOLERANCE || u0 > upper + TOLERANCE)
+                {
                     TBOX_ERROR("Refinement produced a value outside the range of the coarse data.\n");
+                }
                 defect = std::max(defect, std::abs((*fine_data[2])(i)-A * u0 - B * (*fine_data[1])(i)));
                 scale = std::max(scale, std::abs((*fine_data[2])(i)));
                 ++n_sides;
             }
-        if (!(defect <= TOLERANCE * scale)) TBOX_ERROR("Refinement is not linear in the data.\n");
+        }
+        if (!(defect <= TOLERANCE * scale))
+        {
+            TBOX_ERROR("Refinement is not linear in the data.\n");
+        }
         plog << "random ratio " << ratio << ": refined " << n_sides << " sides\n";
     }
 }
@@ -313,26 +368,37 @@ test_linear_fill(Pointer<PatchHierarchy<NDIM>> patch_hierarchy, const int u_idx,
 {
     constexpr double SENTINEL = 1.e30;
     const int finest_ln = patch_hierarchy->getFinestLevelNumber();
-    for (int ln = 0; ln <= finest_ln; ++ln) patch_hierarchy->getPatchLevel(ln)->allocatePatchData(u_idx, 0.0);
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        patch_hierarchy->getPatchLevel(ln)->allocatePatchData(u_idx, 0.0);
+    }
 
     auto exact = [&](const double* const x, const int axis)
     {
         if (!smooth)
         {
             double value = axis + 1.0;
-            for (int d = 0; d < NDIM; ++d) value += (axis + 2.0) * (d + 1.0) * x[d];
+            for (int d = 0; d < NDIM; ++d)
+            {
+                value += (axis + 2.0) * (d + 1.0) * x[d];
+            }
             return value;
         }
         double value = std::sin(2.0 * M_PI * x[axis] + 0.3) * std::cos(2.0 * M_PI * x[(axis + 1) % NDIM] + 0.5);
-        if (NDIM == 3) value *= std::cos(2.0 * M_PI * x[(axis + 2) % NDIM] + 0.1);
+        if (NDIM == 3)
+        {
+            value *= std::cos(2.0 * M_PI * x[(axis + 2) % NDIM] + 0.1);
+        }
         return value;
     };
     auto side_coordinates = [](const Patch<NDIM>& patch, const hier::Index<NDIM>& i, const int axis, double* const x)
     {
         Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
         for (int d = 0; d < NDIM; ++d)
+        {
             x[d] =
                 pgeom->getXLower()[d] + pgeom->getDx()[d] * (i(d) - patch.getBox().lower(d) + (d == axis ? 0.0 : 0.5));
+        }
     };
 
     for (int ln = 0; ln <= finest_ln; ++ln)
@@ -344,12 +410,14 @@ test_linear_fill(Pointer<PatchHierarchy<NDIM>> patch_hierarchy, const int u_idx,
             Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
             u_data->fillAll(SENTINEL);
             for (int axis = 0; axis < NDIM; ++axis)
+            {
                 for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(patch->getBox(), axis)); it; it++)
                 {
                     double x[NDIM];
                     side_coordinates(*patch, it(), axis, x);
                     (*u_data)(SideIndex<NDIM>(it(), axis, SideIndex<NDIM>::Lower)) = exact(x, axis);
                 }
+            }
         }
     }
 
@@ -373,21 +441,33 @@ test_linear_fill(Pointer<PatchHierarchy<NDIM>> patch_hierarchy, const int u_idx,
                 const Box<NDIM> interior = SideGeometry<NDIM>::toSideBox(patch->getBox(), axis);
                 for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(u_data->getGhostBox(), axis)); it; it++)
                 {
-                    if (interior.contains(it())) continue;
+                    if (interior.contains(it()))
+                    {
+                        continue;
+                    }
                     double x[NDIM];
                     side_coordinates(*patch, it(), axis, x);
                     const double value = (*u_data)(SideIndex<NDIM>(it(), axis, SideIndex<NDIM>::Lower));
-                    if (!std::isfinite(value) || value == SENTINEL) TBOX_ERROR("A ghost value was not filled.\n");
+                    if (!std::isfinite(value) || value == SENTINEL)
+                    {
+                        TBOX_ERROR("A ghost value was not filled.\n");
+                    }
                     max_error = std::max(max_error, std::abs(value - exact(x, axis)));
                     ++n_ghosts;
                 }
             }
         }
-        if (!smooth && max_error > 1.0e-12) TBOX_ERROR("The fill of a linear field is not exact.\n");
+        if (!smooth && max_error > 1.0e-12)
+        {
+            TBOX_ERROR("The fill of a linear field is not exact.\n");
+        }
         plog << "level " << ln << ": ghost sides = " << n_ghosts << ", max error = " << max_error << '\n';
     }
 
-    for (int ln = 0; ln <= finest_ln; ++ln) patch_hierarchy->getPatchLevel(ln)->deallocatePatchData(u_idx);
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        patch_hierarchy->getPatchLevel(ln)->deallocatePatchData(u_idx);
+    }
 }
 } // namespace
 
@@ -464,6 +544,15 @@ main(int argc, char* argv[])
             Pointer<SideVariable<NDIM, double>> u_fill_var = new SideVariable<NDIM, double>("u_fill");
             u_fill_idx = var_db->registerVariableAndContext(u_fill_var, ctx, IntVector<NDIM>(2));
         }
+        // Register data with ghost cell widths (1,2) before the hierarchy exists, which fixes the maximum ghost width.
+        int aniso_idx = IBTK::invalid_index;
+        Pointer<SideVariable<NDIM, double>> aniso_var = new SideVariable<NDIM, double>("aniso");
+        if (input_db->getBoolWithDefault("anisotropic_linear_refine", false))
+        {
+            IntVector<NDIM> ghosts(1);
+            ghosts(1) = 2;
+            aniso_idx = var_db->registerVariableAndContext(aniso_var, ctx, ghosts);
+        }
         // u_cc_var is only for plotting (and testing): uncomment if output is desired
 // #define DO_PLOT
 #ifdef DO_PLOT
@@ -499,6 +588,24 @@ main(int argc, char* argv[])
                               masked_idx,
                               level_1->getPatch(0)->getBox(),
                               level_1->getRatioToCoarserLevel());
+            return 0;
+        }
+
+        // LINEAR_REFINE passes one ghost cell width per array to its kernel, so it must reject data whose ghost cell
+        // widths differ between axes.
+        if (aniso_idx != IBTK::invalid_index)
+        {
+            Pointer<RefineOperator<NDIM>> aniso_op = grid_geometry->lookupRefineOperator(aniso_var, "LINEAR_REFINE");
+            Pointer<PatchLevel<NDIM>> level_0 = patch_hierarchy->getPatchLevel(0);
+            Pointer<PatchLevel<NDIM>> level_1 = patch_hierarchy->getPatchLevel(1);
+            level_0->allocatePatchData(aniso_idx, 0.0);
+            level_1->allocatePatchData(aniso_idx, 0.0);
+            aniso_op->refine(*level_1->getPatch(0),
+                             *level_0->getPatch(0),
+                             aniso_idx,
+                             aniso_idx,
+                             level_1->getPatch(0)->getBox(),
+                             level_1->getRatioToCoarserLevel());
             return 0;
         }
 
@@ -553,13 +660,17 @@ main(int argc, char* argv[])
             refine_op.refine(*level_1->getPatch(0), *level_0->getPatch(0), u_sc_idx, u_sc_idx, patch_box_1, ratio);
 
             for (int axis = 0; axis < NDIM; ++axis)
+            {
                 for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(patch_box_1, axis)); it; it++)
                 {
                     const SideIndex<NDIM> side(it(), axis, SideIndex<NDIM>::Lower);
                     const double value = (*u_sc_1_data)(side);
                     if (!std::isfinite(value) || value == SENTINEL)
+                    {
                         TBOX_ERROR("RT0 refinement left a destination side unfilled.\n");
+                    }
                 }
+            }
 
             solv::SAMRAIVectorReal<NDIM, double> exact_vec("e", patch_hierarchy, coarse_level_n, fine_level_n);
             exact_vec.addComponent(exact_sc_var, exact_sc_idx);
