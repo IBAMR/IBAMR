@@ -1053,7 +1053,10 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
                     const int lag_idx = node_idx->getLagrangianIndex();
                     if (lag_idx_range.first <= lag_idx && lag_idx < lag_idx_range.second)
                     {
-                        if (!is_interior) continue;
+                        if (!is_interior)
+                        {
+                            continue;
+                        }
                         const int local_idx = node_idx->getLocalPETScIndex();
                         double* const X = &X_data[local_idx][0];
                         const double* const X0 = &X0_data[local_idx][0];
@@ -1136,7 +1139,10 @@ LDataManager::displaceLagrangianStructure(const Vector& dX, const int structure_
                     const int lag_idx = node_idx->getLagrangianIndex();
                     if (lag_idx_range.first <= lag_idx && lag_idx < lag_idx_range.second)
                     {
-                        if (!is_interior) continue;
+                        if (!is_interior)
+                        {
+                            continue;
+                        }
                         const int local_idx = node_idx->getLocalPETScIndex();
                         double* const X = &X_data[local_idx][0];
                         for (unsigned int d = 0; d < NDIM; ++d)
@@ -1813,14 +1819,23 @@ LDataManager::endDataRedistribution(const int coarsest_ln_in, const int finest_l
         std::vector<Pointer<LNodeTransaction>> receive_transactions(num_procs);
         for (int dst_proc = 0; dst_proc < num_procs; ++dst_proc)
         {
-            if (send_counts[dst_proc] == 0) continue;
+            if (send_counts[dst_proc] == 0)
+            {
+                continue;
+            }
             Pointer<LNodeTransaction> transaction = new LNodeTransaction(rank, dst_proc, src_index_set[dst_proc]);
             lnode_idx_data_mover.appendTransaction(transaction);
-            if (dst_proc == rank) receive_transactions[rank] = transaction;
+            if (dst_proc == rank)
+            {
+                receive_transactions[rank] = transaction;
+            }
         }
         for (int src_proc = 0; src_proc < num_procs; ++src_proc)
         {
-            if (recv_counts[src_proc] == 0 || src_proc == rank) continue;
+            if (recv_counts[src_proc] == 0 || src_proc == rank)
+            {
+                continue;
+            }
             receive_transactions[src_proc] = new LNodeTransaction(src_proc, rank);
             lnode_idx_data_mover.appendTransaction(receive_transactions[src_proc]);
         }
@@ -1835,7 +1850,10 @@ LDataManager::endDataRedistribution(const int coarsest_ln_in, const int finest_l
         // Retrieve the communicated values in order of source rank.
         for (int src_proc = 0; src_proc < num_procs; ++src_proc)
         {
-            if (!receive_transactions[src_proc]) continue;
+            if (!receive_transactions[src_proc])
+            {
+                continue;
+            }
             const std::vector<LNodeTransactionComponent>& dst_index_set =
                 receive_transactions[src_proc]->getDestinationData();
             for (const auto& transactionComp : dst_index_set)

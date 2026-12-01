@@ -370,7 +370,10 @@ main(int argc, char** argv)
         print_marker_data(X_data, l_data_manager, "before displacement", X_exact);
         for (int k = 0; k < N_MARKERS; ++k)
         {
-            if (X_exact[k][0] > 0.5) continue;
+            if (X_exact[k][0] > 0.5)
+            {
+                continue;
+            }
             const IBTK::Vector dX = (k == 0) ? IBTK::Vector(0.0, 0.04) : IBTK::Vector(0.04, 0.0);
             X_exact[k] += dX;
             if (displace_structures)
