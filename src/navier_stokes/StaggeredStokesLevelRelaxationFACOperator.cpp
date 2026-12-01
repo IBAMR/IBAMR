@@ -260,6 +260,10 @@ StaggeredStokesLevelRelaxationFACOperator::initializeOperatorStateSpecialized(
     const int coarsest_reset_ln,
     const int finest_reset_ln)
 {
+    // Setup the level control volumes of the finer levels.
+    allocateLevelControlVolumes(
+        *d_solution, std::max(d_coarsest_ln + 1, coarsest_reset_ln), std::min(d_finest_ln, finest_reset_ln));
+
     // Initialize the level solvers that are used. The coarse solver handles the coarsest level unless
     // coarse_solver_type is LEVEL_SMOOTHER.
     d_level_solvers.resize(d_finest_ln + 1);
