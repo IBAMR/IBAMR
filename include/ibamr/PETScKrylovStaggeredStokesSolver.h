@@ -26,7 +26,10 @@
 
 #include <tbox/Pointer.h>
 
+#include <SAMRAIVectorReal.h>
+
 #include <string>
+#include <vector>
 
 namespace SAMRAI
 {
@@ -59,7 +62,21 @@ public:
     /*!
      * \brief Destructor.
      */
-    ~PETScKrylovStaggeredStokesSolver() = default;
+    ~PETScKrylovStaggeredStokesSolver();
+
+    /*!
+     * \brief Compute hierarchy dependent data required for solving \f$Ax=b\f$.
+     *
+     * The null space declared by setComponentsHaveNullSpace() becomes the null space of this solver, unless
+     * setNullSpace() set one.  On more than one level, the components in that null space need control volumes.
+     */
+    void initializeSolverState(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
+                               const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;
+
+    /*!
+     * \brief Remove all hierarchy dependent data allocated by initializeSolverState().
+     */
+    void deallocateSolverState() override;
 
 protected:
 private:
@@ -89,6 +106,20 @@ private:
      * \return A reference to this object.
      */
     PETScKrylovStaggeredStokesSolver& operator=(const PETScKrylovStaggeredStokesSolver& that) = delete;
+
+    /*!
+     * \brief Set the null space declared by setComponentsHaveNullSpace() on the levels of \a x, unless the solver has
+     * a null space.
+     */
+    void initializeNullSpace(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x);
+
+    /*!
+     * \brief Free the vectors of initializeNullSpace(), and reset the null space if it is still theirs.
+     */
+    void deallocateNullSpace();
+
+    // Null space vectors built from the flags of setComponentsHaveNullSpace().
+    std::vector<SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>> d_nul_vecs;
 };
 } // namespace IBAMR
 
