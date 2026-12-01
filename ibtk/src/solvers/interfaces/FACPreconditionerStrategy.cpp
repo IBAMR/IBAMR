@@ -14,12 +14,17 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/FACPreconditionerStrategy.h>
+#include <ibtk/HierarchyMathOps.h>
 
 #include <tbox/ConstPointer.h>
+#include <tbox/Utilities.h>
 
 #include <Box.h>
+#include <CellVariable.h>
 #include <PatchHierarchy.h>
+#include <PatchLevel.h>
 #include <SAMRAIVectorReal.h>
+#include <SideVariable.h>
 
 #include <ostream>
 #include <string>
@@ -124,6 +129,65 @@ FACPreconditionerStrategy::deallocateScratchData()
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
+void
+FACPreconditionerStrategy::allocateLevelControlVolumes(const SAMRAIVectorReal<NDIM, double>& vec,
+                                                       const int coarsest_ln,
+                                                       const int finest_ln)
+{
+    bool has_cell_control_volumes = false, has_side_control_volumes = false;
+    for (int comp = 0; comp < vec.getNumberOfComponents(); ++comp)
+    {
+        if (vec.getControlVolumeIndex(comp) < 0)
+        {
+            continue;
+        }
+        Pointer<Variable<NDIM>> var = vec.getComponentVariable(comp);
+        Pointer<CellVariable<NDIM, double>> cc_var = var;
+        Pointer<SideVariable<NDIM, double>> sc_var = var;
+        if (cc_var)
+        {
+            has_cell_control_volumes = true;
+        }
+        if (sc_var)
+        {
+            has_side_control_volumes = true;
+        }
+    }
+
+    // A one-level range gives each level its own cell volumes, with no zero weights under finer levels.
+    HierarchyMathOps level_math_ops(
+        d_object_name + "::level_control_volumes", vec.getPatchHierarchy(), coarsest_ln, coarsest_ln);
+    d_level_cell_control_volume_idx =
+        has_cell_control_volumes ? level_math_ops.getCellWeightPatchDescriptorIndex() : invalid_index;
+    d_level_side_control_volume_idx =
+        has_side_control_volumes ? level_math_ops.getSideWeightPatchDescriptorIndex() : invalid_index;
+    for (int ln = coarsest_ln + 1; ln <= finest_ln; ++ln)
+    {
+        level_math_ops.resetLevels(ln, ln);
+    }
+    return;
+} // allocateLevelControlVolumes
+
+void
+FACPreconditionerStrategy::deallocateLevelControlVolumes(Pointer<PatchHierarchy<NDIM>> hierarchy,
+                                                         const int coarsest_ln,
+                                                         const int finest_ln)
+{
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+        if (d_level_cell_control_volume_idx != invalid_index && level->checkAllocated(d_level_cell_control_volume_idx))
+        {
+            level->deallocatePatchData(d_level_cell_control_volume_idx);
+        }
+        if (d_level_side_control_volume_idx != invalid_index && level->checkAllocated(d_level_side_control_volume_idx))
+        {
+            level->deallocatePatchData(d_level_side_control_volume_idx);
+        }
+    }
+    return;
+} // deallocateLevelControlVolumes
+
 Pointer<SAMRAIVectorReal<NDIM, double>>
 FACPreconditionerStrategy::getLevelSAMRAIVectorReal(const SAMRAIVectorReal<NDIM, double>& vec, int level_num) const
 {
@@ -131,8 +195,28 @@ FACPreconditionerStrategy::getLevelSAMRAIVectorReal(const SAMRAIVectorReal<NDIM,
         vec.getName() + "::level_" + std::to_string(level_num), vec.getPatchHierarchy(), level_num, level_num);
     for (int comp = 0; comp < vec.getNumberOfComponents(); ++comp)
     {
-        level_vec->addComponent(
-            vec.getComponentVariable(comp), vec.getComponentDescriptorIndex(comp), vec.getControlVolumeIndex(comp));
+        Pointer<Variable<NDIM>> var = vec.getComponentVariable(comp);
+        Pointer<CellVariable<NDIM, double>> cc_var = var;
+        Pointer<SideVariable<NDIM, double>> sc_var = var;
+        int cvol_idx = vec.getControlVolumeIndex(comp);
+        if (cvol_idx >= 0)
+        {
+            if (cc_var)
+            {
+                cvol_idx = d_level_cell_control_volume_idx;
+            }
+            else if (sc_var)
+            {
+                cvol_idx = d_level_side_control_volume_idx;
+            }
+            else
+            {
+                TBOX_ERROR(d_object_name << "::getLevelSAMRAIVectorReal():\n"
+                                         << "  component " << comp << " of vector " << vec.getName()
+                                         << " is neither cell-centered nor side-centered\n");
+            }
+        }
+        level_vec->addComponent(var, vec.getComponentDescriptorIndex(comp), cvol_idx);
     }
     return level_vec;
 } // getLevelSAMRAIVectorReal
