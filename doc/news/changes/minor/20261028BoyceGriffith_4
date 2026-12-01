@@ -1,0 +1,3 @@
+New: IBAMR::INSStaggeredHierarchyIntegrator passes its bdry_interp_type, including "QUADRATIC", and its bdry_extrap_type to its velocity and pressure subdomain solvers, such as the PETSc and hypre level solvers and the FAC preconditioners, and writes to plog the treatment of each of these objects that differs from its own, including that of the FAC smoothers.
+<br>
+(Boyce Griffith, 2026/10/28)

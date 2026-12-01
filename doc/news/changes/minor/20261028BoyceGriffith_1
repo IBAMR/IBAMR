@@ -1,0 +1,3 @@
+New: The assembled matrices of the cell-centered, side-centered, and variable-coefficient viscous operators, and the PETSc and hypre level solvers that use them, support bdry_interp_type = "QUADRATIC" at physical boundaries. These matrices are nonsymmetric, so the hypre level solvers stop with an error for "QUADRATIC" with PCG.
+<br>
+(Boyce Griffith, 2026/10/28)

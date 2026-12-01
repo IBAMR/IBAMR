@@ -16,6 +16,7 @@
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PoissonUtilities.h>
 #include <ibtk/VCSCViscousPETScLevelSolver.h>
+#include <ibtk/muParserRobinBcCoefs.h>
 
 #include <tbox/Database.h>
 
@@ -39,7 +40,9 @@
 #include <VariableDatabase.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <iomanip>
 #include <memory>
 #include <string>
 #include <vector>
@@ -50,7 +53,8 @@
 
 // Solve a side-centered viscous system with variable viscosity on the finest level of a hierarchy. The solver
 // reproduces the constant solution only if the correction at coarse-fine boundaries is exact and each identity row has
-// its boundary value on the right-hand side.
+// its boundary value on the right-hand side. With solution = "LINEAR", the exact solution is x + 2 y in every
+// component, which the solver also reproduces if the coarse-fine correction is exact for quadratic ghost values.
 int
 main(int argc, char* argv[])
 {
@@ -62,6 +66,20 @@ main(int argc, char* argv[])
     const int ln = hierarchy->getFinestLevelNumber();
     Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
     const bool dirichlet = input_db->getString("bc_type") == "DIRICHLET";
+    const bool linear = input_db->getStringWithDefault("solution", "CONSTANT") == "LINEAR";
+    // The exact value at the side i of the patch: axis + 1, or x + 2 y.
+    const auto exact_value = [linear](Pointer<Patch<NDIM>> patch, const SideIndex<NDIM>& i)
+    {
+        Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+        double x[NDIM];
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            x[d] = pgeom->getXLower()[d] +
+                   (i(d) - patch->getBox().lower(d) + (d == static_cast<unsigned int>(i.getAxis()) ? 0.0 : 0.5)) *
+                       pgeom->getDx()[d];
+        }
+        return linear ? x[0] + 2.0 * x[1] : i.getAxis() + 1.0;
+    };
 
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     Pointer<VariableContext> context = var_db->getContext("vc_viscous_level_solver_boundary");
@@ -122,11 +140,21 @@ main(int argc, char* argv[])
 
     std::vector<std::unique_ptr<LocationIndexRobinBcCoefs<NDIM>>> bc_storage;
     std::vector<RobinBcCoefStrategy<NDIM>*> bc_coefs(NDIM, nullptr);
+    std::unique_ptr<muParserRobinBcCoefs> linear_bc;
+    if (linear)
+    {
+        linear_bc = std::make_unique<muParserRobinBcCoefs>(
+            "linear_bc", input_db->getDatabase("LinearBcCoefs"), hierarchy->getGridGeometry());
+    }
     for (int axis = 0; axis < NDIM; ++axis)
     {
         bc_storage.push_back(std::make_unique<LocationIndexRobinBcCoefs<NDIM>>("bc_coef", nullptr));
         for (int face = 0; face < 2 * NDIM; ++face)
         {
+            if (linear)
+            {
+                continue;
+            }
             if (dirichlet)
             {
                 bc_storage.back()->setBoundaryValue(face, axis + 1.0);
@@ -136,11 +164,25 @@ main(int argc, char* argv[])
                 bc_storage.back()->setBoundarySlope(face, 0.0);
             }
         }
-        bc_coefs[axis] = bc_storage.back().get();
+        bc_coefs[axis] = linear ? static_cast<RobinBcCoefStrategy<NDIM>*>(linear_bc.get()) : bc_storage.back().get();
     }
 
-    // The exact solution is axis + 1 in each component. The initial guess is zero, with exact ghost values.
-    // The right-hand side equals the boundary data at Dirichlet sides on the physical boundary and is zero elsewhere.
+    // The exact solution is axis + 1 in each component, or x + 2 y. The initial guess is zero, with exact ghost values.
+    // The right-hand side equals the boundary data at Dirichlet sides on the physical boundary. Elsewhere it is zero,
+    // or, for x + 2 y, the constant div(mu (grad u + (grad u)^T)) = sum_j (d mu / d x_j) (g_i + g_j) with g = (1, 2,
+    // 0).
+    std::array<double, NDIM> rhs{};
+    if (linear)
+    {
+        const std::array<double, 3> g = { 1.0, 2.0, 0.0 };
+        for (unsigned int i = 0; i < NDIM; ++i)
+        {
+            for (unsigned int j = 0; j < NDIM; ++j)
+            {
+                rhs[i] += 0.4 / (j + 1.0) * (g[i] + g[j]);
+            }
+        }
+    }
     const Box<NDIM>& domain_box = level->getPhysicalDomain()[0];
     const IntVector<NDIM>& periodic_shift = hierarchy->getGridGeometry()->getPeriodicShift();
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
@@ -151,7 +193,12 @@ main(int argc, char* argv[])
         f_data->fillAll(0.0);
         for (int axis = 0; axis < NDIM; ++axis)
         {
-            u_data->getArrayData(axis).fillAll(axis + 1.0);
+            f_data->getArrayData(axis).fillAll(rhs[axis]);
+            for (Box<NDIM>::Iterator b(u_data->getArrayData(axis).getBox()); b; b++)
+            {
+                const SideIndex<NDIM> i(b(), axis, SideIndex<NDIM>::Lower);
+                (*u_data)(i) = exact_value(patch, i);
+            }
             const Box<NDIM> domain_side_box = SideGeometry<NDIM>::toSideBox(domain_box, axis);
             for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch->getBox(), axis)); b; b++)
             {
@@ -161,7 +208,7 @@ main(int argc, char* argv[])
                                                                        b()(axis) == domain_side_box.upper(axis));
                 if (dirichlet && at_boundary)
                 {
-                    (*f_data)(i) = axis + 1.0;
+                    (*f_data)(i) = exact_value(patch, i);
                 }
             }
         }
@@ -194,6 +241,8 @@ main(int argc, char* argv[])
 
     VCSCViscousPETScLevelSolver solver("solver", input_db->getDatabase("solver_db"), "solver_");
     solver.setPoissonSpecifications(poisson_spec);
+    // An arithmetic average of the linear viscosity is exact, so the discrete operator reproduces x + 2 y exactly.
+    if (linear) solver.setViscosityInterpolationType(VC_AVERAGE_INTERP);
     solver.setPhysicalBcCoefs(bc_coefs);
     solver.setHomogeneousBc(false);
     SAMRAIVectorReal<NDIM, double> u("u", hierarchy, ln, ln), f("f", hierarchy, ln, ln);
@@ -217,8 +266,8 @@ main(int argc, char* argv[])
         {
             for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch->getBox(), axis)); b; b++)
             {
-                const double difference =
-                    std::abs((*u_data)(SideIndex<NDIM>(b(), axis, SideIndex<NDIM>::Lower)) - (axis + 1.0));
+                const SideIndex<NDIM> i(b(), axis, SideIndex<NDIM>::Lower);
+                const double difference = std::abs((*u_data)(i)-exact_value(patch, i));
                 solution_is_finite = solution_is_finite && std::isfinite(difference);
                 error = std::max(error, difference);
             }
@@ -238,6 +287,10 @@ main(int argc, char* argv[])
     if (ln > 0)
     {
         plog << "correction_l1 = " << correction_l1 << '\n';
+    }
+    if (linear)
+    {
+        plog << std::fixed << std::setprecision(10) << "largest error = " << error << '\n';
     }
     return 0;
 }

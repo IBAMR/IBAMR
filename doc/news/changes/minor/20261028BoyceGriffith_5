@@ -1,0 +1,3 @@
+New: The point, box, and level relaxation FAC preconditioners accept bdry_interp_type = "QUADRATIC" for their residual and coarse level solver, and smoother_bdry_interp_type, "LINEAR" by default, for their smoother.
+<br>
+(Boyce Griffith, 2026/10/28)
