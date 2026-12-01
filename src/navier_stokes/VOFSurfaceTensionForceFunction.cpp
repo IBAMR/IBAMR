@@ -49,100 +49,100 @@
 extern "C"
 {
     void MOLLIFY_IB_4_FC(double* V,
-        const int& V_gcw,
-        const double* U,
-        const int& U_gcw,
-        const int& ilower0,
-        const int& iupper0,
-        const int& ilower1,
-        const int& iupper1
+                         const int& V_gcw,
+                         const double* U,
+                         const int& U_gcw,
+                         const int& ilower0,
+                         const int& iupper0,
+                         const int& ilower1,
+                         const int& iupper1
 #if (NDIM == 3)
-        ,
-        const int& ilower2,
-        const int& iupper2
+                         ,
+                         const int& ilower2,
+                         const int& iupper2
 #endif
-);
+    );
 
-void CC_CURVATURE_FC(double* K,
-    const int& K_gcw,
-    const double* N00,
-    const double* N01,
-#if (NDIM == 3)
-    const double* N02,
-#endif
-    const double* N10,
-    const double* N11,
-#if (NDIM == 3)
-    const double* N12,
-    const double* N20,
-    const double* N21,
-    const double* N22,
-#endif
-    const int& N_gcw,
-    const int& ilower0,
-    const int& iupper0,
-    const int& ilower1,
-    const int& iupper1,
-#if (NDIM == 3)
-    const int& ilower2,
-    const int& iupper2,
-#endif
-    const double* dx);
-
-void SC_SURFACE_TENSION_FORCE_FC(
-#if (NDIM == 2)
-double* F0,
-double* F1,
-const int& F_gcw,
-const double* K,
-const int& K_gcw,
-const double* N00,
-const double* N11,
-const int& N_gcw,
-const int& ilower0,
-const int& iupper0,
-const int& ilower1,
-const int& iupper1
-#endif
-#if (NDIM == 3)
-double* F0,
-double* F1,
-double* F2,
-const int& F_gcw,
-const double* K,
-const int& K_gcw,
-const double* N00,
-const double* N11,
-const double* N22,
-const int& N_gcw,
-const int& ilower0,
-const int& iupper0,
-const int& ilower1,
-const int& iupper1,
-const int& ilower2,
-const int& iupper2
-#endif
-);
-
-    void GHF_CURVATURE_FC(double* K,
-                         double* K_valid,
+    void CC_CURVATURE_FC(double* K,
                          const int& K_gcw,
-                         const double* alpha,
-                         const int& alpha_gcw,
+                         const double* N00,
+                         const double* N01,
+#if (NDIM == 3)
+                         const double* N02,
+#endif
+                         const double* N10,
+                         const double* N11,
+#if (NDIM == 3)
+                         const double* N12,
+                         const double* N20,
+                         const double* N21,
+                         const double* N22,
+#endif
+                         const int& N_gcw,
                          const int& ilower0,
                          const int& iupper0,
                          const int& ilower1,
                          const int& iupper1,
-
 #if (NDIM == 3)
                          const int& ilower2,
                          const int& iupper2,
 #endif
+                         const double* dx);
 
-                         const double* dx,
-                         const int& hf_radius, // stencil size
-                         const double& alpha_tol,
-                         const double& gradient_tol);
+    void SC_SURFACE_TENSION_FORCE_FC(
+#if (NDIM == 2)
+        double* F0,
+        double* F1,
+        const int& F_gcw,
+        const double* K,
+        const int& K_gcw,
+        const double* N00,
+        const double* N11,
+        const int& N_gcw,
+        const int& ilower0,
+        const int& iupper0,
+        const int& ilower1,
+        const int& iupper1
+#endif
+#if (NDIM == 3)
+        double* F0,
+        double* F1,
+        double* F2,
+        const int& F_gcw,
+        const double* K,
+        const int& K_gcw,
+        const double* N00,
+        const double* N11,
+        const double* N22,
+        const int& N_gcw,
+        const int& ilower0,
+        const int& iupper0,
+        const int& ilower1,
+        const int& iupper1,
+        const int& ilower2,
+        const int& iupper2
+#endif
+    );
+
+    void GHF_CURVATURE_FC(double* K,
+                          double* K_valid,
+                          const int& K_gcw,
+                          const double* alpha,
+                          const int& alpha_gcw,
+                          const int& ilower0,
+                          const int& iupper0,
+                          const int& ilower1,
+                          const int& iupper1,
+
+#if (NDIM == 3)
+                          const int& ilower2,
+                          const int& iupper2,
+#endif
+
+                          const double* dx,
+                          const int& hf_radius, // stencil size
+                          const double& alpha_tol,
+                          const double& gradient_tol);
 
     void SC_NORMAL_FC(double* N00,
                       double* N01,
@@ -170,22 +170,20 @@ const int& iupper2
 #endif
                       const double* dx);
 
-                      void SC_SURFACE_TENSION_FORCE_VOF_FC(
-                        double* F0,
-                        double* F1,
-                        const int& F_gcw,
-                        const double* K,
-                        const int& K_gcw,
-                        const double* C,
-                        const int& C_gcw,
-                        const double* N00,
-                        const double* N11,
-                        const int& N_gcw,
-                        const int& ilower0,
-                        const int& iupper0,
-                        const int& ilower1,
-                        const int& iupper1);
-    
+    void SC_SURFACE_TENSION_FORCE_VOF_FC(double* F0,
+                                         double* F1,
+                                         const int& F_gcw,
+                                         const double* K,
+                                         const int& K_gcw,
+                                         const double* C,
+                                         const int& C_gcw,
+                                         const double* N00,
+                                         const double* N11,
+                                         const int& N_gcw,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1);
 }
 // Okay, this is okay for a prototype
 namespace IBAMR
@@ -208,7 +206,6 @@ VOFSurfaceTensionForceFunction::VOFSurfaceTensionForceFunction(
         TBOX_ERROR(
             "VOFSurfaceTensionForceFunction: Neither level set nor VOF variable is provided. Please provide one.");
     }
-
 
     if (input_db)
     {
@@ -243,29 +240,28 @@ VOFSurfaceTensionForceFunction::VOFSurfaceTensionForceFunction(
         TBOX_ERROR(d_object_name << "::gradient_tol must be nonnegative.\n");
     }
 
-
 #if (NDIM != 2)
     TBOX_ERROR("VOFSurfaceTensionForceFunction is only implemented for 2D problems.");
 #endif
 
-VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
 
-d_alpha_scratch_var = new CellVariable<NDIM, double>(d_object_name + "::alpha_scratch", 1);
-d_alpha_idx = var_db->registerVariableAndContext(d_alpha_scratch_var,
-                                          var_db->getContext(d_object_name + "::alpha_scratch"),
-                                          IntVector<NDIM>(getAlphaGhostWidth()));
+    d_alpha_scratch_var = new CellVariable<NDIM, double>(d_object_name + "::alpha_scratch", 1);
+    d_alpha_idx = var_db->registerVariableAndContext(d_alpha_scratch_var,
+                                                     var_db->getContext(d_object_name + "::alpha_scratch"),
+                                                     IntVector<NDIM>(getAlphaGhostWidth()));
 
-d_alpha_smooth_var = new CellVariable<NDIM, double>(d_object_name + "::alpha_smooth", 1);
-d_alpha_smooth_idx = var_db->registerVariableAndContext(d_alpha_smooth_var,
-                                        var_db->getContext(d_object_name + "::alpha_smooth"),
-                                        IntVector<NDIM>(getAlphaGhostWidth()));
-if (!d_ls_var.isNull())
-{
-    Pointer<CellVariable<NDIM,double>> phi_cc_var = d_ls_var; 
-    TBOX_ASSERT(!phi_cc_var.isNull());
-    d_phi_idx = var_db->registerVariableAndContext(phi_cc_var, var_db->getContext(d_object_name + "::Phi"), IntVector<NDIM>(getPhiGhostWidth()));
-}
-
+    d_alpha_smooth_var = new CellVariable<NDIM, double>(d_object_name + "::alpha_smooth", 1);
+    d_alpha_smooth_idx = var_db->registerVariableAndContext(d_alpha_smooth_var,
+                                                            var_db->getContext(d_object_name + "::alpha_smooth"),
+                                                            IntVector<NDIM>(getAlphaGhostWidth()));
+    if (!d_ls_var.isNull())
+    {
+        Pointer<CellVariable<NDIM, double>> phi_cc_var = d_ls_var;
+        TBOX_ASSERT(!phi_cc_var.isNull());
+        d_phi_idx = var_db->registerVariableAndContext(
+            phi_cc_var, var_db->getContext(d_object_name + "::Phi"), IntVector<NDIM>(getPhiGhostWidth()));
+    }
 
     // intentionally blank
     return;
@@ -312,17 +308,17 @@ VOFSurfaceTensionForceFunction::computeAlphaFromLevelSetOnPatch(SAMRAI::tbox::Po
         const SAMRAI::pdat::CellIndex<NDIM> ci(it());
         const double phi = (*Phi)(ci);
 
-        std::array<double, NDIM> dPhi{}; 
+        std::array<double, NDIM> dPhi{};
         SAMRAI::pdat::CellIndex<NDIM> ci_xplus(ci);
-    SAMRAI::pdat::CellIndex<NDIM> ci_xminus(ci);
-    SAMRAI::pdat::CellIndex<NDIM> ci_yplus(ci);
-    SAMRAI::pdat::CellIndex<NDIM> ci_yminus(ci);
+        SAMRAI::pdat::CellIndex<NDIM> ci_xminus(ci);
+        SAMRAI::pdat::CellIndex<NDIM> ci_yplus(ci);
+        SAMRAI::pdat::CellIndex<NDIM> ci_yminus(ci);
 
-    ci_xplus(0) += 1;
-ci_xminus(0) -= 1;
+        ci_xplus(0) += 1;
+        ci_xminus(0) -= 1;
 
-ci_yplus(1) += 1;
-ci_yminus(1) -= 1;
+        ci_yplus(1) += 1;
+        ci_yminus(1) -= 1;
         // This is strictly for 2D, it is okay for testing but not final implementation
         dPhi[0] = 0.5 * ((*Phi)(ci_xplus) - (*Phi)(ci_xminus)); // xplus, xminus
         dPhi[1] = 0.5 * ((*Phi)(ci_yplus) - (*Phi)(ci_yminus));
@@ -369,7 +365,8 @@ VOFSurfaceTensionForceFunction::setDataOnPatchHierarchy(
     const IntVector<NDIM> alpha_ghosts(getAlphaGhostWidth());
 
     // d_alpha_idx =
-    //     var_db->registerVariableAndContext(alpha_cc_var, var_db->getContext(d_object_name + "::alpha"), alpha_ghosts);
+    //     var_db->registerVariableAndContext(alpha_cc_var, var_db->getContext(d_object_name + "::alpha"),
+    //     alpha_ghosts);
 
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
@@ -445,8 +442,6 @@ VOFSurfaceTensionForceFunction::setDataOnPatchHierarchy(
 
         phi_fill_op->fillData(data_time);
 
-
-
         for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
@@ -461,7 +456,8 @@ VOFSurfaceTensionForceFunction::setDataOnPatchHierarchy(
 
         // using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         // InterpolationTransactionComponent alpha_smooth_transaction(
-        //     d_alpha_smooth_idx, "CONSERVATIVE_LINEAR_REFINE", true, "CONSERVATIVE_COARSEN", "LINEAR", false, phi_bc_coef);
+        //     d_alpha_smooth_idx, "CONSERVATIVE_LINEAR_REFINE", true, "CONSERVATIVE_COARSEN", "LINEAR", false,
+        //     phi_bc_coef);
         // Pointer<HierarchyGhostCellInterpolation> alpha_smooth_fill_op = new HierarchyGhostCellInterpolation();
         // alpha_smooth_fill_op->initializeOperatorState(alpha_smooth_transaction, hierarchy, coarsest_ln, finest_ln);
 
@@ -526,19 +522,18 @@ VOFSurfaceTensionForceFunction::setDataOnPatchHierarchy(
         alpha_fill_op->initializeOperatorState(alpha_transaction, hierarchy, coarsest_ln, finest_ln);
 
         alpha_fill_op->fillData(data_time);
-
-      
-
     }
-
-    
-
 
     TBOX_ASSERT(interface_bc_coef);
 
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-    InterpolationTransactionComponent alpha_smooth_transaction(
-        d_alpha_smooth_idx, "CONSERVATIVE_LINEAR_REFINE", true, "CONSERVATIVE_COARSEN", "LINEAR", false, interface_bc_coef);
+    InterpolationTransactionComponent alpha_smooth_transaction(d_alpha_smooth_idx,
+                                                               "CONSERVATIVE_LINEAR_REFINE",
+                                                               true,
+                                                               "CONSERVATIVE_COARSEN",
+                                                               "LINEAR",
+                                                               false,
+                                                               interface_bc_coef);
     Pointer<HierarchyGhostCellInterpolation> alpha_smooth_fill_op = new HierarchyGhostCellInterpolation();
     alpha_smooth_fill_op->initializeOperatorState(alpha_smooth_transaction, hierarchy, coarsest_ln, finest_ln);
 
@@ -656,17 +651,15 @@ VOFSurfaceTensionForceFunction::setDataOnPatchSide(SAMRAI::tbox::Pointer<SAMRAI:
                                                    const bool,
                                                    SAMRAI::tbox::Pointer<SAMRAI::hier::PatchLevel<NDIM>>)
 {
-TBOX_ASSERT(d_alpha_idx >= 0);
-TBOX_ASSERT(patch->checkAllocated(d_alpha_idx));
-TBOX_ASSERT(patch->checkAllocated(d_alpha_smooth_idx));
+    TBOX_ASSERT(d_alpha_idx >= 0);
+    TBOX_ASSERT(patch->checkAllocated(d_alpha_idx));
+    TBOX_ASSERT(patch->checkAllocated(d_alpha_smooth_idx));
 
-    // conditional directive
-    #if (NDIM == 2)
+// conditional directive
+#if (NDIM == 2)
     const Box<NDIM>& patch_box = patch->getBox();
     Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const dx = pgeom->getDx();
-
-
 
     Pointer<CellData<NDIM, double>> alpha = patch->getPatchData(d_alpha_idx);
     Pointer<CellData<NDIM, double>> alpha_smooth = patch->getPatchData(d_alpha_smooth_idx);
@@ -767,7 +760,6 @@ TBOX_ASSERT(patch->checkAllocated(d_alpha_smooth_idx));
         {
             K_data(ci) = K_hf(ci);
         }
-
     }
 
     // Use the raw/transported VOF gradient in the balanced-force CSF term.
@@ -786,37 +778,34 @@ TBOX_ASSERT(patch->checkAllocated(d_alpha_smooth_idx));
                  patch_box.upper(1),
                  dx);
 
-    SC_SURFACE_TENSION_FORCE_VOF_FC(
-        F_data->getPointer(0),
-        F_data->getPointer(1),
-        F_data->getGhostCellWidth().max(),
-        K_data.getPointer(),
-        K_data.getGhostCellWidth().max(),
-        alpha->getPointer(),
-        alpha->getGhostCellWidth().max(),
-        grad_alpha.getPointer(0, 0),
-        grad_alpha.getPointer(1, 1),
-        grad_alpha.getGhostCellWidth().max(),
-        patch_box.lower(0),
-        patch_box.upper(0),
-        patch_box.lower(1),
-        patch_box.upper(1));
+    SC_SURFACE_TENSION_FORCE_VOF_FC(F_data->getPointer(0),
+                                    F_data->getPointer(1),
+                                    F_data->getGhostCellWidth().max(),
+                                    K_data.getPointer(),
+                                    K_data.getGhostCellWidth().max(),
+                                    alpha->getPointer(),
+                                    alpha->getGhostCellWidth().max(),
+                                    grad_alpha.getPointer(0, 0),
+                                    grad_alpha.getPointer(1, 1),
+                                    grad_alpha.getGhostCellWidth().max(),
+                                    patch_box.lower(0),
+                                    patch_box.upper(0),
+                                    patch_box.lower(1),
+                                    patch_box.upper(1));
 
-    #else
+#else
     TBOX_ERROR("Only implemented for 2D");
-    #endif
+#endif
     return;
 }
 
-
-
 void
 VOFSurfaceTensionForceFunction::mollifyData(int smooth_C_idx,
-                                                 int coarsest_ln,
-                                                 int finest_ln,
-                                                 double data_time,
-                                                 Pointer<PatchHierarchy<NDIM>> hierarchy,
-                                                 Pointer<HierarchyGhostCellInterpolation> fill_op)
+                                            int coarsest_ln,
+                                            int finest_ln,
+                                            double data_time,
+                                            Pointer<PatchHierarchy<NDIM>> hierarchy,
+                                            Pointer<HierarchyGhostCellInterpolation> fill_op)
 {
     if (d_kernel_fcn == "none")
     {
@@ -848,22 +837,20 @@ VOFSurfaceTensionForceFunction::mollifyData(int smooth_C_idx,
             const int V_gcw = (smooth_C_data->getGhostCellWidth()).max();
             const int U_gcw = (C_data.getGhostCellWidth()).max();
 
-
-                MOLLIFY_IB_4_FC(V,
-                                V_gcw,
-                                U,
-                                U_gcw,
-                                patch_box.lower(0),
-                                patch_box.upper(0),
-                                patch_box.lower(1),
-                                patch_box.upper(1)
+            MOLLIFY_IB_4_FC(V,
+                            V_gcw,
+                            U,
+                            U_gcw,
+                            patch_box.lower(0),
+                            patch_box.upper(0),
+                            patch_box.lower(1),
+                            patch_box.upper(1)
 #if (NDIM == 3)
-                                    ,
-                                patch_box.lower(2),
-                                patch_box.upper(2)
+                                ,
+                            patch_box.lower(2),
+                            patch_box.upper(2)
 #endif
-                );
-          
+            );
         }
     }
 
@@ -871,7 +858,6 @@ VOFSurfaceTensionForceFunction::mollifyData(int smooth_C_idx,
 
     return;
 } // mollifyData
-
 
 void
 VOFSurfaceTensionForceFunction::registerSurfaceTensionForceMasking(MaskSurfaceTensionForcePtr callback, void* ctx)

@@ -453,9 +453,6 @@ PhaseChangeHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHiera
                      "CONSERVATIVE_COARSEN",
                      "CONSERVATIVE_LINEAR_REFINE");
 
-    d_updated_rho_var = new CellVariable<NDIM, double>(d_object_name + "::updated_rho");
-    registerVariable(d_updated_rho_idx, d_updated_rho_var, no_ghosts, getCurrentContext());
-
     d_Div_U_F_var = new CellVariable<NDIM, double>(d_object_name + "::Div_U_F_var");
     registerVariable(d_Div_U_F_idx, d_Div_U_F_var, no_ghosts, getCurrentContext());
 
@@ -553,6 +550,18 @@ PhaseChangeHierarchyIntegrator::preprocessIntegrateHierarchy(const double curren
                                       d_reset_specific_heat_fcns_ctx[k]);
     }
 
+    for (unsigned k = 0; k < d_reset_kappa_fcns.size(); ++k)
+    {
+        d_reset_kappa_fcns[k](d_T_diffusion_coef_cc_current_idx,
+                              d_T_diffusion_coef_cc_var,
+                              d_hier_math_ops,
+                              -1,
+                              apply_time,
+                              current_time,
+                              new_time,
+                              d_reset_kappa_fcns_ctx[k]);
+    }
+
     if (d_solve_mass_conservation)
     {
         // Keep track of the time-lagged velocity.
@@ -579,6 +588,7 @@ PhaseChangeHierarchyIntegrator::preprocessIntegrateHierarchy(const double curren
 
     d_hier_cc_data_ops->copyData(d_rho_new_idx, d_rho_current_idx);
     d_hier_cc_data_ops->copyData(d_specific_heat_new_idx, d_specific_heat_current_idx);
+    d_hier_cc_data_ops->copyData(d_T_diffusion_coef_cc_new_idx, d_T_diffusion_coef_cc_current_idx);
 
     // Execute any registered callbacks.
     executePreprocessIntegrateHierarchyCallbackFcns(current_time, new_time, num_cycles);
@@ -662,11 +672,30 @@ PhaseChangeHierarchyIntegrator::registerLiquidFractionGradientVariable(
 } // registerLiquidFractionGradientVariable
 
 void
+PhaseChangeHierarchyIntegrator::registerLevelSetVariable(Pointer<CellVariable<NDIM, double>> ls_var)
+{
+    d_ls_var = ls_var;
+    return;
+} // registerLevelSetVariable
+
+Pointer<CellVariable<NDIM, double>>
+PhaseChangeHierarchyIntegrator::getLevelSetVariable() const
+{
+    return d_ls_var;
+} // getLevelSetVariable
+
+void
 PhaseChangeHierarchyIntegrator::registerHeavisideVariable(Pointer<CellVariable<NDIM, double>> H_var)
 {
     d_H_var = H_var;
     return;
 } // registerHeavisideVariable
+
+Pointer<CellVariable<NDIM, double>>
+PhaseChangeHierarchyIntegrator::getHeavisideVariable() const
+{
+    return d_H_var;
+} // getLevelSetVariable
 
 void
 PhaseChangeHierarchyIntegrator::registerTemperatureVariable(Pointer<CellVariable<NDIM, double>> T_var,
@@ -1059,6 +1088,33 @@ PhaseChangeHierarchyIntegrator::boundLiquidFraction(int lf_new_idx)
     }
     return;
 } // boundLiquidFraction
+
+void
+PhaseChangeHierarchyIntegrator::executePreprocessIntegrateHierarchyCallbackFcns(const double current_time,
+                                                                                const double new_time,
+                                                                                const int num_cycles)
+{
+    if (!d_execute_pre_process_integrate_hier_callback_fcns) return;
+
+    IBTK::HierarchyIntegrator::executePreprocessIntegrateHierarchyCallbackFcns(current_time, new_time, num_cycles);
+
+    return;
+} // executePreprocessIntegrateHierarchyCallbackFcns
+
+void
+PhaseChangeHierarchyIntegrator::executePostprocessIntegrateHierarchyCallbackFcns(
+    const double current_time,
+    const double new_time,
+    const bool skip_synchronize_new_state_data,
+    const int num_cycles)
+{
+    if (!d_execute_post_process_integrate_hier_callback_fcns) return;
+
+    IBTK::HierarchyIntegrator::executePostprocessIntegrateHierarchyCallbackFcns(
+        current_time, new_time, skip_synchronize_new_state_data, num_cycles);
+
+    return;
+} // executePostprocessIntegrateHierarchyCallbackFcn
 
 void
 PhaseChangeHierarchyIntegrator::getFromInput(Pointer<Database> input_db, bool is_from_restart)

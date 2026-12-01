@@ -22,6 +22,7 @@
 
 #include <ibamr/CellConvectiveOperator.h>
 #include <ibamr/PhaseChangeHierarchyIntegrator.h>
+#include <ibamr/vc_ins_vof_utilities.h>
 
 namespace IBTK
 {
@@ -29,11 +30,6 @@ class CartGridFunction;
 class LaplaceOperator;
 class PoissonSolver;
 } // namespace IBTK
-
-namespace IBAMR
-{
-class CellConvectiveOperator;
-} // namespace IBAMR
 
 namespace SAMRAI
 {
@@ -137,11 +133,6 @@ public:
     void putToDatabaseSpecialized(SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> db) override;
 
     /*!
-     * \brief Register LevelSet variable \f$ \phi \f$ maintained by AdvDiffHierarchyIntegrator.
-     */
-    void registerLevelSetVariable(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> phi_var);
-
-    /*!
      * \brief Register liquid fraction variable for extrapolation.
      */
     void registerLiquidFractionVariableForExtrapolation(
@@ -203,7 +194,7 @@ private:
     /*!
      * \brief Compute enthalpy based on (nonlinear) h-T relation.
      */
-    void computeEnthalpyBasedOnTemperature(int h_idx, int T_idx, int rho_idx, int lf_idx, int H_idx);
+    void computeEnthalpyBasedOnTemperature(int h_idx, int T_idx, int H_idx);
 
     /*!
      * \brief Compute temperature based on (nonlinear) h-T relation.
@@ -223,7 +214,7 @@ private:
     /*!
      * \brief Compute liquid fraction.
      */
-    void computeLiquidFraction(int lf_idx, int h_idx, int H_idx);
+    void computeLiquidFractionBasedOnEnthalpy(int lf_idx, int h_idx, int H_idx);
 
     /*!
      * \brief The surface tension force is multiplied by a liquid fraction to zero out the surface tension
@@ -247,8 +238,11 @@ private:
     SAMRAI::tbox::Pointer<CellConvectiveOperator> getLiquidFractionExtrapConvectiveOperator(
         SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> lf_extrap_var);
 
+    // Convert level set to VOF variable.
+    SAMRAI::tbox::Pointer<IBAMR::VCINSVOFUtilities::LevelSetToVOFConverter> d_ls_to_vof_converter;
+
     /*!
-     * Solver variables.
+     * Solver variables related to enthalpy and temperature. .
      */
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_h_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, double>> d_grad_T_var;
@@ -294,8 +288,8 @@ private:
     /*!
      * Inner iteration parameters.
      */
-    int d_max_inner_iterations = 15;
-    double d_lf_iteration_error_tolerance = 1e-8;
+    int d_max_newton_iterations = 5;
+    double d_newton_error_tolerance = 1e-8;
 
     /*!
      * Machineries related to constant extrapolation.

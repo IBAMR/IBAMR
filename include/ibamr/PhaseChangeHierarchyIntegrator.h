@@ -196,9 +196,24 @@ public:
         bool output_lf_gradient_var = true);
 
     /*!
-     * \brief Register Heaviside variable \f$ H \f$ maintained by AdvDiffHierarchyIntegrator.
+     * \brief Register the level set variable \f$ \phi \f$ maintained by AdvDiffHierarchyIntegrator with this class.
+     */
+    void registerLevelSetVariable(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> ls_var);
+
+    /*!
+     * \brief Get level set variable maintained by AdvDiffHierarchyIntegrator.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> getLevelSetVariable() const;
+
+    /*!
+     * \brief Register the Heaviside variable \f$ H \f$ maintained by AdvDiffHierarchyIntegrator with this class.
      */
     void registerHeavisideVariable(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> H_var);
+
+    /*!
+     * \brief Get Heaviside variable maintained by AdvDiffHierarchyIntegrator.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> getHeavisideVariable() const;
 
     /*!
      * \brief Register temperature variable \f$ T \f$.
@@ -349,6 +364,22 @@ protected:
     void boundLiquidFraction(int lf_new_idx);
 
     /*!
+     * Control when to call the callback function during the preprocess integrate hierarchy stage.
+     */
+    void executePreprocessIntegrateHierarchyCallbackFcns(double current_time, double new_time, int num_cycles) override;
+
+    /*!
+     * Control when to call the callback function during the postprocess integrate hierarchy stage.
+     */
+    void executePostprocessIntegrateHierarchyCallbackFcns(double current_time,
+                                                          double new_time,
+                                                          bool skip_synchronize_new_state_data,
+                                                          int num_cycles) override;
+
+    bool d_execute_pre_process_integrate_hier_callback_fcns = true;
+    bool d_execute_post_process_integrate_hier_callback_fcns = true;
+
+    /*!
      * Solver variables.
      */
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_lf_var, d_lf_gradient_var, d_lf_pre_var;
@@ -360,7 +391,9 @@ protected:
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_T_N_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_T_C_var, d_T_temp_rhs_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_specific_heat_var, d_rho_var;
-    SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_C_var, d_rho_vec_cc_var;
+    SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_C_var;
+    SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_ls_var;
+    SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_rho_vec_cc_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_H_var, d_H_pre_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_D_cc_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_updated_rho_var;

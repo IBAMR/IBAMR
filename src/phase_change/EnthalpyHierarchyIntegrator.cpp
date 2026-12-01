@@ -168,9 +168,8 @@ static const int SIDEG = 1;
 static const int FACEG = 1;
 static const int NOGHOSTS = 0;
 
-static const double H_LIM = 0.5;
-
-auto clamp = [](double x, double lower, double upper) { return (x < lower) ? lower : (x > upper ? upper : x); };
+const auto clamp = [](const double x, const double x_min, const double x_max)
+{ return std::max(x_min, std::min(x, x_max)); };
 
 // Copy data from a side-centered variable to a face-centered variable.
 void
@@ -253,7 +252,11 @@ EnthalpyHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarch
 
     // Register additional variables required for present time stepping algorithm.
     const IntVector<NDIM> cell_ghosts = CELLG;
+    const IntVector<NDIM> side_ghosts = SIDEG;
     const IntVector<NDIM> no_ghosts = NOGHOSTS;
+    const IntVector<NDIM> face_ghosts = FACEG;
+
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
 
     // Register specific enthalpy.
     registerVariable(d_h_current_idx,
@@ -276,10 +279,6 @@ EnthalpyHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarch
                          "CONSERVATIVE_LINEAR_REFINE");
         if (d_visit_writer) d_visit_writer->registerPlotQuantity("lf_extrap", "SCALAR", d_lf_extrap_current_idx);
 
-        const IntVector<NDIM> side_ghosts = SIDEG;
-        const IntVector<NDIM> face_ghosts = FACEG;
-
-        VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
         d_lf_extrap_rhs_var = new CellVariable<NDIM, double>(d_object_name + "::lf_extrap_rhs_var");
         registerVariable(d_lf_extrap_rhs_scratch_idx, d_lf_extrap_rhs_var, cell_ghosts, getScratchContext());
 
@@ -321,7 +320,6 @@ EnthalpyHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarch
         }
     }
 
-    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     d_T_pre_var = new CellVariable<NDIM, double>(d_object_name + "::T_pre_var");
     d_T_pre_idx = var_db->registerVariableAndContext(d_T_pre_var, getCurrentContext());
 
@@ -332,15 +330,20 @@ EnthalpyHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarch
     d_grad_T_idx =
         var_db->registerVariableAndContext(d_grad_T_var, var_db->getContext(d_object_name + "grad_T::SCRATCH"));
 
-    if (d_solve_mass_conservation)
+    if (d_solve_mass_conservation && d_u_adv_var)
     {
         // Set various objects with conservative time integrator.
-        Pointer<AdvDiffConservativeMassScalarTransportRKIntegrator> rho_p_cc_integrator = d_rho_p_integrator;
-        rho_p_cc_integrator->setCellCenteredTransportQuantityBoundaryConditions(d_h_bc_coef);
+        Pointer<AdvDiffConservativeMassScalarTransportRKIntegrator> rho_integrator = d_rho_p_integrator;
+        rho_integrator->setCellCenteredTransportQuantityBoundaryConditions(d_h_bc_coef);
     }
 
     // For extrapolating the lf_var from PCM into the gas phase.
     if (d_lf_extrap_var) d_lf_extrap_convective_op = getLiquidFractionExtrapConvectiveOperator(d_lf_extrap_var);
+
+    // Create the level set to VOF converter object.
+    // NOTE: We need to pass a non-managed Pointer<T> to *this
+    d_ls_to_vof_converter = new VCINSVOFUtilities::LevelSetToVOFConverter(
+        d_object_name + "::vof_converter", Pointer<AdvDiffHierarchyIntegrator>(this, false), d_ls_var, d_H_var);
 
     // Indicate that the integrator has been initialized.
     d_integrator_is_initialized = true;
@@ -352,12 +355,18 @@ EnthalpyHierarchyIntegrator::preprocessIntegrateHierarchy(const double current_t
                                                           const double new_time,
                                                           const int num_cycles)
 {
+    // Suppress any preprocess callback functions at this stage in the base classes
+    d_execute_pre_process_integrate_hier_callback_fcns = false;
     PhaseChangeHierarchyIntegrator::preprocessIntegrateHierarchy(current_time, new_time, num_cycles);
 
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
     const double dt = new_time - current_time;
     const bool initial_time = MathUtilities<double>::equalEps(d_integrator_time, d_start_time);
+    if (initial_time)
+    {
+        TBOX_ASSERT(d_start_time == current_time);
+    }
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
 
     // Allocate the scratch and new data.
@@ -380,37 +389,81 @@ EnthalpyHierarchyIntegrator::preprocessIntegrateHierarchy(const double current_t
         }
     }
 
-    const int H_current_idx = var_db->mapVariableAndContextToIndex(d_H_var, getCurrentContext());
-
     if (initial_time)
-        computeEnthalpyBasedOnTemperature(
-            d_h_current_idx, d_T_current_idx, d_rho_current_idx, d_lf_current_idx, H_current_idx);
-
-    if (d_solve_mass_conservation)
     {
-        Pointer<AdvDiffConservativeMassScalarTransportRKIntegrator> rho_p_cc_integrator = d_rho_p_integrator;
+        const double apply_time = current_time;
 
-        // Set the velocities used to update the density and the previous time step
-        // size
+        // Convert level set to VOF data
+        d_ls_to_vof_converter->computeVOFFromLevelSet(apply_time, current_time, new_time);
+
+        // Compute initial enthalpy and liquid fraction
+        const int H_current_idx = var_db->mapVariableAndContextToIndex(d_H_var, getCurrentContext());
+        computeEnthalpyBasedOnTemperature(d_h_current_idx, d_T_current_idx, H_current_idx);
+        computeLiquidFractionBasedOnEnthalpy(d_lf_current_idx, d_h_current_idx, H_current_idx);
+
+        // Update material properties based on initial enthalpy and liquid fraction.
+        for (unsigned k = 0; k < d_reset_rho_fcns.size(); ++k)
+        {
+            d_reset_rho_fcns[k](d_rho_current_idx,
+                                d_rho_var,
+                                d_hier_math_ops,
+                                -1 /*cycle_num*/,
+                                apply_time,
+                                current_time,
+                                new_time,
+                                d_reset_rho_fcns_ctx[k]);
+        }
+
+        for (unsigned k = 0; k < d_reset_specific_heat_fcns.size(); ++k)
+        {
+            d_reset_specific_heat_fcns[k](d_specific_heat_current_idx,
+                                          d_specific_heat_var,
+                                          d_hier_math_ops,
+                                          -1 /*cycle_num*/,
+                                          apply_time,
+                                          current_time,
+                                          new_time,
+                                          d_reset_specific_heat_fcns_ctx[k]);
+        }
+
+        for (unsigned k = 0; k < d_reset_kappa_fcns.size(); ++k)
+        {
+            d_reset_kappa_fcns[k](d_T_diffusion_coef_cc_current_idx,
+                                  d_T_diffusion_coef_cc_var,
+                                  d_hier_math_ops,
+                                  -1,
+                                  apply_time,
+                                  current_time,
+                                  new_time,
+                                  d_reset_kappa_fcns_ctx[k]);
+        }
+
+        d_hier_cc_data_ops->copyData(d_rho_new_idx, d_rho_current_idx);
+        d_hier_cc_data_ops->copyData(d_specific_heat_new_idx, d_specific_heat_current_idx);
+        d_hier_cc_data_ops->copyData(d_T_diffusion_coef_cc_new_idx, d_T_diffusion_coef_cc_current_idx);
+    }
+
+    if (d_solve_mass_conservation && d_u_adv_var)
+    {
+        Pointer<AdvDiffConservativeMassScalarTransportRKIntegrator> rho_integrator = d_rho_p_integrator;
+        rho_integrator->setTransportQuantityPatchDataIndices(d_h_current_idx, -1);
+
         if (MathUtilities<double>::equalEps(d_integrator_time, d_start_time))
         {
-            d_rho_p_integrator->setFluidVelocityPatchDataIndices(
-                /*old*/ -1, /*current*/ d_u_adv_current_idx, /*new*/ -1);
-            rho_p_cc_integrator->setTransportQuantityPatchDataIndices(
-                /*current*/ d_h_current_idx, /*new*/ -1);
+            rho_integrator->setFluidVelocityPatchDataIndices(-1, d_u_adv_current_idx, -1);
         }
         else
         {
-            d_rho_p_integrator->setFluidVelocityPatchDataIndices(
-                /*old*/ d_U_old_current_idx, /*current*/ d_u_adv_current_idx, /*new*/ -1);
-            rho_p_cc_integrator->setTransportQuantityPatchDataIndices(
-                /*current*/ d_h_current_idx, /*new*/ -1);
-            d_rho_p_integrator->setPreviousTimeStepSize(d_dt_previous[0]);
+            rho_integrator->setFluidVelocityPatchDataIndices(d_U_old_current_idx, d_u_adv_current_idx, -1);
+            rho_integrator->setPreviousTimeStepSize(d_dt_previous[0]);
         }
-
-        // Integrate density and convective term of energy equation.
-        d_rho_p_integrator->integrate(dt);
+        rho_integrator->integrate(new_time - current_time);
     }
+
+    d_hier_cc_data_ops->copyData(d_h_new_idx, d_h_current_idx);
+    d_hier_cc_data_ops->copyData(d_T_new_idx, d_T_current_idx);
+    d_hier_cc_data_ops->copyData(d_lf_new_idx, d_lf_current_idx);
+
     // Setup the operators and solvers and compute the right-hand-side terms.
     // Setup the problem coefficients for the linear solver.
     double alpha = 0.0;
@@ -508,8 +561,10 @@ EnthalpyHierarchyIntegrator::preprocessIntegrateHierarchy(const double current_t
     // Initializing operator state.
     if (d_lf_extrap_var) d_lf_extrap_convective_op->initializeOperatorState(*d_lf_extrap_sol, *d_lf_extrap_rhs);
 
-    // Execute any registered callbacks.
+    // Enable callback functions here
+    d_execute_pre_process_integrate_hier_callback_fcns = true;
     executePreprocessIntegrateHierarchyCallbackFcns(current_time, new_time, num_cycles);
+
     return;
 } // preprocessIntegrateHierarchy
 
@@ -522,9 +577,14 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
     // integrator. In particular, this produces ls^{n+1} in the new context.
     AdvDiffSemiImplicitHierarchyIntegrator::integrateHierarchySpecialized(current_time, new_time, cycle_num);
 
+    // Convert level set to VOF data at the new time
+    d_ls_to_vof_converter->computeVOFFromLevelSet(/*apply_time*/ new_time, current_time, new_time);
+
     const double dt = new_time - current_time;
     const double half_time = current_time + 0.5 * dt;
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int H_new_idx = var_db->mapVariableAndContextToIndex(d_H_var, getNewContext());
+    const int wgt_cc_idx = d_hier_math_ops->getCellWeightPatchDescriptorIndex();
 
     // Check to make sure that the number of cycles is what we expect it to be.
     const int expected_num_cycles = getNumberOfCycles();
@@ -537,72 +597,69 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
         });
     }
 
-    // Perform a single step of fixed point iteration.
+    // Update rho^n+1 and find the convective derivative term N^n+1.
+    Pointer<AdvDiffConservativeMassScalarTransportRKIntegrator> rho_p_integrator = d_rho_p_integrator;
 
-    const int H_new_idx = var_db->mapVariableAndContextToIndex(d_H_var, getNewContext());
-
-    // In the special case of conservative discretization, the updated
-    // density is calculated by the mass and convective integrator.
-    Pointer<AdvDiffConservativeMassScalarTransportRKIntegrator> rho_p_cc_integrator = d_rho_p_integrator;
-    // Update N_idx if necessary
-    if (cycle_num > 0 && d_solve_mass_conservation)
+    if (d_solve_mass_conservation && d_u_adv_var)
     {
-        const double dt = new_time - current_time;
-        const double half_time = current_time + 0.5 * dt;
-        d_rho_p_integrator->setSolutionTime(half_time);
-
-        // Set the cycle number
-        d_rho_p_integrator->setCycleNumber(cycle_num);
-
-        // Set the patch data index for convective derivative.
-        d_rho_p_integrator->setConvectiveDerivativePatchDataIndex(d_T_N_scratch_idx);
-
-        // Always set to current because we want to update rho^{n} to rho^{n+1}
-        d_rho_p_integrator->setDensityPatchDataIndex(d_rho_current_idx);
-
-        // Set the velocities used to update the density
-        if (MathUtilities<double>::equalEps(d_integrator_time, d_start_time))
+        if (cycle_num > 0)
         {
-            d_rho_p_integrator->setFluidVelocityPatchDataIndices(
-                /*old*/ -1, /*current*/ d_u_adv_current_idx, /*new*/ d_u_adv_new_idx);
-            rho_p_cc_integrator->setTransportQuantityPatchDataIndices(
-                /*current*/ d_h_current_idx, /*new*/ d_h_new_idx);
-        }
-        else
-        {
-            d_rho_p_integrator->setFluidVelocityPatchDataIndices(
-                /*old*/ d_U_old_current_idx,
-                /*current*/ d_u_adv_current_idx,
-                /*new*/ d_u_adv_new_idx);
-            rho_p_cc_integrator->setTransportQuantityPatchDataIndices(
-                /*current*/ d_h_current_idx,
-                /*new*/ d_h_new_idx);
+            rho_p_integrator->setSolutionTime(half_time);
+            rho_p_integrator->setCycleNumber(cycle_num);
+            rho_p_integrator->setConvectiveDerivativePatchDataIndex(d_T_N_scratch_idx);
+            rho_p_integrator->setDensityPatchDataIndex(d_rho_current_idx);
+            rho_p_integrator->setTransportQuantityPatchDataIndices(d_h_current_idx, d_h_new_idx);
 
-            d_rho_p_integrator->setPreviousTimeStepSize(d_dt_previous[0]);
+            if (MathUtilities<double>::equalEps(d_integrator_time, d_start_time))
+            {
+                rho_p_integrator->setFluidVelocityPatchDataIndices(-1, d_u_adv_current_idx, d_u_adv_new_idx);
+            }
+            else
+            {
+                rho_p_integrator->setFluidVelocityPatchDataIndices(
+                    d_U_old_current_idx, d_u_adv_current_idx, d_u_adv_new_idx);
+                rho_p_integrator->setPreviousTimeStepSize(d_dt_previous[0]);
+            }
+
+            rho_p_integrator->integrate(dt);
         }
 
-        d_rho_p_integrator->integrate(dt);
+        // Cycle zero was integrated during preprocessing.
+        // Use the corresponding updated density in every cycle.
+        const int updated_rho_idx = rho_p_integrator->getUpdatedDensityPatchDataIndex();
+        d_hier_cc_data_ops->copyData(d_rho_new_idx, updated_rho_idx, /*interior_only*/ true);
     }
 
-    d_updated_rho_idx = d_rho_p_integrator ? d_rho_p_integrator->getUpdatedDensityPatchDataIndex() :
-                                             d_rho_new_idx; // this is the sts mass flux integrator density;
-    d_hier_cc_data_ops->copyData(d_rho_new_idx,
-                                 d_updated_rho_idx,
-                                 /*interior_only*/ true);
+    // compute u_adv = H*n based on phi^{n+1, k+1}.
+    if (d_lf_extrap_var)
+        computeAdvectionVelocityForExtrapolation(d_u_adv_fc_lf_extrap_current_idx, current_time, new_time);
 
-    // update thermal conductivity
-    const double StateApplyTime = new_time;
-    for (unsigned k = 0; k < d_reset_kappa_fcns.size(); ++k)
+    const auto update_material_properties = [&]()
     {
-        d_reset_kappa_fcns[k](d_T_diffusion_coef_cc_new_idx,
-                              d_T_diffusion_coef_cc_var,
-                              d_hier_math_ops,
-                              -1,
-                              StateApplyTime,
-                              current_time,
-                              new_time,
-                              d_reset_kappa_fcns_ctx[k]);
-    }
+        for (unsigned k = 0; k < d_reset_specific_heat_fcns.size(); ++k)
+        {
+            d_reset_specific_heat_fcns[k](d_specific_heat_new_idx,
+                                          d_specific_heat_var,
+                                          d_hier_math_ops,
+                                          -1 /*cycle_num*/,
+                                          new_time,
+                                          current_time,
+                                          new_time,
+                                          d_reset_specific_heat_fcns_ctx[k]);
+        }
+
+        for (unsigned k = 0; k < d_reset_kappa_fcns.size(); ++k)
+        {
+            d_reset_kappa_fcns[k](d_T_diffusion_coef_cc_new_idx,
+                                  d_T_diffusion_coef_cc_var,
+                                  d_hier_math_ops,
+                                  -1 /*cycle_num*/,
+                                  new_time,
+                                  current_time,
+                                  new_time,
+                                  d_reset_kappa_fcns_ctx[k]);
+        }
+    };
 
     // Account for the convective acceleration term N_full.
     if (d_solve_mass_conservation && d_u_adv_var)
@@ -610,22 +667,21 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
 
     PoissonSpecifications T_solver_spec(d_object_name + "::solver_spec::" + d_T_var->getName());
 
-    // compute u_adv = H*n based on phi^{n+1, k+1}.
-    if (d_lf_extrap_var)
-        computeAdvectionVelocityForExtrapolation(d_u_adv_fc_lf_extrap_current_idx, current_time, new_time);
+    // H_new may differ from H_current. Construct a consistent initial iterate.
+    computeTemperatureBasedOnEnthalpy(d_T_new_idx, d_h_new_idx, H_new_idx);
+    computeLiquidFractionBasedOnEnthalpy(d_lf_new_idx, d_h_new_idx, H_new_idx);
+    update_material_properties();
 
-    double lf_relative_iteration_error = 1.0;
+    double relative_iteration_error = 1.0;
     double inner_iterations = 1.0;
 
-    // I can create rho^n h^n here.
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 
     const int wgt_idx = d_hier_math_ops->getCellWeightPatchDescriptorIndex();
     double T_relative_iteration_error = 1.0;
     // Inner iterations for the Newton-Ralphson scheme.
-    while ((lf_relative_iteration_error >= d_lf_iteration_error_tolerance) &&
-           inner_iterations <= d_max_inner_iterations)
+    while ((relative_iteration_error >= d_newton_error_tolerance) && inner_iterations <= d_max_newton_iterations)
     {
         // Setup the problem coefficients for the linear solve
         double alpha = 0.0;
@@ -743,7 +799,7 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
 
         // Find lf^n+1, m+1 based on h^n+1, m+1.
         d_hier_cc_data_ops->copyData(d_lf_pre_idx, d_lf_new_idx);
-        computeLiquidFraction(d_lf_new_idx, d_h_new_idx, H_new_idx);
+        computeLiquidFractionBasedOnEnthalpy(d_lf_new_idx, d_h_new_idx, H_new_idx);
 
         // Update specific heat
         const double apply_time = new_time;
@@ -774,21 +830,21 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
 
         // Finding L2 norm of lf^m-1 iteration.
         const int wgt_cc_idx = d_hier_math_ops->getCellWeightPatchDescriptorIndex();
-        lf_relative_iteration_error = d_hier_cc_data_ops->L2Norm(d_lf_pre_idx, wgt_cc_idx);
+        relative_iteration_error = d_hier_cc_data_ops->L2Norm(d_lf_pre_idx, wgt_cc_idx);
 
         // Finding lf^m - lf^m-1.
         d_hier_cc_data_ops->subtract(d_lf_pre_idx, d_lf_new_idx, d_lf_pre_idx);
 
         plog << "liquid fraction relative error norms at Newton iteration: " << inner_iterations << "\n"
-             << "L1 : " << d_hier_cc_data_ops->L1Norm(d_lf_pre_idx, wgt_cc_idx) / (1.0 + lf_relative_iteration_error)
+             << "L1 : " << d_hier_cc_data_ops->L1Norm(d_lf_pre_idx, wgt_cc_idx) / (1.0 + relative_iteration_error)
              << " || "
-             << "L2 : " << d_hier_cc_data_ops->L2Norm(d_lf_pre_idx, wgt_cc_idx) / (1.0 + lf_relative_iteration_error)
+             << "L2 : " << d_hier_cc_data_ops->L2Norm(d_lf_pre_idx, wgt_cc_idx) / (1.0 + relative_iteration_error)
              << " || "
-             << "L_oo : " << d_hier_cc_data_ops->maxNorm(d_lf_pre_idx, wgt_cc_idx) / (1.0 + lf_relative_iteration_error)
+             << "L_oo : " << d_hier_cc_data_ops->maxNorm(d_lf_pre_idx, wgt_cc_idx) / (1.0 + relative_iteration_error)
              << "\n";
 
-        lf_relative_iteration_error =
-            d_hier_cc_data_ops->L2Norm(d_lf_pre_idx, wgt_cc_idx) / (1.0 + lf_relative_iteration_error);
+        relative_iteration_error =
+            d_hier_cc_data_ops->L2Norm(d_lf_pre_idx, wgt_cc_idx) / (1.0 + relative_iteration_error);
         inner_iterations++;
 
         d_hier_cc_data_ops->axpy(d_T_rhs_scratch_idx, -1.0, d_T_F_scratch_idx, d_T_rhs_scratch_idx);
@@ -806,7 +862,7 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
     if (d_lf_extrap_var) extrapolateLiquidFractionToGasRegion(d_lf_new_idx);
 
     return;
-} // integrateHierarchy
+} // integrateHierarchySpecialized
 
 void
 EnthalpyHierarchyIntegrator::postprocessIntegrateHierarchy(const double current_time,
@@ -817,7 +873,7 @@ EnthalpyHierarchyIntegrator::postprocessIntegrateHierarchy(const double current_
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 
-    // Deallocate the scratch and new data.
+    // Deallocate the non-hierarchy maintained scratch data.
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
@@ -833,10 +889,13 @@ EnthalpyHierarchyIntegrator::postprocessIntegrateHierarchy(const double current_
         }
     }
 
+    // Suppress any postprocess callback functions at this stage in the base classes
+    d_execute_post_process_integrate_hier_callback_fcns = false;
     PhaseChangeHierarchyIntegrator::postprocessIntegrateHierarchy(
         current_time, new_time, skip_synchronize_new_state_data, num_cycles);
 
     // Execute any registered callbacks.
+    d_execute_post_process_integrate_hier_callback_fcns = true;
     executePostprocessIntegrateHierarchyCallbackFcns(
         current_time, new_time, skip_synchronize_new_state_data, num_cycles);
     return;
@@ -871,8 +930,8 @@ EnthalpyHierarchyIntegrator::putToDatabaseSpecialized(Pointer<Database> db)
     db->putDouble("reference_temperature", d_reference_temperature);
     db->putDouble("specific_heat_mushy", d_specific_heat_mushy);
     db->putDouble("gas_liquid_fraction", d_gas_liquid_fraction);
-    db->putInteger("max_inner_iterations", d_max_inner_iterations);
-    db->putDouble("lf_iteration_error_tolerance", d_lf_iteration_error_tolerance);
+    db->putInteger("max_newton_iterations", d_max_newton_iterations);
+    db->putDouble("newton_error_tolerance", d_newton_error_tolerance);
     db->putBool("require_lf_extrapolation", d_require_lf_extrapolation);
     if (d_require_lf_extrapolation)
     {
@@ -883,13 +942,6 @@ EnthalpyHierarchyIntegrator::putToDatabaseSpecialized(Pointer<Database> db)
     PhaseChangeHierarchyIntegrator::putToDatabaseSpecialized(db);
     return;
 } // putToDatabaseSpecialized
-
-void
-EnthalpyHierarchyIntegrator::registerLevelSetVariable(Pointer<CellVariable<NDIM, double>> phi_var)
-{
-    d_phi_var = phi_var;
-    return;
-} // registerLevelSetVariable
 
 void
 EnthalpyHierarchyIntegrator::registerLiquidFractionVariableForExtrapolation(
@@ -976,38 +1028,88 @@ EnthalpyHierarchyIntegrator::computeDivergenceVelocitySourceTerm(int Div_U_F_idx
 {
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
-    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
 
+    const double current_time = d_integrator_time;
+    const double half_time = current_time + 0.5 * (new_time - current_time);
+
+    const double delta_T = d_liquidus_temperature - d_solidus_temperature;
+    const double delta_rho = d_rho_liquid - d_rho_solid;
+    const double hp_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
+    const double B = d_latent_heat + d_specific_heat_mushy * delta_T;
+
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     const int H_new_idx = var_db->mapVariableAndContextToIndex(d_H_var, getNewContext());
 
-    // Filling ghost cells for temperature.
-    using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-    std::vector<InterpolationTransactionComponent> T_transaction_comps(1);
-    T_transaction_comps[0] = InterpolationTransactionComponent(d_T_scratch_idx,
-                                                               d_T_new_idx,
-                                                               "CONSERVATIVE_LINEAR_REFINE",
-                                                               false,
-                                                               "CONSERVATIVE_COARSEN",
-                                                               "LINEAR",
-                                                               false,
-                                                               d_T_bc_coef);
-    Pointer<HierarchyGhostCellInterpolation> hier_bdry_fill = new HierarchyGhostCellInterpolation();
-    hier_bdry_fill->initializeOperatorState(T_transaction_comps, d_hierarchy);
-    hier_bdry_fill->fillData(new_time);
+    // Build the physical side-centered conductivity kappa_T.
+    d_hier_cc_data_ops->copyData(d_T_diffusion_coef_cc_scratch_idx, d_T_diffusion_coef_cc_new_idx);
+    d_k_bdry_bc_fill_op->fillData(new_time);
 
-    // Compute gradient of temperature.
-    d_hier_math_ops->grad(d_grad_T_idx, d_grad_T_var, true, 1.0, d_T_scratch_idx, d_T_var, nullptr, new_time);
+    if (d_k_vc_interp_type == VC_AVERAGE_INTERP)
+    {
+        interpolateCCToSCSimpleAveraging(d_T_diffusion_coef_rhs_scratch_idx, d_T_diffusion_coef_cc_scratch_idx);
+    }
+    else if (d_k_vc_interp_type == VC_HARMONIC_INTERP)
+    {
+        interpolateCCToSCHarmonicAveraging(d_T_diffusion_coef_rhs_scratch_idx, d_T_diffusion_coef_cc_scratch_idx);
+    }
+    else
+    {
+        TBOX_ERROR(d_object_name << "::computeDivergenceVelocitySourceTerm():\n"
+                                 << "Unsupported conductivity interpolation type.\n");
+    }
 
-    // Compute k*grad_T.
-    d_hier_sc_data_ops->multiply(d_grad_T_idx, d_grad_T_idx, d_T_diffusion_coef_new_idx);
+    // C = 0 and D = +kappa give div(kappa*grad(T)).
+    PoissonSpecifications T_rhs_op_spec(d_object_name + "::divergence_source_spec");
+    T_rhs_op_spec.setCZero();
+    T_rhs_op_spec.setDPatchDataId(d_T_diffusion_coef_rhs_scratch_idx);
 
-    // Compute div(k*grad_T).
-    d_hier_math_ops->div(Div_U_F_idx, d_Div_U_F_var, 1.0, d_grad_T_idx, d_grad_T_var, nullptr, new_time, false);
+    Pointer<LaplaceOperator> T_rhs_op = d_T_rhs_op;
+    T_rhs_op->setPoissonSpecifications(T_rhs_op_spec);
+    T_rhs_op->setPhysicalBcCoef(d_T_bc_coef);
+    T_rhs_op->setHomogeneousBc(false);
+    T_rhs_op->setSolutionTime(new_time);
+    T_rhs_op->setTimeInterval(current_time, new_time);
 
-    const double h_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
-    const double h_l = d_specific_heat_mushy * (d_liquidus_temperature - d_solidus_temperature) + h_s + d_latent_heat;
-    const double delta_T_m = d_liquidus_temperature - d_solidus_temperature;
-    const double delta_rho = d_rho_liquid - d_rho_solid;
+    if (d_T_rhs_op_needs_init)
+    {
+        T_rhs_op->initializeOperatorState(*d_T_sol, *d_T_rhs);
+        d_T_rhs_op_needs_init = false;
+    }
+
+    d_hier_cc_data_ops->copyData(d_T_scratch_idx, d_T_new_idx, false);
+    T_rhs_op->apply(*d_T_sol, *d_T_rhs);
+
+    // Temporarily store Q = div(kappa*grad(T)) + S in Div_U_F_idx.
+    d_hier_cc_data_ops->copyData(Div_U_F_idx, d_T_rhs_scratch_idx);
+
+    // // Filling ghost cells for temperature.
+    // using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
+    // std::vector<InterpolationTransactionComponent> T_transaction_comps(1);
+    // T_transaction_comps[0] = InterpolationTransactionComponent(d_T_scratch_idx,
+    //                                                            d_T_new_idx,
+    //                                                            "CONSERVATIVE_LINEAR_REFINE",
+    //                                                            false,
+    //                                                            "CONSERVATIVE_COARSEN",
+    //                                                            "LINEAR",
+    //                                                            false,
+    //                                                            d_T_bc_coef);
+    // Pointer<HierarchyGhostCellInterpolation> hier_bdry_fill = new HierarchyGhostCellInterpolation();
+    // hier_bdry_fill->initializeOperatorState(T_transaction_comps, d_hierarchy);
+    // hier_bdry_fill->fillData(new_time);
+
+    // // Compute gradient of temperature.
+    // d_hier_math_ops->grad(d_grad_T_idx, d_grad_T_var, true, 1.0, d_T_scratch_idx, d_T_var, nullptr, new_time);
+
+    // // Compute k*grad_T.
+    // d_hier_sc_data_ops->multiply(d_grad_T_idx, d_grad_T_idx, d_T_diffusion_coef_new_idx);
+
+    // // Compute div(k*grad_T).
+    // d_hier_math_ops->div(Div_U_F_idx, d_Div_U_F_var, 1.0, d_grad_T_idx, d_grad_T_var, nullptr, new_time, false);
+
+    // const double h_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
+    // const double h_l = d_specific_heat_mushy * (d_liquidus_temperature - d_solidus_temperature) + h_s +
+    // d_latent_heat; const double delta_T_m = d_liquidus_temperature - d_solidus_temperature; const double delta_rho =
+    // d_rho_liquid - d_rho_solid;
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
@@ -1015,66 +1117,49 @@ EnthalpyHierarchyIntegrator::computeDivergenceVelocitySourceTerm(int Div_U_F_idx
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
             const Box<NDIM>& patch_box = patch->getBox();
+
             Pointer<CellData<NDIM, double>> h_data = patch->getPatchData(d_h_new_idx);
-            Pointer<CellData<NDIM, double>> rho_data = patch->getPatchData(d_rho_new_idx);
-            Pointer<CellData<NDIM, double>> Div_U_F_data = patch->getPatchData(Div_U_F_idx);
+            Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(d_lf_new_idx);
             Pointer<CellData<NDIM, double>> H_data = patch->getPatchData(H_new_idx);
-            Pointer<CellData<NDIM, double>> T_data = patch->getPatchData(d_T_new_idx);
+            Pointer<CellData<NDIM, double>> Div_U_F_data = patch->getPatchData(Div_U_F_idx);
 
             for (Box<NDIM>::Iterator it(patch_box); it; it++)
             {
                 CellIndex<NDIM> ci(it());
 
-                double R0 = (1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid;
-                double R1 = (*H_data)(ci) * (d_rho_liquid - d_rho_solid);
+                const double alpha_p = clamp((*H_data)(ci), 0.0, 1.0);
+                const double alpha_g = 1.0 - alpha_p;
+                const double h_cell = (*h_data)(ci);
+                const double Q_cell = (*Div_U_F_data)(ci);
 
-                double H0 = (1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                (d_solidus_temperature - d_reference_temperature) +
-                            (*H_data)(ci)*d_rho_solid * h_s;
-                double H1 = (1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                (d_liquidus_temperature - d_solidus_temperature) +
-                            (*H_data)(ci) *
-                                ((d_rho_liquid - d_rho_solid) * h_s +
-                                 d_rho_liquid * (d_latent_heat + d_specific_heat_mushy *
-                                                                     (d_liquidus_temperature - d_solidus_temperature)));
+                (*Div_U_F_data)(ci) = 0.0;
 
-                double C_LG = ((1.0 - (*H_data)(ci)) * d_rho_gas * d_specific_heat_gas +
-                               (*H_data)(ci)*d_rho_liquid * d_specific_heat_liquid) /
-                              ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_liquid);
+                if (alpha_p <= 0.0) continue;
 
-                double C_SG = ((1.0 - (*H_data)(ci)) * d_rho_gas * d_specific_heat_gas +
-                               (*H_data)(ci)*d_rho_solid * d_specific_heat_solid) /
-                              ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid);
+                const double R0 = alpha_g * d_rho_gas + alpha_p * d_rho_solid;
+                const double R1 = alpha_p * delta_rho;
 
-                double material_derivative = 0.0;
+                const double H0 =
+                    alpha_g * d_rho_gas * d_specific_heat_gas * (d_solidus_temperature - d_reference_temperature) +
+                    alpha_p * d_rho_solid * hp_s;
 
-                const double Qmix = (*Div_U_F_data)(ci);
+                const double H1 = alpha_g * d_rho_gas * d_specific_heat_gas * delta_T +
+                                  alpha_p * (delta_rho * hp_s + d_rho_liquid * B);
 
-                double H = clamp((*H_data)(ci), 0.0, 1.0);
-                const double alpha_p = H;
-                const double alpha_g = 1.0 - H;
+                const double hs = H0 / R0;
+                const double hl = (H0 + H1) / (R0 + R1);
 
-                const double T = (*T_data)(ci);
-                const double DelT = d_liquidus_temperature - d_solidus_temperature;
+                // No phase-change divergence outside the active interval.
+                if (h_cell < hs || h_cell > hl) continue;
 
-                if (T >= d_solidus_temperature && T <= d_liquidus_temperature)
-                {
-                    double phi = (T - d_solidus_temperature) / DelT;
-                    phi = clamp(phi, 0.0, 1.0);
+                const double phi_p =
+                    clamp((*lf_data)(ci) / alpha_p, 0.0, 1.0); // alpha_p .ne. 0.0 is already checked above
+                const double rho_p = (1.0 - phi_p) * d_rho_solid + phi_p * d_rho_liquid;
 
-                    const double rho_p = d_rho_solid * (1.0 - phi) + d_rho_liquid * phi;
+                const double denominator = alpha_g * d_rho_gas * d_specific_heat_gas * rho_p * delta_T +
+                                           alpha_p * d_rho_solid * d_rho_liquid * B;
 
-                    const double Cv_pm =
-                        d_rho_liquid * d_rho_solid * (d_specific_heat_mushy + d_latent_heat / DelT) / rho_p;
-
-                    const double Cv_mix = alpha_g * d_rho_gas * d_specific_heat_gas + alpha_p * Cv_pm;
-
-                    (*Div_U_F_data)(ci) = -alpha_p * (d_rho_liquid - d_rho_solid) / (rho_p * DelT * Cv_mix) * Qmix;
-                }
-                else
-                {
-                    (*Div_U_F_data)(ci) = 0.0;
-                }
+                (*Div_U_F_data)(ci) = alpha_p * (d_rho_solid - d_rho_liquid) * Q_cell / denominator;
             }
         }
     }
@@ -1083,17 +1168,17 @@ EnthalpyHierarchyIntegrator::computeDivergenceVelocitySourceTerm(int Div_U_F_idx
 } // computeDivergenceVelocitySourceTerm
 
 void
-EnthalpyHierarchyIntegrator::computeEnthalpyBasedOnTemperature(int h_idx,
-                                                               const int T_idx,
-                                                               const int rho_idx,
-                                                               const int lf_idx,
-                                                               const int H_idx)
+EnthalpyHierarchyIntegrator::computeEnthalpyBasedOnTemperature(int h_idx, const int T_idx, const int H_idx)
 {
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 
-    const double h_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
-    const double h_l = d_specific_heat_mushy * (d_liquidus_temperature - d_solidus_temperature) + h_s + d_latent_heat;
+    const double delta_T = d_liquidus_temperature - d_solidus_temperature;
+    const double delta_rho = d_rho_liquid - d_rho_solid;
+
+    const double hp_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
+    const double B = d_latent_heat + d_specific_heat_mushy * delta_T;
+
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
@@ -1103,57 +1188,50 @@ EnthalpyHierarchyIntegrator::computeEnthalpyBasedOnTemperature(int h_idx,
             const Box<NDIM>& patch_box = patch->getBox();
             Pointer<CellData<NDIM, double>> T_data = patch->getPatchData(T_idx);
             Pointer<CellData<NDIM, double>> h_data = patch->getPatchData(h_idx);
-            Pointer<CellData<NDIM, double>> rho_data = patch->getPatchData(rho_idx);
-            Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(lf_idx);
             Pointer<CellData<NDIM, double>> H_data = patch->getPatchData(H_idx);
 
             for (Box<NDIM>::Iterator it(patch_box); it; it++)
             {
                 CellIndex<NDIM> ci(it());
 
-                double hl_cell = ((1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                      (d_liquidus_temperature - d_reference_temperature) +
-                                  (*H_data)(ci)*d_rho_liquid * h_l) /
-                                 ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_liquid);
+                const double alpha_p = clamp((*H_data)(ci), 0.0, 1.0);
+                const double alpha_g = 1.0 - alpha_p;
 
-                double R0 = (1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid;
-                double R1 = (*H_data)(ci) * (d_rho_liquid - d_rho_solid);
+                const double R0 = alpha_g * d_rho_gas + alpha_p * d_rho_solid;
+                const double R1 = alpha_p * delta_rho;
 
-                double H0 = (1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                (d_solidus_temperature - d_reference_temperature) +
-                            (*H_data)(ci)*d_rho_solid * h_s;
-                double H1 = (1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                (d_liquidus_temperature - d_solidus_temperature) +
-                            (*H_data)(ci) *
-                                ((d_rho_liquid - d_rho_solid) * h_s +
-                                 d_rho_liquid * (d_latent_heat + d_specific_heat_mushy *
-                                                                     (d_liquidus_temperature - d_solidus_temperature)));
+                const double H0 =
+                    alpha_g * d_rho_gas * d_specific_heat_gas * (d_solidus_temperature - d_reference_temperature) +
+                    alpha_p * d_rho_solid * hp_s;
+                const double H1 = alpha_g * d_rho_gas * d_specific_heat_gas * delta_T +
+                                  alpha_p * (delta_rho * hp_s + d_rho_liquid * B);
 
-                double C_LG = ((1.0 - (*H_data)(ci)) * d_rho_gas * d_specific_heat_gas +
-                               (*H_data)(ci)*d_rho_liquid * d_specific_heat_liquid) /
-                              ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_liquid);
+                const double c_gs =
+                    (alpha_g * d_rho_gas * d_specific_heat_gas + alpha_p * d_rho_solid * d_specific_heat_solid) / R0;
 
-                double C_SG = ((1.0 - (*H_data)(ci)) * d_rho_gas * d_specific_heat_gas +
-                               (*H_data)(ci)*d_rho_solid * d_specific_heat_solid) /
-                              ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid);
+                const double c_gl =
+                    (alpha_g * d_rho_gas * d_specific_heat_gas + alpha_p * d_rho_liquid * d_specific_heat_liquid) /
+                    (R0 + R1);
+
+                const double T = (*T_data)(ci);
+                double& h = (*h_data)(ci);
 
                 if ((*T_data)(ci) < d_solidus_temperature)
                 {
-                    (*h_data)(ci) = ((*T_data)(ci)-d_reference_temperature) * C_SG;
+                    (*h_data)(ci) = c_gs * ((*T_data)(ci)-d_reference_temperature);
                 }
                 else if ((*T_data)(ci) > d_liquidus_temperature)
                 {
-                    (*h_data)(ci) = hl_cell + C_LG * ((*T_data)(ci)-d_liquidus_temperature);
+                    const double hl = (H0 + H1) / (R0 + R1);
+
+                    (*h_data)(ci) = hl + c_gl * ((*T_data)(ci)-d_liquidus_temperature);
                 }
                 else
                 {
-                    (*h_data)(ci) = ((1.0 - (*H_data)(ci)) * d_rho_gas * d_specific_heat_gas *
-                                         ((*T_data)(ci)-d_reference_temperature) +
-                                     ((*H_data)(ci) - (*lf_data)(ci)) * d_rho_solid * h_s +
-                                     (*lf_data)(ci)*d_rho_liquid *
-                                         (h_s + d_latent_heat +
-                                          d_specific_heat_mushy * (d_liquidus_temperature - d_solidus_temperature))) /
-                                    ((*rho_data)(ci));
+                    double phi_p = 0.0;
+                    phi_p = clamp((T - d_solidus_temperature) / delta_T, 0.0, 1.0);
+
+                    h = (H0 + H1 * phi_p) / (R0 + R1 * phi_p);
                 }
             }
         }
@@ -1162,20 +1240,26 @@ EnthalpyHierarchyIntegrator::computeEnthalpyBasedOnTemperature(int h_idx,
 } // computeEnthalpyBasedOnTemperature
 
 void
-EnthalpyHierarchyIntegrator::computeTemperatureBasedOnEnthalpy(int T_idx, const int h_idx, const int H_idx)
+EnthalpyHierarchyIntegrator::computeTemperatureBasedOnEnthalpy(const int T_idx, const int h_idx, const int H_idx)
 {
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 
-    const double h_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
-    const double h_l = d_specific_heat_mushy * (d_liquidus_temperature - d_solidus_temperature) + h_s + d_latent_heat;
+    const double delta_rho = d_rho_liquid - d_rho_solid;
+    const double delta_T =
+        d_liquidus_temperature - d_solidus_temperature; // For isothermal formulation, this becomes zero correctly.
+    const double hp_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
+    const double B = d_latent_heat + d_specific_heat_mushy * delta_T;
+
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
             const Box<NDIM>& patch_box = patch->getBox();
+
             Pointer<CellData<NDIM, double>> T_data = patch->getPatchData(T_idx);
             Pointer<CellData<NDIM, double>> h_data = patch->getPatchData(h_idx);
             Pointer<CellData<NDIM, double>> H_data = patch->getPatchData(H_idx);
@@ -1184,48 +1268,44 @@ EnthalpyHierarchyIntegrator::computeTemperatureBasedOnEnthalpy(int T_idx, const 
             {
                 CellIndex<NDIM> ci(it());
 
-                double hs_cell = ((1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                      (d_solidus_temperature - d_reference_temperature) +
-                                  (*H_data)(ci)*d_rho_solid * h_s) /
-                                 ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid);
-                double hl_cell = ((1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                      (d_liquidus_temperature - d_reference_temperature) +
-                                  (*H_data)(ci)*d_rho_liquid * h_l) /
-                                 ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_liquid);
+                const double alpha_p = clamp((*H_data)(ci), 0.0, 1.0);
+                const double alpha_g = 1.0 - alpha_p;
 
-                double R0 = (1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid;
-                double R1 = (*H_data)(ci) * (d_rho_liquid - d_rho_solid);
+                const double R0 = alpha_g * d_rho_gas + alpha_p * d_rho_solid;
+                const double R1 = alpha_p * delta_rho;
 
-                double H0 = (1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                (d_solidus_temperature - d_reference_temperature) +
-                            (*H_data)(ci)*d_rho_solid * h_s;
-                double H1 = (1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                (d_liquidus_temperature - d_solidus_temperature) +
-                            (*H_data)(ci) *
-                                ((d_rho_liquid - d_rho_solid) * h_s +
-                                 d_rho_liquid * (d_latent_heat + d_specific_heat_mushy *
-                                                                     (d_liquidus_temperature - d_solidus_temperature)));
+                const double H0 =
+                    alpha_g * d_rho_gas * d_specific_heat_gas * (d_solidus_temperature - d_reference_temperature) +
+                    alpha_p * d_rho_solid * hp_s;
 
-                double C_LG = ((1.0 - (*H_data)(ci)) * d_rho_gas * d_specific_heat_gas +
-                               (*H_data)(ci)*d_rho_liquid * d_specific_heat_liquid) /
-                              ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_liquid);
+                const double H1 = alpha_g * d_rho_gas * d_specific_heat_gas * delta_T +
+                                  alpha_p * (delta_rho * hp_s + d_rho_liquid * B);
 
-                double C_SG = ((1.0 - (*H_data)(ci)) * d_rho_gas * d_specific_heat_gas +
-                               (*H_data)(ci)*d_rho_solid * d_specific_heat_solid) /
-                              ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid);
+                const double c_gs =
+                    (alpha_g * d_rho_gas * d_specific_heat_gas + alpha_p * d_rho_solid * d_specific_heat_solid) / R0;
 
-                if ((*h_data)(ci) < hs_cell)
+                const double c_gl =
+                    (alpha_g * d_rho_gas * d_specific_heat_gas + alpha_p * d_rho_liquid * d_specific_heat_liquid) /
+                    (R0 + R1);
+
+                const double hs = H0 / R0;
+                const double hl = (H0 + H1) / (R0 + R1);
+
+                const double h = (*h_data)(ci);
+                double& T = (*T_data)(ci);
+
+                if (h <= hs)
                 {
-                    (*T_data)(ci) = d_reference_temperature + ((*h_data)(ci)) / C_SG;
+                    T = d_reference_temperature + h / c_gs;
                 }
-                else if ((*h_data)(ci) > hl_cell)
+                else if (h >= hl)
                 {
-                    (*T_data)(ci) = d_liquidus_temperature + ((*h_data)(ci)-hl_cell) / C_LG;
+                    T = d_liquidus_temperature + (h - hl) / c_gl;
                 }
                 else
                 {
-                    (*T_data)(ci) = d_solidus_temperature + (d_liquidus_temperature - d_solidus_temperature) *
-                                                                (((*h_data)(ci)*R0 - H0) / (H1 - (*h_data)(ci)*R1));
+                    const double phi = clamp((h * R0 - H0) / (H1 - h * R1), 0.0, 1.0);
+                    T = d_solidus_temperature + delta_T * phi;
                 }
             }
         }
@@ -1339,21 +1419,26 @@ EnthalpyHierarchyIntegrator::computeEnthalpyDerivative(int dh_dT_idx, const int 
 } // computeRhoEnthalpyDerivative
 
 void
-EnthalpyHierarchyIntegrator::computeLiquidFraction(int lf_idx, const int h_idx, const int H_idx)
+EnthalpyHierarchyIntegrator::computeLiquidFractionBasedOnEnthalpy(const int lf_idx, const int h_idx, const int H_idx)
 {
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 
-    const double h_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
-    const double h_l = d_specific_heat_mushy * (d_liquidus_temperature - d_solidus_temperature) + h_s + d_latent_heat;
+    const double delta_T = d_liquidus_temperature - d_solidus_temperature;
+    const double delta_rho = d_rho_liquid - d_rho_solid;
+
+    const double hp_s = d_specific_heat_solid * (d_solidus_temperature - d_reference_temperature);
+    const double B = d_latent_heat + d_specific_heat_mushy * delta_T;
 
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
             const Box<NDIM>& patch_box = patch->getBox();
+
             Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(lf_idx);
             Pointer<CellData<NDIM, double>> h_data = patch->getPatchData(h_idx);
             Pointer<CellData<NDIM, double>> H_data = patch->getPatchData(H_idx);
@@ -1362,63 +1447,59 @@ EnthalpyHierarchyIntegrator::computeLiquidFraction(int lf_idx, const int h_idx, 
             {
                 CellIndex<NDIM> ci(it());
 
-                double hs_cell = ((1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                      (d_solidus_temperature - d_reference_temperature) +
-                                  (*H_data)(ci)*d_rho_solid * h_s) /
-                                 ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid);
-                double hl_cell = ((1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                      (d_liquidus_temperature - d_reference_temperature) +
-                                  (*H_data)(ci)*d_rho_liquid * h_l) /
-                                 ((1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_liquid);
+                const double alpha_p = clamp((*H_data)(ci), 0.0, 1.0);
+                const double alpha_g = 1.0 - alpha_p;
 
-                double R0 = (1.0 - (*H_data)(ci)) * d_rho_gas + (*H_data)(ci)*d_rho_solid;
-                double R1 = (*H_data)(ci) * (d_rho_liquid - d_rho_solid);
+                if (alpha_p <= 0.0)
+                {
+                    (*lf_data)(ci) = 0.0;
+                    continue;
+                }
 
-                double H0 = (1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                (d_solidus_temperature - d_reference_temperature) +
-                            (*H_data)(ci)*d_rho_solid * h_s;
-                double H1 = (1.0 - (*H_data)(ci)) * d_specific_heat_gas * d_rho_gas *
-                                (d_liquidus_temperature - d_solidus_temperature) +
-                            (*H_data)(ci) *
-                                ((d_rho_liquid - d_rho_solid) * h_s +
-                                 d_rho_liquid * (d_latent_heat + d_specific_heat_mushy *
-                                                                     (d_liquidus_temperature - d_solidus_temperature)));
+                const double R0 = alpha_g * d_rho_gas + alpha_p * d_rho_solid;
+                const double R1 = alpha_p * delta_rho;
 
-                if ((*h_data)(ci) < hs_cell)
+                const double H0 =
+                    alpha_g * d_rho_gas * d_specific_heat_gas * (d_solidus_temperature - d_reference_temperature) +
+                    alpha_p * d_rho_solid * hp_s;
+
+                const double H1 = alpha_g * d_rho_gas * d_specific_heat_gas * delta_T +
+                                  alpha_p * (delta_rho * hp_s + d_rho_liquid * B);
+
+                const double hs = H0 / R0;
+                const double hl = (H0 + H1) / (R0 + R1);
+                const double h = (*h_data)(ci);
+
+                if (h <= hs)
                 {
                     (*lf_data)(ci) = 0.0;
                 }
-                else if ((*h_data)(ci) > hl_cell)
+                else if (h >= hl)
                 {
-                    (*lf_data)(ci) = (*H_data)(ci);
+                    (*lf_data)(ci) = alpha_p;
                 }
                 else
                 {
-                    (*lf_data)(ci) = (*H_data)(ci) * (((*h_data)(ci)*R0 - H0) / (H1 - (*h_data)(ci)*R1));
+                    const double phi = (h * R0 - H0) / (H1 - h * R1);
+                    (*lf_data)(ci) = alpha_p * clamp(phi, 0.0, 1.0);
                 }
-
-                (*lf_data)(ci) = clamp((*lf_data)(ci), 0.0, (*H_data)(ci));
             }
         }
     }
     return;
-} // computeLiquidFraction
+} // computeLiquidFractionBasedOnEnthalpy
 
 void
 EnthalpyHierarchyIntegrator::extrapolateLiquidFractionToGasRegion(int lf_new_idx)
 {
-    // CFL is fixed to be 0.3.
-    const double dt = 0.3 * d_lf_extrap_cell_size;
-    int current_time_step = 0;
+    const double CFL_extrap = 0.3; // CFL is fixed to be 0.3.
+    const double dt_adv = CFL_extrap * d_lf_extrap_cell_size;
+    const double H_eps = 1.0e-6; // PCM volume fraction threshold in a cell.
 
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     const int H_new_idx = var_db->mapVariableAndContextToIndex(d_H_var, getNewContext());
-
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
-
-    const double H_eps = 1.0e-6;
-
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
@@ -1428,48 +1509,50 @@ EnthalpyHierarchyIntegrator::extrapolateLiquidFractionToGasRegion(int lf_new_idx
             const Box<NDIM>& patch_box = patch->getBox();
             Pointer<CellData<NDIM, double>> H_data = patch->getPatchData(H_new_idx);
             Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(lf_new_idx);
-
             Pointer<CellData<NDIM, double>> lf_extrap_data = patch->getPatchData(d_lf_extrap_current_idx);
 
             for (Box<NDIM>::Iterator it(patch_box); it; it++)
             {
                 CellIndex<NDIM> ci(it());
 
-                const double H = (*H_data)(ci);
-                const double L = (*lf_data)(ci);
+                const double H = (*H_data)(ci);    // PCM volume fraction in the cell
+                const double phi = (*lf_data)(ci); // Liquid fraction in the cell
 
-                double varphi = 0.0;
-
+                double phi_p = 0.0;
                 if ((*H_data)(ci) > H_eps)
                 {
-                    varphi = L / H;
-                    varphi = clamp(varphi, 0.0, 1.0); // liquid fraction in the pcm volume
+                    // Find liquid fraction in the PCM volume from liquid fraction in the cell.
+                    // Note: The extrapolated liquid fraction is used to turn on or off Brinkman and surface tension
+                    // forces. Therefore, liquid fraction in the PCM volume is the correct quantity to use for that
+                    // purpose.
+                    phi_p = phi / H;
+                    phi_p = clamp(phi_p, 0.0, 1.0);
                 }
-                (*lf_extrap_data)(ci) = varphi;
+
+                (*lf_extrap_data)(ci) = phi_p;
             }
         }
     }
 
-    // Initially, copy lf from pcm for extrapolation.
-    // d_hier_cc_data_ops->copyData(d_lf_extrap_current_idx, lf_new_idx);
+    // Initialize variables for extrapolation.
     d_hier_cc_data_ops->copyData(d_lf_extrap_scratch_idx, d_lf_extrap_current_idx);
     d_hier_cc_data_ops->copyData(d_lf_extrap_new_idx, d_lf_extrap_current_idx);
-
-    // Initializing with zero.
     d_hier_cc_data_ops->setToScalar(d_lf_extrap_rhs_scratch_idx, 0.0);
+
+    int current_time_step = 0;
     while (current_time_step < d_lf_extrap_max_num_time_steps)
     {
         // Using CUI limiter, limit \varphi.
         d_lf_extrap_convective_op->interpolateToFaceOnHierarchy(
             d_lf_extrap_interp_idx, d_lf_extrap_scratch_idx, d_u_adv_fc_lf_extrap_current_idx, /*synch_cf_bdry*/ false);
 
-        // compute N = u . \grad{\varphi}.
+        // Compute N = u . \grad{\varphi}.
         d_lf_extrap_convective_op->computeAdvectiveDerivativeOnHierarchy(d_lf_extrap_rhs_scratch_idx,
                                                                          d_lf_extrap_interp_idx,
                                                                          d_u_adv_fc_lf_extrap_current_idx,
                                                                          /*synch_cf_bdry*/ false);
 
-        d_hier_cc_data_ops->scale(d_lf_extrap_rhs_scratch_idx, -dt, d_lf_extrap_rhs_scratch_idx);
+        d_hier_cc_data_ops->scale(d_lf_extrap_rhs_scratch_idx, -dt_adv, d_lf_extrap_rhs_scratch_idx);
         d_hier_cc_data_ops->add(d_lf_extrap_rhs_scratch_idx, d_lf_extrap_rhs_scratch_idx, d_lf_extrap_current_idx);
         d_hier_cc_data_ops->copyData(d_lf_extrap_new_idx, d_lf_extrap_rhs_scratch_idx);
         current_time_step += 1;
@@ -1640,10 +1723,10 @@ EnthalpyHierarchyIntegrator::getFromInput(Pointer<Database> input_db, bool is_fr
             d_specific_heat_mushy = 0.5 * (d_specific_heat_liquid + d_specific_heat_solid);
         if (input_db->keyExists("gas_liquid_fraction"))
             d_gas_liquid_fraction = input_db->getDouble("gas_liquid_fraction");
-        if (input_db->keyExists("max_inner_iterations"))
-            d_max_inner_iterations = input_db->getInteger("max_inner_iterations");
-        if (input_db->keyExists("lf_iteration_error_tolerance"))
-            d_lf_iteration_error_tolerance = input_db->getDouble("lf_iteration_error_tolerance");
+        if (input_db->keyExists("max_newton_iterations"))
+            d_max_newton_iterations = input_db->getInteger("max_newton_iterations");
+        if (input_db->keyExists("newton_error_tolerance"))
+            d_newton_error_tolerance = input_db->getDouble("newton_error_tolerance");
         if (input_db->keyExists("require_lf_extrapolation"))
             d_require_lf_extrapolation = input_db->getBool("require_lf_extrapolation");
         if (d_require_lf_extrapolation)
@@ -1683,8 +1766,8 @@ EnthalpyHierarchyIntegrator::getFromRestart()
     d_reference_temperature = db->getDouble("reference_temperature");
     d_specific_heat_mushy = db->getDouble("specific_heat_mushy");
     d_gas_liquid_fraction = db->getDouble("gas_liquid_fraction");
-    d_max_inner_iterations = db->getInteger("max_inner_iterations");
-    d_lf_iteration_error_tolerance = db->getDouble("lf_iteration_error_tolerance");
+    d_max_newton_iterations = db->getInteger("max_newton_iterations");
+    d_newton_error_tolerance = db->getDouble("newton_error_tolerance");
     d_require_lf_extrapolation = db->getBool("require_lf_extrapolation");
     if (d_require_lf_extrapolation)
     {
