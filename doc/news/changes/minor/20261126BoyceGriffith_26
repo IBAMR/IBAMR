@@ -1,0 +1,3 @@
+Fixed: IBTK::IndexUtilities::getCellIndex(), getAssignedCellIndex(), getCellCenter(), and getSideCenter() for a CartesianGridGeometry now give correct indices and centers on physical domains of several boxes.
+<br>
+(Boyce Griffith, 2026/11/26)
