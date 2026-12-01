@@ -81,7 +81,8 @@ public:
 
 private:
     /*!
-     * \brief Set entries to the numbers, in ascending order, of the entries that intersect query.
+     * \brief Set entries to the numbers, in no particular order and without repeats, of the entries that intersect
+     * query.
      */
     void collect(std::vector<int>& entries, const SAMRAI::hier::Box<NDIM>& query) const;
 

@@ -210,6 +210,7 @@ BoxArrayIndex::findIntersections(std::vector<Box<NDIM>>& intersections, const Bo
 {
     std::vector<int> entries;
     collect(entries, query);
+    std::sort(entries.begin(), entries.end());
     intersections.clear();
     for (const int entry : entries)
     {
@@ -316,7 +317,6 @@ BoxArrayIndex::collect(std::vector<int>& entries, const Box<NDIM>& query) const
                             }
                         }
                     });
-    std::sort(entries.begin(), entries.end());
 } // collect
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
