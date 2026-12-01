@@ -1,0 +1,3 @@
+Fixed: The level set fills of IBAMR::VCINSUtilities and IBAMR::WaveDampingFunctions are built again when a component adds or removes physical boundary extrapolation or Robin coefficients.
+<br>
+(Boyce Griffith, 2026/11/30)

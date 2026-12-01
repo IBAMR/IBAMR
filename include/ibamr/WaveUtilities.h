@@ -23,6 +23,9 @@
 #include <ibamr/AdvDiffHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 
+#include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CachedGhostCellFill.h>
+
 #include <tbox/Pointer.h>
 
 #include <Variable.h>
@@ -96,6 +99,13 @@ struct WaveDampingData
     double d_x_zone_start, d_x_zone_end, d_depth;
     double d_alpha;
     int d_sign_gas_phase = 1;
+
+    /*
+     * Level set scratch index, registered on first use, and the cached ghost-cell fill of the scratch level set. Used
+     * by the conserved wave absorbing callback.
+     */
+    int d_phi_scratch_idx = IBTK::invalid_index;
+    IBTK::detail::CachedGhostCellFill d_phi_fill;
 
 }; // WaveDampingData
 
