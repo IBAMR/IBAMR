@@ -79,6 +79,7 @@ Error in u at time 0.00292969:
   L1-norm:  0.001641985529
   L2-norm:  0.002014611384
   max-norm: 0.01433783686
+Mean of p at time 0.00244140625: -1.196959198e-16
 Error in p at time 0.00244140625:
   L1-norm:  0.04336141854
   L2-norm:  0.05248546613
