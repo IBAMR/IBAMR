@@ -825,6 +825,8 @@ PETScLevelSolver::setupNullSpace()
     IBTK_CHKERRQ(ierr);
     ierr = MatSetNullSpace(d_petsc_mat, d_petsc_nullsp);
     IBTK_CHKERRQ(ierr);
+    ierr = MatSetTransposeNullSpace(d_petsc_mat, d_petsc_nullsp);
+    IBTK_CHKERRQ(ierr);
     for (unsigned k = 0; k < d_nullspace_basis_vecs.size(); ++k)
     {
         ierr = VecDestroy(&petsc_nullspace_basis_vecs[k]);

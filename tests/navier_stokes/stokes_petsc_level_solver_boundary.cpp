@@ -20,8 +20,10 @@
 
 #include <tbox/Database.h>
 
+#include <CartesianPatchGeometry.h>
 #include <CellData.h>
 #include <CellVariable.h>
+#include <HierarchyCellDataOpsReal.h>
 #include <LocationIndexRobinBcCoefs.h>
 #include <PoissonSpecifications.h>
 #include <SAMRAIVectorReal.h>
@@ -50,7 +52,7 @@ norm_inf(Vec x)
 }
 } // namespace
 
-// Solve a Stokes problem whose exact solution is a constant velocity with
+// Solve a Stokes problem whose exact solution is a velocity linear in x with
 // nonhomogeneous Dirichlet values on every face. The solution depends on the
 // boundary data only through the boundary-adjusted right-hand side.
 int
@@ -77,6 +79,10 @@ main(int argc, char* argv[])
     const int udi = variables->registerVariableAndContext(u_dof, context, IntVector<NDIM>(1));
     const int pdi = variables->registerVariableAndContext(p_dof, context, IntVector<NDIM>(1));
 
+    // Velocity component 0 is 1 + outflow_velocity * x, and the fluid source -div u = h is -source_strength.
+    const double outflow_velocity = app->getInputDatabase()->getDoubleWithDefault("outflow_velocity", 0.0);
+    const double source_strength = app->getInputDatabase()->getDoubleWithDefault("source_strength", 0.0);
+
     StaggeredStokesPETScLevelSolver solver(
         "boundary_rhs_solver", app->getInputDatabase()->getDatabase("solver_db"), "boundary_rhs_");
     PoissonSpecifications coefficients("coefficients");
@@ -91,7 +97,7 @@ main(int argc, char* argv[])
         bc_storage.push_back(std::make_unique<LocationIndexRobinBcCoefs<NDIM>>("bc", nullptr));
         for (int face = 0; face < 2 * NDIM; ++face)
         {
-            bc_storage.back()->setBoundaryValue(face, axis + 1.0);
+            bc_storage.back()->setBoundaryValue(face, axis + 1.0 + (axis == 0 && face == 1 ? outflow_velocity : 0.0));
         }
         bcs[axis] = bc_storage.back().get();
     }
@@ -119,18 +125,21 @@ main(int argc, char* argv[])
         x.setToScalar(0.0);
         b.setToScalar(0.0);
 
-        // Velocity component axis is the constant axis + 1, which solves -Laplace(u) + u + grad(p) = f with p = 0 and
-        // f = u.
+        // Velocity component axis is axis + 1, plus outflow_velocity * x for axis 0, which solves
+        // -Laplace(u) + u + grad(p) = f with p = 0 and f = u.
         for (PatchLevel<NDIM>::Iterator patch_number(level); patch_number; patch_number++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(patch_number());
+            Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
             Pointer<SideData<NDIM, double>> force = patch->getPatchData(fi);
             for (int axis = 0; axis < NDIM; ++axis)
             {
                 const Box<NDIM> box = SideGeometry<NDIM>::toSideBox(patch->getBox(), axis);
                 for (Box<NDIM>::Iterator it(box); it; it++)
                 {
-                    (*force)(SideIndex<NDIM>(it(), axis, SideIndex<NDIM>::Lower)) = axis + 1.0;
+                    const double x = pgeom->getXLower()[0] + (it()(0) - patch->getBox().lower(0)) * pgeom->getDx()[0];
+                    (*force)(SideIndex<NDIM>(it(), axis, SideIndex<NDIM>::Lower)) =
+                        axis + 1.0 + (axis == 0 ? outflow_velocity * x : 0.0);
                 }
             }
         }
@@ -143,6 +152,7 @@ main(int argc, char* argv[])
         ierr = VecDuplicate(expected, &actual);
         IBTK_CHKERRQ(ierr);
         StaggeredStokesPETScVecUtilities::copyToPatchLevelVec(expected, fi, udi, hi, pdi, level);
+        HierarchyCellDataOpsReal<NDIM, double>(hierarchy, ln, ln).setToScalar(hi, -source_strength);
 
         for (int solve = 0; solve < n_solves; ++solve)
         {
