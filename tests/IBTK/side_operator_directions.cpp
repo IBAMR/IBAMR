@@ -147,7 +147,8 @@ main(int argc, char* argv[])
             if (div_preserving_masked_source)
             {
                 // Call the divergence- and curl-preserving operator on the first fine patch, with a source that holds
-                // only direction 0. The operator stops with an error when it rejects the source.
+                // only direction 0. The input sets the indicator to 1, so the operator copies the source on every axis
+                // and would read the missing axis. It stops with an error when it rejects the source first.
                 const int u_dst_idx = var_db->registerVariableAndContext(full_var, context, IntVector<NDIM>(1));
                 const int u_src_idx = var_db->registerVariableAndContext(masked_var, context, IntVector<NDIM>(1));
                 Pointer<SideVariable<NDIM, double>> indicator_var = new SideVariable<NDIM, double>("indicator");
@@ -155,7 +156,7 @@ main(int argc, char* argv[])
                     var_db->registerVariableAndContext(indicator_var, context, IntVector<NDIM>(1));
                 allocate_and_fill(u_dst_idx, 1.0);
                 allocate_and_fill(u_src_idx, 1.0);
-                allocate_and_fill(indicator_idx, 0.0);
+                allocate_and_fill(indicator_idx, input_db->getDouble("indicator_value"));
 
                 CartSideDoubleDivPreservingRefine div_preserving_refine(u_dst_idx,
                                                                         u_src_idx,

@@ -1,7 +1,9 @@
 // Calling CartSideDoubleDivPreservingRefine with a source that holds only direction 0 stops with an error, because the
-// operator reads every face normal of the source. Without that check the operator reads the missing data.
+// operator reads every face normal of the source. The indicator equals 1 on every face, so without that check the
+// operator copies the source on axis 1, where the source holds no data.
 
 div_preserving_masked_source = TRUE
+indicator_value = 1.0
 
 Main {
    log_file_name = "output"
