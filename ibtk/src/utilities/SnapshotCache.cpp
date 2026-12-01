@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <iterator>
 #include <limits>
+#include <vector>
 
 #include <ibtk/app_namespaces.h> // IWYU pragma: keep
 
@@ -283,20 +284,24 @@ SnapshotCache::fillSnapshotOnHierarchy(const int u_idx,
                                                                  current_hierarchy));
         }
     }
+    // RefineSchedule requires source and destination data at the same time, so set the snapshot data to the time of the
+    // current data, from the ranks that own patches on each level. One reduction gives the time of every level.
+    std::vector<double> times(finest_ln + 1, std::numeric_limits<double>::lowest());
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> cur_level = current_hierarchy->getPatchLevel(ln);
+        const PatchLevel<NDIM>::Iterator first_patch(cur_level);
+        if (first_patch)
+        {
+            times[ln] = cur_level->getPatch(*first_patch)->getPatchData(u_idx)->getTime();
+        }
+    }
+    IBTK_MPI::maxReduction(times.data(), finest_ln + 1);
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> cur_level = current_hierarchy->getPatchLevel(ln);
         Pointer<PatchLevel<NDIM>> snp_level = snapshot_hierarchy->getPatchLevel(ln);
-
-        // RefineSchedule requires source and destination data at the same time, so set the snapshot data to the time of
-        // the current data, from the ranks that own patches on this level.
-        double local_time = std::numeric_limits<double>::lowest();
-        const PatchLevel<NDIM>::Iterator first_patch(cur_level);
-        if (first_patch)
-        {
-            local_time = cur_level->getPatch(*first_patch)->getPatchData(u_idx)->getTime();
-        }
-        const double allocated_time = IBTK_MPI::maxReduction(local_time);
+        const double allocated_time = times[ln];
         // The scratch data on the current hierarchy use the snapshot index.
         cur_level->allocatePatchData(scr_idx, allocated_time);
         snp_level->setTime(allocated_time, snapshot_idx);
