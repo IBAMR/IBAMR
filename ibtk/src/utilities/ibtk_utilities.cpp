@@ -47,20 +47,29 @@ namespace IBTK
 
 namespace
 {
-// The variable and operator name that identify a geometry that has received the transfer operators. A geometry has an
-// operator for CONSERVATIVE_COARSEN of cell data, so looking it up for this variable never fails, and it returns the
-// RegistrationSentinel if the geometry has one.
-const std::string REGISTRATION_VARIABLE_NAME = "IBTK_TRANSFER_OPERATORS_REGISTRATION";
+// The variable type and operator name that identify a geometry that has received the transfer operators. A geometry has
+// an operator for CONSERVATIVE_COARSEN of cell data, so looking it up for a RegistrationVariable never fails, and it
+// returns the RegistrationSentinel if the geometry has one.
 const std::string REGISTRATION_OPERATOR_NAME = "CONSERVATIVE_COARSEN";
 
-// Coarsen operator that matches only that variable and name. The geometry owns it, so a geometry that is destroyed
+// A variable type that no other code can create, so only the registration check matches the sentinel.
+class RegistrationVariable : public CellVariable<NDIM, double>
+{
+public:
+    RegistrationVariable() : CellVariable<NDIM, double>("IBTK_TRANSFER_OPERATORS_REGISTRATION")
+    {
+    }
+};
+
+// Coarsen operator that matches only that variable type and name. The geometry owns it, so a geometry that is destroyed
 // takes its record of the registration along.
 class RegistrationSentinel : public CoarsenOperator<NDIM>
 {
 public:
     bool findCoarsenOperator(const Pointer<Variable<NDIM>>& var, const std::string& op_name) const override
     {
-        return !var.isNull() && var->getName() == REGISTRATION_VARIABLE_NAME && op_name == REGISTRATION_OPERATOR_NAME;
+        const Pointer<RegistrationVariable> registration_var = var;
+        return !registration_var.isNull() && op_name == REGISTRATION_OPERATOR_NAME;
     }
 
     const std::string& getOperatorName() const override
@@ -95,7 +104,7 @@ private:
 bool
 has_transfer_operators(const xfer::Geometry<NDIM>& geometry)
 {
-    Pointer<Variable<NDIM>> variable = new CellVariable<NDIM, double>(REGISTRATION_VARIABLE_NAME);
+    Pointer<Variable<NDIM>> variable = new RegistrationVariable();
     Pointer<CoarsenOperator<NDIM>> op = geometry.lookupCoarsenOperator(variable, REGISTRATION_OPERATOR_NAME);
     return dynamic_cast<const RegistrationSentinel*>(op.getPointer()) != nullptr;
 }
@@ -106,7 +115,10 @@ has_transfer_operators(const xfer::Geometry<NDIM>& geometry)
 void
 register_ibtk_transfer_operators(xfer::Geometry<NDIM>& geometry)
 {
-    if (has_transfer_operators(geometry)) return;
+    if (has_transfer_operators(geometry))
+    {
+        return;
+    }
 
     geometry.addSpatialCoarsenOperator(new CartCellDoubleCubicCoarsen());
     geometry.addSpatialCoarsenOperator(new CartSideDoubleCubicCoarsen());

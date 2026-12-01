@@ -136,7 +136,10 @@ make_mesh(const std::string& name, const Indices& indices)
                                dx[d] * (static_cast<double>(si()(d) - index_lower(d)) + (d == axis ? 0.0 : 0.5));
                     }
                     (*side_data)(si()) = exact_value(x);
-                    if (ln == 1) (*side_sync_data)(si()) = exact_value(x);
+                    if (ln == 1)
+                    {
+                        (*side_sync_data)(si()) = exact_value(x);
+                    }
                 }
             }
         }
