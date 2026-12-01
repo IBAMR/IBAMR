@@ -1,0 +1,3 @@
+Improved: IBTK::MarkerPatchHierarchy exchanges markers only with neighboring processes instead of gathering departing markers on every process. A marker that moves to a process that is not a neighbor, which breaks the assumption that markers move at most one cell of the finest level in a time step, now stops the run with an error in every build.
+<br>
+(Boyce Griffith, 2026/11/26)

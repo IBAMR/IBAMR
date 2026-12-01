@@ -1,0 +1,3 @@
+Changed: IBTK::MarkerPatchHierarchy requires markers to move at most one cell of their level per time step and stage; a marker that moves farther stops a debug run and is lost or gets zero velocity in an optimized run. The class stops with an error if the patch layout changes without a call to reinit(), and it can no longer be copied.
+<br>
+(Boyce Griffith, 2026/11/26)
