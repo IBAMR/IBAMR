@@ -21,12 +21,14 @@
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
+#include <string>
 #include <vector>
 
 using namespace SAMRAI;
 
 // Compare IBTK::detail::BoxArrayIndex with a scan of all boxes and offsets for random boxes, which may be empty and may
-// overlap, and for query boxes inside, outside, and straddling the boxes.
+// overlap, and for query boxes inside, outside, and straddling the boxes. Two unit boxes far apart, with the number of
+// cells between them close to the largest int, check that the sizes of the buckets and their counts do not overflow.
 
 namespace
 {
@@ -54,6 +56,50 @@ random_box(Random& random, const int lower_min, const int lower_max, const int e
         upper(d) = lower(d) + random.next(-1, extent_max - 1);
     }
     return hier::Box<NDIM>(lower, upper);
+}
+
+// Compare the results of index for query with a scan of all boxes and offsets, and add the numbers of results.
+void
+compare_with_scan(const IBTK::detail::BoxArrayIndex& index,
+                  const hier::BoxArray<NDIM>& boxes,
+                  const std::vector<hier::IntVector<NDIM>>& offsets,
+                  const hier::Box<NDIM>& query,
+                  long& num_indices,
+                  long& num_intersections,
+                  const std::string& label)
+{
+    std::vector<int> expected_indices;
+    std::vector<hier::Box<NDIM>> expected_intersections;
+    for (const hier::IntVector<NDIM>& offset : offsets)
+    {
+        for (int i = 0; i < boxes.getNumberOfBoxes(); ++i)
+        {
+            const hier::Box<NDIM> image = hier::Box<NDIM>::shift(boxes[i], offset);
+            if (query.intersects(image))
+            {
+                expected_indices.push_back(i);
+                expected_intersections.push_back(query * image);
+            }
+        }
+    }
+    std::sort(expected_indices.begin(), expected_indices.end());
+    expected_indices.erase(std::unique(expected_indices.begin(), expected_indices.end()), expected_indices.end());
+
+    std::vector<int> indices;
+    index.findOverlapIndices(indices, query);
+    std::vector<hier::Box<NDIM>> intersections;
+    index.findIntersections(intersections, query);
+    bool same = indices == expected_indices && intersections.size() == expected_intersections.size();
+    for (std::size_t j = 0; same && j < intersections.size(); ++j)
+    {
+        same = intersections[j] == expected_intersections[j];
+    }
+    if (!same)
+    {
+        TBOX_ERROR("BoxArrayIndex differs from a scan of the boxes in " << label << ": " << query << "\n");
+    }
+    num_indices += static_cast<long>(indices.size());
+    num_intersections += static_cast<long>(intersections.size());
 }
 } // namespace
 
@@ -115,46 +161,50 @@ main(int argc, char** argv)
                 break;
             }
 
-            std::vector<int> expected_indices;
-            std::vector<hier::Box<NDIM>> expected_intersections;
-            for (const hier::IntVector<NDIM>& offset : offsets)
-            {
-                for (int i = 0; i < num_boxes; ++i)
-                {
-                    const hier::Box<NDIM> image = hier::Box<NDIM>::shift(boxes[i], offset);
-                    if (query.intersects(image))
-                    {
-                        expected_indices.push_back(i);
-                        expected_intersections.push_back(query * image);
-                    }
-                }
-            }
-            std::sort(expected_indices.begin(), expected_indices.end());
-            expected_indices.erase(std::unique(expected_indices.begin(), expected_indices.end()),
-                                   expected_indices.end());
-
-            std::vector<int> indices;
-            index.findOverlapIndices(indices, query);
-            std::vector<hier::Box<NDIM>> intersections;
-            index.findIntersections(intersections, query);
-            bool same = indices == expected_indices && intersections.size() == expected_intersections.size();
-            for (std::size_t j = 0; same && j < intersections.size(); ++j)
-            {
-                same = intersections[j] == expected_intersections[j];
-            }
-            if (!same)
-            {
-                TBOX_ERROR("BoxArrayIndex differs from a scan of the boxes in trial " << trial << ", query " << q
-                                                                                      << ": " << query << "\n");
-            }
-
+            compare_with_scan(index,
+                              boxes,
+                              offsets,
+                              query,
+                              num_indices,
+                              num_intersections,
+                              "trial " + std::to_string(trial) + ", query " + std::to_string(q));
             ++num_queries;
-            num_indices += static_cast<long>(indices.size());
-            num_intersections += static_cast<long>(intersections.size());
         }
+    }
+
+    // Two unit boxes, at the origin and at the far corner, with the number of cells between them close to the largest
+    // int along one axis in two dimensions, and a few million along each axis in three.
+    hier::Index<NDIM> far_corner;
+    for (int d = 0; d < NDIM; ++d)
+    {
+        far_corner(d) = NDIM == 2 ? (d == 0 ? 2113929216 : 0) : 2097151;
+    }
+    hier::BoxArray<NDIM> far_boxes(2);
+    far_boxes[0] = hier::Box<NDIM>(hier::Index<NDIM>(0), hier::Index<NDIM>(0));
+    far_boxes[1] = hier::Box<NDIM>(far_corner, far_corner);
+    const std::vector<hier::IntVector<NDIM>> far_offsets(1, hier::IntVector<NDIM>(0));
+    const IBTK::detail::BoxArrayIndex far_index(far_boxes, far_offsets);
+    long num_far_indices = 0, num_far_intersections = 0;
+    const std::vector<hier::Box<NDIM>> far_queries = { far_boxes[0],
+                                                       far_boxes[1],
+                                                       hier::Box<NDIM>(hier::Index<NDIM>(0), far_corner),
+                                                       hier::Box<NDIM>(hier::Index<NDIM>(1),
+                                                                       far_corner - hier::IntVector<NDIM>(1)),
+                                                       hier::Box<NDIM>(hier::Index<NDIM>(-5), hier::Index<NDIM>(5)) };
+    for (std::size_t q = 0; q < far_queries.size(); ++q)
+    {
+        compare_with_scan(far_index,
+                          far_boxes,
+                          far_offsets,
+                          far_queries[q],
+                          num_far_indices,
+                          num_far_intersections,
+                          "far query " + std::to_string(q));
     }
     out << "queries " << num_queries << "\n"
         << "indices " << num_indices << "\n"
-        << "intersections " << num_intersections << "\n";
+        << "intersections " << num_intersections << "\n"
+        << "far indices " << num_far_indices << "\n"
+        << "far intersections " << num_far_intersections << "\n";
     return 0;
 }

@@ -18,6 +18,7 @@
 #include <GridGeometry.h>
 
 #include <algorithm>
+#include <cstdint>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
 
@@ -31,6 +32,14 @@ namespace detail
 
 namespace
 {
+// The number of buckets of the given size that cover the given number of cells. The sum of the cells and the size can
+// exceed the largest int, so the arithmetic is in 64 bits.
+std::int64_t
+bucket_count(const int num_cells, const int bucket_size)
+{
+    return (static_cast<std::int64_t>(num_cells) + bucket_size - 1) / bucket_size;
+}
+
 // Call action(bucket, c) for each bucket with grid coordinates c in the range from first to last along each axis. The
 // buckets are numbered with the first axis varying fastest.
 template <class Action>
@@ -97,13 +106,15 @@ BoxArrayIndex::BoxArrayIndex(const BoxArray<NDIM>& boxes, const std::vector<IntV
     // The buckets are as large as the largest entries, so an entry overlaps at most two buckets along each axis.
     // Doubling the buckets keeps their number within a few times the number of entries when the entries are far apart.
     d_bucket_size = max_extent;
-    const long max_buckets = std::max(64L, 4L * static_cast<long>(d_entries.size()));
+    // The product of the bucket counts stops growing once it exceeds max_buckets, so it cannot overflow. A bucket is
+    // never larger than the bounding box, so doubling its size cannot overflow either.
+    const std::int64_t max_buckets = std::max<std::int64_t>(64, 4 * static_cast<std::int64_t>(d_entries.size()));
     while (true)
     {
-        long buckets = 1;
-        for (int d = 0; d < NDIM; ++d)
+        std::int64_t buckets = 1;
+        for (int d = 0; d < NDIM && buckets <= max_buckets; ++d)
         {
-            buckets *= (d_bounds.numberCells(d) + d_bucket_size[d] - 1) / d_bucket_size[d];
+            buckets *= bucket_count(d_bounds.numberCells(d), d_bucket_size[d]);
         }
         if (buckets <= max_buckets)
         {
@@ -111,12 +122,15 @@ BoxArrayIndex::BoxArrayIndex(const BoxArray<NDIM>& boxes, const std::vector<IntV
         }
         for (int d = 0; d < NDIM; ++d)
         {
-            d_bucket_size[d] *= 2;
+            d_bucket_size[d] = static_cast<int>(
+                std::min<std::int64_t>(2 * static_cast<std::int64_t>(d_bucket_size[d]), d_bounds.numberCells(d)));
         }
     }
+    // Each count is at most the product, which is at most max_buckets, so the counts, strides, and number of buckets
+    // fit in an int.
     for (int d = 0; d < NDIM; ++d)
     {
-        d_bucket_count[d] = (d_bounds.numberCells(d) + d_bucket_size[d] - 1) / d_bucket_size[d];
+        d_bucket_count[d] = static_cast<int>(bucket_count(d_bounds.numberCells(d), d_bucket_size[d]));
         d_bucket_stride[d] = d == 0 ? 1 : d_bucket_stride[d - 1] * d_bucket_count[d - 1];
     }
     const int num_buckets = d_bucket_stride[NDIM - 1] * d_bucket_count[NDIM - 1];
