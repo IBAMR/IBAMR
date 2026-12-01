@@ -1,0 +1,3 @@
+Fixed: The transpose of the side-centered Robin fill of IBTK::CartSideRobinPhysBdryOp sets Dirichlet boundary faces to zero instead of to the boundary value plus weighted ghost values.
+<br>
+(Boyce Griffith, 2026/11/29)
