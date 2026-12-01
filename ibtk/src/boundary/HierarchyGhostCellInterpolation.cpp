@@ -22,6 +22,7 @@
 #include <ibtk/RefinePatchStrategySet.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseBoundaryDataExtension.h>
 #include <ibtk/private/CoarseFineOwnerFill.h>
 #include <ibtk/private/CubicCoarsenStencils.h>
 #include <ibtk/private/InterfaceFaceGhostCopy.h>
@@ -174,20 +175,6 @@ uses_robin_coefs(const HierarchyGhostCellInterpolation::InterpolationTransaction
                        comp.d_robin_bc_coefs.end(),
                        [](const RobinBcCoefStrategy<NDIM>* coef) { return coef != nullptr; });
 } // uses_robin_coefs
-
-// Whether the coarse data of a component are extended with the Robin ghost value.
-bool
-has_robin_extension(const HierarchyGhostCellInterpolation::InterpolationTransactionComponent& comp)
-{
-    return uses_robin_coefs(comp) && !comp.d_extend_coarse_data_linearly;
-} // has_robin_extension
-
-// Whether the coarse data of a component are extended linearly in place of the Robin ghost value.
-bool
-has_linear_extension(const HierarchyGhostCellInterpolation::InterpolationTransactionComponent& comp)
-{
-    return uses_robin_coefs(comp) && comp.d_extend_coarse_data_linearly;
-} // has_linear_extension
 
 // Determine whether the coarse data of the components are extended by quadratic extrapolation, and the stencil width
 // that getRefineOpStencilWidth() returns.
@@ -371,34 +358,14 @@ HierarchyGhostCellInterpolation::CoarseDataExtension::postprocessRefine(Patch<ND
         const InterpolationTransactionComponent& comp = d_ghost_fill.d_transaction_comps[comp_idx];
         const int dst_data_idx = comp.d_dst_data_idx;
         Pointer<PatchData<NDIM>> coarse_data = coarse.getPatchData(dst_data_idx);
-        if (has_robin_extension(comp))
+        if (uses_robin_coefs(comp))
         {
-            // Computing the Robin value uses layers 0 and 1, which exist on every temporary patch next to a boundary.
-            IntVector<NDIM> width = coarse_data->getGhostCellWidth();
-            width.min(IntVector<NDIM>(1));
-            if (Pointer<CellData<NDIM, double>>(coarse_data))
-            {
-                CartCellRobinPhysBdryOp op(
-                    dst_data_idx, comp.d_robin_bc_coefs, d_ghost_fill.d_homogeneous_bc, "QUADRATIC");
-                op.setPhysicalBoundaryConditions(coarse_patch, d_fill_time, width);
-            }
-            else
-            {
-                CartSideRobinPhysBdryOp op(
-                    dst_data_idx, comp.d_robin_bc_coefs, d_ghost_fill.d_homogeneous_bc, "QUADRATIC");
-                // Set the data at Dirichlet boundaries here: if the source differs from the destination, the pre-step
-                // of fillData() sets these values only in the destination data.
-                op.setDataAtDirichletBoundaries(coarse_patch, d_fill_time);
-                op.setPhysicalBoundaryConditions(coarse_patch, d_fill_time, width);
-            }
-        }
-        else if (has_linear_extension(comp))
-        {
-            // Linear extrapolation, like the computation of the Robin value, uses layers 0 and 1.
-            IntVector<NDIM> width = coarse_data->getGhostCellWidth();
-            width.min(IntVector<NDIM>(1));
-            CartExtrapPhysBdryOp op(dst_data_idx, "LINEAR");
-            op.setPhysicalBoundaryConditions(coarse_patch, d_fill_time, width);
+            detail::extend_coarse_data(coarse_patch,
+                                       dst_data_idx,
+                                       comp.d_robin_bc_coefs,
+                                       d_ghost_fill.d_homogeneous_bc,
+                                       d_fill_time,
+                                       comp.d_extend_coarse_data_linearly);
         }
         else if (d_extrapolate_quadratically)
         {

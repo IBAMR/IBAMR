@@ -80,6 +80,8 @@ main(int argc, char* argv[])
         const bool is_cell = input_db->getString("CENTERING") == "CELL";
         const int ghost_width = input_db->getIntegerWithDefault("GHOST_WIDTH", 1);
         const int depth = input_db->getIntegerWithDefault("DEPTH", 1);
+        // Whether to compare the coarse-fine ghost values next to physical boundaries too.
+        const bool near_walls = input_db->getBoolWithDefault("COMPARE_NEAR_WALLS", false);
 
         VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
         Pointer<VariableContext> ctx = var_db->getContext("CTX");
@@ -202,7 +204,7 @@ main(int argc, char* argv[])
             op->smoothError(u_vec, f_vec, 1, 1, /*performing_pre_sweeps*/ false, /*performing_post_sweeps*/ true);
             w_fill.fillData(0.0);
             plog << name << ": post-smoothing compares "
-                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_idx, name + " post-smoothing")
+                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_idx, name + " post-smoothing", near_walls)
                  << " coarse-fine ghost values\n";
 
             // Pre-smoothing from zero, then a post-smoothing sweep; the coarse correction is zero.
@@ -213,7 +215,8 @@ main(int argc, char* argv[])
             op->smoothError(u_vec, f_vec, 1, 1, /*performing_pre_sweeps*/ false, /*performing_post_sweeps*/ true);
             w_fill.fillData(0.0);
             plog << name << ": zero-start smoothing compares "
-                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_idx, name + " zero-start smoothing")
+                 << compare_coarse_fine_ghost_values(
+                        hierarchy, 1, u_idx, w_idx, name + " zero-start smoothing", near_walls)
                  << " coarse-fine ghost values\n";
 
             w_fill.deallocateOperatorState();

@@ -52,6 +52,7 @@ class PoissonSolver;
 namespace detail
 {
 class CoarseFineOwnerFill;
+class CoarseBoundaryDataExtension;
 } // namespace detail
 } // namespace IBTK
 namespace SAMRAI
@@ -549,6 +550,12 @@ protected:
     std::unique_ptr<detail::CoarseFineOwnerFill> d_coarse_fine_fill;
     std::unique_ptr<detail::CoarseFineOwnerFill> d_coarse_fine_fill_wide;
     detail::CoarseFineOwnerFill* d_smoother_coarse_fine_fill = nullptr;
+
+    /*
+     * The quadratic Robin extension of the temporary coarse data of the prolongation beyond physical boundaries, as the
+     * residual's ghost fill makes it, ahead of the coarse-fine fills.
+     */
+    std::unique_ptr<detail::CoarseBoundaryDataExtension> d_coarse_extension;
 
     /*
      * For each level, the schedule of the coarse-fine ghost values of the smoother.

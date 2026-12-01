@@ -46,7 +46,9 @@ using namespace coarse_fine_ghost_values;
 // Restrict fine velocity data whose ghost cells contain arbitrary values with the restriction of the Stokes FAC
 // preconditioner on a two-level hierarchy. With check_coarse_fine_ghost_values, compare instead the coarse-fine ghost
 // values that the smoother sets with the values that the ghost cell fill of the residual sets, after a prolongation and
-// a post-smoothing sweep and after a pre-smoothing sweep from zero followed by a post-smoothing sweep.
+// a post-smoothing sweep and after a pre-smoothing sweep from zero followed by a post-smoothing sweep. With
+// compare_near_walls, also compare the values next to the walls, including the faces on a wall normal to it, which
+// the box smoother reads.
 int
 main(int argc, char* argv[])
 {
@@ -114,6 +116,7 @@ main(int argc, char* argv[])
     Pointer<Database> fac_db = input_db->getDatabase("FACPreconditioner");
     Pointer<Database> test_db = input_db->getDatabase("test");
     const bool check_coarse_fine_ghost_values = test_db->getBoolWithDefault("check_coarse_fine_ghost_values", false);
+    const bool compare_near_walls = test_db->getBoolWithDefault("compare_near_walls", false);
     Pointer<StaggeredStokesFACPreconditionerStrategy> fac_op;
     if (test_db->getStringWithDefault("operator_type", "LEVEL") == "BOX")
     {
@@ -179,9 +182,21 @@ main(int argc, char* argv[])
         {
             w_fill.fillData(0.0);
             plog << name << ": compares "
-                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_u_idx, name + " velocity")
+                 << compare_coarse_fine_ghost_values(hierarchy,
+                                                     1,
+                                                     u_idx,
+                                                     w_u_idx,
+                                                     name + " velocity",
+                                                     compare_near_walls,
+                                                     /*skip_wall_normal_faces*/ false)
                  << " velocity and "
-                 << compare_coarse_fine_ghost_values(hierarchy, 1, p_idx, w_p_idx, name + " pressure")
+                 << compare_coarse_fine_ghost_values(hierarchy,
+                                                     1,
+                                                     p_idx,
+                                                     w_p_idx,
+                                                     name + " pressure",
+                                                     compare_near_walls,
+                                                     /*skip_wall_normal_faces*/ false)
                  << " pressure coarse-fine ghost values\n";
         };
 
