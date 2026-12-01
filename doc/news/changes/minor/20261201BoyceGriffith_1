@@ -1,3 +1,3 @@
-Fixed: The PETSc Krylov and level solvers now set the transpose null space whenever they set a null space, and remove the null space from a nonzero initial guess and from the solution, so that FGMRES and other right-preconditioned solves of singular systems no longer stagnate or accumulate a constant pressure. IBAMR::StaggeredStokesPETScLevelSolver sets the left null space of its matrix as the transpose null space.
+Fixed: The PETSc Krylov and level solvers now set the transpose null space whenever they set a null space, and remove the null space from a nonzero initial guess and from the solution, so that FGMRES and other right-preconditioned solves of singular systems no longer stagnate or accumulate a constant pressure. IBAMR::StaggeredStokesPETScLevelSolver sets the left null space of its matrix as the transpose null space. The PETSc Krylov Stokes solver now builds its null space from the flags of setComponentsHaveNullSpace().
 <br>
 (Boyce Griffith, 2026/12/01)
