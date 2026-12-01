@@ -52,7 +52,10 @@ find_overlapping_patches(Pointer<PatchLevel<NDIM>> level)
         for (int m = 0; m < indices.getSize(); ++m)
         {
             const int l = indices[m];
-            if (l == k) continue;
+            if (l == k)
+            {
+                continue;
+            }
             const int i = std::min(k, l);
             const int j = std::max(k, l);
             if (i < first || (i == first && j < second))
@@ -63,7 +66,10 @@ find_overlapping_patches(Pointer<PatchLevel<NDIM>> level)
         }
     }
     const int global_first = IBTK_MPI::minReduction(first);
-    if (global_first == n_boxes) return std::nullopt;
+    if (global_first == n_boxes)
+    {
+        return std::nullopt;
+    }
     const int global_second = IBTK_MPI::minReduction(first == global_first ? second : n_boxes);
     return std::make_pair(global_first, global_second);
 }
