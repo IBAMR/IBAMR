@@ -144,7 +144,10 @@ main(int argc, char* argv[])
         const unsigned int max_periods = input_db->getInteger("max_periods");
         const int regrid_interval = input_db->getInteger("regrid_interval");
         tbox::Array<int> regrid_tag_buffer(gridding_algorithm->getMaxLevels());
-        for (int ln = 0; ln < regrid_tag_buffer.size(); ++ln) regrid_tag_buffer[ln] = tag_buffer;
+        for (int ln = 0; ln < regrid_tag_buffer.size(); ++ln)
+        {
+            regrid_tag_buffer[ln] = tag_buffer;
+        }
         const double noise_max = input_db->getDouble("noise_max");
 
         // First fill in the data

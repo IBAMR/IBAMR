@@ -180,7 +180,9 @@ SnapshotCache::updateSnapshot(const int u_idx,
     // The time must match a stored snapshot.
     const std::pair<double, Pointer<PatchHierarchy<NDIM>>>& snapshot = getSnapshot(time, tol);
     if (!snapshot.second || !IBTK::abs_equal_eps(snapshot.first, time, tol))
+    {
         TBOX_ERROR("Snapshot at time: " << time << " with tolerance " << tol << " does not exist!\n");
+    }
 
     const Pointer<PatchHierarchy<NDIM>>& snapshot_hierarchy = snapshot.second;
     int coarsest_ln = 0;
@@ -236,7 +238,9 @@ SnapshotCache::fillSnapshotOnHierarchy(const int u_idx,
     // The time must match a stored snapshot.
     const std::pair<double, Pointer<PatchHierarchy<NDIM>>>& snapshot = getSnapshot(time, tol);
     if (!snapshot.second || !IBTK::abs_equal_eps(snapshot.first, time, tol))
+    {
         TBOX_ERROR("Snapshot at time: " << time << " with tolerance " << tol << " does not exist!\n");
+    }
 
     // The fill needs the snapshot index on the snapshot hierarchy and a scratch index on both hierarchies; the snapshot
     // index serves as the scratch index.
