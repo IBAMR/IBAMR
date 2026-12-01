@@ -435,6 +435,22 @@ main(int argc, char* argv[])
         rest_v1.getFromDatabase(v1_db);
         TBOX_ASSERT(rest_v1.committedTime() == 4.5 && rest_v1.getSlot(5U, 3U).W0_qp_max == 0.4);
 
+        // 5. Non-aborting quadrature-history multiplier and clear/restart state guards
+        SurfaceDamageTracker tr_guard;
+        TBOX_ASSERT(tr_guard.getElasticMultiplier(42U, 2U) == 1.0);
+        tr_guard.configure(dp_nh);
+        TBOX_ASSERT(tr_guard.getElasticMultiplier(42U, 2U) == 1.0);
+        tr_guard.updateSlotFromEnergy(42U, 2U, 0.7 * G_s, false);
+        tr_guard.setCommittedTime(0.5);
+        TBOX_ASSERT(std::abs(tr_guard.getElasticMultiplier(42U, 2U) - 0.75) <= 1.0e-14);
+        auto dp_one_way = dp_nh;
+        dp_one_way.two_way_coupling = false;
+        tr_guard.configure(dp_one_way);
+        TBOX_ASSERT(tr_guard.getElasticMultiplier(42U, 2U) == 1.0);
+        TBOX_ASSERT(std::abs(rest_v1.getElasticMultiplier(5U, 3U) - 0.7) <= 1.0e-14);
+        tr_guard.clear();
+        TBOX_ASSERT(tr_guard.getElasticMultiplier(42U, 2U) == 1.0);
+
         if (rank == 0)
         {
             const auto fmt_tol = [](const double val) { return (val < 1.0e-12) ? 0.0 : val; };

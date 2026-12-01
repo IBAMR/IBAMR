@@ -12,8 +12,10 @@ damage accumulation on folded elements (`Js_nod <= 0`), uses a read-only
 explicit damage multiplier during RK2 substeps, commits damage once per
 accepted time step, solves `(M_0 + l_d^2 K_0) Y_bar = M_0 Y` on the reference
 surface via PETSc `MATAIJ`/`KSPCG`/`PCJACOBI` without altering libMesh
-EquationSystems schemas, and gathers sorted slot keys collectively across MPI
-ranks during SAMRAI restart serialization (`putToDatabase` / `getFromDatabase`).
+EquationSystems schemas, gathers sorted slot keys collectively across MPI
+ranks during SAMRAI restart serialization (`putToDatabase` / `getFromDatabase`),
+and fails closed if enabled surface damage encounters a missing quadrature slot
+after the first commit/restart or `libmesh_partitioner_type = SAMRAI_BOX`.
 
 Discretization note:
 `example.cpp` builds a closed `320`-element `TRI6` spherical shell

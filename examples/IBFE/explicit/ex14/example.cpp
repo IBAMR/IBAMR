@@ -54,6 +54,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <iomanip>
@@ -191,6 +192,12 @@ public:
           d_damage_trackers(1),
           d_nonlocal_filters(1)
     {
+        if (input_db && input_db->keyExists("libmesh_partitioner_type"))
+        {
+            std::string ptype = input_db->getString("libmesh_partitioner_type");
+            for (char& ch : ptype) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            d_partitioner_is_samrai_box = (ptype == "SAMRAI_BOX");
+        }
         if (register_for_restart && SAMRAI::tbox::RestartManager::getManager()->isFromRestart())
         {
             getSurfaceDamageFromRestart(object_name);
@@ -199,6 +206,12 @@ public:
 
     void setSurfaceDamageParams(const SurfaceDamageParams& params, unsigned int part = 0)
     {
+        if (params.enabled && d_partitioner_is_samrai_box)
+        {
+            TBOX_ERROR(
+                "Surface damage cannot use libmesh_partitioner_type = SAMRAI_BOX. "
+                "Surface damage history is stored on the owning rank and does not move during regrid.\n");
+        }
         TBOX_ASSERT(part < d_damage_trackers.size());
         d_damage_trackers[part].configure(params);
     }
@@ -563,6 +576,7 @@ private:
 
     std::vector<SurfaceDamageTracker> d_damage_trackers;
     std::vector<SurfaceNonlocalHelmholtzFilter> d_nonlocal_filters;
+    bool d_partitioner_is_samrai_box = false;
 };
 
 } // namespace ModelData

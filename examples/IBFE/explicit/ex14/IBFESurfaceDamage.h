@@ -329,6 +329,7 @@ public:
     {
         d_slots.clear();
         d_committed_time = 0.0;
+        d_history_committed = false;
     }
 
     static std::uint64_t makeKey(std::uint64_t elem_id, unsigned int qp)
@@ -338,10 +339,17 @@ public:
 
     double getElasticMultiplier(std::uint64_t elem_id, unsigned int qp) const
     {
-        if (!d_params.enabled || !d_params.two_way_coupling) return 1.0;
+        if (!d_params.enabled) return 1.0;
         const auto it = d_slots.find(makeKey(elem_id, qp));
-        if (it == d_slots.end()) return 1.0;
-        return std::max(0.0, 1.0 - it->second.d_eff);
+        if (it == d_slots.end())
+        {
+            // Fresh initialization can query the force before the first damage commit.
+            if (!d_history_committed) return 1.0;
+            TBOX_ERROR("Surface damage history is missing for element key "
+                       << elem_id << ", quadrature point " << qp << ", rank " << IBTK::IBTK_MPI::getRank()
+                       << ". Check history initialization, restart, and element ownership.\n");
+        }
+        return d_params.two_way_coupling ? std::max(0.0, 1.0 - it->second.d_eff) : 1.0;
     }
 
     SurfaceDamageQPSlot getSlot(std::uint64_t elem_id, unsigned int qp) const
@@ -414,6 +422,7 @@ public:
     void setCommittedTime(double t)
     {
         d_committed_time = t;
+        d_history_committed = true;
     }
 
     double committedTime() const
@@ -598,6 +607,7 @@ public:
         if (!db) return;
         d_slots.clear();
         d_committed_time = db->getDoubleWithDefault("damage_committed_time", 0.0);
+        d_history_committed = true;
         const int n = db->getIntegerWithDefault("damage_n_slots", 0);
         if (n <= 0) return;
 
@@ -631,6 +641,7 @@ public:
 private:
     SurfaceDamageParams d_params;
     double d_committed_time = 0.0;
+    bool d_history_committed = false;
     std::unordered_map<std::uint64_t, SurfaceDamageQPSlot> d_slots;
 };
 
