@@ -21,23 +21,38 @@
 #include <ibtk/config.h>
 
 #include <ibtk/FACPreconditioner.h>
+#include <ibtk/HierarchyMathOps.h>
 
 #include <tbox/ConstPointer.h>
 #include <tbox/DescribedClass.h>
 #include <tbox/Pointer.h>
 
 #include <iosfwd>
+#include <map>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace SAMRAI
 {
+namespace hier
+{
+template <int DIM>
+class PatchHierarchy;
+template <int DIM>
+class PatchLevel;
+} // namespace hier
 namespace solv
 {
 template <int DIM, class TYPE>
 class SAMRAIVectorReal;
 } // namespace solv
 } // namespace SAMRAI
+
+namespace IBTK
+{
+class GeneralSolver;
+} // namespace IBTK
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 
@@ -234,8 +249,31 @@ public:
 
 protected:
     /*!
+     * \brief Initialize \a solver, the coarse or level solver of level \a ln,
+     * with the level vectors of \a solution and \a rhs, after computing the
+     * level control volumes of level \a ln on the first call and after a
+     * regrid replaces the level.
+     */
+    void initializeLevelSolverState(GeneralSolver& solver,
+                                    const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& solution,
+                                    const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& rhs,
+                                    int ln);
+
+    /*!
+     * \brief Release the levels that \a hierarchy has replaced or removed
+     * since their level control volumes were computed. The control volumes
+     * are freed with those levels.
+     */
+    void releaseReplacedLevelControlVolumes(SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy);
+
+    /*!
      * \brief Return a SAMRAIVectorReal object that corresponds to the given
-     * object but restricted to a single level of the patch hierarchy.
+     * object but restricted to a single level of the patch hierarchy, with
+     * the level control volumes as its weights, if they have been computed
+     * for the current level: the cell and side volumes of the level alone,
+     * including the cells that finer levels cover.
+     *
+     * Otherwise, the components keep the control volumes of \a vec.
      */
     virtual SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>
     getLevelSAMRAIVectorReal(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& vec, int level_num) const;
@@ -282,6 +320,16 @@ private:
      * \return A reference to this object.
      */
     FACPreconditionerStrategy& operator=(const FACPreconditionerStrategy& that) = delete;
+
+    // The level control volumes of each level alone and the levels they were computed on. d_level_control_volume_idx
+    // maps the control volume index of a component to that of the level control volumes. These depend only on the grid,
+    // so all strategies share one set of variables, with a fixed number of patch data indices. No strategy deallocates
+    // them; they are freed with their level. A regrid replaces a level even if its layout does not change, so comparing
+    // the current level with d_level_control_volume_levels detects a replacement alike on every process, without
+    // communication.
+    std::vector<SAMRAI::tbox::Pointer<SAMRAI::hier::PatchLevel<NDIM>>> d_level_control_volume_levels;
+    std::vector<SAMRAI::tbox::Pointer<HierarchyMathOps>> d_level_control_volume_ops;
+    std::map<int, int> d_level_control_volume_idx;
 };
 } // namespace IBTK
 
