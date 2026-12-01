@@ -86,7 +86,10 @@ main(int argc, char* argv[])
         // With START_WITHOUT_BC = TRUE, no boundary condition object is set for the first fill, so the cached fill must
         // add a Robin fill when B is set.
         const bool start_without_bc = input_db->getBoolWithDefault("START_WITHOUT_BC", false);
-        if (!start_without_bc) time_integrator->setPhysicalBcCoef(phi_var, bc_coef_a.get());
+        if (!start_without_bc)
+        {
+            time_integrator->setPhysicalBcCoef(phi_var, bc_coef_a.get());
+        }
 
         Pointer<FaceVariable<NDIM, double>> u_adv_var = new FaceVariable<NDIM, double>("u_adv");
         time_integrator->registerAdvectionVelocity(u_adv_var);
