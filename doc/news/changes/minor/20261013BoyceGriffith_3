@@ -1,0 +1,3 @@
+New: With bdry_interp_type = "QUADRATIC", IBAMR::INSStaggeredVelocityBcCoef extrapolates the normal velocity quadratically beyond a corner where it is prescribed on the adjacent boundary, so the TRACTION condition for the tangential velocity is second-order accurate there.
+<br>
+(Boyce Griffith, 2026/10/13)

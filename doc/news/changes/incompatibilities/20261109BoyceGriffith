@@ -1,0 +1,3 @@
+Changed: The input key U_P_bdry_interp_type of IBAMR::INSStaggeredHierarchyIntegrator is replaced by bdry_interp_type, and setting U_P_bdry_interp_type is an error. Rename the key in input files.
+<br>
+(Boyce Griffith, 2026/11/09)
