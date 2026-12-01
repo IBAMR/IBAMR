@@ -47,7 +47,8 @@ using namespace coarse_fine_ghost_values;
 // preconditioner on a two-level hierarchy. With check_coarse_fine_ghost_values, compare instead the coarse-fine ghost
 // values that the smoother sets with the values that the ghost cell fill of the residual sets, after a prolongation and
 // a post-smoothing sweep and after a pre-smoothing sweep from zero followed by a post-smoothing sweep. With
-// compare_near_physical_boundaries, also compare the values next to the physical boundaries.
+// compare_near_physical_boundaries, also compare the values next to the physical boundaries, including the faces on a
+// physical boundary normal to it, which are in the stencil of the box smoother.
 int
 main(int argc, char* argv[])
 {
@@ -115,7 +116,9 @@ main(int argc, char* argv[])
     Pointer<Database> fac_db = input_db->getDatabase("FACPreconditioner");
     Pointer<Database> test_db = input_db->getDatabase("test");
     const bool check_coarse_fine_ghost_values = test_db->getBoolWithDefault("check_coarse_fine_ghost_values", false);
-    const bool near_physical_boundaries = test_db->getBoolWithDefault("compare_near_physical_boundaries", false);
+    const NearPhysicalBoundary near_boundary = test_db->getBoolWithDefault("compare_near_physical_boundaries", false) ?
+                                                   NearPhysicalBoundary::ALL :
+                                                   NearPhysicalBoundary::NONE;
     Pointer<StaggeredStokesFACPreconditionerStrategy> fac_op;
     if (test_db->getStringWithDefault("operator_type", "LEVEL") == "BOX")
     {
@@ -195,11 +198,9 @@ main(int argc, char* argv[])
         {
             w_fill.fillData(0.0);
             plog << name << ": compares "
-                 << compare_coarse_fine_ghost_values(
-                        hierarchy, 1, u_idx, w_u_idx, name + " velocity", near_physical_boundaries)
+                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_u_idx, name + " velocity", near_boundary)
                  << " velocity and "
-                 << compare_coarse_fine_ghost_values(
-                        hierarchy, 1, p_idx, w_p_idx, name + " pressure", near_physical_boundaries)
+                 << compare_coarse_fine_ghost_values(hierarchy, 1, p_idx, w_p_idx, name + " pressure", near_boundary)
                  << " pressure coarse-fine ghost values\n";
         };
 

@@ -770,13 +770,20 @@ set_coarse_fine_ghost_test_data(Pointer<PatchHierarchy<NDIM>> hierarchy, const i
     }
 } // set_coarse_fine_ghost_test_data
 
+// The coarse-fine ghost values next to a physical boundary to visit: NONE, which skips those within two cells of the
+// next coarser level of one, for fills whose coarse data differ there; EXCEPT_NORMAL_FACES, which skips only the faces
+// on a physical boundary normal to it, which side-centered Poisson smoothers mask as Dirichlet rows; or ALL.
+enum class NearPhysicalBoundary
+{
+    NONE,
+    EXCEPT_NORMAL_FACES,
+    ALL
+};
+
 // Call f(patch_number, axis, index, depth, u, w), in which u and w are the values of the data with indices u_idx and
 // w_idx, for the cells (faces) next to the boxes of the patches of level ln, without corners, that the level does not
-// cover and that lie in the physical domain, at least two cells of the next coarser level away from a physical
-// boundary unless near_physical_boundaries is true, for fills whose coarse data differ next to a physical boundary. In
-// that case, skip the faces on a physical boundary normal to it. The callers set Dirichlet conditions for side-centered
-// data on every physical boundary, so the operators have identity rows there and read none of these values. The axis
-// is -1 for cell data.
+// cover and that lie in the physical domain, except those next to a physical boundary that near_boundary skips. The
+// axis is -1 for cell data.
 template <class F>
 inline void
 for_each_coarse_fine_ghost_value(Pointer<PatchHierarchy<NDIM>> hierarchy,
@@ -784,7 +791,7 @@ for_each_coarse_fine_ghost_value(Pointer<PatchHierarchy<NDIM>> hierarchy,
                                  const int u_idx,
                                  const int w_idx,
                                  F f,
-                                 const bool near_physical_boundaries = false)
+                                 const NearPhysicalBoundary near_boundary = NearPhysicalBoundary::NONE)
 {
     Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
     const FineLevel fine = make_fine_level(hierarchy, hierarchy->getGridGeometry(), ln);
@@ -830,8 +837,10 @@ for_each_coarse_fine_ghost_value(Pointer<PatchHierarchy<NDIM>> hierarchy,
                                }
                                BoxList<NDIM> stencil(Box<NDIM>::grow(Box<NDIM>(c, c), width));
                                stencil.removeIntersections(coarse_domain);
-                               if (!in_boxes(fine.domain, ax, j) || (!near_physical_boundaries && !stencil.isEmpty()) ||
-                                   (near_physical_boundaries && on_physical_boundary(fine, shift, ax, j)))
+                               if (!in_boxes(fine.domain, ax, j) ||
+                                   (near_boundary == NearPhysicalBoundary::NONE && !stencil.isEmpty()) ||
+                                   (near_boundary == NearPhysicalBoundary::EXCEPT_NORMAL_FACES &&
+                                    on_physical_boundary(fine, shift, ax, j)))
                                {
                                    return;
                                }
@@ -854,15 +863,15 @@ for_each_coarse_fine_ghost_value(Pointer<PatchHierarchy<NDIM>> hierarchy,
 } // for_each_coarse_fine_ghost_value
 
 // Compare bit for bit the values of the data with indices u_idx and w_idx at the coarse-fine ghost cells (faces) of
-// level ln that for_each_coarse_fine_ghost_value() visits with near_physical_boundaries. Return the number of entries
-// compared on all processes. Stop with an error at the first difference.
+// level ln that for_each_coarse_fine_ghost_value() visits with near_boundary. Return the number of entries compared on
+// all processes. Stop with an error at the first difference.
 inline int
 compare_coarse_fine_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
                                  const int ln,
                                  const int u_idx,
                                  const int w_idx,
                                  const std::string& name,
-                                 const bool near_physical_boundaries = false)
+                                 const NearPhysicalBoundary near_boundary = NearPhysicalBoundary::NONE)
 {
     int count = 0;
     for_each_coarse_fine_ghost_value(
@@ -893,7 +902,7 @@ compare_coarse_fine_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
                            << " differs at " << os.str() << "\n");
             }
         },
-        near_physical_boundaries);
+        near_boundary);
     return IBTK_MPI::sumReduction(count);
 } // compare_coarse_fine_ghost_values
 } // namespace coarse_fine_ghost_values
