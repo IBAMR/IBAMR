@@ -1,0 +1,3 @@
+New: The variable-coefficient INS integrators read bdry_interp_type ("LINEAR" or "QUADRATIC") and pass one boundary treatment to the Stokes operator and preconditioner, the velocity and pressure subdomain solvers, the divergence-free velocity extension, and the velocity boundary conditions, and use it in their own velocity fills, as IBAMR::INSStaggeredHierarchyIntegrator does. The explicit and implicit viscous terms then use the same treatment.
+<br>
+(Boyce Griffith, 2026/10/29)
