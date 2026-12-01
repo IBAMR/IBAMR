@@ -773,9 +773,9 @@ set_coarse_fine_ghost_test_data(Pointer<PatchHierarchy<NDIM>> hierarchy, const i
 // Compare bit for bit the values of the data with indices u_idx and w_idx on the cells (faces) next to the boxes of
 // the patches of level ln, without corners, that the level does not cover and that lie in the physical domain, at
 // least two cells of the next coarser level away from a physical boundary unless near_physical_boundaries is true,
-// for fills whose coarse data differ next to a physical boundary. In that case, skip the faces on a physical boundary
-// normal to it. The callers set Dirichlet conditions for side-centered data on every wall, so the operators have
-// identity rows there and read none of these values.
+// for fills whose coarse data differ next to a physical boundary. With skip_wall_normal_faces, also skip the faces on a
+// physical boundary normal to it, where the side-centered Poisson smoothers mask their Dirichlet rows and read none of
+// these values.
 // Return the number of entries compared on all processes. Stop with an error at the first difference.
 inline int
 compare_coarse_fine_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
@@ -783,7 +783,8 @@ compare_coarse_fine_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
                                  const int u_idx,
                                  const int w_idx,
                                  const std::string& name,
-                                 const bool near_physical_boundaries = false)
+                                 const bool near_physical_boundaries = false,
+                                 const bool skip_wall_normal_faces = true)
 {
     Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
     const FineLevel fine = make_fine_level(hierarchy, hierarchy->getGridGeometry(), ln);
@@ -832,7 +833,8 @@ compare_coarse_fine_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
                                BoxList<NDIM> stencil(Box<NDIM>::grow(Box<NDIM>(c, c), width));
                                stencil.removeIntersections(coarse_domain);
                                if (!in_boxes(fine.domain, ax, j) || (!near_physical_boundaries && !stencil.isEmpty()) ||
-                                   (near_physical_boundaries && on_physical_boundary(fine, shift, ax, j)))
+                                   (near_physical_boundaries && skip_wall_normal_faces &&
+                                    on_physical_boundary(fine, shift, ax, j)))
                                {
                                    return;
                                }
