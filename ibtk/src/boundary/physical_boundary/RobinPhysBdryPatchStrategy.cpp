@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <Box.h>
 #include <ComponentSelector.h>
@@ -58,6 +59,15 @@ RobinPhysBdryPatchStrategy::setPatchDataIndex(const int patch_data_index)
 void
 RobinPhysBdryPatchStrategy::setPatchDataIndices(const std::set<int>& patch_data_indices)
 {
+    for (const int patch_data_index : patch_data_indices)
+    {
+        if (!detail::has_uniform_ghost_cell_width(patch_data_index))
+        {
+            TBOX_ERROR("RobinPhysBdryPatchStrategy::setPatchDataIndices():\n"
+                       << "  patch data for patch data index " << patch_data_index
+                       << " does not have uniform ghost cell widths." << std::endl);
+        }
+    }
     d_patch_data_indices.clear();
     d_patch_data_indices = patch_data_indices;
     return;

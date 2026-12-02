@@ -176,6 +176,15 @@ double get_min_patch_dx(const SAMRAI::hier::PatchLevel<NDIM>& patch_level);
  */
 void copy_ghost_region(const SAMRAI::hier::PatchLevel<NDIM>& patch_level, int dst_idx, int src_idx);
 
+namespace detail
+{
+/*!
+ * \return Whether the registered patch data \a patch_data_idx has the same ghost cell width in every coordinate
+ * direction.
+ */
+bool has_uniform_ghost_cell_width(int patch_data_idx);
+} // namespace detail
+
 template <class T, unsigned N>
 inline std::array<T, N>
 array_constant(const T& v)
