@@ -557,6 +557,37 @@ main(int argc, char** argv)
         else if (time_integrator->getNumberOfMarkers() != 0)
             tbox::pout << "\nMarkers added from restart file.\n\n";
 
+        // Free tracer markers, not tied to structure nodes, at the listed positions. They are advected by the fluid
+        // and can cross coarse-fine interfaces.
+        const bool use_tracers = input_db->keyExists("tracer_x");
+        if (use_tracers && time_integrator->getNumberOfMarkers() == 0)
+        {
+            const tbox::Array<double> tracer_x = input_db->getDoubleArray("tracer_x");
+            const tbox::Array<double> tracer_y = input_db->getDoubleArray("tracer_y");
+#if NDIM == 3
+            const tbox::Array<double> tracer_z = input_db->getDoubleArray("tracer_z");
+#endif
+            TBOX_ASSERT(tracer_x.size() == tracer_y.size());
+            std::vector<IBTK::Point> positions;
+            for (int i = 0; i < tracer_x.size(); ++i)
+            {
+#if NDIM == 2
+                positions.push_back(IBTK::Point(tracer_x[i], tracer_y[i]));
+#else
+                positions.push_back(IBTK::Point(tracer_x[i], tracer_y[i], tracer_z[i]));
+#endif
+            }
+            time_integrator->setMarkers(positions);
+            tbox::pout << "\nAdded " << positions.size() << " tracer markers before main time loop.\n\n";
+
+            // Log the boxes of the finest level, which show where the tracers lie relative to its boundary.
+            Pointer<PatchLevel<NDIM>> finest_level =
+                patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
+            const BoxArray<NDIM> boxes = finest_level->getBoxes();
+            plog << "Finest level boxes:\n";
+            for (int i = 0; i < boxes.size(); ++i) plog << boxes[i] << '\n';
+        }
+
         // Write out initial visualization data.
         int iteration_num = time_integrator->getIntegratorStep();
         double loop_time = time_integrator->getIntegratorTime();
@@ -760,6 +791,21 @@ main(int argc, char** argv)
 
             plog << "Maximum distance between markers and nodes = " << max_distance << '\n';
             plog << "Maximum velocity difference between markers and nodes = " << max_velocity_difference << '\n';
+        }
+
+        // Tracers read the velocity ghost values that the integrator fills at coarse-fine interfaces.
+        if (use_tracers)
+        {
+            const auto pair = time_integrator->collectAllMarkers();
+            plog << "Tracer markers: " << pair.first.size() << '\n';
+            for (std::size_t i = 0; i < pair.first.size(); ++i)
+            {
+                plog << "Tracer " << i << " X =";
+                for (unsigned int d = 0; d < NDIM; ++d) plog << ' ' << pair.first[i][d];
+                plog << " U =";
+                for (unsigned int d = 0; d < NDIM; ++d) plog << ' ' << pair.second[i][d];
+                plog << '\n';
+            }
         }
 
         if (input_db->getBoolWithDefault("log_scratch_partitioning", false))
