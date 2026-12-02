@@ -31,11 +31,13 @@
 #include <tbox/Utilities.h>
 
 #include <Box.h>
+#include <BoxArray.h>
 #include <CartesianGridGeometry.h>
 #include <CoarsenAlgorithm.h>
 #include <CoarsenOperator.h>
 #include <CoarsenPatchStrategy.h>
 #include <CoarsenSchedule.h>
+#include <ComponentSelector.h>
 #include <EdgeVariable.h>
 #include <NodeVariable.h>
 #include <Patch.h>
@@ -135,6 +137,63 @@ coarse_data_extension(const HierarchyGhostCellInterpolation::InterpolationTransa
     return extension;
 } // coarse_data_extension
 
+// Whether a patch of the levels coarsest_ln to finest_ln has faces of a physical boundary that is not periodic in the
+// ghost box of the side-centered data data_idx along a direction in which the patch does not touch that boundary. The
+// final Robin fill does not set such faces, which come from the patch that touches the boundary.
+bool
+ghost_box_holds_boundary_faces(PatchHierarchy<NDIM>& hierarchy,
+                               const CartesianGridGeometry<NDIM>& grid_geom,
+                               const int coarsest_ln,
+                               const int finest_ln,
+                               const int data_idx)
+{
+    const IntVector<NDIM>& ghost_width =
+        VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor()->getPatchDataFactory(data_idx)->getGhostCellWidth();
+    const IntVector<NDIM> periodic_shift = grid_geom.getPeriodicShift(IntVector<NDIM>(1));
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = hierarchy.getPatchLevel(ln);
+        const Box<NDIM> domain = level->getPhysicalDomain().getBoundingBox();
+        const BoxArray<NDIM>& boxes = level->getBoxes();
+        for (int k = 0; k < boxes.size(); ++k)
+        {
+            const Box<NDIM>& box = boxes[k];
+            for (int d = 0; d < NDIM; ++d)
+            {
+                if (periodic_shift(d) != 0) continue;
+                if ((box.lower(d) > domain.lower(d) && box.lower(d) - ghost_width(d) <= domain.lower(d)) ||
+                    (box.upper(d) < domain.upper(d) && box.upper(d) + ghost_width(d) >= domain.upper(d)))
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+} // ghost_box_holds_boundary_faces
+
+// Whether a fill of level 0 alone sets the side-centered data at Dirichlet boundaries first: whether a side-centered
+// component with a Robin fill has a patch that holds boundary faces in its ghost box without touching the boundary.
+bool
+prefills_one_level(
+    const std::vector<HierarchyGhostCellInterpolation::InterpolationTransactionComponent>& transaction_comps,
+    const std::vector<Pointer<CartSideRobinPhysBdryOp>>& sc_robin_bc_ops,
+    PatchHierarchy<NDIM>& hierarchy,
+    const CartesianGridGeometry<NDIM>& grid_geom,
+    const int coarsest_ln,
+    const int finest_ln)
+{
+    for (unsigned int comp_idx = 0; comp_idx < transaction_comps.size(); ++comp_idx)
+    {
+        const int dst_data_idx = transaction_comps[comp_idx].d_dst_data_idx;
+        if (sc_robin_bc_ops[comp_idx] &&
+            ghost_box_holds_boundary_faces(hierarchy, grid_geom, coarsest_ln, finest_ln, dst_data_idx))
+        {
+            return true;
+        }
+    }
+    return false;
+} // prefills_one_level
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -234,9 +293,9 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         const std::string& coarsen_op_name = transaction_comp.d_coarsen_op_name;
         if (coarsen_op_name != "NONE")
         {
-            const int src_data_idx = transaction_comp.d_src_data_idx;
+            const int dst_data_idx = transaction_comp.d_dst_data_idx;
             Pointer<Variable<NDIM>> var;
-            var_db->mapIndexToVariable(src_data_idx, var);
+            var_db->mapIndexToVariable(dst_data_idx, var);
 #if !defined(NDEBUG)
             TBOX_ASSERT(var);
 #endif
@@ -244,7 +303,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
 #if !defined(NDEBUG)
             TBOX_ASSERT(coarsen_op);
 #endif
-            d_coarsen_alg->registerCoarsen(src_data_idx, src_data_idx, coarsen_op);
+            d_coarsen_alg->registerCoarsen(dst_data_idx, dst_data_idx, coarsen_op);
             registered_coarsen_op = true;
         }
     }
@@ -265,7 +324,6 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     // Setup cached refine algorithms and schedules.
     std::vector<detail::CoarseFineGhostFill::ComponentSettings> cf_components;
     d_cf_data_idxs.clear();
-    d_cf_input_data_idxs.clear();
     d_cf_coarse_data_extensions.assign(d_transaction_comps.size(), std::nullopt);
     d_extrap_bc_ops.resize(d_transaction_comps.size());
     d_cc_robin_bc_ops.resize(d_transaction_comps.size());
@@ -297,6 +355,15 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
                            << "  the operator applies to side-centered data only\n");
             }
         }
+        // An out-of-place fill copies the source data to the destination before it fills the destination. It must not
+        // read coarser levels, which it does not copy.
+        if (dst_data_idx != src_data_idx && d_coarsest_ln > 0)
+        {
+            TBOX_ERROR("HierarchyGhostCellInterpolation::initializeOperatorState():\n"
+                       << "  transaction component " << comp_idx << " fills its destination out of place on levels "
+                       << d_coarsest_ln << " and finer, which read the destination data on coarser levels\n"
+                       << "  fill out of place from level 0, or fill in place\n");
+        }
         const std::string& phys_bdry_type = d_transaction_comps[comp_idx].d_phys_bdry_type;
         Pointer<Variable<NDIM>> var;
         var_db->mapIndexToVariable(src_data_idx, var);
@@ -324,7 +391,6 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
                                           d_transaction_comps[comp_idx].d_robin_bc_coefs });
                 d_cf_coarse_data_extensions[comp_idx] = extension;
                 d_cf_data_idxs.push_back(dst_data_idx);
-                d_cf_input_data_idxs.push_back(src_data_idx);
             }
         }
         else if (nc_var)
@@ -355,7 +421,6 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
                                           d_transaction_comps[comp_idx].d_robin_bc_coefs });
                 d_cf_coarse_data_extensions[comp_idx] = extension;
                 d_cf_data_idxs.push_back(dst_data_idx);
-                d_cf_input_data_idxs.push_back(src_data_idx);
             }
         }
         else if (ec_var)
@@ -388,7 +453,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
                        << std::endl);
         }
 
-        d_refine_alg->registerRefine(dst_data_idx, src_data_idx, dst_data_idx, refine_op, fill_pattern);
+        d_refine_alg->registerRefine(dst_data_idx, dst_data_idx, dst_data_idx, refine_op, fill_pattern);
 
         const std::string& phys_bdry_extrap_type = d_transaction_comps[comp_idx].d_phys_bdry_extrap_type;
         if (phys_bdry_extrap_type != "NONE")
@@ -430,6 +495,9 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(dst_ln);
         d_refine_scheds[dst_ln] = d_refine_alg->createSchedule(level, dst_ln - 1, d_hierarchy, d_refine_strategy.get());
     }
+
+    d_prefill_one_level = prefills_one_level(
+        d_transaction_comps, d_sc_robin_bc_ops, *d_hierarchy, *d_grid_geom, d_coarsest_ln, d_finest_ln);
 
     // Setup physical BC type.
     setHomogeneousBc(d_homogeneous_bc);
@@ -504,6 +572,15 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                            << "  the operator applies to side-centered data only\n");
             }
         }
+        // An out-of-place fill copies the source data to the destination before it fills the destination. It must not
+        // read coarser levels, which it does not copy.
+        if (new_comp.d_dst_data_idx != new_comp.d_src_data_idx && d_coarsest_ln > 0)
+        {
+            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                       << "  transaction component " << comp_idx << " fills its destination out of place on levels "
+                       << d_coarsest_ln << " and finer, which read the destination data on coarser levels\n"
+                       << "  fill out of place from level 0, or fill in place\n");
+        }
 
         // The extension of the coarse data is set up once, in initializeOperatorState(), with the coarse-fine fills.
         // The check runs once per reset, not per fill.
@@ -539,9 +616,9 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         const std::string& coarsen_op_name = transaction_comp.d_coarsen_op_name;
         if (coarsen_op_name != "NONE")
         {
-            const int src_data_idx = transaction_comp.d_src_data_idx;
+            const int dst_data_idx = transaction_comp.d_dst_data_idx;
             Pointer<Variable<NDIM>> var;
-            var_db->mapIndexToVariable(src_data_idx, var);
+            var_db->mapIndexToVariable(dst_data_idx, var);
 #if !defined(NDEBUG)
             TBOX_ASSERT(var);
 #endif
@@ -549,7 +626,7 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
 #if !defined(NDEBUG)
             TBOX_ASSERT(coarsen_op);
 #endif
-            d_coarsen_alg->registerCoarsen(src_data_idx, src_data_idx, coarsen_op);
+            d_coarsen_alg->registerCoarsen(dst_data_idx, dst_data_idx, coarsen_op);
             registered_coarsen_op = true;
         }
     }
@@ -565,7 +642,6 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
     // Reset cached refine algorithms and schedules.
     d_refine_alg = new RefineAlgorithm<NDIM>();
     d_cf_data_idxs.clear();
-    d_cf_input_data_idxs.clear();
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
@@ -581,7 +657,6 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
         {
             d_cf_data_idxs.push_back(dst_data_idx);
-            d_cf_input_data_idxs.push_back(src_data_idx);
         }
         if (cc_var)
         {
@@ -619,7 +694,7 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                        << std::endl);
         }
 
-        d_refine_alg->registerRefine(dst_data_idx, src_data_idx, dst_data_idx, refine_op, fill_pattern);
+        d_refine_alg->registerRefine(dst_data_idx, dst_data_idx, dst_data_idx, refine_op, fill_pattern);
 
         const std::string& phys_bdry_extrap_type = d_transaction_comps[comp_idx].d_phys_bdry_extrap_type;
         if (d_extrap_bc_ops[comp_idx])
@@ -670,6 +745,8 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
     {
         d_refine_alg->resetSchedule(d_refine_scheds[dst_ln]);
     }
+    d_prefill_one_level = prefills_one_level(
+        d_transaction_comps, d_sc_robin_bc_ops, *d_hierarchy, *d_grid_geom, d_coarsest_ln, d_finest_ln);
 
     IBTK_TIMER_STOP(t_reset_transaction_components);
     return;
@@ -706,7 +783,6 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
     // Clear cached refinement operators.
     d_cf_fill.reset();
     d_cf_data_idxs.clear();
-    d_cf_input_data_idxs.clear();
     d_cf_coarse_data_extensions.clear();
     d_extrap_bc_ops.clear();
     d_cc_robin_bc_ops.clear();
@@ -735,9 +811,47 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     }
     d_cf_fill->setHomogeneousBc(d_homogeneous_bc);
 
-    // Set the data of the in-place side-centered fills at Dirichlet boundaries before the coarsening and the
-    // coarse-fine interpolation use them. A fill of level 0 alone uses none of them.
-    if (d_finest_ln > 0)
+    // Allocate each out-of-place destination that is not allocated on a level for the duration of the fill, as the
+    // refine schedules do for their scratch data.
+    const bool out_of_place = std::any_of(d_transaction_comps.begin(),
+                                          d_transaction_comps.end(),
+                                          [](const InterpolationTransactionComponent& comp)
+                                          { return comp.d_dst_data_idx != comp.d_src_data_idx; });
+    std::vector<ComponentSelector> unallocated_dst_data(out_of_place ? d_finest_ln + 1 : 0);
+    for (int ln = d_coarsest_ln; out_of_place && ln <= d_finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        for (const InterpolationTransactionComponent& comp : d_transaction_comps)
+        {
+            if (comp.d_dst_data_idx != comp.d_src_data_idx && !level->checkAllocated(comp.d_dst_data_idx))
+            {
+                unallocated_dst_data[ln].setFlag(comp.d_dst_data_idx);
+            }
+        }
+        level->allocatePatchData(unallocated_dst_data[ln], fill_time);
+    }
+
+    // Copy the source data of each out-of-place component to its destination, which the fill then fills in place.
+    for (int ln = d_coarsest_ln; out_of_place && ln <= d_finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            for (const InterpolationTransactionComponent& comp : d_transaction_comps)
+            {
+                if (comp.d_dst_data_idx != comp.d_src_data_idx)
+                {
+                    patch->getPatchData(comp.d_dst_data_idx)->copy(*patch->getPatchData(comp.d_src_data_idx));
+                }
+            }
+        }
+    }
+
+    // Set the side-centered data at Dirichlet boundaries before the coarsening, the coarse-fine interpolation, and the
+    // copies into the ghost boxes of patches that do not touch the boundary use them. A fill of level 0 alone uses
+    // them only in such copies.
+    if (d_finest_ln > 0 || d_prefill_one_level)
     {
         for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
         {
@@ -752,7 +866,7 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
                 for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
                 {
                     const InterpolationTransactionComponent& comp = d_transaction_comps[comp_idx];
-                    if (d_sc_robin_bc_ops[comp_idx] && comp.d_src_data_idx == comp.d_dst_data_idx)
+                    if (d_sc_robin_bc_ops[comp_idx])
                     {
                         detail::set_side_data_at_dirichlet_boundaries(
                             *patch, comp.d_dst_data_idx, comp.d_robin_bc_coefs, d_homogeneous_bc, fill_time);
@@ -776,7 +890,7 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     IBTK_TIMER_START(t_fill_data_refine);
     for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
     {
-        d_cf_fill->fill(d_cf_data_idxs, dst_ln, *d_refine_scheds[dst_ln], fill_time, d_cf_input_data_idxs);
+        d_cf_fill->fill(d_cf_data_idxs, dst_ln, *d_refine_scheds[dst_ln], fill_time);
     }
     IBTK_TIMER_STOP(t_fill_data_refine);
 
@@ -810,6 +924,11 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
         }
     }
     IBTK_TIMER_STOP(t_fill_data_set_physical_bcs);
+
+    for (int ln = d_coarsest_ln; out_of_place && ln <= d_finest_ln; ++ln)
+    {
+        d_hierarchy->getPatchLevel(ln)->deallocatePatchData(unallocated_dst_data[ln]);
+    }
 
     IBTK_TIMER_STOP(t_fill_data);
     return;

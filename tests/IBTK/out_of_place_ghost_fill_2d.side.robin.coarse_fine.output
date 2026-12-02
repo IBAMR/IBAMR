@@ -1,0 +1,3 @@
+Compared 0 faces on the physical boundary in the ghost boxes of patches that do not touch it with the patches that contain them.
+Compared 972 values of the out-of-place fill with the in-place fill.
+Compared 972 values of the out-of-place fill built in place and reset with the in-place fill.

@@ -1,0 +1,3 @@
+Changed: An out-of-place fill of IBTK::HierarchyGhostCellInterpolation, whose destination differs from its source, now stops with an error at set-up or reset if the coarsest level of the fill is above 0. Fill out of place from level 0, or fill in place.
+<br>
+(Boyce Griffith, 2026/12/02)

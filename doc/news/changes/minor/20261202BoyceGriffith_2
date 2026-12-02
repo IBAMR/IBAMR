@@ -1,0 +1,3 @@
+Fixed: An out-of-place fill of IBTK::HierarchyGhostCellInterpolation, whose destination differs from its source, now gives the same values as an in-place fill of a copy of the source, and no longer changes the source. A fill of one level now gives all patches the same values at Dirichlet boundary faces.
+<br>
+(Boyce Griffith, 2026/12/02)
