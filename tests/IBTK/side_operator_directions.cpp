@@ -77,7 +77,10 @@ main(int argc, char* argv[])
         Pointer<SideVariable<NDIM, double>> masked_var = new SideVariable<NDIM, double>("masked", 1, true, 0);
 
         const CartSideDoubleRT0Refine rt0_refine;
+        // Remains tested while registered; remove with CartSideDoubleSpecializedLinearRefine.
+        IBTK_DISABLE_EXTRA_WARNINGS
         const CartSideDoubleSpecializedLinearRefine specialized_linear_refine;
+        IBTK_ENABLE_EXTRA_WARNINGS
         const CartSideDoubleRT0Coarsen rt0_coarsen;
         const CartSideDoubleCubicCoarsen cubic_coarsen;
 
