@@ -340,6 +340,25 @@ SCPoissonPointRelaxationFACOperator::~SCPoissonPointRelaxationFACOperator()
 } // ~SCPoissonPointRelaxationFACOperator
 
 void
+SCPoissonPointRelaxationFACOperator::setPoissonSpecifications(const PoissonSpecifications& poisson_spec)
+{
+    if (poisson_spec.cIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::setPoissonSpecifications():\n"
+                                 << "  the patch data for C cannot be used in SCPoissonPointRelaxationFACOperator\n"
+                                 << "  C must be zero or constant, and D must be constant\n");
+    }
+    if (poisson_spec.dIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::setPoissonSpecifications():\n"
+                                 << "  the patch data for D cannot be used in SCPoissonPointRelaxationFACOperator\n"
+                                 << "  C must be zero or constant, and D must be constant\n");
+    }
+    PoissonFACPreconditionerStrategy::setPoissonSpecifications(poisson_spec);
+    return;
+} // setPoissonSpecifications
+
+void
 SCPoissonPointRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>& error,
                                                  SAMRAIVectorReal<NDIM, double>& residual,
                                                  int level_num,
@@ -361,9 +380,7 @@ SCPoissonPointRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>&
     const bool red_black_ordering = use_red_black_ordering(smoother_type);
     const bool update_local_data = do_local_data_update(smoother_type);
 
-    // Red-black ordering does two passes (red, then black) per requested sweep, so double num_sweeps before
-    // deciding whether to cache the coarse-fine ghost values below: that decision depends on the actual number
-    // of passes that will run, not the number of sweeps the caller requested.
+    // Count passes, not sweeps, for the caching test below: red-black ordering makes two passes per sweep.
     if (red_black_ordering) num_sweeps *= 2;
     // Cache coarse-fine interface ghost cell values in the "scratch" data.
     if (level_num > d_coarsest_ln && num_sweeps > 1)
@@ -765,14 +782,7 @@ SCPoissonPointRelaxationFACOperator::initializeOperatorStateSpecialized(const SA
     d_bc_op = new CartSideRobinPhysBdryOp(d_scratch_idx, d_bc_coefs, false);
 
     // Setup fill pattern spec objects.
-    if (d_poisson_spec.dIsConstant())
-    {
-        d_op_stencil_fill_pattern = new SideNoCornersFillPattern(d_gcw.max(), /*overwrite_interior*/ true);
-    }
-    else
-    {
-        d_op_stencil_fill_pattern = nullptr;
-    }
+    d_op_stencil_fill_pattern = new SideNoCornersFillPattern(d_gcw.max(), /*overwrite_interior*/ true);
     d_synch_fill_pattern = new SideSynchCopyFillPattern();
 
     // Find the ghost sides along the coarse-fine interface of each patch.
@@ -794,16 +804,16 @@ SCPoissonPointRelaxationFACOperator::initializeOperatorStateSpecialized(const SA
             {
                 const BoundaryBox<NDIM>& bdry_box = cf_bdry_codim1_boxes[k];
 
-                // Keep the cells of the boundary box that lie along the patch face; the corner cells are not part
-                // of the interface. The location index is 2 * (axis normal to the face) + side.
+                // Remove from the boundary box the corner cells, which are not part of the interface. The location
+                // index is 2 * (axis normal to the face) + side.
                 const int bdry_axis = bdry_box.getLocationIndex() / 2;
                 Box<NDIM> face_box = patch_box;
                 face_box.grow(bdry_axis, 1);
                 const Box<NDIM> cf_box = bdry_box.getBox() * face_box;
                 for (unsigned int axis = 0; axis < NDIM; ++axis)
                 {
-                    // The sides on the patch boundary belong to the patch; only the sides outside the patch box are
-                    // ghost values.
+                    // Only the sides outside the patch box are ghost sides: the sides on the patch boundary belong to
+                    // the patch.
                     BoxList<NDIM> ghost_sides(SideGeometry<NDIM>::toSideBox(cf_box, axis));
                     ghost_sides.removeIntersections(SideGeometry<NDIM>::toSideBox(patch_box, axis));
                     for (BoxList<NDIM>::Iterator b(ghost_sides); b; b++)

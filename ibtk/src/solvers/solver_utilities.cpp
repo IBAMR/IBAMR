@@ -18,6 +18,8 @@
 #include <ibtk/PETScLevelSolver.h>
 #include <ibtk/solver_utilities.h>
 
+#include <tbox/Utilities.h>
+
 #include <BoxList.h>
 #include <GridGeometry.h>
 #include <PatchLevel.h>
@@ -30,7 +32,7 @@ namespace IBTK
 {
 namespace
 {
-// Offsets by which the periodic images of a box of the level are shifted, including no shift.
+// Return the offsets of the periodic images of a box of the level, including the zero offset.
 std::vector<SAMRAI::hier::IntVector<NDIM>>
 periodic_image_offsets(const SAMRAI::hier::PatchLevel<NDIM>& level)
 {
@@ -86,8 +88,8 @@ for_each_off_level_entry(const SAMRAI::hier::PatchLevel<NDIM>& level,
     const hier::Box<NDIM> ghost_box = hier::Box<NDIM>::grow(dof_box, reach);
     const std::vector<hier::IntVector<NDIM>> offsets = periodic_image_offsets(level);
 
-    // The degrees of freedom in the ghost region of the patch that are in the physical domain, including its periodic
-    // images, and that are not degrees of freedom of the level.
+    // Collect the ghost degrees of freedom of the patch that lie in the physical domain or its periodic images but are
+    // not degrees of freedom of the level.
     hier::BoxList<NDIM> ghost_dofs(ghost_box);
     ghost_dofs.removeIntersections(dof_box);
     hier::BoxList<NDIM> off_level_dofs;
@@ -319,6 +321,66 @@ hypre_array(const SAMRAI::hier::Index<NDIM>& index)
     return result;
 }
 
+int
+get_hypre_periodic_shift(const SAMRAI::hier::PatchLevel<NDIM>& level,
+                         const std::string& object_name,
+                         const unsigned int d,
+                         const bool require_periodic_images)
+{
+    using namespace SAMRAI;
+    const int periodic_shift = level.getGridGeometry()->getPeriodicShift(level.getRatio())(d);
+    if (periodic_shift == 0)
+    {
+        return 0;
+    }
+    const hier::Box<NDIM> domain = level.getPhysicalDomain().getBoundingBox();
+    hier::Box<NDIM> lower_end = domain;
+    lower_end.upper(d) = domain.lower(d);
+    hier::Box<NDIM> upper_end = domain;
+    upper_end.lower(d) = domain.upper(d);
+    hier::IntVector<NDIM> to_lower_end(0);
+    to_lower_end(d) = domain.lower(d) - domain.upper(d);
+
+    // Collect the cells of the level at the lower and upper ends of the domain, shifting the upper ones to the lower
+    // end so that cells on the two sides of the periodic boundary coincide.
+    hier::BoxList<NDIM> lower_cells, upper_cells;
+    for (int n = 0; n < level.getBoxes().getNumberOfBoxes(); ++n)
+    {
+        const hier::Box<NDIM> lower_box = level.getBoxes()[n] * lower_end;
+        if (!lower_box.empty())
+        {
+            lower_cells.appendItem(lower_box);
+        }
+        const hier::Box<NDIM> upper_box = level.getBoxes()[n] * upper_end;
+        if (!upper_box.empty())
+        {
+            upper_cells.appendItem(hier::Box<NDIM>::shift(upper_box, to_lower_end));
+        }
+    }
+    if (lower_cells.isEmpty() || upper_cells.isEmpty())
+    {
+        return 0;
+    }
+    if (!require_periodic_images)
+    {
+        return periodic_shift;
+    }
+    hier::BoxList<NDIM> upper_only(upper_cells);
+    upper_only.removeIntersections(lower_cells);
+    hier::BoxList<NDIM> lower_only(lower_cells);
+    lower_only.removeIntersections(upper_cells);
+    if (!upper_only.isEmpty() || !lower_only.isEmpty())
+    {
+        TBOX_ERROR(object_name << "::initializeSolverState()\n"
+                               << "  patches of level " << level.getLevelNumber()
+                               << " adjacent to the two periodic boundaries in direction " << d
+                               << " are not periodic images of each other\n"
+                               << "  the patches adjacent to the two boundaries must be periodic images of each other "
+                                  "unless one boundary has no adjacent patch\n");
+    }
+    return periodic_shift;
+} // get_hypre_periodic_shift
+
 void
 copyFromHypre(SAMRAI::pdat::CellData<NDIM, double>& dst_data,
               const std::vector<HYPRE_StructVector>& vectors,
@@ -350,9 +412,9 @@ copyFromHypre(SAMRAI::pdat::SideData<NDIM, double>& dst_data,
               HYPRE_SStructVector vector,
               const SAMRAI::hier::Box<NDIM>& box)
 {
-    // SAMRAI gives a side the index of the cell above it, and hypre gives it
-    // the index of the cell below it, so subtract one from each index in the
-    // direction normal to the side.
+    // Subtract one from each index in the direction normal to the side, because
+    // SAMRAI indexes a side by the cell above it and hypre indexes it by the
+    // cell below it.
     for (int var = 0; var < NDIM; ++var)
     {
         const unsigned int axis = var;
@@ -415,9 +477,9 @@ copyToHypre(HYPRE_SStructVector& vector,
             SAMRAI::pdat::SideData<NDIM, double>& src_data,
             const SAMRAI::hier::Box<NDIM>& box)
 {
-    // SAMRAI gives a side the index of the cell above it, and hypre gives it
-    // the index of the cell below it, so subtract one from each index in the
-    // direction normal to the side.
+    // Subtract one from each index in the direction normal to the side, because
+    // SAMRAI indexes a side by the cell above it and hypre indexes it by the
+    // cell below it.
     for (int var = 0; var < NDIM; ++var)
     {
         const unsigned int axis = var;

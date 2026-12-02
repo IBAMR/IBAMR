@@ -78,10 +78,8 @@ main(int argc, char* argv[])
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
 
-    // Several parts of the code (such as LDataManager) expect mesh files,
-    // specified in the input file, to exist in the current working
-    // directory. Since tests are run in temporary directories we need to regenerate these input
-    // to work.
+    // Copy the mesh files named in the input file into the working directory of the test, where LDataManager and
+    // other classes read them.
     if (IBTK_MPI::getRank() == 0)
     {
         std::ifstream structure_vertex_stream(SOURCE_DIR "/cylinder2d_water_entry.vertex");
@@ -136,7 +134,7 @@ main(int argc, char* argv[])
                 "INSVCStaggeredConservativeHierarchyIntegrator",
                 app_initializer->getComponentDatabase("INSVCStaggeredConservativeHierarchyIntegrator"));
         }
-        else if (!conservative_form)
+        else if (discretization_form == "NON_CONSERVATIVE")
         {
             navier_stokes_integrator = new INSVCStaggeredNonConservativeHierarchyIntegrator(
                 "INSVCStaggeredNonConservativeHierarchyIntegrator",
@@ -144,8 +142,8 @@ main(int argc, char* argv[])
         }
         else
         {
-            TBOX_ERROR("Unsupported solver type: " << discretization_form << "\n"
-                                                   << "Valid options are: CONSERVATIVE, NON_CONSERVATIVE");
+            TBOX_ERROR("Unsupported discretization_form: " << discretization_form << "\n"
+                                                           << "Valid options are: CONSERVATIVE, NON_CONSERVATIVE\n");
         }
 
         // Set up the advection diffusion hierarchy integrator

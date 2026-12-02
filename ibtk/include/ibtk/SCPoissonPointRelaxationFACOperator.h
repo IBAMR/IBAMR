@@ -89,8 +89,8 @@ namespace IBTK
  level solver
  \endverbatim
  *
- * With \c "PROCESSOR_GAUSS_SEIDEL", a sweep reads values that neighboring patches on the same process updated
- * earlier in that sweep, so results depend on the patch layout.
+ * With \c "PROCESSOR_GAUSS_SEIDEL", a sweep uses values on neighboring patches of the same process that were updated
+ * earlier in that sweep. The results therefore depend on the patch layout.
 */
 class SCPoissonPointRelaxationFACOperator : public PoissonFACPreconditionerStrategy
 {
@@ -119,6 +119,13 @@ public:
             object_name + "::SCPoissonPointRelaxationFACOperator", input_db, default_options_prefix);
         return new PoissonFACPreconditioner(object_name, fac_operator, input_db, default_options_prefix);
     } // allocate
+
+    /*!
+     * \brief Set the SAMRAI::solv::PoissonSpecifications object used to specify
+     * the coefficients of the operator. C must be zero or constant, and D must
+     * be constant.
+     */
+    void setPoissonSpecifications(const SAMRAI::solv::PoissonSpecifications& poisson_spec) override;
 
     /*!
      * \name Implementation of FACPreconditionerStrategy interface.
@@ -196,8 +203,8 @@ protected:
     SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> d_coarse_solver_db;
 
     /*
-     * Ghost sides of each component along the coarse-fine interface of each local patch, empty for a patch without
-     * one; smoothError() saves and restores them between sweeps.
+     * Boxes of the ghost sides of each component along the coarse-fine interface of each local patch, empty for a
+     * patch without one. smoothError() saves and restores the values on these sides between sweeps.
      */
     std::vector<std::vector<std::array<SAMRAI::hier::BoxList<NDIM>, NDIM>>> d_patch_cf_bdry_ghost_boxes;
 

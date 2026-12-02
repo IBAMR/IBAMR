@@ -30,7 +30,9 @@
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredNonConservativeHierarchyIntegrator.h>
 #include <ibamr/LevelSetUtilities.h>
+#include <ibamr/MarangoniSurfaceTensionForceFunction.h>
 #include <ibamr/RelaxationLSMethod.h>
+#include <ibamr/SurfaceTensionForceFunction.h>
 #include <ibamr/vc_ins_utilities.h>
 
 #include <ibtk/AppInitializer.h>
@@ -43,6 +45,7 @@
 #include <ibamr/app_namespaces.h>
 
 // Application
+#include "../tests.h"
 #include "LSLocateCircularInterface.h"
 #include "VelocityInitialCondition.h"
 
@@ -62,6 +65,7 @@ main(int argc, char* argv[])
 {
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+    Logger::getInstance()->setAbortAppender(new TestAppender());
 
     // Increase maximum patch data component indices
     SAMRAIManager::setMaxNumberPatchDataEntries(2500);
@@ -107,7 +111,7 @@ main(int argc, char* argv[])
                 "INSVCStaggeredConservativeHierarchyIntegrator",
                 app_initializer->getComponentDatabase("INSVCStaggeredConservativeHierarchyIntegrator"));
         }
-        else if (!conservative_form)
+        else if (discretization_form == "NON_CONSERVATIVE")
         {
             time_integrator = new INSVCStaggeredNonConservativeHierarchyIntegrator(
                 "INSVCStaggeredNonConservativeHierarchyIntegrator",
@@ -115,8 +119,8 @@ main(int argc, char* argv[])
         }
         else
         {
-            TBOX_ERROR("Unsupported solver type: " << discretization_form << "\n"
-                                                   << "Valid options are: CONSERVATIVE, NON_CONSERVATIVE");
+            TBOX_ERROR("Unsupported discretization_form: " << discretization_form << "\n"
+                                                           << "Valid options are: CONSERVATIVE, NON_CONSERVATIVE\n");
         }
 
         // Set up the advection diffusion hierarchy integrator
@@ -190,7 +194,7 @@ main(int argc, char* argv[])
         }
 
         // Setup the INS maintained material properties.
-        Pointer<Variable<NDIM>> rho_var;
+        Pointer<hier::Variable<NDIM>> rho_var;
         if (conservative_form)
         {
             rho_var = new SideVariable<NDIM, double>("rho");
@@ -233,6 +237,36 @@ main(int argc, char* argv[])
         Pointer<CartGridFunction> u_init =
             new VelocityInitialCondition("u_init", num_interface_cells, inside_velocity, outside_velocity, circle);
         time_integrator->registerVelocityInitialConditions(u_init);
+
+        // Optionally add a Marangoni force from a transported temperature.
+        Pointer<CartGridFunction> surface_tension_force;
+        if (input_db->getBoolWithDefault("USE_MARANGONI", false))
+        {
+            Pointer<CellVariable<NDIM, double>> T_var = new CellVariable<NDIM, double>("T");
+            RobinBcCoefStrategy<NDIM>* T_bc_coef = nullptr;
+            adv_diff_integrator->registerTransportedQuantity(T_var);
+            adv_diff_integrator->setDiffusionCoefficient(T_var, 0.0);
+            adv_diff_integrator->setAdvectionVelocity(T_var, time_integrator->getAdvectionVelocityVariable());
+            Pointer<CartGridFunction> T_init = new muParserCartGridFunction(
+                "T_init", app_initializer->getComponentDatabase("TemperatureInitialConditions"), grid_geometry);
+            adv_diff_integrator->setInitialConditions(T_var, T_init);
+            surface_tension_force = new MarangoniSurfaceTensionForceFunction(
+                "SurfaceTensionForceFunction",
+                app_initializer->getComponentDatabase("SurfaceTensionForceFunction"),
+                adv_diff_integrator,
+                phi_var,
+                T_var,
+                T_bc_coef);
+        }
+        else
+        {
+            surface_tension_force =
+                new SurfaceTensionForceFunction("SurfaceTensionForceFunction",
+                                                app_initializer->getComponentDatabase("SurfaceTensionForceFunction"),
+                                                adv_diff_integrator,
+                                                phi_var);
+        }
+        time_integrator->registerBodyForceFunction(surface_tension_force);
 
         if (input_db->keyExists("PressureInitialConditions"))
         {

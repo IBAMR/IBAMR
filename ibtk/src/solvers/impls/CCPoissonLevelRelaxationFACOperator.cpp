@@ -255,7 +255,8 @@ CCPoissonLevelRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>&
                 KSPGetType(petsc_ksp, &ksp_type);
                 if (std::string_view(ksp_type) == KSPPREONLY)
                 {
-                    // The solve starts from zero, which would discard the correction that post-smoothing keeps.
+                    // A preonly solve starts from zero and so would discard the existing correction during
+                    // post-smoothing.
                     if (performing_post_sweeps)
                     {
                         TBOX_ERROR(d_object_name << "::smoothError():\n"
@@ -460,9 +461,9 @@ CCPoissonLevelRelaxationFACOperator::initializeOperatorStateSpecialized(const SA
         var_db->getPatchDescriptor()->getPatchDataFactory(d_scratch_idx);
     scratch_pdat_fac->setDefaultDepth(solution_pdat_fac->getDefaultDepth());
 
-    // Initialize the fine level solvers when needed.
+    // Initialize the level solvers that are used. The coarse solver handles the coarsest level.
     d_level_solvers.resize(d_finest_ln + 1);
-    for (int ln = std::max(0, coarsest_reset_ln); ln <= finest_reset_ln; ++ln)
+    for (int ln = std::max(d_coarsest_ln + 1, coarsest_reset_ln); ln <= finest_reset_ln; ++ln)
     {
         Pointer<PoissonSolver>& level_solver = d_level_solvers[ln];
         if (!level_solver)

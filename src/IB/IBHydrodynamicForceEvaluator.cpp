@@ -63,6 +63,7 @@
 #include <array>
 #include <cmath>
 #include <fstream>
+#include <optional>
 
 #include <ibamr/app_namespaces.h> // IWYU pragma: keep
 
@@ -145,13 +146,15 @@ IBHydrodynamicForceEvaluator::registerStructure(IBTK::Vector3d& box_X_lower,
             double num_cells_lower = (box_X_lower[d] - grid_X_lower[d]) / dx_coarsest[d];
             double num_cells_upper = (box_X_upper[d] - grid_X_lower[d]) / dx_coarsest[d];
 
-            // A face that is not aligned moves outward. Each face is then placed at the coordinate of its side,
-            // because the cell indices of the box are computed from the coordinates by rounding down.
+            // Move an unaligned face outward, then place each face at the coordinate of its side, because the cell
+            // indices of the box are computed from the coordinates by rounding down.
             const bool lower_is_aligned = IBTK::abs_equal_eps(num_cells_lower, std::round(num_cells_lower));
             if (!lower_is_aligned)
             {
-                TBOX_WARNING("Lower side of integration box is not aligned with sides on coarsest level in dimension "
-                             << d << ". Moving it down to the nearest side below it\n");
+                TBOX_WARNING(
+                    "IBHydrodynamicForceEvaluator::registerStructure(). Lower side of integration box is not "
+                    "aligned with sides on coarsest level in dimension "
+                    << d << ". The lower side is moved down to the nearest coarsest-level cell side.\n");
                 modified_box = true;
             }
             const double side_lower = lower_is_aligned ? std::round(num_cells_lower) : std::floor(num_cells_lower);
@@ -160,8 +163,10 @@ IBHydrodynamicForceEvaluator::registerStructure(IBTK::Vector3d& box_X_lower,
             const bool upper_is_aligned = IBTK::abs_equal_eps(num_cells_upper, std::round(num_cells_upper));
             if (!upper_is_aligned)
             {
-                TBOX_WARNING("Upper side of integration box is not aligned with sides on coarsest level in dimension "
-                             << d << ". Moving it up to the nearest side above it\n");
+                TBOX_WARNING(
+                    "IBHydrodynamicForceEvaluator::registerStructure(). Upper side of integration box is not "
+                    "aligned with sides on coarsest level in dimension "
+                    << d << ". The upper side is moved up to the nearest coarsest-level cell side.\n");
                 modified_box = true;
             }
             const double side_upper = upper_is_aligned ? std::round(num_cells_upper) : std::ceil(num_cells_upper);
@@ -1003,7 +1008,6 @@ IBHydrodynamicForceEvaluator::resetFaceAreaWeight(Pointer<PatchHierarchy<NDIM>> 
     // Away from coarse-fine interfaces and boundaries of the computational
     // domain, each cell face's weight is set to the face area associated with
     // the level of the patch hierarchy.
-    ArrayDataBasicOps<NDIM, double> array_ops;
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
@@ -1014,9 +1018,6 @@ IBHydrodynamicForceEvaluator::resetFaceAreaWeight(Pointer<PatchHierarchy<NDIM>> 
             refined_region_boxes = next_finer_level->getBoxes();
             refined_region_boxes.coarsen(next_finer_level->getRatioToCoarserLevel());
         }
-
-        const IntVector<NDIM> max_gcw(1);
-        const CoarseFineBoundary<NDIM> cf_bdry(*patch_hierarchy, ln, max_gcw);
 
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
@@ -1110,8 +1111,12 @@ IBHydrodynamicForceEvaluator::resetFaceVolWeight(Pointer<PatchHierarchy<NDIM>> p
             refined_region_boxes = next_finer_level->getBoxes();
             refined_region_boxes.coarsen(next_finer_level->getRatioToCoarserLevel());
         }
-        const IntVector<NDIM> max_gcw(1);
-        const CoarseFineBoundary<NDIM> cf_bdry(*patch_hierarchy, ln, max_gcw);
+        // Only levels finer than the coarsest level read the coarse-fine boundary.
+        std::optional<CoarseFineBoundary<NDIM>> cf_bdry;
+        if (ln > coarsest_ln)
+        {
+            cf_bdry.emplace(*patch_hierarchy, ln, IntVector<NDIM>(1));
+        }
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
@@ -1143,7 +1148,7 @@ IBHydrodynamicForceEvaluator::resetFaceVolWeight(Pointer<PatchHierarchy<NDIM>> p
             {
                 const IntVector<NDIM>& ratio = level->getRatioToCoarserLevel();
                 const int bdry_type = 1;
-                const tbox::Array<BoundaryBox<NDIM>>& cf_bdry_boxes = cf_bdry.getBoundaries(p(), bdry_type);
+                const tbox::Array<BoundaryBox<NDIM>>& cf_bdry_boxes = cf_bdry->getBoundaries(p(), bdry_type);
                 for (int k = 0; k < cf_bdry_boxes.getSize(); ++k)
                 {
                     const Box<NDIM>& bdry_box = cf_bdry_boxes[k].getBox();
