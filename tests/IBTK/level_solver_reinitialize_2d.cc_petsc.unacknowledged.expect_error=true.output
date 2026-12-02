@@ -1,0 +1,8 @@
+number_of_patches = 2
+Program abort called with error message
+
+    reinitialized_solver::initializeSolverState():
+  deallocateSolverStateSpecialized() did not call reusingLayout() on reused layout data
+  an override must call the function it overrides or reusingLayout(), or the
+  subclass constructor must set d_reuse_layout to false
+

@@ -124,6 +124,11 @@ protected:
                                           const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;
 
     /*!
+     * \brief Append the interpolation type at physical boundaries, which determines the preallocation, to \a key.
+     */
+    void getLayoutKeySpecialized(std::vector<int>& key) const override;
+
+    /*!
      * \brief Copy solution and right-hand-side data to the PETSc
      * representation, including any modifications to account for boundary
      * conditions.
@@ -160,6 +165,11 @@ private:
      * \return A reference to this object.
      */
     VCSCViscousPETScLevelSolver& operator=(const VCSCViscousPETScLevelSolver& that) = delete;
+
+    /*!
+     * \brief Compute the matrix, which depends on the coefficients and boundary conditions.
+     */
+    void initializeCoefficientData();
 
     /*
      * The interpolation type to be used for viscosity

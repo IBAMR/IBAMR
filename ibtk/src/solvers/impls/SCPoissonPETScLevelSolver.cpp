@@ -72,6 +72,7 @@ SCPoissonPETScLevelSolver::SCPoissonPETScLevelSolver(const std::string& object_n
     // Configure solver.
     GeneralSolver::init(object_name, /*homogeneous_bc*/ false);
     PETScLevelSolver::init(input_db, std::move(default_options_prefix));
+    d_reuse_layout = true;
     setBdryInterpTypeFromInput(input_db);
 
     // Construct the DOF index variable/context.
@@ -123,6 +124,13 @@ void
 SCPoissonPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVectorReal<NDIM, double>& x,
                                                             const SAMRAIVectorReal<NDIM, double>& /*b*/)
 {
+    // Compute only the data that depend on the coefficients if the solver reuses the layout data.
+    if (reusingLayout())
+    {
+        initializeCoefficientData();
+        return;
+    }
+
     // Allocate DOF index data.
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     const int x_idx = x.getComponentDescriptorIndex(0);
@@ -141,24 +149,25 @@ SCPoissonPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVectorRe
     IBTK_CHKERRQ(ierr);
     ierr = VecCreateMPI(PETSC_COMM_WORLD, d_num_dofs_per_proc[mpi_rank], PETSC_DETERMINE, &d_petsc_b);
     IBTK_CHKERRQ(ierr);
-    PETScMatUtilities::constructPatchLevelSCLaplaceOp(d_petsc_mat,
-                                                      d_poisson_spec,
-                                                      d_bc_coefs,
-                                                      d_solution_time,
-                                                      d_bdry_interp_type,
-                                                      d_num_dofs_per_proc,
-                                                      d_dof_index_idx,
-                                                      d_level);
-    d_petsc_pc = d_petsc_mat;
+    d_preallocation =
+        PETScMatUtilities::computePatchLevelSCLaplaceOpPreallocation(d_num_dofs_per_proc, d_dof_index_idx, d_level);
 
     // Setup SAMRAI communication objects.
     d_data_synch_sched = PETScVecUtilities::constructDataSynchSchedule(x_idx, d_level);
+
+    initializeCoefficientData();
     return;
 } // initializeSolverStateSpecialized
 
 void
 SCPoissonPETScLevelSolver::deallocateSolverStateSpecialized()
 {
+    // The DOF index data depend only on the layout.
+    if (reusingLayout())
+    {
+        return;
+    }
+
     // Deallocate DOF index data.
     if (d_level->checkAllocated(d_dof_index_idx)) d_level->deallocatePatchData(d_dof_index_idx);
     return;
@@ -230,6 +239,22 @@ SCPoissonPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
 } // setupKSPVecs
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+void
+SCPoissonPETScLevelSolver::initializeCoefficientData()
+{
+    PETScMatUtilities::constructPatchLevelSCLaplaceOp(d_petsc_mat,
+                                                      d_poisson_spec,
+                                                      d_bc_coefs,
+                                                      d_solution_time,
+                                                      d_bdry_interp_type,
+                                                      d_num_dofs_per_proc,
+                                                      d_dof_index_idx,
+                                                      d_level,
+                                                      d_preallocation);
+    d_petsc_pc = d_petsc_mat;
+    return;
+} // initializeCoefficientData
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 

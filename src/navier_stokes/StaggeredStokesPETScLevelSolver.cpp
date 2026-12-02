@@ -308,6 +308,7 @@ StaggeredStokesPETScLevelSolver::StaggeredStokesPETScLevelSolver(const std::stri
 {
     GeneralSolver::init(object_name, /*homogeneous_bc*/ false);
     PETScLevelSolver::init(input_db, default_options_prefix);
+    d_reuse_layout = true;
     if (input_db && input_db->isString("bdry_interp_type"))
     {
         const std::string type_name = input_db->getString("bdry_interp_type");
@@ -419,25 +420,22 @@ StaggeredStokesPETScLevelSolver::generateFieldSplitSubdomains(std::vector<std::s
 } // generateFieldSplitSubdomains
 
 void
+StaggeredStokesPETScLevelSolver::getLayoutKeySpecialized(std::vector<int>& key) const
+{
+    key.push_back(d_has_velocity_nullspace ? 1 : 0);
+    key.push_back(d_has_pressure_nullspace ? 1 : 0);
+    return;
+} // getLayoutKeySpecialized
+
+void
 StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVectorReal<NDIM, double>& x,
                                                                   const SAMRAIVectorReal<NDIM, double>& b)
 {
-    // Physical boundary DOFs need the boundary helper. Fully periodic hierarchies
-    // do not require a boundary helper.
-    if (!d_bc_helper)
+    // Compute only the data that depend on the coefficients if the solver reuses the layout data.
+    if (reusingLayout())
     {
-        for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
-        {
-            Pointer<Patch<NDIM>> patch = d_level->getPatch(p());
-            if (patch->getPatchGeometry()->getTouchesRegularBoundary())
-            {
-                TBOX_ERROR(
-                    d_object_name << "::initializeSolverStateSpecialized():\n"
-                                  << "  no StaggeredStokesPhysicalBoundaryHelper is set for a level that touches a "
-                                     "physical boundary\n"
-                                  << "  call setPhysicalBoundaryHelper()\n");
-            }
-        }
+        initializeCoefficientData();
+        return;
     }
 
     // The velocity and pressure data of both vectors must have a ghost layer. The data may be unallocated.
@@ -468,11 +466,6 @@ StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVe
     {
         d_level->allocatePatchData(d_u_bc_target_idx);
     }
-    for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
-    {
-        Pointer<SideData<NDIM, double>> u_bc_target_data = d_level->getPatch(p())->getPatchData(d_u_bc_target_idx);
-        u_bc_target_data->fillAll(0.0);
-    }
     StaggeredStokesPETScVecUtilities::constructPatchLevelDOFIndices(
         d_num_dofs_per_proc, d_u_dof_index_idx, d_p_dof_index_idx, d_level);
 
@@ -483,68 +476,24 @@ StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVe
     IBTK_CHKERRQ(ierr);
     ierr = VecCreateMPI(PETSC_COMM_WORLD, d_num_dofs_per_proc[mpi_rank], PETSC_DETERMINE, &d_petsc_b);
     IBTK_CHKERRQ(ierr);
-    StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(d_petsc_mat,
-                                                                     d_U_problem_coefs,
-                                                                     d_U_bc_coefs,
-                                                                     d_new_time,
-                                                                     d_bdry_treatment.bdry_interp_type,
-                                                                     d_num_dofs_per_proc,
-                                                                     d_u_dof_index_idx,
-                                                                     d_p_dof_index_idx,
-                                                                     d_level,
-                                                                     d_P_bc_coef);
-    d_petsc_pc = d_petsc_mat;
-
-    // Set pressure nullspace if the level covers the entire domain.
-    if (d_has_pressure_nullspace)
-    {
-        bool level_covers_entire_domain = d_level_num == 0;
-        if (d_level_num > 0)
-        {
-            int local_cf_bdry_box_size = 0;
-            for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
-            {
-                Pointer<Patch<NDIM>> patch = d_level->getPatch(p());
-                const Array<BoundaryBox<NDIM>>& type_1_cf_bdry = d_cf_boundary->getBoundaries(patch->getPatchNumber(),
-                                                                                              /* boundary type */ 1);
-                local_cf_bdry_box_size += type_1_cf_bdry.size();
-            }
-            level_covers_entire_domain = IBTK_MPI::sumReduction(local_cf_bdry_box_size) == 0;
-        }
-
-        if (level_covers_entire_domain)
-        {
-            // Allocate pressure nullspace data.
-            if (!d_level->checkAllocated(d_u_nullspace_idx)) d_level->allocatePatchData(d_u_nullspace_idx);
-            if (!d_level->checkAllocated(d_p_nullspace_idx)) d_level->allocatePatchData(d_p_nullspace_idx);
-
-            Pointer<SAMRAIVectorReal<NDIM, double>> nullspace_vec = new SAMRAIVectorReal<NDIM, double>(
-                d_object_name + "nullspace_vec", d_hierarchy, d_level_num, d_level_num);
-            nullspace_vec->addComponent(d_u_nullspace_var, d_u_nullspace_idx);
-            nullspace_vec->addComponent(d_p_nullspace_var, d_p_nullspace_idx);
-            for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
-            {
-                Pointer<Patch<NDIM>> patch = d_level->getPatch(p());
-                Pointer<SideData<NDIM, double>> u_patch_data = nullspace_vec->getComponentPatchData(0, *patch);
-                u_patch_data->fill(0.0);
-                Pointer<CellData<NDIM, double>> p_patch_data = nullspace_vec->getComponentPatchData(1, *patch);
-                p_patch_data->fill(1.0);
-            }
-
-            LinearSolver::setNullSpace(
-                /*const vec*/ false, std::vector<Pointer<SAMRAIVectorReal<NDIM, double>>>(1, nullspace_vec));
-        }
-    }
 
     const int u_idx = x.getComponentDescriptorIndex(0);
     const int p_idx = x.getComponentDescriptorIndex(1);
     d_data_synch_sched = StaggeredStokesPETScVecUtilities::constructDataSynchSchedule(u_idx, p_idx, d_level);
+
+    initializeCoefficientData();
     return;
 } // initializeSolverStateSpecialized
 
 void
 StaggeredStokesPETScLevelSolver::deallocateSolverStateSpecialized()
 {
+    // The DOF index data depend only on the layout.
+    if (reusingLayout())
+    {
+        return;
+    }
+
     // Deallocate DOF index data.
     if (d_level->checkAllocated(d_u_dof_index_idx)) d_level->deallocatePatchData(d_u_dof_index_idx);
     if (d_level->checkAllocated(d_p_dof_index_idx)) d_level->deallocatePatchData(d_p_dof_index_idx);
@@ -701,6 +650,102 @@ StaggeredStokesPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
 } // setupKSPVecs
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+void
+StaggeredStokesPETScLevelSolver::initializeCoefficientData()
+{
+    // Physical boundary DOFs need the boundary helper. Fully periodic hierarchies
+    // do not require a boundary helper.
+    if (!d_bc_helper)
+    {
+        for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = d_level->getPatch(p());
+            if (patch->getPatchGeometry()->getTouchesRegularBoundary())
+            {
+                TBOX_ERROR(
+                    d_object_name << "::initializeSolverStateSpecialized():\n"
+                                  << "  no StaggeredStokesPhysicalBoundaryHelper is set for a level that touches a "
+                                     "physical boundary\n"
+                                  << "  call setPhysicalBoundaryHelper()\n");
+            }
+        }
+    }
+
+    for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
+    {
+        Pointer<SideData<NDIM, double>> u_bc_target_data = d_level->getPatch(p())->getPatchData(d_u_bc_target_idx);
+        u_bc_target_data->fillAll(0.0);
+    }
+    StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(d_petsc_mat,
+                                                                     d_U_problem_coefs,
+                                                                     d_U_bc_coefs,
+                                                                     d_new_time,
+                                                                     d_bdry_treatment.bdry_interp_type,
+                                                                     d_num_dofs_per_proc,
+                                                                     d_u_dof_index_idx,
+                                                                     d_p_dof_index_idx,
+                                                                     d_level,
+                                                                     d_P_bc_coef);
+    d_petsc_pc = d_petsc_mat;
+
+    // Clear a pressure null space that this class set for a previous level, but not one that a caller set.
+    if (d_pressure_nullspace_vec && !d_nullspace_contains_constant_vec && d_nullspace_basis_vecs.size() == 1 &&
+        d_nullspace_basis_vecs[0] == d_pressure_nullspace_vec)
+    {
+        LinearSolver::setNullSpace(/*const vec*/ false, {});
+    }
+    d_pressure_nullspace_vec.setNull();
+
+    // Set pressure nullspace if the level covers the entire domain.
+    if (d_has_pressure_nullspace)
+    {
+        bool level_covers_entire_domain = d_level_num == 0;
+        if (d_level_num > 0)
+        {
+            int local_cf_bdry_box_size = 0;
+            for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = d_level->getPatch(p());
+                const Array<BoundaryBox<NDIM>>& type_1_cf_bdry = d_cf_boundary->getBoundaries(patch->getPatchNumber(),
+                                                                                              /* boundary type */ 1);
+                local_cf_bdry_box_size += type_1_cf_bdry.size();
+            }
+            level_covers_entire_domain = IBTK_MPI::sumReduction(local_cf_bdry_box_size) == 0;
+        }
+
+        if (level_covers_entire_domain)
+        {
+            // Allocate pressure nullspace data.
+            if (!d_level->checkAllocated(d_u_nullspace_idx))
+            {
+                d_level->allocatePatchData(d_u_nullspace_idx);
+            }
+            if (!d_level->checkAllocated(d_p_nullspace_idx))
+            {
+                d_level->allocatePatchData(d_p_nullspace_idx);
+            }
+
+            Pointer<SAMRAIVectorReal<NDIM, double>> nullspace_vec = new SAMRAIVectorReal<NDIM, double>(
+                d_object_name + "nullspace_vec", d_hierarchy, d_level_num, d_level_num);
+            nullspace_vec->addComponent(d_u_nullspace_var, d_u_nullspace_idx);
+            nullspace_vec->addComponent(d_p_nullspace_var, d_p_nullspace_idx);
+            for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = d_level->getPatch(p());
+                Pointer<SideData<NDIM, double>> u_patch_data = nullspace_vec->getComponentPatchData(0, *patch);
+                u_patch_data->fill(0.0);
+                Pointer<CellData<NDIM, double>> p_patch_data = nullspace_vec->getComponentPatchData(1, *patch);
+                p_patch_data->fill(1.0);
+            }
+
+            LinearSolver::setNullSpace(
+                /*const vec*/ false, std::vector<Pointer<SAMRAIVectorReal<NDIM, double>>>(1, nullspace_vec));
+            d_pressure_nullspace_vec = nullspace_vec;
+        }
+    }
+    return;
+} // initializeCoefficientData
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 

@@ -21,6 +21,7 @@
 #include <ibtk/config.h>
 
 #include <ibtk/PETScLevelSolver.h>
+#include <ibtk/PETScMatUtilities.h>
 #include <ibtk/PoissonSolver.h>
 #include <ibtk/ibtk_utilities.h>
 
@@ -178,6 +179,7 @@ protected:
     int d_dof_index_idx = IBTK::invalid_index;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, int>> d_dof_index_var;
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_data_synch_sched;
+    PETScMatUtilities::Preallocation d_preallocation;
     //\}
 
 private:
@@ -207,6 +209,11 @@ private:
      * \return A reference to this object.
      */
     SCPoissonPETScLevelSolver& operator=(const SCPoissonPETScLevelSolver& that) = delete;
+
+    /*!
+     * \brief Compute the matrix, which depends on the coefficients and boundary conditions.
+     */
+    void initializeCoefficientData();
 };
 } // namespace IBTK
 
