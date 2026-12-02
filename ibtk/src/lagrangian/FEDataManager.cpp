@@ -789,6 +789,18 @@ FEDataManager::getFEData() const
     return d_fe_data;
 } // getFEData
 
+std::shared_ptr<FEProjector>&
+FEDataManager::getFEProjector()
+{
+    return d_fe_projector;
+} // getFEProjector
+
+const std::shared_ptr<FEProjector>&
+FEDataManager::getFEProjector() const
+{
+    return d_fe_projector;
+} // getFEProjector
+
 /**
  * @brief Compute the product of the finite element representation of the
  * force and (optionally) a set of weights (e.g., JxW values) at all

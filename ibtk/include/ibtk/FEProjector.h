@@ -159,6 +159,13 @@ public:
                                        unsigned int max_its = 100);
 
     /*!
+     * \brief Invalidate cached projection matrices, solvers, diagonal mass
+     * vectors, and initial guesses after EquationSystems::reinit() (e.g.
+     * mesh refinement or repartitioning).
+     */
+    void clear();
+
+    /*!
      * \brief Enable or disable logging.
      */
     void setLoggingEnabled(bool enable_logging = true);

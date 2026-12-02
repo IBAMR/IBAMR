@@ -1670,9 +1670,10 @@ IBFEMethod::endDataRedistribution(Pointer<PatchHierarchy<NDIM>> /*hierarchy*/,
             }
         }
 
-        // We only need to reinitialize FE data when AMR is enabled (which is
-        // not yet implemented)
-        if (d_libmesh_use_amr) reinitializeFEData();
+        // Reinitialize FE data when AMR is enabled or when SAMRAI_BOX repartitions
+        // the libMesh mesh across MPI ranks so DofMap send lists, solution
+        // vectors, and cached FEProjector operators migrate cleanly.
+        if (d_libmesh_use_amr || d_libmesh_partitioner_type == SAMRAI_BOX) reinitializeFEData();
 
         reinitElementMappings();
 
@@ -1959,6 +1960,12 @@ IBFEMethod::doInitializeFEData(const bool use_present_data)
     // Initialize FE equation systems.
     for (unsigned int part = 0; part < d_meshes.size(); ++part)
     {
+        if (use_present_data)
+        {
+            if (d_primary_fe_data_managers[part]) d_primary_fe_data_managers[part]->getFEProjector()->clear();
+            if (d_use_scratch_hierarchy && d_scratch_fe_data_managers[part])
+                d_scratch_fe_data_managers[part]->getFEProjector()->clear();
+        }
         EquationSystems& equation_systems = *d_equation_systems[part];
         if (d_stress_normalization_part[part])
         {
