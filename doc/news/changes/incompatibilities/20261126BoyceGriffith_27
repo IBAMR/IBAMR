@@ -1,0 +1,3 @@
+Changed: when IBTK::CCLaplaceOperator, IBTK::SCLaplaceOperator, IBTK::VCSCViscousOperator, IBAMR::StaggeredStokesOperator, or the Stokes block-factorization, projection, or variable-coefficient projection preconditioner is initialized again, its virtual deallocation function still runs first, and the library deallocation then frees nothing that the initialization reuses. In IBTK::SCLaplaceOperator and IBAMR::StaggeredStokesOperator, the protected member d_hier_bdry_fill is now a non-owning pointer.
+<br>
+(Boyce Griffith, 2026/11/26)
