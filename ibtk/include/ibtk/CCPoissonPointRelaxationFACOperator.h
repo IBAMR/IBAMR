@@ -230,6 +230,11 @@ private:
      */
     CCPoissonPointRelaxationFACOperator& operator=(const CCPoissonPointRelaxationFACOperator& that) = delete;
 
+    /*!
+     * \brief Initialize the coarse level solver.
+     */
+    void initializeCoarseSolver();
+
     /*
      * Coarse level solvers and solver parameters.
      */

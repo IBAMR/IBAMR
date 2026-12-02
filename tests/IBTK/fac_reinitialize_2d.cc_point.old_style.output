@@ -1,0 +1,15 @@
+number_of_levels = 2
+number_of_patches_on_finest_level = 2
+problem = 0
+number_of_values = 592
+max_difference_reinitialized_fresh = 0
+max_change_from_previous_problem = 0
+solution_min = 0.000712353
+solution_max = 0.00901855
+problem = 1
+number_of_values = 592
+max_difference_reinitialized_fresh = 0
+max_change_from_previous_problem = 0.00455972
+solution_min = 0.000810271
+solution_max = 0.00751336
+subclass_initializations = 2

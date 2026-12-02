@@ -322,6 +322,16 @@ public:
                                  const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& rhs) override;
 
     /*!
+     * \brief Reinitialize the operator for \a solution and \a rhs by calling deallocateOperatorState() and
+     * initializeOperatorState(). If the operator reuses its layout (see d_reuse_layout), and the hierarchy
+     * configuration, the structure of the vectors, and the layout key of the subclass are unchanged since the previous
+     * initialization, these two functions rebuild only the data that depend on the coefficients and the boundary
+     * conditions.
+     */
+    void reinitializeOperatorState(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& solution,
+                                   const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& rhs) override;
+
+    /*!
      * \brief Remove all hierarchy-dependent data.
      *
      * Remove all hierarchy-dependent data set by initializeOperatorState().

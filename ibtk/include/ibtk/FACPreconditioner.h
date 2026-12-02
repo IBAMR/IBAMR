@@ -199,8 +199,9 @@ public:
      *   vectors
      *
      * \note It is safe to call initializeSolverState() when the state is
-     * already initialized.  In this case, the solver state is first deallocated
-     * and then reinitialized.
+     * already initialized.  In this case, the preconditioner frees its cycle
+     * vectors and calls FACPreconditionerStrategy::reinitializeOperatorState(),
+     * which by default deallocates and then initializes the operator.
      *
      * \see deallocateSolverState
      */
@@ -347,6 +348,9 @@ private:
                       int level_num,
                       MGCycleType cycle_type);
 
+    /*! \brief Free the patch data and the descriptor indices of the cycle vectors. */
+    void freeCycleVectors();
+
     /*! \brief Allocate any missing scratch data required by the current cycle options. */
     void allocateCycleScratchData(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& solution,
                                   const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& rhs);
@@ -362,6 +366,10 @@ private:
     // that improve an existing correction.
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>> d_rhs_vectors;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>> d_correction_vectors;
+
+    // Whether initializeSolverState() is deallocating the solver to initialize it again. Then
+    // deallocateSolverState() frees only the cycle vectors and the scratch data.
+    bool d_reinitializing = false;
 };
 } // namespace IBTK
 
