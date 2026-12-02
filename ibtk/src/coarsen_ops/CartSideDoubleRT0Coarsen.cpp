@@ -182,7 +182,6 @@ CartSideDoubleRT0Coarsen::coarsen(Patch<NDIM>& coarse,
     Pointer<SideData<NDIM, double>> fdata = fine.getPatchData(src_component);
     const int U_fine_ghosts = (fdata->getGhostCellWidth()).max();
     const int U_crse_ghosts = (cdata->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
     if (U_fine_ghosts != (fdata->getGhostCellWidth()).min())
     {
         TBOX_ERROR("CartSideDoubleRT0Coarsen::coarsen():\n"
@@ -193,7 +192,6 @@ CartSideDoubleRT0Coarsen::coarsen(Patch<NDIM>& coarse,
         TBOX_ERROR("CartSideDoubleRT0Coarsen::coarsen():\n"
                    << "   coarse patch data does not have uniform ghost cell widths" << std::endl);
     }
-#endif
     for (unsigned int d = 0; d < NDIM; ++d)
     {
         if (d_gcw(d) + 1 < ratio(d))

@@ -1,3 +1,3 @@
-Fixed: The IBTK side-centered refine and coarsen operators now reject side data that hold only some face normals, when the operator is looked up. CartSideDoubleDivPreservingRefine now rejects such destination, source, and indicator data. CartSideDoubleRT0Refine, CartSideDoubleSpecializedLinearRefine, and CartSideDoubleDivPreservingRefine now stop with an error, in every build, for ghost cell widths that differ between axes.
+Fixed: The IBTK side-centered refine and coarsen operators now reject side data that hold only some face normals, when the operator is looked up. CartSideDoubleDivPreservingRefine now rejects such destination, source, and indicator data. CartSideDoubleRT0Refine, CartSideDoubleSpecializedLinearRefine, CartSideDoubleDivPreservingRefine, and CartSideDoubleRT0Coarsen now stop with an error, in every build, for ghost cell widths that differ between axes.
 <br>
 (Boyce Griffith, 2026/11/30)
