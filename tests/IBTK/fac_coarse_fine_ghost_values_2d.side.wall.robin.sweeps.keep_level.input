@@ -1,0 +1,47 @@
+// An L-shaped fine level (the boxes of fine_boxes in side.wall, coarsened), made by the gridding algorithm and left in
+// place by a regrid, with Neumann walls.
+N = 16
+REF_RATIO = 2
+
+test {
+   centering  = "SIDE"
+   num_sweeps = 3
+   robin      = TRUE
+   keep_level = TRUE
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (N - 1,N - 1)]
+   x_lo               = 0,0
+   x_up               = 1,1
+   periodic_dimension = 0,0
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   keep_unchanged_levels = TRUE
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 = 4,4
+   }
+}
+
+StandardTagAndInitialize {
+  tagging_method = "REFINE_BOXES"
+  RefineBoxes {
+    level_0 = [(0,0),(7,3)], [(0,4),(3,7)]
+  }
+}
+
+LoadBalancer {
+}

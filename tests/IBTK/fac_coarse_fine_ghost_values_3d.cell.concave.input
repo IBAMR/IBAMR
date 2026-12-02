@@ -1,8 +1,12 @@
 // Three fine patches in an L shape with a reentrant edge.
 N = 10
 REF_RATIO = 2
-CENTERING = "CELL"
-FINE_BOXES = [(6,6,6),(9,9,9)], [(10,6,6),(13,9,9)], [(10,10,6),(13,13,9)]
+
+test {
+   centering  = "CELL"
+   fine_boxes = [(6,6,6),(9,9,9)], [(10,6,6),(13,9,9)], [(10,10,6),(13,13,9)]
+   ref_ratio  = REF_RATIO
+}
 
 Main {
    log_file_name = "output"

@@ -1,8 +1,12 @@
 // Three fine patches in an L shape, with refinement ratio 4.
 N = 10
 REF_RATIO = 4
-CENTERING = "SIDE"
-FINE_BOXES = [(12,12),(19,19)], [(20,12),(27,19)], [(20,20),(27,27)]
+
+test {
+   centering  = "SIDE"
+   fine_boxes = [(12,12),(19,19)], [(20,12),(27,19)], [(20,20),(27,27)]
+   ref_ratio  = REF_RATIO
+}
 
 Main {
    log_file_name = "output"

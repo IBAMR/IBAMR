@@ -438,12 +438,7 @@ CCPoissonPointRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>&
     // Smooth the error by the specified number of sweeps.
     for (int isweep = 0; isweep < num_sweeps; ++isweep)
     {
-        // Re-fill ghost cell data as needed.
-        if (isweep > 0)
-        {
-            xeqScheduleGhostFillNoCoarse(error_idx, level_num);
-        }
-        fillCoarseFineValues(level_num);
+        fillSmootherGhostValues(error_idx, level_num, /*first_sweep*/ isweep == 0);
 
         // Smooth the error on the patches.
         int patch_counter = 0;

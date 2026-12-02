@@ -1,8 +1,12 @@
 // Three fine patches in an L shape with a reentrant corner.
 N = 16
 REF_RATIO = 2
-CENTERING = "SIDE"
-FINE_BOXES = [(8,8),(15,15)], [(16,8),(23,15)], [(16,16),(23,23)]
+
+test {
+   centering  = "SIDE"
+   fine_boxes = [(8,8),(15,15)], [(16,8),(23,15)], [(16,16),(23,23)]
+   ref_ratio  = REF_RATIO
+}
 
 Main {
    log_file_name = "output"

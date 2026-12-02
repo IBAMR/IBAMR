@@ -506,14 +506,7 @@ StaggeredStokesBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, doub
     const IBTK::PatchMathOps patch_math_ops;
     for (int isweep = 0; isweep < num_sweeps; ++isweep)
     {
-        // Re-fill ghost cell data as needed.
-        if (isweep > 0)
-        {
-            // Synchronize the copies of the values on shared faces, which differ after a patch sweep.
-            xeqScheduleDataSynch(U_error_idx, level_num);
-            xeqScheduleGhostFillNoCoarse(std::make_pair(U_error_idx, P_error_idx), level_num);
-        }
-        fillCoarseFineValues(level_num);
+        fillSmootherGhostValues(std::make_pair(U_error_idx, P_error_idx), level_num, /*first_sweep*/ isweep == 0);
 
         // Smooth the error on the patches.
         Vec& e = d_box_e[level_num];
@@ -599,6 +592,8 @@ StaggeredStokesBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, doub
 
         // Enforce the normal velocity boundary conditions after each sweep, because the box operator, which is the same
         // for every box, has no boundary rows.
+        // Unlike the point smoothers, do not set the error to the residual there: the residual has identity rows at
+        // those faces only with TRACTION conditions.
         if (d_bc_helper)
         {
             StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(

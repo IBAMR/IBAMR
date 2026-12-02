@@ -1,8 +1,12 @@
 // Two fine patches that form a rectangle, so that no ghost cell has two coarse-fine directions.
 N = 16
 REF_RATIO = 2
-CENTERING = "CELL"
-FINE_BOXES = [(8,8),(15,15)], [(16,8),(23,15)]
+
+test {
+   centering  = "CELL"
+   fine_boxes = [(8,8),(15,15)], [(16,8),(23,15)]
+   ref_ratio  = REF_RATIO
+}
 
 Main {
    log_file_name = "output"

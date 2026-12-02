@@ -455,6 +455,14 @@ protected:
      */
     void finishCoarseFineValues();
 
+    /*!
+     * \brief Fill the ghost values of the error with velocity and pressure patch data indices \a error_idxs on level
+     * \a level_num before a sweep of smoothError(), in the order of HierarchyGhostCellInterpolation::fillData(): the
+     * values from the neighboring patches, which the first sweep finds in place, then the coarse-fine values, then the
+     * physical boundary values.
+     */
+    void fillSmootherGhostValues(const std::pair<int, int>& error_idxs, int level_num, bool first_sweep);
+
     /*
      * Problem specification.
      */
@@ -645,6 +653,24 @@ private:
      * \return A reference to this object.
      */
     StaggeredStokesFACPreconditionerStrategy& operator=(const StaggeredStokesFACPreconditionerStrategy& that) = delete;
+
+    /*!
+     * \brief Set up the physical boundary operators for the homogeneous fill of the velocity and pressure patch data
+     * indices \a dst_idxs.
+     */
+    void setUpBcOps(const std::pair<int, int>& dst_idxs);
+
+    /*!
+     * \brief Return the schedule that fills the ghost values of level \a dst_ln from that level only, for the velocity
+     * patch data index \a U_dst_idx, built on first use.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>& getGhostFillNoCoarseSchedule(int U_dst_idx, int dst_ln);
+
+    /*!
+     * \brief Fill the ghost values of \a dst_idxs on level \a dst_ln from that level only, and the physical boundary
+     * values if \a fill_physical_boundary is true.
+     */
+    void fillGhostValuesNoCoarse(const std::pair<int, int>& dst_idxs, int dst_ln, bool fill_physical_boundary);
 
     /*!
      * \brief Initialize the coarse level solver.

@@ -262,14 +262,7 @@ VCSCViscousOpPointRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, doub
     // Smooth the error by the specified number of sweeps.
     for (int isweep = 0; isweep < num_sweeps; ++isweep)
     {
-        // Re-fill ghost cell data as needed.
-        if (isweep > 0)
-        {
-            // Synchronize the copies of the values on shared faces, which differ after a patch sweep.
-            xeqScheduleDataSynch(error_idx, level_num);
-            xeqScheduleGhostFillNoCoarse(error_idx, level_num);
-        }
-        fillCoarseFineValues(level_num);
+        fillSmootherGhostValues(error_idx, level_num, /*first_sweep*/ isweep == 0);
 
         // Smooth the error on the patches.
         int patch_counter = 0;
