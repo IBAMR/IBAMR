@@ -234,16 +234,8 @@ public:
      * Executes the schedule, which must have this object as a patch strategy and data_idxs as destinations, and then
      * computes the ghost values with computeValues(). The level may be coarsest_ln, where the schedule contains no
      * coarse-fine interface.
-     *
-     * input_data_idxs are the data that the input messages read for each component, which the fill does not write.
-     * They are the sources of the same-level copy of the schedule. If input_data_idxs is empty, the input messages read
-     * data_idxs.
      */
-    void fill(const std::vector<int>& data_idxs,
-              int ln,
-              SAMRAI::xfer::RefineSchedule<NDIM>& schedule,
-              double time,
-              const std::vector<int>& input_data_idxs = {});
+    void fill(const std::vector<int>& data_idxs, int ln, SAMRAI::xfer::RefineSchedule<NDIM>& schedule, double time);
 
     /*!
      * \brief Execute a schedule that prolongs coarser level data into the patch data of data_idxs, and store the
