@@ -175,6 +175,12 @@ private:
     StaggeredStokesLevelRelaxationFACOperator&
     operator=(const StaggeredStokesLevelRelaxationFACOperator& that) = delete;
 
+    /*!
+     * \brief Initialize the level solvers on levels \a coarsest_ln through \a finest_ln, except on the coarsest level
+     * of the solve unless the coarse solver type is LEVEL_SMOOTHER.
+     */
+    void initializeLevelSolvers(int coarsest_ln, int finest_ln);
+
     /*
      * Level solvers and solver parameters.
      */

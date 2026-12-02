@@ -161,6 +161,33 @@ private:
      */
     StaggeredStokesBoxRelaxationFACOperator& operator=(const StaggeredStokesBoxRelaxationFACOperator& that) = delete;
 
+    /*!
+     * \brief Stop with an error if a level touches a physical boundary and no boundary helper is set.
+     */
+    void checkBoundaryHelper() const;
+
+    /*!
+     * \brief Allocate the scratch patch data, where they are not allocated, on the patches of levels \a coarsest_ln
+     * through \a finest_ln that touch a physical boundary.
+     */
+    void allocateBoundaryScratchData(int coarsest_ln, int finest_ln);
+
+    /*!
+     * \brief Deallocate the scratch patch data on levels \a coarsest_ln through \a finest_ln.
+     */
+    void deallocateBoundaryScratchData(int coarsest_ln, int finest_ln);
+
+    /*!
+     * \brief Build the box matrices and solvers on levels \a coarsest_ln through \a finest_ln, and the box vectors
+     * that do not exist.
+     */
+    void initializeBoxSolvers(int coarsest_ln, int finest_ln);
+
+    /*!
+     * \brief Destroy the box matrices and solvers on levels \a coarsest_ln through \a finest_ln.
+     */
+    void deallocateBoxSolvers(int coarsest_ln, int finest_ln);
+
     /*
      * Box operator data.
      */
