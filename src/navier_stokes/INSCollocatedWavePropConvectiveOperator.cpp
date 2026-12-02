@@ -272,7 +272,14 @@ void
 INSCollocatedWavePropConvectiveOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, double>& in,
                                                                  const SAMRAIVectorReal<NDIM, double>& out)
 {
-    if (d_is_initialized) deallocateOperatorState();
+    // Deallocate through the virtual function, which a subclass may extend; the library deallocation then frees
+    // only the data that the initialization does not reuse.
+    if (d_is_initialized)
+    {
+        d_reinitializing = true;
+        deallocateOperatorState();
+        d_reinitializing = false;
+    }
 
     // Get the hierarchy configuration.
     d_hierarchy = in.getPatchHierarchy();
@@ -298,9 +305,10 @@ INSCollocatedWavePropConvectiveOperator::initializeOperatorState(const SAMRAIVec
                                                                false,
                                                                d_bc_coefs);
 
-    // Initialize the interpolation operators.
-    d_hier_bdry_fill = new HierarchyGhostCellInterpolation();
-    d_hier_bdry_fill->initializeOperatorState(d_transaction_comps, d_hierarchy);
+    // Reuse the interpolation operators while the levels are unchanged.
+    d_hier_bdry_fill_cache.clearIfIndicesDiffer(d_transaction_comps);
+    d_hier_bdry_fill = Pointer<HierarchyGhostCellInterpolation>(
+        &d_hier_bdry_fill_cache.get(d_transaction_comps, d_hierarchy), /*managed*/ false);
 
     d_is_initialized = true;
 
@@ -312,8 +320,16 @@ INSCollocatedWavePropConvectiveOperator::deallocateOperatorState()
 {
     if (!d_is_initialized) return;
 
+    // A reinitialization reuses or rebuilds the state.
+    if (d_reinitializing)
+    {
+        d_is_initialized = false;
+        return;
+    }
+
     // Deallocate the communications operators and BC helpers.
     d_hier_bdry_fill.setNull();
+    d_hier_bdry_fill_cache.clear();
 
     d_is_initialized = false;
 

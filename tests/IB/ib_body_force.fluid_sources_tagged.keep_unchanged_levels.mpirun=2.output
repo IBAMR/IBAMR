@@ -1,0 +1,16 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 3
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+At beginning of timestep # 0
+GriddingAlgorithm: keeping level 1 at time 0: boxes and processor mapping unchanged
+source pressures at time 0.00125: 1.91059 0.0654386
+1 -0.25
+At beginning of timestep # 1
+GriddingAlgorithm: keeping level 1 at time 0.0025: boxes and processor mapping unchanged
+source pressures at time 0.00375: 0.978446 0.978373
+1 -0.25
+At beginning of timestep # 2
+GriddingAlgorithm: keeping level 1 at time 0.005: boxes and processor mapping unchanged
+source pressures at time 0.00625: 0.956271 0.956328
+1 -0.25
+IBRedundantInitializer:  Deallocating initialization data.
