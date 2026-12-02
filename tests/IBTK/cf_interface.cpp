@@ -59,6 +59,24 @@ using namespace coarse_fine_ghost_values;
 // coarse-fine ghost value equals the quadratic function, that all patches agree to the bit on every ghost value outside
 // the fine level, that the no-corners fill gives the values of the default fill in the ghost cells across the faces of
 // each patch, and that the interior values are unchanged. The command line is: executable <input file name>
+//
+// With compare_in_place = TRUE in the test database, the test instead fills a copy of Q in place and a destination out
+// of place from Q, with the refine type refine_op, coarse-fine interpolation if coarse_fine_interpolation (default
+// TRUE), and the coarsen type coarsen_op (default "NONE"). It compares the two over the ghost box of every patch on
+// every level, to the bit. Before the fills, the ghost values of Q are set to the function, and:
+//
+//   - wrong_source_dirichlet_faces = TRUE adds 1 to the values of Q at the faces on the physical boundary;
+//   - inconsistent_shared_values = TRUE adds 1e-3 to the values of each patch on its upper border faces, so that the
+//     two copies of each value on the border of two patches differ;
+//   - no_corners_pattern = TRUE fills with a no-corners fill pattern that does not overwrite the patch interior;
+//   - reset_to_other_destination = TRUE builds the out-of-place fill in place on Q and resets it to the destination;
+//     and
+//   - wall_face_agreement = TRUE also checks that the in-place fill gives the faces on the Dirichlet boundary in the
+//     ghost box of a patch that does not touch that boundary the value of the patch that contains them.
+//
+// With wrong_source_dirichlet_faces = TRUE and compare_in_place = FALSE, the test instead fills one destination out of
+// place from Q and another from a copy of Q with wrong values at the faces on the physical boundary, and compares the
+// two in the same way.
 
 // Dirichlet data equal to a function at the physical boundary, evaluated at the cell centers along the boundary. For
 // side-centered data, the boundary operator shifts the patch geometry.
@@ -144,11 +162,321 @@ print_summary(const GhostSummary& s)
          << "largest absolute coarse-fine ghost value = " << s.max_abs << '\n';
 } // print_summary
 
+// Set the value of a patch datum at index i, for cell data (axis = -1) or side data.
+static void
+set_value(Pointer<Patch<NDIM>> patch,
+          const int data_idx,
+          const int axis,
+          const hier::Index<NDIM>& i,
+          const double value)
+{
+    if (axis < 0)
+    {
+        Pointer<CellData<NDIM, double>> data = patch->getPatchData(data_idx);
+        (*data)(CellIndex<NDIM>(i)) = value;
+    }
+    else
+    {
+        Pointer<SideData<NDIM, double>> data = patch->getPatchData(data_idx);
+        (*data)(SideIndex<NDIM>(i, axis, SideIndex<NDIM>::Lower)) = value;
+    }
+} // set_value
+
+// Apply f to the side indices of the faces normal to axis d in box that lie on the boundary of the domain of a level,
+// unless d is periodic.
+template <typename F>
+static void
+for_each_boundary_face(Pointer<PatchLevel<NDIM>> level, const Box<NDIM>& box, const int d, F f)
+{
+    if (level->getGridGeometry()->getPeriodicShift(IntVector<NDIM>(1))(d) != 0)
+    {
+        return;
+    }
+    const Box<NDIM> domain = level->getPhysicalDomain().getBoundingBox();
+    for (const int face : { domain.lower(d), domain.upper(d) + 1 })
+    {
+        Box<NDIM> faces = box;
+        faces.lower(d) = std::max(faces.lower(d), face);
+        faces.upper(d) = std::min(faces.upper(d), face);
+        for_each_index(faces, d, f);
+    }
+} // for_each_boundary_face
+
+// Check that each face of a Dirichlet boundary in the ghost box of a patch that does not touch that boundary has the
+// value of the patch that contains the face, to the bit.
+static void
+check_wall_face_agreement(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
+                          const int data_idx,
+                          std::ostringstream& failures)
+{
+    int num_compared = 0, num_differ = 0;
+    for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+        const Box<NDIM> domain = level->getPhysicalDomain().getBoundingBox();
+        std::vector<GhostValue> mine;
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            const Box<NDIM>& patch_box = patch->getBox();
+            for (int d = 0; d < NDIM; ++d)
+            {
+                // The faces along the boundary, within the domain along the other axes.
+                Box<NDIM> box = ghost_index_box(patch, data_idx, d);
+                for (int e = 0; e < NDIM; ++e)
+                {
+                    if (e != d)
+                    {
+                        box.lower(e) = std::max(box.lower(e), domain.lower(e));
+                        box.upper(e) = std::min(box.upper(e), domain.upper(e));
+                    }
+                }
+                for_each_boundary_face(level,
+                                       box,
+                                       d,
+                                       [&](const int axis, const hier::Index<NDIM>& i)
+                                       {
+                                           const bool contains = index_box(patch_box, axis).contains(i);
+                                           const bool touches = i(axis) == domain.lower(axis) ?
+                                                                    patch_box.lower(axis) == domain.lower(axis) :
+                                                                    patch_box.upper(axis) == domain.upper(axis);
+                                           if (contains || !touches)
+                                           {
+                                               GhostValue v;
+                                               v.axis = axis;
+                                               for (int k = 0; k < NDIM; ++k)
+                                               {
+                                                   v.idx[k] = i(k);
+                                               }
+                                               v.first_layer = contains ? 1 : 0;
+                                               v.value = get_value(patch, data_idx, axis, i);
+                                               mine.push_back(v);
+                                           }
+                                       });
+            }
+        }
+        std::vector<GhostValue> all = gather_all(mine);
+        std::stable_sort(all.begin(), all.end(), less_key);
+        for (std::size_t first = 0; first < all.size();)
+        {
+            std::size_t last = first;
+            const GhostValue* interior = nullptr;
+            while (last < all.size() && same_key(all[first], all[last]))
+            {
+                if (all[last].first_layer) interior = &all[last];
+                ++last;
+            }
+            for (std::size_t k = first; interior && k < last; ++k)
+            {
+                if (!all[k].first_layer)
+                {
+                    ++num_compared;
+                    num_differ += !same_bits(all[k].value, interior->value);
+                }
+            }
+            first = last;
+        }
+    }
+    pout << "Compared " << num_compared
+         << " wall faces in ghost boxes of patches that do not touch the wall: " << num_differ
+         << " differ from the value of the patch that contains them.\n";
+    if (num_differ > 0)
+    {
+        failures << "  " << num_differ << " wall faces in ghost boxes differ from the value of the containing patch\n";
+    }
+} // check_wall_face_agreement
+
+// Fill a destination out of place from a source and compare it with a reference fill, to the bit, over the ghost box of
+// every patch on every level. The ghost values of Q are set to the function first, as a previous fill would leave them.
+// With compare_in_place, the source is Q and the reference is an in-place fill of a copy of the source. Otherwise the
+// source is a copy of Q with wrong values at the Dirichlet faces, and the reference is an out-of-place fill from Q.
+static void
+compare_out_of_place_fill(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
+                          Pointer<Database> test_db,
+                          Pointer<hier::Variable<NDIM>> Q_var,
+                          const int Q_idx,
+                          const int Q_copy_idx,
+                          const int ghost_width,
+                          const bool is_cell,
+                          const std::string& refine_op_name,
+                          const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs,
+                          const bool extend_linearly,
+                          const std::function<double(const VectorNd&)>& Q_fcn)
+{
+    using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
+    const bool compare_in_place = test_db->getBoolWithDefault("compare_in_place", false);
+    const bool coarse_fine = test_db->getBoolWithDefault("coarse_fine_interpolation", true);
+    const std::string coarsen_op_name = test_db->getStringWithDefault("coarsen_op", "NONE");
+    const bool wrong_faces = test_db->getBoolWithDefault("wrong_source_dirichlet_faces", false);
+    const bool inconsistent_shared_values = test_db->getBoolWithDefault("inconsistent_shared_values", false);
+    const bool reset_to_other_destination = test_db->getBoolWithDefault("reset_to_other_destination", false);
+    Pointer<VariableFillPattern<NDIM>> fill_pattern;
+    if (test_db->getBoolWithDefault("no_corners_pattern", false))
+    {
+        fill_pattern = is_cell ? Pointer<VariableFillPattern<NDIM>>(new CellNoCornersFillPattern(ghost_width, false)) :
+                                 Pointer<VariableFillPattern<NDIM>>(new SideNoCornersFillPattern(ghost_width, false));
+    }
+    const auto make_comp = [&](const int dst_idx, const int src_idx)
+    {
+        InterpolationTransactionComponent comp(dst_idx,
+                                               src_idx,
+                                               refine_op_name,
+                                               coarse_fine,
+                                               coarsen_op_name,
+                                               "LINEAR",
+                                               false,
+                                               bc_coefs,
+                                               fill_pattern,
+                                               "LINEAR",
+                                               nullptr /*sc_phys_bdry_op*/);
+        comp.d_extend_coarse_data_linearly = extend_linearly;
+        return comp;
+    };
+
+    auto var_db = VariableDatabase<NDIM>::getDatabase();
+    const int ref_idx =
+        var_db->registerVariableAndContext(Q_var, var_db->getContext("REFERENCE"), IntVector<NDIM>(ghost_width));
+    const int dst_idx =
+        var_db->registerVariableAndContext(Q_var, var_db->getContext("DESTINATION"), IntVector<NDIM>(ghost_width));
+    const int src_idx = compare_in_place ? Q_idx : Q_copy_idx;
+    const std::vector<int> axes = data_axes(is_cell);
+    const int finest_ln = patch_hierarchy->getFinestLevelNumber();
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+        level->allocatePatchData(ref_idx);
+        level->allocatePatchData(dst_idx);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            for (const int axis : axes)
+            {
+                const Box<NDIM> interior_box = index_box(patch->getBox(), axis);
+                for_each_index(ghost_index_box(patch, Q_idx, axis),
+                               axis,
+                               [&](const int ax, const hier::Index<NDIM>& i)
+                               {
+                                   if (!interior_box.contains(i))
+                                   {
+                                       set_value(patch, Q_idx, ax, i, exact_value(patch, ax, i, Q_fcn));
+                                   }
+                               });
+            }
+            patch->getPatchData(Q_copy_idx)->copy(*patch->getPatchData(Q_idx));
+            for (const int axis : axes)
+            {
+                if (axis < 0) continue;
+                if (wrong_faces)
+                {
+                    for_each_boundary_face(level,
+                                           ghost_index_box(patch, src_idx, axis),
+                                           axis,
+                                           [&](const int ax, const hier::Index<NDIM>& i) {
+                                               set_value(patch, src_idx, ax, i, get_value(patch, src_idx, ax, i) + 1.0);
+                                           });
+                }
+                if (inconsistent_shared_values)
+                {
+                    // The two copies of each value on the border of two patches differ.
+                    Box<NDIM> upper_faces = index_box(patch->getBox(), axis);
+                    upper_faces.lower(axis) = upper_faces.upper(axis);
+                    for_each_index(upper_faces,
+                                   axis,
+                                   [&](const int ax, const hier::Index<NDIM>& i)
+                                   { set_value(patch, src_idx, ax, i, get_value(patch, src_idx, ax, i) + 1.0e-3); });
+                }
+            }
+            Pointer<PatchData<NDIM>> ref_data = patch->getPatchData(ref_idx);
+            Pointer<PatchData<NDIM>> dst_data = patch->getPatchData(dst_idx);
+            for (const Pointer<PatchData<NDIM>>& data : { ref_data, dst_data })
+            {
+                Pointer<CellData<NDIM, double>> cc_data = data;
+                Pointer<SideData<NDIM, double>> sc_data = data;
+                if (cc_data) cc_data->fillAll(SENTINEL);
+                if (sc_data) sc_data->fillAll(SENTINEL);
+            }
+            if (compare_in_place)
+            {
+                ref_data->copy(*patch->getPatchData(src_idx));
+            }
+        }
+    }
+
+    // The reference fill, then the out-of-place fill, which may be built in place on the source and reset.
+    HierarchyGhostCellInterpolation ref_fill;
+    ref_fill.initializeOperatorState(make_comp(ref_idx, compare_in_place ? ref_idx : Q_idx), patch_hierarchy);
+    ref_fill.fillData(0.0);
+    HierarchyGhostCellInterpolation dst_fill;
+    if (reset_to_other_destination)
+    {
+        dst_fill.initializeOperatorState(make_comp(src_idx, src_idx), patch_hierarchy);
+        dst_fill.resetTransactionComponent(make_comp(dst_idx, src_idx));
+    }
+    else
+    {
+        dst_fill.initializeOperatorState(make_comp(dst_idx, src_idx), patch_hierarchy);
+    }
+    dst_fill.fillData(0.0);
+
+    int num_compared = 0, num_differ = 0;
+    double max_diff = 0.0;
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            for (const int axis : axes)
+            {
+                for_each_index(ghost_index_box(patch, dst_idx, axis),
+                               axis,
+                               [&](const int ax, const hier::Index<NDIM>& i)
+                               {
+                                   const double ref = get_value(patch, ref_idx, ax, i);
+                                   const double value = get_value(patch, dst_idx, ax, i);
+                                   ++num_compared;
+                                   num_differ += !same_bits(ref, value);
+                                   max_diff = std::max(max_diff, std::abs(ref - value));
+                               });
+            }
+        }
+    }
+    IBTK_MPI::sumReduction(&num_compared, 1);
+    IBTK_MPI::sumReduction(&num_differ, 1);
+    max_diff = IBTK_MPI::maxReduction(max_diff);
+    std::ostringstream failures;
+    if (compare_in_place)
+    {
+        pout << "Compared " << num_compared << " values of the in-place and out-of-place fills: " << num_differ
+             << " differ.\n";
+    }
+    else
+    {
+        pout << "Compared " << num_compared << " values of the two out-of-place fills on all levels: " << num_differ
+             << " differ; the largest difference is " << max_diff << ".\n";
+    }
+    if (num_differ > 0)
+    {
+        failures << "  " << num_differ << " values of the out-of-place fill differ from the reference fill\n";
+    }
+    if (test_db->getBoolWithDefault("wall_face_agreement", false))
+    {
+        check_wall_face_agreement(patch_hierarchy, ref_idx, failures);
+    }
+    if (!failures.str().empty())
+    {
+        TBOX_ERROR("cf_interface:\n" << failures.str());
+    }
+} // compare_out_of_place_fill
+
 int
 main(int argc, char* argv[])
 {
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+
+    // Suppress the warning of the cubic coarsen operator for refinement ratios below 4, because it contains a path.
+    Logger::getInstance()->setWarning(false);
 
     Pointer<Logger::Appender> abort_append(new TestAppender());
     Logger::getInstance()->setAbortAppender(abort_append);
@@ -210,6 +538,8 @@ main(int argc, char* argv[])
             var_db->registerVariableAndContext(Q_nc_var, var_db->getContext("CTX"), IntVector<NDIM>(ghost_width));
         const int Q_ad_idx =
             var_db->registerVariableAndContext(Q_ad_var, var_db->getContext("CTX"), IntVector<NDIM>(ghost_width));
+        const int Q_copy_idx =
+            var_db->registerVariableAndContext(Q_var, var_db->getContext("COPY"), IntVector<NDIM>(ghost_width));
 
         // Initialize the AMR patch hierarchy.
         Pointer<PatchHierarchy<NDIM>> patch_hierarchy = make_hierarchy(app_initializer, grid_geometry);
@@ -222,6 +552,7 @@ main(int argc, char* argv[])
             level->allocatePatchData(Q_idx);
             level->allocatePatchData(Q_nc_idx);
             level->allocatePatchData(Q_ad_idx);
+            level->allocatePatchData(Q_copy_idx);
         }
 
         // Fill in initial data
@@ -247,6 +578,22 @@ main(int argc, char* argv[])
                 bcs.push_back(std::make_unique<FunctionDirichletBc>(bc_fcn));
                 bc_coefs.push_back(bcs.back().get());
             }
+        }
+        if (test_db->getBoolWithDefault("compare_in_place", false) ||
+            test_db->getBoolWithDefault("wrong_source_dirichlet_faces", false))
+        {
+            compare_out_of_place_fill(patch_hierarchy,
+                                      test_db,
+                                      Q_var,
+                                      Q_idx,
+                                      Q_copy_idx,
+                                      ghost_width,
+                                      is_cell,
+                                      refine_op_name,
+                                      bc_coefs,
+                                      extend_linearly,
+                                      Q_fcn);
+            return 0;
         }
         std::vector<InterpolationTransactionComponent> ghost_cell_comps(1);
         ghost_cell_comps[0] = InterpolationTransactionComponent(Q_idx,
@@ -743,6 +1090,7 @@ main(int argc, char* argv[])
             level->deallocatePatchData(Q_idx);
             level->deallocatePatchData(Q_nc_idx);
             level->deallocatePatchData(Q_ad_idx);
+            level->deallocatePatchData(Q_copy_idx);
         }
 
     } // cleanup dynamically allocated objects prior to shutdown

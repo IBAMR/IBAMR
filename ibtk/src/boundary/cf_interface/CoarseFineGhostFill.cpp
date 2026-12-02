@@ -436,7 +436,7 @@ class CoarseFineGhostFill::Backend
 public:
     virtual ~Backend() = default;
 
-    virtual void bind(int data_idx, int input_data_idx) = 0;
+    virtual void bind(int data_idx) = 0;
 
     virtual void setFillTime(double time) = 0;
 
@@ -499,7 +499,7 @@ public:
         }
         d_factory = VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor()->getPatchDataFactory(data_idx);
         d_depth = Pointer<typename Policy::Factory>(d_factory)->getDefaultDepth();
-        d_dst_idx = d_src_idx = data_idx;
+        d_dst_idx = data_idx;
         setGhostWidth();
         d_input_gcw = computeInputGhostWidth();
         d_levels = std::vector<LevelFillData>(d_finest_ln + 1);
@@ -509,14 +509,14 @@ public:
         }
     }
 
-    void bind(const int data_idx, const int input_data_idx) override
+    void bind(const int data_idx) override
     {
         if (d_widths.max_layers == 0)
         {
             return;
         }
 #if !defined(NDEBUG)
-        if (data_idx != d_dst_idx || input_data_idx != d_src_idx)
+        if (data_idx != d_dst_idx)
         {
             TBOX_ASSERT(detail::has_uniform_ghost_cell_width(data_idx));
             Pointer<PatchDataFactory<NDIM>> factory =
@@ -525,7 +525,6 @@ public:
         }
 #endif
         d_dst_idx = data_idx;
-        d_src_idx = input_data_idx;
         if (d_extension_fill && d_extension_data_idx != data_idx)
         {
             d_extension_fill->setPatchDataIndex(data_idx);
@@ -1372,7 +1371,7 @@ private:
                             auto src = [this, level, src_patch, ci]() -> ArrayData<NDIM, double>&
                             {
                                 Pointer<typename Policy::Data> data =
-                                    level->getPatch(src_patch)->getPatchData(d_src_idx);
+                                    level->getPatch(src_patch)->getPatchData(d_dst_idx);
                                 return array_of(*data, comp_of(ci));
                             };
                             auto dst = [dst_data]() -> ArrayData<NDIM, double>& { return *dst_data; };
@@ -1469,17 +1468,17 @@ private:
                        const Task& task,
                        const bool use_inputs) const
     {
-        Pointer<typename Policy::Data> source = patch.getPatchData(d_src_idx);
+        Pointer<typename Policy::Data> data = patch.getPatchData(d_dst_idx);
         const int location_index = get_location_index(task.d, task.s);
         const std::size_t ci = component_index(task.comp);
         const Box<NDIM> filled = filled_index_box(task.kernel_box, task.comp, task.d, task.s);
         typename Policy::Data& W = *pw.work[location_index];
 
         // The coarse parts and the fine values that the formula uses, where the kernel uses them. The fine values of
-        // the patch come from its source data, and those of other patches from the input blocks.
+        // the patch come from its data, and those of other patches from the input blocks.
         ArrayData<NDIM, double>& W_array = array_of(W, task.comp);
         copy_on(W_array, array_of(*pw.tangential[location_index], task.comp), filled);
-        copy_on(W_array, array_of(*source, task.comp), task.stencil);
+        copy_on(W_array, array_of(*data, task.comp), task.stencil);
         if (use_inputs)
         {
             for (const auto& block : pw.input_blocks[ci])
@@ -1519,9 +1518,8 @@ private:
             d_extension_fill->setPhysicalBoundaryConditions(coarse, d_fill_time, ghost_width);
             return;
         }
-        // The values on the Dirichlet faces of side-centered data come first: if the source of the fill differs from
-        // the destination, the fill sets them only in the destination data. The call does nothing for cell-centered
-        // data.
+        // The values on the Dirichlet faces of side-centered data come first, because the extension reads them. The
+        // call does nothing for cell-centered data.
         if (d_extension.kind == CoarseDataExtension::Kind::QUADRATIC_ROBIN)
         {
             d_extension_fill->setDataAtDirichletBoundaries(coarse, d_fill_time);
@@ -1542,7 +1540,7 @@ private:
 
     // The patch data indices that the calls in progress write and read: the data with the ghost values and the data
     // with the fine values.
-    int d_dst_idx = invalid_index, d_src_idx = invalid_index;
+    int d_dst_idx = invalid_index;
 
     // The ghost width of the data, the width of the fill, the ghost width of the work data, and the width around a
     // patch within which the fine layers that its values use lie.
@@ -1693,14 +1691,12 @@ void
 CoarseFineGhostFill::fill(const std::vector<int>& data_idxs,
                           const int ln,
                           RefineSchedule<NDIM>& schedule,
-                          const double time,
-                          const std::vector<int>& input_data_idxs)
+                          const double time)
 {
     TBOX_ASSERT(data_idxs.size() == d_components.size());
-    TBOX_ASSERT(input_data_idxs.empty() || input_data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k].backend->bind(data_idxs[k], input_data_idxs.empty() ? data_idxs[k] : input_data_idxs[k]);
+        d_components[k].backend->bind(data_idxs[k]);
         d_components[k].backend->setFillTime(time);
     }
     // The input messages travel while the schedule runs.
@@ -1731,7 +1727,7 @@ CoarseFineGhostFill::prolong(const std::vector<int>& data_idxs,
     TBOX_ASSERT(data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k].backend->bind(data_idxs[k], data_idxs[k]);
+        d_components[k].backend->bind(data_idxs[k]);
         d_components[k].backend->setFillTime(time);
     }
     schedule.fillData(time);
@@ -1780,7 +1776,7 @@ CoarseFineGhostFill::zero(const std::vector<int>& data_idxs, const int ln)
     TBOX_ASSERT(data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k].backend->bind(data_idxs[k], data_idxs[k]);
+        d_components[k].backend->bind(data_idxs[k]);
         d_components[k].backend->zero(ln);
     }
     return;
@@ -1792,7 +1788,7 @@ CoarseFineGhostFill::computeValues(const std::vector<int>& data_idxs, const int 
     TBOX_ASSERT(data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k].backend->bind(data_idxs[k], data_idxs[k]);
+        d_components[k].backend->bind(data_idxs[k]);
         d_components[k].backend->computeValues(ln);
     }
     return;
@@ -1804,7 +1800,7 @@ CoarseFineGhostFill::computeLocalValues(const std::vector<int>& data_idxs, const
     TBOX_ASSERT(data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k].backend->bind(data_idxs[k], data_idxs[k]);
+        d_components[k].backend->bind(data_idxs[k]);
         d_components[k].backend->computeLocalValues(ln);
     }
     return;
