@@ -1,0 +1,9 @@
+
+IBFESurfaceMethod: mesh part 0 is using FIRST order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+steps=6 time=0.03
+X_l2=3.06126091 qp_l2=4.196303342 qp_linf=0.7408182207
+init_calls_positive=1 updates_positive=1
