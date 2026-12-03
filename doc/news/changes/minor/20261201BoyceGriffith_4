@@ -1,0 +1,3 @@
+Changed: The velocity that markers and instrument panels interpolate is now refined in coarse-fine ghost cells linearly without a limiter (LINEAR_REFINE), instead of with CONSERVATIVE_LINEAR_REFINE.
+<br>
+(Boyce Griffith, 2026/12/01)
