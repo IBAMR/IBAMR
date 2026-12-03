@@ -95,11 +95,11 @@ static const double POINT_FACTOR = 2.0;
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
-IMPInitializer::IMPInitializer(std::string object_name,
+IMPInitializer::IMPInitializer(const std::string& object_name,
                                Pointer<Database> input_db,
                                Pointer<PatchHierarchy<NDIM>> hierarchy,
                                Pointer<GriddingAlgorithm<NDIM>> gridding_alg)
-    : d_object_name(std::move(object_name)),
+    : d_object_name(object_name),
       d_hierarchy(hierarchy),
       d_gridding_alg(gridding_alg),
       d_level_is_initialized(d_gridding_alg->getMaxLevels(), false),
@@ -490,7 +490,7 @@ IMPInitializer::tagCellsForInitialRefinement(const Pointer<PatchHierarchy<NDIM>>
 } // tagCellsForInitialRefinement
 
 void
-IMPInitializer::writeVertexFile(std::string filename, int mesh_no, int level_number)
+IMPInitializer::writeVertexFile(const std::string& filename, int mesh_no, int level_number)
 {
     const int max_levels = d_gridding_alg->getMaxLevels();
     if (level_number < 0) level_number = max_levels - 1;
@@ -499,11 +499,12 @@ IMPInitializer::writeVertexFile(std::string filename, int mesh_no, int level_num
     const int mpi_rank = IBTK_MPI::getRank();
     if (mpi_rank == 0)
     {
-        if (filename.find(".vertex") == std::string::npos)
+        std::string vertex_filename = filename;
+        if (vertex_filename.find(".vertex") == std::string::npos)
         {
-            filename += ".vertex";
+            vertex_filename += ".vertex";
         }
-        std::ofstream vertex_file(filename.c_str(), std::fstream::out);
+        std::ofstream vertex_file(vertex_filename.c_str(), std::fstream::out);
 
         const int num_vertices = d_num_vertex[level_number][mesh_no];
         vertex_file << num_vertices << "\n";

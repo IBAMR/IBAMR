@@ -81,7 +81,7 @@ public:
      */
     LibMeshSystemVectors(const std::vector<libMesh::EquationSystems*>& equation_systems,
                          const std::vector<bool>& part_mask,
-                         std::string system_name);
+                         const std::string& system_name);
 
     /*!
      * Constructor.
@@ -91,7 +91,8 @@ public:
      *
      * @param[in] system_name Name of the libMesh::System whose vectors we are accessing.
      */
-    LibMeshSystemVectors(const std::vector<libMesh::EquationSystems*>& equation_systems, std::string system_name);
+    LibMeshSystemVectors(const std::vector<libMesh::EquationSystems*>& equation_systems,
+                         const std::string& system_name);
 
     /*!
      * Destructor. Made virtual to aid inheritance.
