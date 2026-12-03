@@ -1,0 +1,3 @@
+Fixed: IBTK::FEDataManager orders the active elements of each patch by element id, so the sums of spreading and interpolation no longer depend on memory addresses.
+<br>
+(Boyce Griffith, 2026/11/27)
