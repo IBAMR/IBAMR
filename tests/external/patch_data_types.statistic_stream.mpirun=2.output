@@ -1,0 +1,6 @@
+proc values, sequence 0: 0.5 1.5
+proc values, sequence 1: 0.75 2.5
+proc values, sequence 2: 1.25 3.5
+patch values, sequence 0, 3 patches: 10 (process 1) 11 (process 1) 20 (process 0)
+patch values, sequence 1, 0 patches:
+patch values, sequence 2, 2 patches: 30 (process 1) 40 (process 0)
