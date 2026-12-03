@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSStaggeredHierarchyIntegrator no longer crashes at initialization when the top-level Stokes solver is not a Krylov solver, such as a StaggeredStokesPETScLevelSolver. The INS integrators also warn that no special boundary conditions are set for the preconditioner only when the Stokes solver has a preconditioner.
+<br>
+(Boyce Griffith, 2026/12/02)
