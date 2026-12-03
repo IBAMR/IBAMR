@@ -155,7 +155,9 @@ set_values(tbox::Pointer<hier::PatchLevel<NDIM>> level,
     }
 }
 
-// Count the ghost values inside the domain that hold their source values.
+// Count the ghost values inside the domain that hold their source values, and
+// those that hold neither their source value nor NOT_SET, which no schedule
+// should write.
 template <class DataType>
 void
 report_values(const std::string& label,
@@ -165,7 +167,7 @@ report_values(const std::string& label,
               hier::Box<NDIM> (*index_box)(const hier::Box<NDIM>&, int))
 {
     const hier::Box<NDIM> domain = level->getPhysicalDomain()[0];
-    int values = 0, values_set = 0;
+    int values = 0, values_set = 0, values_wrong = 0;
     for (hier::PatchLevel<NDIM>::Iterator p(level); p; p++)
     {
         tbox::Pointer<hier::Patch<NDIM>> patch = level->getPatch(p());
@@ -182,13 +184,17 @@ report_values(const std::string& label,
                     continue;
                 }
                 ++values;
-                values_set += values_array(i(), 0) == source_value(i(), n);
+                const double value = values_array(i(), 0);
+                values_set += value == source_value(i(), n);
+                values_wrong += value != source_value(i(), n) && value != NOT_SET;
             }
         }
     }
     values = IBTK::IBTK_MPI::sumReduction(values);
     values_set = IBTK::IBTK_MPI::sumReduction(values_set);
-    tbox::plog << label << ": ghost values set " << values_set << " of " << values << '\n';
+    values_wrong = IBTK::IBTK_MPI::sumReduction(values_wrong);
+    tbox::plog << label << ": ghost values set " << values_set << " of " << values << ", wrong values " << values_wrong
+               << '\n';
 }
 
 hier::Box<NDIM>
