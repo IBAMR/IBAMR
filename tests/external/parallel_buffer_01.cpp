@@ -11,8 +11,9 @@
 //
 // ---------------------------------------------------------------------
 
-// Check that a tbox::ParallelBuffer forwards exactly the characters it is
-// given, including null characters.
+// Check that a tbox::ParallelBuffer forwards exactly the characters it
+// receives, including null characters, and that it puts its prefix before
+// each line of a write of several lines.
 
 #include <sys/mman.h>
 #include <tbox/ParallelBuffer.h>
@@ -70,6 +71,23 @@ main()
     output << "characters written: " << written.size() << '\n';
     output << "characters received: " << result.size() << '\n';
     output << "incorrect characters: " << n_incorrect << '\n';
+
+    // One write of three lines, through a buffer with a prefix.
+    std::ostringstream prefixed;
+    tbox::ParallelBuffer prefix_buffer;
+    prefix_buffer.setPrefixString("P: ");
+    prefix_buffer.setOutputStream1(&prefixed);
+    std::ostream prefix_stream(&prefix_buffer);
+    const std::string lines = "f\ng\nh\n";
+    std::copy(lines.begin(), lines.end(), page_end - lines.size());
+    prefix_stream.write(page_end - lines.size(), static_cast<std::streamsize>(lines.size()));
+    prefix_stream.flush();
+    std::string shown = prefixed.str();
+    for (std::size_t k = shown.find('\n'); k != std::string::npos; k = shown.find('\n', k + 2))
+    {
+        shown.replace(k, 1, "\\n");
+    }
+    output << "three lines with a prefix: " << shown << '\n';
 
     munmap(pages, 2 * page_size);
 }
