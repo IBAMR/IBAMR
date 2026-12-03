@@ -1,0 +1,3 @@
+Fixed: IBTK::PETScLevelSolver with a multiplicative shell preconditioner no longer hangs during initialization when processes own different numbers of subdomains, for example when a process owns none.
+<br>
+(Boyce Griffith, 2026/11/26)
