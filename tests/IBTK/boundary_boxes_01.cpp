@@ -76,12 +76,12 @@ main(int argc, char** argv)
 
     {
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "boundary_boxes.log");
-        Pointer<Database> input_db = app_initializer->getInputDatabase();
+        Pointer<Database> test_db = app_initializer->getInputDatabase()->getDatabase("test");
 
         Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
             "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
-        const IntVector<NDIM> ghost_width(input_db->getInteger("GHOST_WIDTH"));
-        const IntVector<NDIM> ratio(input_db->getInteger("REF_RATIO"));
+        const IntVector<NDIM> ghost_width(test_db->getInteger("GHOST_WIDTH"));
+        const IntVector<NDIM> ratio(test_db->getInteger("REF_RATIO"));
 
         // The physical boundary boxes extend through the largest ghost width of the patch descriptor.
         VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
@@ -91,7 +91,7 @@ main(int argc, char** argv)
         Pointer<PatchHierarchy<NDIM>> hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
         for (int ln = 0; ln < 2; ++ln)
         {
-            const BoxArray<NDIM> boxes = make_tiles(input_db->getDatabase("Level" + std::to_string(ln)));
+            const BoxArray<NDIM> boxes = make_tiles(test_db->getDatabase("Level" + std::to_string(ln)));
             // Put every patch on rank 0 so that the output does not depend on the number of processes.
             ProcessorMapping mapping(boxes.size());
             for (int k = 0; k < boxes.size(); ++k)
