@@ -1,0 +1,6 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 3
+CheckedAdvDiff [initializeCompositeHierarchyData(initial)]: u_adv_max=1.49759, max_diff=0, adv_diff_dt=0.00626005
+CheckedAdvDiff [post-initializePatchHierarchy]: u_adv_max=1.49759, max_diff=0, adv_diff_dt=0.00626005
+CheckedAdvDiff [initializeCompositeHierarchyData(regrid)]: u_adv_max=1.49759, max_diff=0, adv_diff_dt=0.00626005
+CheckedAdvDiff [post-regrid]: u_adv_max=1.49759, max_diff=0, adv_diff_dt=0.00626005
+IBRedundantInitializer:  Deallocating initialization data.
