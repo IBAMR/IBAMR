@@ -339,6 +339,11 @@ main(int argc, char* argv[])
         }
 
         HierarchyCellDataOpsReal<NDIM, double> hier_cc_data_ops(patch_hierarchy, coarsest_ln, finest_ln);
+        if (input_db->getBoolWithDefault("PRINT_PRESSURE_MEAN", false))
+        {
+            pout << "Mean of p at time " << loop_time - 0.5 * dt << ": " << std::setprecision(10)
+                 << hier_cc_data_ops.integral(p_idx, wgt_cc_idx) / hier_math_ops.getVolumeOfPhysicalDomain() << "\n";
+        }
         hier_cc_data_ops.subtract(p_idx, p_idx, p_cloned_idx);
         pout << "Error in p at time " << loop_time - 0.5 * dt << ":\n"
              << "  L1-norm:  " << hier_cc_data_ops.L1Norm(p_idx, wgt_cc_idx) << "\n"
