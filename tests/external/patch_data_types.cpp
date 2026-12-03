@@ -13,8 +13,9 @@
 
 // Check that SAMRAI copies bool, char, and dcomplex cell data between processes
 // (the default mode), that a MessageStream places packed data so that double
-// arrays are aligned (mode "alignment"), and that statistics are gathered
-// through a stream on two processes (mode "statistic_stream").
+// arrays are aligned (mode "alignment"), that a stream sized for bool and char
+// data on several boxes holds them (mode "box_list"), and that statistics are
+// gathered through a stream on two processes (mode "statistic_stream").
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/IBTKInit.h>
@@ -214,6 +215,54 @@ check_alignment()
     print_values("double array data", double_array_in.getPointer(), 2);
 }
 
+// Size a MessageStream for boxes of 1, 3, and 5 cells with getDataStreamSize(), pack the boxes, and print both byte
+// counts and how many values come back. The stream rounds the bytes of each box up to a multiple of four, so the size
+// must be summed box by box.
+template <typename T>
+void
+check_box_list(const std::string& name)
+{
+    hier::Index<NDIM> lower(0), upper(0);
+    upper(0) = 10;
+    const Box<NDIM> data_box(lower, upper);
+    BoxList<NDIM> boxes;
+    const int ends[3][2] = { { 0, 0 }, { 2, 4 }, { 6, 10 } };
+    for (const auto& end : ends)
+    {
+        hier::Index<NDIM> box_lower(0), box_upper(0);
+        box_lower(0) = end[0];
+        box_upper(0) = end[1];
+        boxes.appendItem(Box<NDIM>(box_lower, box_upper));
+    }
+    const IntVector<NDIM> zero(0);
+    ArrayData<NDIM, T> source(data_box, 1);
+    for (int i = 0; i <= 10; ++i)
+    {
+        hier::Index<NDIM> idx(0);
+        idx(0) = i;
+        source.getPointer()[i] = cell_value<T>(idx);
+    }
+    const int size = source.getDataStreamSize(boxes, zero);
+    MessageStream out(size, MessageStream::Write);
+    source.packStream(out, boxes, zero);
+    MessageStream in(size, MessageStream::Read);
+    std::memcpy(in.getBufferStart(), out.getBufferStart(), out.getCurrentSize());
+    ArrayData<NDIM, T> destination(data_box, 1);
+    destination.fillAll(T());
+    destination.unpackStream(in, boxes, zero);
+    int n_cells = 0, n_correct = 0;
+    for (const auto& end : ends)
+    {
+        for (int i = end[0]; i <= end[1]; ++i)
+        {
+            ++n_cells;
+            if (destination.getPointer()[i] == source.getPointer()[i]) ++n_correct;
+        }
+    }
+    plog << name << " boxes of 1, 3, and 5 cells: stream size " << size << ", bytes packed " << out.getCurrentSize()
+         << ", values correct " << n_correct << " of " << n_cells << "\n";
+}
+
 // Record statistics on both processes, gather them to process 0, and print
 // what process 0 holds. Statistician::finalize() requires each statistic to
 // have the same sequence length on every process, and the patch numbers in
@@ -278,8 +327,15 @@ main(int argc, char* argv[])
 
     { // cleanup dynamically allocated objects prior to shutdown
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "patch_data_types.log");
+        Pointer<Database> input_db = app_initializer->getInputDatabase();
         const std::string mode =
-            app_initializer->getComponentDatabase("Main")->getStringWithDefault("mode", "ghost_fill");
+            input_db->keyExists("test") ? input_db->getDatabase("test")->getString("mode") : "ghost_fill";
+        if (mode == "box_list")
+        {
+            check_box_list<bool>("bool");
+            check_box_list<char>("char");
+            return 0;
+        }
         if (mode == "alignment")
         {
             check_alignment();

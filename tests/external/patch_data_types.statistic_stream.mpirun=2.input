@@ -3,5 +3,8 @@
 Main {
    log_file_name = "output"
    log_all_nodes = FALSE
+}
+
+test {
    mode = "statistic_stream"
 }
