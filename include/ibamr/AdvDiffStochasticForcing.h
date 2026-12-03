@@ -21,7 +21,11 @@
 #include <ibamr/config.h>
 
 #include <ibtk/CartGridFunction.h>
+#include <ibtk/HierarchyGhostCellInterpolation.h>
+#include <ibtk/SideDataSynchronization.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/FillBoundarySetup.h>
+#include <ibtk/private/HierarchyLevelsIdentity.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -195,6 +199,16 @@ private:
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, double>> d_F_sc_var;
     int d_F_sc_idx = IBTK::invalid_index;
     std::vector<int> d_F_sc_idxs;
+
+    /*!
+     * Cached ghost-cell fill of the concentration and synchronization of the flux, with the hierarchy levels they were
+     * built for, and the boundary set-up of the fill. The call resets the component of the fill, which sets the index
+     * it fills and the Robin boundary condition coefficient objects.
+     */
+    SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_C_ghost_fill;
+    SAMRAI::tbox::Pointer<IBTK::SideDataSynchronization> d_F_synch;
+    IBTK::detail::HierarchyLevelsIdentity d_fill_levels;
+    IBTK::detail::FillBoundarySetup d_fill_boundary;
 };
 } // namespace IBAMR
 
