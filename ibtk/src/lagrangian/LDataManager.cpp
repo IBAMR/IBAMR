@@ -1029,6 +1029,9 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
     // For each node within the shifted structure: update the position of the
     // node; excise that node from the LNodeSetData patch data structure; and
     // collect that node into a set of shifted Lagrangian nodes.
+    //
+    // Ghost copies of the node are excised too, but are neither moved nor
+    // collected: the owning patch does both.
     boost::multi_array_ref<double, 2>& X_data = *d_lag_mesh_data[level_number][POSN_DATA_NAME]->getLocalFormVecArray();
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_number);
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
@@ -1036,9 +1039,10 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
         Pointer<Patch<NDIM>> patch = level->getPatch(p());
         const Box<NDIM>& patch_box = patch->getBox();
         const Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-        for (LNodeSetData::CellIterator it(patch_box); it; it++)
+        for (LNodeSetData::CellIterator it(idx_data->getGhostBox()); it; it++)
         {
             const hier::Index<NDIM>& i = *it;
+            const bool is_interior = patch_box.contains(i);
             LNodeSet* const node_set = idx_data->getItem(i);
             if (node_set)
             {
@@ -1049,6 +1053,10 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
                     const int lag_idx = node_idx->getLagrangianIndex();
                     if (lag_idx_range.first <= lag_idx && lag_idx < lag_idx_range.second)
                     {
+                        if (!is_interior)
+                        {
+                            continue;
+                        }
                         const int local_idx = node_idx->getLocalPETScIndex();
                         double* const X = &X_data[local_idx][0];
                         const double* const X0 = &X0_data[local_idx][0];
@@ -1106,6 +1114,9 @@ LDataManager::displaceLagrangianStructure(const Vector& dX, const int structure_
     // For each node within the shifted structure: update the position of the
     // node; excise that node from the LNodeSetData patch data structure; and
     // collect that node into a set of shifted Lagrangian nodes.
+    //
+    // Ghost copies of the node are excised too, but are neither moved nor
+    // collected: the owning patch does both.
     boost::multi_array_ref<double, 2>& X_data = *d_lag_mesh_data[level_number][POSN_DATA_NAME]->getLocalFormVecArray();
     std::pair<int, int> lag_idx_range = getLagrangianStructureIndexRange(structure_id, level_number);
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_number);
@@ -1114,9 +1125,10 @@ LDataManager::displaceLagrangianStructure(const Vector& dX, const int structure_
         Pointer<Patch<NDIM>> patch = level->getPatch(p());
         const Box<NDIM>& patch_box = patch->getBox();
         const Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-        for (LNodeSetData::CellIterator it(patch_box); it; it++)
+        for (LNodeSetData::CellIterator it(idx_data->getGhostBox()); it; it++)
         {
             const hier::Index<NDIM>& i = *it;
+            const bool is_interior = patch_box.contains(i);
             LNodeSet* const node_set = idx_data->getItem(i);
             if (node_set)
             {
@@ -1127,6 +1139,10 @@ LDataManager::displaceLagrangianStructure(const Vector& dX, const int structure_
                     const int lag_idx = node_idx->getLagrangianIndex();
                     if (lag_idx_range.first <= lag_idx && lag_idx < lag_idx_range.second)
                     {
+                        if (!is_interior)
+                        {
+                            continue;
+                        }
                         const int local_idx = node_idx->getLocalPETScIndex();
                         double* const X = &X_data[local_idx][0];
                         for (unsigned int d = 0; d < NDIM; ++d)
@@ -1788,25 +1804,40 @@ LDataManager::endDataRedistribution(const int coarsest_ln_in, const int finest_l
             src_index_set[dst_proc].push_back(component);
         }
 
-        // Setup communication transactions between each pair of processors.
+        // Exchange node counts, and set up transactions only for links that carry nodes.
+        const int rank = IBTK_MPI::getRank();
+        std::vector<int> send_counts(num_procs), recv_counts(num_procs);
+        for (int dst_proc = 0; dst_proc < num_procs; ++dst_proc)
+        {
+            send_counts[dst_proc] = static_cast<int>(src_index_set[dst_proc].size());
+        }
+        const int ierr =
+            MPI_Alltoall(send_counts.data(), 1, MPI_INT, recv_counts.data(), 1, MPI_INT, IBTK_MPI::getCommunicator());
+        TBOX_ASSERT(ierr == MPI_SUCCESS);
+
         Schedule lnode_idx_data_mover;
-        std::vector<std::vector<Pointer<Transaction>>> transactions(num_procs,
-                                                                    std::vector<Pointer<Transaction>>(num_procs));
+        std::vector<Pointer<LNodeTransaction>> receive_transactions(num_procs);
+        for (int dst_proc = 0; dst_proc < num_procs; ++dst_proc)
+        {
+            if (send_counts[dst_proc] == 0)
+            {
+                continue;
+            }
+            Pointer<LNodeTransaction> transaction = new LNodeTransaction(rank, dst_proc, src_index_set[dst_proc]);
+            lnode_idx_data_mover.appendTransaction(transaction);
+            if (dst_proc == rank)
+            {
+                receive_transactions[rank] = transaction;
+            }
+        }
         for (int src_proc = 0; src_proc < num_procs; ++src_proc)
         {
-            for (int dst_proc = 0; dst_proc < num_procs; ++dst_proc)
+            if (recv_counts[src_proc] == 0 || src_proc == rank)
             {
-                if (src_proc == IBTK_MPI::getRank())
-                {
-                    transactions[src_proc][dst_proc] =
-                        new LNodeTransaction(src_proc, dst_proc, src_index_set[dst_proc]);
-                }
-                else
-                {
-                    transactions[src_proc][dst_proc] = new LNodeTransaction(src_proc, dst_proc);
-                }
-                lnode_idx_data_mover.appendTransaction(transactions[src_proc][dst_proc]);
+                continue;
             }
+            receive_transactions[src_proc] = new LNodeTransaction(src_proc, rank);
+            lnode_idx_data_mover.appendTransaction(receive_transactions[src_proc]);
         }
 
         // Communicate the data.
@@ -1816,21 +1847,19 @@ LDataManager::endDataRedistribution(const int coarsest_ln_in, const int finest_l
         d_displaced_strct_lnode_idxs[level_number].clear();
         d_displaced_strct_lnode_posns[level_number].clear();
 
-        // Retrieve the communicated values.
+        // Retrieve the communicated values in order of source rank.
         for (int src_proc = 0; src_proc < num_procs; ++src_proc)
         {
-            for (int dst_proc = 0; dst_proc < num_procs; ++dst_proc)
+            if (!receive_transactions[src_proc])
             {
-                if (dst_proc == IBTK_MPI::getRank())
-                {
-                    Pointer<LNodeTransaction> transaction = transactions[src_proc][dst_proc];
-                    const std::vector<LNodeTransactionComponent>& dst_index_set = transaction->getDestinationData();
-                    for (const auto& transactionComp : dst_index_set)
-                    {
-                        d_displaced_strct_lnode_idxs[level_number].push_back(transactionComp.item);
-                        d_displaced_strct_lnode_posns[level_number].push_back(transactionComp.posn);
-                    }
-                }
+                continue;
+            }
+            const std::vector<LNodeTransactionComponent>& dst_index_set =
+                receive_transactions[src_proc]->getDestinationData();
+            for (const auto& transactionComp : dst_index_set)
+            {
+                d_displaced_strct_lnode_idxs[level_number].push_back(transactionComp.item);
+                d_displaced_strct_lnode_posns[level_number].push_back(transactionComp.posn);
             }
         }
 

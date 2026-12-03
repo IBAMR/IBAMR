@@ -1,0 +1,4 @@
+Improved: IBTK::LDataManager::endDataRedistribution() now creates transactions for displaced Lagrangian structures only for rank pairs that exchange nodes, instead of for every pair of ranks.
+IBTK::LDataManager::displaceLagrangianStructure() and IBTK::LDataManager::reinitLagrangianStructure() now also remove the displaced nodes from the ghost regions of the index data, so that moving a structure after a regrid no longer duplicates its nodes.
+<br>
+(Boyce Griffith, 2026/11/23)
