@@ -403,6 +403,9 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
                                  << ", which is less than the required ghost cell width " << d_gcw << std::endl);
     }
 
+    // Setup the level control volumes of the level vectors given to the coarse and level solvers.
+    allocateLevelControlVolumes(solution, std::max(d_coarsest_ln, coarsest_reset_ln), finest_reset_ln);
+
     // Perform implementation-specific initialization.
     initializeOperatorStateSpecialized(solution, rhs, coarsest_reset_ln, finest_reset_ln);
 #if !defined(NDEBUG)
@@ -527,13 +530,13 @@ PoissonFACPreconditionerStrategy::deallocateOperatorState()
     deallocateOperatorStateSpecialized(coarsest_reset_ln, finest_reset_ln);
 
     // Deallocate scratch data.
-    for (int ln = coarsest_reset_ln;
-         ln <= std::min({ d_finest_ln, finest_reset_ln, d_hierarchy->getFinestLevelNumber() });
-         ++ln)
+    const int finest_dealloc_ln = std::min({ d_finest_ln, finest_reset_ln, d_hierarchy->getFinestLevelNumber() });
+    for (int ln = coarsest_reset_ln; ln <= finest_dealloc_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
         if (level->checkAllocated(d_scratch_idx)) level->deallocatePatchData(d_scratch_idx);
     }
+    deallocateLevelControlVolumes(d_hierarchy, coarsest_reset_ln, finest_dealloc_ln);
 
     // Delete the solution and rhs vectors.
     free_vector_components(*d_solution);
