@@ -1,0 +1,3 @@
+// A user cell variable that has the name used by the registration check gets the conservative coarsening, not the
+// registration sentinel, whose coarsen() does nothing.
+user_variable_named_sentinel = TRUE
