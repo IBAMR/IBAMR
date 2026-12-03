@@ -368,6 +368,7 @@ main(int argc, char* argv[])
         hier_ghost_cell.initializeOperatorState(ghost_cell_comps, patch_hierarchy);
         hier_ghost_cell.fillData(0.0);
 
+        int n_checked = 0, n_incorrect = 0;
         {
             int ln = patch_hierarchy->getFinestLevelNumber();
             Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
@@ -406,11 +407,13 @@ main(int argc, char* argv[])
                         for (CellIterator<NDIM> ci(box.first); ci; ci++)
                         {
                             const CellIndex<NDIM>& idx = ci();
+                            ++n_checked;
                             VectorNd x;
                             for (int d = 0; d < NDIM; ++d)
                                 x[d] = xlow[d] + dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + 0.5);
                             if (!IBTK::abs_equal_eps((*Q_cc_data)(idx)-Q_fcn(x), 0.0))
                             {
+                                ++n_incorrect;
                                 pout << "Incorrect " << box.second << " value!\n";
                                 pout << "On " << box.second << " cell " << idx << "\n";
                                 pout << "Computed value " << (*Q_cc_data)(idx) << "\n";
@@ -425,12 +428,14 @@ main(int argc, char* argv[])
                             for (SideIterator<NDIM> si(box.first, axis); si; si++)
                             {
                                 const SideIndex<NDIM>& idx = si();
+                                ++n_checked;
                                 VectorNd x;
                                 for (int d = 0; d < NDIM; ++d)
                                     x[d] = xlow[d] +
                                            dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + (d == axis ? 0.0 : 0.5));
                                 if (!IBTK::abs_equal_eps((*Q_sc_data)(idx)-Q_fcn(x), 0.0))
                                 {
+                                    ++n_incorrect;
                                     pout << "Incorrect " << box.second << " value!\n";
                                     pout << "On " << box.second << " cell " << idx << " and axis " << axis << "\n";
                                     pout << "Computed value " << (*Q_sc_data)(idx) << "\n";
@@ -441,6 +446,13 @@ main(int argc, char* argv[])
                     }
                 }
             }
+        }
+        // Inputs without a refine operator keep their empty outputs.
+        if (refine_type != "NONE")
+        {
+            n_checked = IBTK_MPI::sumReduction(n_checked);
+            n_incorrect = IBTK_MPI::sumReduction(n_incorrect);
+            pout << "Q: " << n_checked << " fine values checked, " << n_incorrect << " incorrect\n";
         }
 
         // Deallocate patch data
