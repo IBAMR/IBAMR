@@ -144,7 +144,8 @@ check_alignment()
 {
     const int ints[3] = { 1, 2, 3 };
     const double doubles_5[5] = { 0.5, 1.5, 2.5, 3.5, 4.5 };
-    const char chars[3] = { 'a', 'b', 'c' };
+    // Only three chars are packed; the fourth shows whether more bytes are copied.
+    const char chars[4] = { 'a', 'b', 'c', 'Z' };
     const double doubles_2[2] = { -1.25, 2.75 };
     const bool bools[5] = { true, false, true, true, false };
     const Box<NDIM> int_box(hier::Index<NDIM>(0, 0), hier::Index<NDIM>(0, 2));
@@ -194,7 +195,8 @@ check_alignment()
     std::memcpy(in.getBufferStart(), out.getBufferStart(), out.getCurrentSize());
     int ints_in[3];
     double doubles_5_in[5];
-    char chars_in[4] = { 0, 0, 0, 0 };
+    // The sentinels after the three chars show whether unpack writes past them.
+    char chars_in[5] = { 'X', 'X', 'X', 'X', 'X' };
     double doubles_2_in[2];
     bool bools_in[5];
     ArrayData<NDIM, int> int_array_in(int_box, 1);
@@ -208,7 +210,8 @@ check_alignment()
     double_array_in.unpackStream(in, double_box, zero);
     print_values("ints", ints_in, 3);
     print_values("5 doubles", doubles_5_in, 5);
-    plog << "chars: " << chars_in << "\n";
+    plog << "chars: " << std::string(chars_in, 3) << "\n";
+    plog << "bytes after chars: " << static_cast<int>(chars_in[3]) << " " << static_cast<int>(chars_in[4]) << "\n";
     print_values("2 doubles", doubles_2_in, 2);
     print_values("bools", bools_in, 5);
     print_values("int array data", int_array_in.getPointer(), 3);
