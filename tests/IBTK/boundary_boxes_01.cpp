@@ -13,6 +13,7 @@
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/IBTKInit.h>
+#include <ibtk/IBTK_MPI.h>
 
 #include <BoundaryBox.h>
 #include <CartesianGridGeometry.h>
@@ -92,11 +93,13 @@ main(int argc, char** argv)
         for (int ln = 0; ln < 2; ++ln)
         {
             const BoxArray<NDIM> boxes = make_tiles(test_db->getDatabase("Level" + std::to_string(ln)));
-            // Put every patch on rank 0 so that the output does not depend on the number of processes.
+            // Put every patch on rank 0, or with ROUND_ROBIN deal the patches out to the ranks in turn. Only rank 0
+            // writes the output, so it lists rank 0's patches.
+            const bool round_robin = test_db->getBoolWithDefault("ROUND_ROBIN", false);
             ProcessorMapping mapping(boxes.size());
             for (int k = 0; k < boxes.size(); ++k)
             {
-                mapping.setProcessorAssignment(k, 0);
+                mapping.setProcessorAssignment(k, round_robin ? k % IBTK_MPI::getNodes() : 0);
             }
             hierarchy->makeNewPatchLevel(ln, ln == 0 ? IntVector<NDIM>(1) : ratio, boxes, mapping);
         }
