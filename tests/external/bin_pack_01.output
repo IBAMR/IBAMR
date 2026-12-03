@@ -1,0 +1,6 @@
+nproc 1, random weights: 100 cases, 0 differ from the scan
+nproc 1, small integers weights: 100 cases, 0 differ from the scan
+nproc 1, tenths weights: 100 cases, 0 differ from the scan
+nproc 1, powers of two weights: 100 cases, 0 differ from the scan
+nproc 1, equal weights: 100 cases, 0 differ from the scan
+nproc 1, patch sizes weights: 100 cases, 0 differ from the scan
