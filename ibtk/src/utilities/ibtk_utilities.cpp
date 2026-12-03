@@ -24,6 +24,7 @@
 #include <PatchDataFactory.h>
 #include <PatchDescriptor.h>
 #include <PatchLevel.h>
+#include <VariableDatabase.h>
 
 #include <algorithm>
 #include <cmath>
@@ -85,4 +86,15 @@ copy_ghost_region(const PatchLevel<NDIM>& patch_level, const int dst_idx, const 
     }
     return;
 } // copy_ghost_region
+
+namespace detail
+{
+bool
+has_uniform_ghost_cell_width(const int patch_data_idx)
+{
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const IntVector<NDIM>& gcw = var_db->getPatchDescriptor()->getPatchDataFactory(patch_data_idx)->getGhostCellWidth();
+    return gcw.min() == gcw.max();
+} // has_uniform_ghost_cell_width
+} // namespace detail
 } // namespace IBTK

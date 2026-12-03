@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/CartCellDoubleQuadraticCFInterpolation.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Array.h>
 
@@ -188,6 +189,14 @@ CartCellDoubleQuadraticCFInterpolation::setPatchDataIndex(const int patch_data_i
 void
 CartCellDoubleQuadraticCFInterpolation::setPatchDataIndices(const std::set<int>& patch_data_indices)
 {
+    for (const int patch_data_index : patch_data_indices)
+    {
+        if (!detail::has_uniform_ghost_cell_width(patch_data_index))
+        {
+            TBOX_ERROR("CartCellDoubleQuadraticCFInterpolation::setPatchDataIndices():\n"
+                       << "   patch data does not have uniform ghost cell widths" << std::endl);
+        }
+    }
     d_patch_data_indices.clear();
     d_patch_data_indices = patch_data_indices;
     return;
@@ -292,18 +301,6 @@ CartCellDoubleQuadraticCFInterpolation::postprocessRefine_optimized(Patch<NDIM>&
 #endif
         const int U_fine_ghosts = (fdata->getGhostCellWidth()).max();
         const int U_crse_ghosts = (cdata->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-        if (U_fine_ghosts != (fdata->getGhostCellWidth()).min())
-        {
-            TBOX_ERROR("CartCellDoubleQuadraticCFInterpolation::postprocessRefine():\n"
-                       << "   patch data does not have uniform ghost cell widths" << std::endl);
-        }
-        if (U_crse_ghosts != (cdata->getGhostCellWidth()).min())
-        {
-            TBOX_ERROR("CartCellDoubleQuadraticCFInterpolation::postprocessRefine():\n"
-                       << "   patch data does not have uniform ghost cell widths" << std::endl);
-        }
-#endif
         const int data_depth = fdata->getDepth();
         const IntVector<NDIM> ghost_width_to_fill = GHOST_WIDTH_TO_FILL;
         Pointer<CartesianPatchGeometry<NDIM>> pgeom_fine = fine.getPatchGeometry();
@@ -370,13 +367,6 @@ CartCellDoubleQuadraticCFInterpolation::computeNormalExtension_optimized(Patch<N
         TBOX_ASSERT(data);
 #endif
         const int U_ghosts = (data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-        if (U_ghosts != (data->getGhostCellWidth()).min())
-        {
-            TBOX_ERROR("CartCellDoubleQuadraticCFInterpolation::computeNormalExtension():\n"
-                       << "   patch data does not have uniform ghost cell widths" << std::endl);
-        }
-#endif
         const int data_depth = data->getDepth();
         const IntVector<NDIM> ghost_width_to_fill = GHOST_WIDTH_TO_FILL;
         Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
