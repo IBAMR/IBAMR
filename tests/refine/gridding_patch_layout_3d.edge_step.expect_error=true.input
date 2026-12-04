@@ -1,0 +1,36 @@
+// A step beside an edge: an L-shaped prism of two boxes with a third box under one arm that ends 2 cells before the
+// arm's y face, leaving a ledge narrower than the ghost width. Gridding must stop.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0,8), (15,7,15)], [(0,8,8), (7,15,15)], [(0,0,0), (5,5,7)]
+   x_lo         = 0, 0, 0
+   x_up         = 1, 1, 1
+   periodic_dimension = 0, 0, 0
+}
+
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4, 4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}

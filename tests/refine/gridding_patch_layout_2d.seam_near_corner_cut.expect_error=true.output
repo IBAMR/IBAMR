@@ -1,0 +1,11 @@
+Program abort called with error message
+
+    GriddingAlgorithm:  Patch [(7,8),(13,15)] of level 0 touches no physical
+boundary, but its ghost cell (16,16) lies outside the domain for the ghost
+cell width (4,4).  Boundary fills set ghost cells only on patches that touch
+the boundary, so this cell would stay unset.  The load balancer cut the
+patch from domain box [(0,0),(13,15)], at cuts that depend on
+largest_patch_size and the number of processes.  Move a face of the domain
+box so that the face ends at the boundary corner or edge near this cell, or
+at least the ghost cell width from it.
+

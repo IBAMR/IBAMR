@@ -1,0 +1,9 @@
+Program abort called with error message
+
+    GriddingAlgorithm:  A boundary fill box of domain box [(0,0),(15,15)] in direction 0
+contains domain cell (17,17) for the ghost cell width (4,4).  The domain has a
+step, slot, gap, or corner gap narrower than the ghost cell width there, so
+boundary fills would overwrite cells in the domain at any patch layout.
+Widen the feature to at least the ghost cell width or reduce the ghost cell
+width.
+

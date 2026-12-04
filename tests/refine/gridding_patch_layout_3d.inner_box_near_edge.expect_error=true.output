@@ -1,0 +1,9 @@
+Program abort called with error message
+
+    GriddingAlgorithm:  Domain box [(6,4,4),(13,15,11)] touches no physical boundary,
+but its ghost cell (16,16,0) lies outside the domain for the ghost cell
+width (4,4,4).  Boundary fills set ghost cells only on patches that touch the
+boundary, so this cell would stay unset at any patch layout.  Move a face
+of the box so that the face ends at the boundary corner or edge near this
+cell, or at least the ghost cell width from it.
+

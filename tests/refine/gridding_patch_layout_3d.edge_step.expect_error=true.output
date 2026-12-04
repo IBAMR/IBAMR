@@ -1,0 +1,9 @@
+Program abort called with error message
+
+    GriddingAlgorithm:  Ghost cell (8,8,8) of domain box [(0,0,0),(5,5,7)] lies outside the domain
+and in no boundary fill box of the box for the ghost cell width (4,4,4).  The
+domain has a step, slot, gap, or corner gap narrower than the ghost cell
+width there, so boundary fills would leave ghost cells unset at any patch
+layout.  Widen the feature to at least the ghost cell width or reduce the
+ghost cell width.
+

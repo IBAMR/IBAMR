@@ -1,0 +1,36 @@
+// Two boxes that meet only diagonally, 2 cells apart in y and z, where the second box extends past the first in x, so
+// the corner boundary box spans several cells along an edge. Gridding must stop.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(8,0,0), (19,11,11)], [(0,14,14), (25,25,25)]
+   x_lo         = 0, 0, 0
+   x_up         = 1.625, 1.625, 1.625
+   periodic_dimension = 0, 0, 0
+}
+
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4, 4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
