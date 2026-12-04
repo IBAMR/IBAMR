@@ -1,0 +1,60 @@
+// Four levels. At the regrid, merging an overlapping pair of level 3 boxes would put level 3 cells where level 1 cannot
+// tag their proper nesting buffer, so level 2 would not nest level 3. Overlap removal trims the larger box instead.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (11,11)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 0, 0
+}
+
+test {
+   ghost_width = 8
+}
+
+GriddingAlgorithm {
+   max_levels = 4
+   ratio_to_coarser {
+      level_1 = 2, 2
+      level_2 = 2, 2
+      level_3 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 8, 8
+   }
+   efficiency_tolerance = 0.85
+   combine_efficiency   = 0.85
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         times   = 0.0, 0.5
+         boxes_0 = [(4,8), (9,9)], [(6,8), (6,11)], [(10,6), (11,11)]
+         boxes_1 = [(6,6), (8,8)], [(6,7), (11,7)]
+      }
+      level_1 {
+         times   = 0.0, 0.5
+         boxes_0 = [(20,15), (21,23)], [(22,14), (23,23)], [(15,17), (15,18)]
+         boxes_1 = [(20,12), (20,20)], [(17,11), (21,13)], [(18,13), (23,18)]
+      }
+      level_2 {
+         times   = 0.0, 0.5
+         boxes_0 = [(27,45), (44,46)]
+         boxes_1 = [(33,31), (47,39)], [(28,40), (42,47)], [(36,32), (47,47)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}

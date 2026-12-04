@@ -1,0 +1,54 @@
+// At the regrid, both trims of an overlapping pair of level 2 boxes would leave a narrow piece at the domain boundary,
+// so overlap removal merges the pair and writes the merge to the log.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (11,11)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 0, 0
+}
+
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 3
+   ratio_to_coarser {
+      level_1 = 2, 2
+      level_2 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+   efficiency_tolerance = 0.85
+   combine_efficiency   = 0.85
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         times   = 0.0, 0.5
+         boxes_0 = [(9,9), (9,11)], [(5,10), (9,11)]
+         boxes_1 = [(4,8), (7,10)], [(4,7), (4,11)]
+      }
+      level_1 {
+         times   = 0.0, 0.5
+         boxes_0 = [(18,13), (23,14)]
+         boxes_1 = [(15,15), (15,23)], [(23,12), (23,23)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}

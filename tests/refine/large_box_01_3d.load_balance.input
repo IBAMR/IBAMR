@@ -1,0 +1,16 @@
+// Load balance a box of 2^32 cells and a small box. The load balancer must split the large box.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0,0), (1023,1023,1023)]
+   x_lo         = 0, 0, 0
+   x_up         = 1, 1, 1
+   periodic_dimension = 0, 0, 0
+}
+
+test {
+   mode = "load_balance"
+}

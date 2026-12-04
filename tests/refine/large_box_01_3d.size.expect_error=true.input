@@ -1,0 +1,9 @@
+// Box::size() of a box of 2^32 cells must stop and name size64().
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+test {
+   mode = "size"
+}
