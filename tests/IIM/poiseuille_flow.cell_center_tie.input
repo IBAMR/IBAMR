@@ -1,0 +1,245 @@
+// Horizontal 2D Poiseuille channel whose unperturbed walls lie on cell centers.
+
+// physical parameters
+Re = 100.0
+RHO   = 1.0
+MU    = 1/Re
+THETA = 0.0
+
+// discretization parameters
+MAX_LEVELS = 1
+REF_RATIO  = 1
+N = 32
+NFINEST = (REF_RATIO^(MAX_LEVELS - 1))*N
+L = 4.0
+D = 1.875                                           // channel width placing walls at y = 1.0625 = 8.5*DX and y = 2.9375 = 23.5*DX (cell centers)
+P_E = 4* MU * L / (D * D)                           // scales centerline velocity to 1.0 across channel width D
+H = 4.0
+FAC = 0.0
+DX  = H/NFINEST
+MFAC = 2.0
+ELEM_TYPE = "EDGE2"
+
+X_LOC = L/2.0
+Y_LOC_MIN = 0.1*H
+Y_LOC_MAX = 0.9*H
+
+// solver parameters
+IB_DELTA_FUNCTION            = "IB_3"
+SPLIT_FORCES                 = TRUE
+USE_PRESSURE_JUMP_CONDITIONS = TRUE
+USE_VELOCITY_JUMP_CONDITIONS = TRUE
+WSS_CALC_WIDTH               = 1.05
+P_CALC_WIDTH                 = 1.3
+USE_CONSISTENT_MASS_MATRIX   = TRUE
+IB_POINT_DENSITY             = 4
+CFL_MAX                      = 0.10
+DT                           = 0.5*CFL_MAX*DX
+START_TIME                   = 0.0e0
+END_TIME                     = 5*DT
+GROW_DT                      = 2.0e0
+NUM_CYCLES                   = 1
+CONVECTIVE_TS_TYPE           = "ADAMS_BASHFORTH"
+CONVECTIVE_OP_TYPE           = "STABILIZED_PPM"
+CONVECTIVE_FORM              = "ADVECTIVE"
+NORMALIZE_PRESSURE           = FALSE
+ERROR_ON_DT_CHANGE           = TRUE
+VORTICITY_TAGGING            = FALSE
+TAG_BUFFER                   = 1
+REGRID_FLUID_CFL_INTERVAL    = 0.5
+OUTPUT_U                     = TRUE
+OUTPUT_P                     = TRUE
+OUTPUT_F                     = TRUE
+OUTPUT_OMEGA                 = TRUE
+OUTPUT_DIV_U                 = TRUE
+ENABLE_LOGGING               = TRUE
+
+KAPPA_S_THIN = 0.0022/(cos(THETA) * DT^2)
+ETA_S_THIN = 0.0*DX/DT
+
+X1_lower = 0.5*H - 0.5*D/cos(THETA) - 0.5*L*tan(THETA)
+X1_upper = X1_lower + D/cos(THETA)
+
+U = "( X1 <= (X1_lower + X0*tan(theta)) ? 0.0 : ( X1 >= (X1_upper + X0*tan(theta)) ? 0.0 : cos(theta)*(p_e*D/(mu*(L/cos(theta) + D*tan(theta))))*(-X0*sin(theta) + (X1-X1_lower)*cos(theta))*(1 - (-X0*sin(theta) + (X1-X1_lower)*cos(theta))/D)))"
+V = "( X1 <= (X1_lower + X0*tan(theta)) ? 0.0 : ( X1 >= (X1_upper + X0*tan(theta)) ? 0.0 : sin(theta)*(p_e*D/(mu*(L/cos(theta) + D*tan(theta))))*(-X0*sin(theta) + (X1-X1_lower)*cos(theta))*(1 - (-X0*sin(theta) + (X1-X1_lower)*cos(theta))/D)))"
+P = "(X1 <= (X1_lower + X0*tan(theta)) ? 0.0 : ( X1 >= (X1_upper + X0*tan(theta)) ? 0.0 : (-2.*p_e*(X0*cos(theta) + (X1-X1_lower)*sin(theta))/(L/cos(theta) + D*tan(theta)) + p_e)))"
+
+
+VelocityInitialConditions {
+    p_e = P_E
+    theta = THETA
+    D = D
+    L = L
+    X1_lower = X1_lower
+    X1_upper = X1_upper
+    mu = MU
+    function_0 = U
+    function_1 = V
+}
+
+
+PressureInitialConditions {
+    D = D
+    L = L
+    mu = MU
+    p_e = P_E
+    theta = THETA
+    X1_lower = X1_lower
+    X1_upper = X1_upper
+    function = P
+}
+
+
+VelocityBcCoefs_0 {
+    theta = THETA
+    p_e = P_E
+    D = D
+    L = L
+    X1_lower = X1_lower
+    X1_upper = X1_upper
+    mu = MU
+
+    acoef_function_0 = "0.0"
+    acoef_function_1 = "0.0"
+    acoef_function_2 = "1.0"
+    acoef_function_3 = "1.0"
+
+    bcoef_function_0 = "1.0"
+    bcoef_function_1 = "1.0"
+    bcoef_function_2 = "0.0"
+    bcoef_function_3 = "0.0"
+
+    gcoef_function_0 = "( X1 < (X1_lower + X0*tan(theta)) ? 0.0 : ( (X1 > (X1_upper + X0*tan(theta))) ? 0.0 : -(-2.*p_e*(X0/cos(theta) + (X1-X1_lower-X0*tan(theta))*sin(theta))/(L/cos(theta) + D*tan(theta)) + p_e)))"
+    gcoef_function_1 = "( X1 < (X1_lower + X0*tan(theta)) ? 0.0 : ( (X1 > (X1_upper + X0*tan(theta))) ? 0.0 : -(-2.*p_e*(X0/cos(theta) + (X1-X1_lower-X0*tan(theta))*sin(theta))/(L/cos(theta) + D*tan(theta)) + p_e)))"
+    gcoef_function_2 = "0.0"
+    gcoef_function_3 = "0.0"
+}
+
+VelocityBcCoefs_1 {
+    theta = THETA
+    p_e = P_E
+    D = D
+    L = L
+    X1_lower = X1_lower
+    X1_upper = X1_upper
+    mu = MU
+
+    acoef_function_0 = "1.0"
+    acoef_function_1 = "1.0"
+    acoef_function_2 = "0.0"
+    acoef_function_3 = "0.0"
+
+    bcoef_function_0 = "0.0"
+    bcoef_function_1 = "0.0"
+    bcoef_function_2 = "1.0"
+    bcoef_function_3 = "1.0"
+
+    gcoef_function_0 = V
+    gcoef_function_1 = V
+    gcoef_function_2 = "0.0"
+    gcoef_function_3 = "0.0"
+}
+
+
+IBHierarchyIntegrator {
+   start_time                       = START_TIME
+   end_time                         = END_TIME
+   grow_dt                          = GROW_DT
+   num_cycles                       = NUM_CYCLES
+   regrid_fluid_cfl_interval        = REGRID_FLUID_CFL_INTERVAL
+   dt_max                           = DT
+   error_on_dt_change               = ERROR_ON_DT_CHANGE
+   enable_logging                   = ENABLE_LOGGING
+   enable_logging_solver_iterations = FALSE
+}
+
+IIMethod {
+   IB_delta_fcn                     = IB_DELTA_FUNCTION
+   split_forces                     = SPLIT_FORCES
+   use_pressure_jump_conditions     = USE_PRESSURE_JUMP_CONDITIONS
+   use_velocity_jump_conditions     = USE_VELOCITY_JUMP_CONDITIONS
+   use_consistent_mass_matrix       = USE_CONSISTENT_MASS_MATRIX
+   IB_point_density                 = IB_POINT_DENSITY
+   p_calc_width                     = P_CALC_WIDTH
+   wss_calc_width                   = WSS_CALC_WIDTH
+   perturb_fe_mesh_nodes            = FALSE        // keep channel walls aligned with cell centers
+   min_ghost_cell_width             = 6
+   enable_logging_solver_iterations = FALSE
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu                            = MU
+   rho                           = RHO
+   start_time                    = START_TIME
+   end_time                      = END_TIME
+   grow_dt                       = GROW_DT
+   convective_time_stepping_type = CONVECTIVE_TS_TYPE
+   convective_op_type            = CONVECTIVE_OP_TYPE
+   convective_difference_form    = CONVECTIVE_FORM
+   normalize_pressure            = NORMALIZE_PRESSURE
+   cfl                           = CFL_MAX
+   dt_max                        = DT
+   using_vorticity_tagging       = VORTICITY_TAGGING
+   vorticity_rel_thresh          = 0.01
+   tag_buffer                    = TAG_BUFFER
+   output_U                      = OUTPUT_U
+   output_P                      = OUTPUT_P
+   output_F                      = OUTPUT_F
+   output_Omega                  = OUTPUT_OMEGA
+   output_Div_U                  = OUTPUT_DIV_U
+   enable_logging                = FALSE
+   enable_logging_solver_iterations = FALSE
+}
+
+Main {
+   log_file_name               = "output"
+   log_all_nodes               = FALSE
+   viz_writer                  = "VisIt","ExodusII"
+   viz_dump_interval           = -1
+   viz_dump_dirname            = "viz_IIM_2d"
+   visit_number_procs_per_file = 1
+   restart_dump_interval       = 0
+   restart_dump_dirname        = "restart_IIM_2d"
+   data_dump_interval          = 0
+   data_dump_dirname           = "post_process_IIM_2d"
+   timer_dump_interval         = 0
+}
+
+CartesianGeometry {
+   domain_boxes = [ (0,0),(int((L/H)*N) - 1,N - 1) ]
+   x_lo = 0,0
+   x_up = L,H
+   periodic_dimension = 0,0
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 32 , 32
+   }
+   smallest_patch_size {
+      level_0 = 8, 8
+   }
+   efficiency_tolerance = 0.80e0
+   combine_efficiency   = 0.80e0
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}
+
+TimerManager{
+   print_exclusive = FALSE
+   print_total = TRUE
+   print_threshold = 0.1
+
+   timer_list = "IBAMR::*::*","IBTK::*::*","*::*::*"
+}
