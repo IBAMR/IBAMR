@@ -116,6 +116,13 @@ EdgeSynchCopyFillPattern::getPatternName() const
     return PATTERN_NAME;
 } // getPatternName
 
+bool
+EdgeSynchCopyFillPattern::computesSameOverlapsAs(const VariableFillPattern<NDIM>& other) const
+{
+    if (!VariableFillPattern<NDIM>::computesSameOverlapsAs(other)) return false;
+    return d_axis == static_cast<const EdgeSynchCopyFillPattern&>(other).d_axis;
+} // computesSameOverlapsAs
+
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
