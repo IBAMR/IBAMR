@@ -259,10 +259,14 @@ IF(${IBAMR_HAVE_LIBMESH})
   SETUP(IIM poiseuille_flow.cpp IBAMR2d)
   SETUP(IIM taylor_couette_2d.cpp IBAMR2d)
   SETUP(IIM flow_past_cylinder.cpp IBAMR2d)
+  SETUP(IIM near_contact_2d.cpp IBAMR2d)
+  SETUP(IIM near_contact_interp_2d.cpp IBAMR2d)
 
   SETUP(IIM hagen_poiseuille_flow.cpp IBAMR3d)
   SETUP(IIM taylor_couette_3d.cpp IBAMR3d)
   SETUP(IIM flow_past_sphere.cpp IBAMR3d)
+  SETUP(IIM near_contact_3d.cpp IBAMR3d)
+  SETUP(IIM near_contact_interp_3d.cpp IBAMR3d)
 ENDIF()
 
 # IBTK:

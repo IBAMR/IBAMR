@@ -100,18 +100,24 @@
 #include <ibamr/namespaces.h> // IWYU pragma: keep
 
 IBTK_DISABLE_EXTRA_WARNINGS
+#include <boost/geometry/geometries/box.hpp>
+#include <boost/geometry/geometries/point.hpp>
+#include <boost/geometry/index/rtree.hpp>
 #include <boost/multi_array.hpp>
 IBTK_ENABLE_EXTRA_WARNINGS
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <iomanip>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
 #include <ostream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -158,6 +164,1203 @@ libmesh_restart_file_name(const std::string& object_name,
                      << std::setw(6) << std::setfill('0') << std::right << time_step_number << "." << extension;
     return file_name_prefix.str();
 }
+
+#if (NDIM == 2)
+// Linear segment in two spatial dimensions with endpoint velocity-gradient jumps
+// (Facci, Sun, and Griffith, J. Comput. Phys. 567 (2026) 115303).
+struct Segment2D
+{
+    unsigned int part = 0;
+    libMesh::dof_id_type elem_id = libMesh::DofObject::invalid_id;
+    int periodic_shift_id = 0;
+    libMesh::Point p0;
+    libMesh::Point p1;
+    libMesh::VectorValue<double> normal;
+    std::array<std::array<double, 2>, 2> du_jump_0{ { { { 0.0, 0.0 } }, { { 0.0, 0.0 } } } };
+    std::array<std::array<double, 2>, 2> du_jump_1{ { { { 0.0, 0.0 } }, { { 0.0, 0.0 } } } };
+};
+
+// Spatial R-tree index over segments in two spatial dimensions for fast
+// stencil ray-intersection queries.
+class SegmentIndex2D
+{
+public:
+    using Point2D = boost::geometry::model::point<double, 2, boost::geometry::cs::cartesian>;
+    using Box2D = boost::geometry::model::box<Point2D>;
+    using Entry = std::pair<Box2D, std::size_t>;
+    using RTree = boost::geometry::index::rtree<Entry, boost::geometry::index::rstar<16>>;
+
+    void build(std::vector<Segment2D> segments)
+    {
+        d_segments = std::move(segments);
+        std::vector<Entry> entries;
+        entries.reserve(d_segments.size());
+        for (std::size_t idx = 0; idx < d_segments.size(); ++idx)
+        {
+            const Segment2D& seg = d_segments[idx];
+            const double min_x = std::min(seg.p0(0), seg.p1(0));
+            const double min_y = std::min(seg.p0(1), seg.p1(1));
+            const double max_x = std::max(seg.p0(0), seg.p1(0));
+            const double max_y = std::max(seg.p0(1), seg.p1(1));
+            entries.emplace_back(Box2D(Point2D(min_x, min_y), Point2D(max_x, max_y)), idx);
+        }
+        d_rtree = RTree(entries.begin(), entries.end());
+    }
+
+    bool empty() const
+    {
+        return d_segments.empty();
+    }
+
+    const Segment2D& segment(const std::size_t idx) const
+    {
+        return d_segments[idx];
+    }
+
+    void queryBox(const libMesh::Point& lo, const libMesh::Point& hi, std::vector<std::size_t>& out_indices) const
+    {
+        out_indices.clear();
+        if (d_segments.empty()) return;
+        const Box2D query_box(Point2D(lo(0), lo(1)), Point2D(hi(0), hi(1)));
+        std::vector<Entry> matches;
+        d_rtree.query(boost::geometry::index::intersects(query_box), std::back_inserter(matches));
+        out_indices.reserve(matches.size());
+        for (const Entry& entry : matches)
+        {
+            out_indices.push_back(entry.second);
+        }
+    }
+
+private:
+    std::vector<Segment2D> d_segments;
+    RTree d_rtree;
+};
+
+// Intersect x(t) = r_0 + t * r with seg, returning true for t in (0, 1) and xi in [-1, 1].
+bool
+intersect_segment_2d(const libMesh::Point& ray_origin,
+                     const libMesh::VectorValue<double>& ray_vec,
+                     const Segment2D& seg,
+                     double& t_ray,
+                     double& xi_seg,
+                     const double endpoint_tol = 1.0e-12)
+{
+    const double rx = ray_vec(0);
+    const double ry = ray_vec(1);
+    const double ex = seg.p1(0) - seg.p0(0);
+    const double ey = seg.p1(1) - seg.p0(1);
+
+    const double ray_len = std::hypot(rx, ry);
+    const double seg_len = std::hypot(ex, ey);
+    const double denom = rx * ey - ry * ex;
+    if (std::abs(denom) <= 1.0e-14 * ray_len * seg_len)
+    {
+        return false;
+    }
+
+    const double dx0 = seg.p0(0) - ray_origin(0);
+    const double dy0 = seg.p0(1) - ray_origin(1);
+
+    t_ray = (dx0 * ey - dy0 * ex) / denom;
+    if (!(t_ray > 1.0e-12 && t_ray < 1.0))
+    {
+        return false;
+    }
+
+    const double s = (dx0 * ry - dy0 * rx) / denom;
+    if (s < -endpoint_tol || s > 1.0 + endpoint_tol)
+    {
+        return false;
+    }
+
+    const double s_clamped = std::clamp(s, 0.0, 1.0);
+    xi_seg = 2.0 * s_clamped - 1.0;
+    return true;
+} // intersect_segment_2d
+
+// Accumulate secondary velocity-gradient jump corrections along (x_corner - alpha_k)
+// across all distinct segment crossings strictly between alpha_k and x_corner.
+double
+compute_secondary_velocity_correction_2d(const SegmentIndex2D& index,
+                                         const unsigned int self_part,
+                                         const libMesh::dof_id_type self_elem_id,
+                                         const libMesh::Point& alpha_k,
+                                         const libMesh::Point& x_corner,
+                                         const int comp,
+                                         const double mu,
+                                         const double dedup_tol = 1.0e-9)
+{
+    if (index.empty()) return 0.0;
+
+    const libMesh::VectorValue<double> ray(x_corner(0) - alpha_k(0), x_corner(1) - alpha_k(1), 0.0);
+    const double ray_len = std::hypot(ray(0), ray(1));
+    if (ray_len <= 1.0e-14) return 0.0;
+
+    const double pad = std::max(1.0e-12 * std::max(1.0, ray_len), dedup_tol);
+    const libMesh::Point lo(std::min(alpha_k(0), x_corner(0)) - pad, std::min(alpha_k(1), x_corner(1)) - pad, 0.0);
+    const libMesh::Point hi(std::max(alpha_k(0), x_corner(0)) + pad, std::max(alpha_k(1), x_corner(1)) + pad, 0.0);
+
+    std::vector<std::size_t> candidate_indices;
+    index.queryBox(lo, hi, candidate_indices);
+    if (candidate_indices.empty()) return 0.0;
+
+    struct RayHit
+    {
+        double t_ray;
+        double xi_seg;
+        libMesh::Point x_hit;
+        double crossing_sign;
+        std::size_t seg_idx;
+        unsigned int part;
+        libMesh::dof_id_type elem_id;
+        int periodic_shift_id;
+    };
+
+    std::vector<RayHit> hits;
+    hits.reserve(candidate_indices.size());
+
+    for (const std::size_t seg_idx : candidate_indices)
+    {
+        const Segment2D& seg = index.segment(seg_idx);
+        if (seg.part == self_part && seg.elem_id == self_elem_id && seg.periodic_shift_id == 0)
+        {
+            continue;
+        }
+
+        double t_ray = 0.0;
+        double xi_seg = 0.0;
+        if (!intersect_segment_2d(alpha_k, ray, seg, t_ray, xi_seg))
+        {
+            continue;
+        }
+
+        const double rn = ray(0) * seg.normal(0) + ray(1) * seg.normal(1);
+        if (std::abs(rn) <= 1.0e-14 * ray_len)
+        {
+            continue;
+        }
+
+        const libMesh::Point x_hit(alpha_k(0) + t_ray * ray(0), alpha_k(1) + t_ray * ray(1), 0.0);
+        const double crossing_sign = (rn > 0.0) ? 1.0 : -1.0;
+        hits.push_back(
+            RayHit{ t_ray, xi_seg, x_hit, crossing_sign, seg_idx, seg.part, seg.elem_id, seg.periodic_shift_id });
+    }
+
+    if (hits.empty()) return 0.0;
+
+    // Sort deterministically by ray parameter and element identity.
+    std::sort(hits.begin(),
+              hits.end(),
+              [](const RayHit& a, const RayHit& b)
+              {
+                  if (a.t_ray != b.t_ray) return a.t_ray < b.t_ray;
+                  return std::tie(a.part, a.elem_id, a.periodic_shift_id, a.seg_idx) <
+                         std::tie(b.part, b.elem_id, b.periodic_shift_id, b.seg_idx);
+              });
+
+    std::vector<RayHit> accepted;
+    accepted.reserve(hits.size());
+    for (const RayHit& hit : hits)
+    {
+        bool duplicate = false;
+        for (const RayHit& prev : accepted)
+        {
+            if (prev.part == hit.part && prev.crossing_sign == hit.crossing_sign)
+            {
+                const double dist = std::hypot(hit.x_hit(0) - prev.x_hit(0), hit.x_hit(1) - prev.x_hit(1));
+                if (dist <= dedup_tol)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+        }
+        if (!duplicate)
+        {
+            accepted.push_back(hit);
+        }
+    }
+
+    double secondary_corr = 0.0;
+    for (const RayHit& hit : accepted)
+    {
+        const Segment2D& seg = index.segment(hit.seg_idx);
+        const double w0 = 0.5 * (1.0 - hit.xi_seg);
+        const double w1 = 0.5 * (1.0 + hit.xi_seg);
+        const double mu_du_dx = w0 * seg.du_jump_0[comp][0] + w1 * seg.du_jump_1[comp][0];
+        const double mu_du_dy = w0 * seg.du_jump_0[comp][1] + w1 * seg.du_jump_1[comp][1];
+        const double dx_rem = x_corner(0) - hit.x_hit(0);
+        const double dy_rem = x_corner(1) - hit.x_hit(1);
+        secondary_corr += hit.crossing_sign * (mu_du_dx * dx_rem + mu_du_dy * dy_rem) / mu;
+    }
+
+    return secondary_corr;
+} // compute_secondary_velocity_correction_2d
+
+std::vector<SegmentIndex2D>
+build_patch_segment_indices_2d(const std::string& object_name,
+                               Pointer<PatchHierarchy<NDIM>> hierarchy,
+                               const std::vector<FEDataManager*>& fe_data_managers,
+                               const std::vector<PetscVector<double>*>& x_vecs,
+                               const std::vector<PetscVector<double>*>& x_ghost_vecs,
+                               const std::vector<std::array<PetscVector<double>*, NDIM>>& du_jump_half_vecs,
+                               const std::vector<std::array<PetscVector<double>*, NDIM>>& du_jump_ghost_vecs)
+{
+    const unsigned int num_parts = static_cast<unsigned int>(fe_data_managers.size());
+    const int level_num = fe_data_managers[0]->getFinestPatchLevelNumber();
+    Pointer<PatchLevel<NDIM>> seg_level = hierarchy->getPatchLevel(level_num);
+    const Pointer<CartesianGridGeometry<NDIM>> grid_geom = seg_level->getGridGeometry();
+    const IntVector<NDIM> periodic_shift = grid_geom->getPeriodicShift();
+    const bool has_periodic = periodic_shift.max() > 0;
+    const double* const x_lo_dom = grid_geom->getXLower();
+    const double* const x_up_dom = grid_geom->getXUpper();
+    const std::array<double, 2> domain_len = { { x_up_dom[0] - x_lo_dom[0], x_up_dom[1] - x_lo_dom[1] } };
+
+    std::vector<std::vector<double>> x_global(has_periodic ? num_parts : 0);
+    std::vector<std::array<std::vector<double>, NDIM>> du_global(has_periodic ? num_parts : 0);
+
+    for (unsigned int p2 = 0; p2 < num_parts; ++p2)
+    {
+        TBOX_ASSERT(fe_data_managers[p2]->getFinestPatchLevelNumber() == level_num);
+        TBOX_ASSERT(x_vecs[p2]);
+        copy_and_synch(*x_vecs[p2], *x_ghost_vecs[p2]);
+        x_ghost_vecs[p2]->close();
+        if (has_periodic)
+        {
+            x_vecs[p2]->localize(x_global[p2]);
+        }
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            copy_and_synch(*du_jump_half_vecs[p2][axis], *du_jump_ghost_vecs[p2][axis]);
+            du_jump_ghost_vecs[p2][axis]->close();
+            if (has_periodic)
+            {
+                du_jump_half_vecs[p2][axis]->localize(du_global[p2][axis]);
+            }
+        }
+    }
+
+    const int num_local_patches = seg_level->getProcessorMapping().getNumberOfLocalIndices();
+    std::vector<std::vector<Segment2D>> patch_segments(num_local_patches);
+
+    const std::vector<libMesh::Point> ref_pts_edge2 = { libMesh::Point(-1.0, 0.0, 0.0), libMesh::Point(1.0, 0.0, 0.0) };
+    const std::vector<libMesh::Point> ref_pts_edge3 = { libMesh::Point(-1.0, 0.0, 0.0),
+                                                        libMesh::Point(0.0, 0.0, 0.0),
+                                                        libMesh::Point(1.0, 0.0, 0.0) };
+
+    for (unsigned int p2 = 0; p2 < num_parts; ++p2)
+    {
+        EquationSystems* es_p2 = fe_data_managers[p2]->getEquationSystems();
+        const MeshBase& mesh_p2 = es_p2->get_mesh();
+        System& x_sys_p2 = es_p2->get_system(IIMethod::COORDS_SYSTEM_NAME);
+        const FEType x_fe_type_p2 = x_sys_p2.get_dof_map().variable_type(0);
+        FEDataManager::SystemDofMapCache& x_cache_p2 =
+            *fe_data_managers[p2]->getDofMapCache(IIMethod::COORDS_SYSTEM_NAME);
+        System& du0_sys_p2 = es_p2->get_system(IIMethod::VELOCITY_JUMP_SYSTEM_NAME[0]);
+        const FEType du_fe_type_p2 = du0_sys_p2.get_dof_map().variable_type(0);
+        std::array<FEDataManager::SystemDofMapCache*, NDIM> du_cache_p2;
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            du_cache_p2[axis] = fe_data_managers[p2]->getDofMapCache(IIMethod::VELOCITY_JUMP_SYSTEM_NAME[axis]);
+        }
+
+        std::unique_ptr<FEBase> fe_x_p2 = FEBase::build(1, x_fe_type_p2);
+        const auto& phi_x_p2 = fe_x_p2->get_phi();
+        std::unique_ptr<FEBase> fe_du_p2 = FEBase::build(1, du_fe_type_p2);
+        const auto& phi_du_p2 = fe_du_p2->get_phi();
+
+        boost::multi_array<double, 2> x_elem;
+        std::array<boost::multi_array<double, 2>, NDIM> du_elem;
+        std::vector<std::vector<unsigned int>> x_dofs_p2(NDIM);
+        std::array<std::vector<std::vector<unsigned int>>, NDIM> du_dofs_p2;
+        for (unsigned int axis = 0; axis < NDIM; ++axis) du_dofs_p2[axis].resize(NDIM);
+
+        const auto append_elem_segments = [&](Elem* const elem,
+                                              const bool from_global,
+                                              std::vector<Segment2D>& dst,
+                                              const double pad_lo_x,
+                                              const double pad_lo_y,
+                                              const double pad_hi_x,
+                                              const double pad_hi_y,
+                                              const bool include_unshifted)
+        {
+            const std::vector<libMesh::Point>* eval_pts = nullptr;
+            if (elem->type() == libMesh::EDGE2)
+            {
+                eval_pts = &ref_pts_edge2;
+            }
+            else if (elem->type() == libMesh::EDGE3)
+            {
+                eval_pts = &ref_pts_edge3;
+            }
+            else
+            {
+                TBOX_ERROR(
+                    object_name << "::interpolateVelocity():\n"
+                                << "  use_near_contact_u_interp_correction supports EDGE2 and EDGE3 elements only\n");
+            }
+
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                x_cache_p2.dof_indices(elem, x_dofs_p2[d], d);
+            }
+            const unsigned int n_x_nodes = elem->n_nodes();
+            if (from_global)
+            {
+                x_elem.resize(boost::extents[n_x_nodes][NDIM]);
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    for (unsigned int k = 0; k < n_x_nodes; ++k)
+                    {
+                        x_elem[k][d] = x_global[p2][x_dofs_p2[d][k]];
+                    }
+                }
+            }
+            else
+            {
+                get_values_for_interpolation(x_elem, *x_ghost_vecs[p2], x_dofs_p2);
+            }
+
+            for (unsigned int axis = 0; axis < NDIM; ++axis)
+            {
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    du_cache_p2[axis]->dof_indices(elem, du_dofs_p2[axis][d], d);
+                }
+                const unsigned int n_du_nodes = static_cast<unsigned int>(du_dofs_p2[axis][0].size());
+                if (from_global)
+                {
+                    du_elem[axis].resize(boost::extents[n_du_nodes][NDIM]);
+                    for (unsigned int d = 0; d < NDIM; ++d)
+                    {
+                        for (unsigned int k = 0; k < n_du_nodes; ++k)
+                        {
+                            du_elem[axis][k][d] = du_global[p2][axis][du_dofs_p2[axis][d][k]];
+                        }
+                    }
+                }
+                else
+                {
+                    get_values_for_interpolation(du_elem[axis], *du_jump_ghost_vecs[p2][axis], du_dofs_p2[axis]);
+                }
+            }
+
+            fe_x_p2->reinit(elem, eval_pts);
+            fe_du_p2->reinit(elem, eval_pts);
+            const unsigned int n_pts = static_cast<unsigned int>(eval_pts->size());
+            const unsigned int n_du_nodes = static_cast<unsigned int>(du_dofs_p2[0][0].size());
+
+            std::vector<libMesh::Point> pts(n_pts);
+            std::vector<std::array<std::array<double, 2>, 2>> jumps(n_pts);
+            for (unsigned int q = 0; q < n_pts; ++q)
+            {
+                for (unsigned int d = 0; d < 2; ++d)
+                {
+                    double xv = 0.0;
+                    for (unsigned int k = 0; k < n_x_nodes; ++k) xv += x_elem[k][d] * phi_x_p2[k][q];
+                    pts[q](d) = xv;
+                }
+                pts[q](2) = 0.0;
+                for (unsigned int axis = 0; axis < 2; ++axis)
+                {
+                    for (unsigned int d = 0; d < 2; ++d)
+                    {
+                        double jv = 0.0;
+                        for (unsigned int k = 0; k < n_du_nodes; ++k) jv += du_elem[axis][k][d] * phi_du_p2[k][q];
+                        jumps[q][axis][d] = jv;
+                    }
+                }
+            }
+
+            for (unsigned int sub = 0; sub + 1 < n_pts; ++sub)
+            {
+                Segment2D base_seg;
+                base_seg.part = p2;
+                base_seg.elem_id = elem->id();
+                base_seg.periodic_shift_id = 0;
+                base_seg.p0 = pts[sub];
+                base_seg.p1 = pts[sub + 1];
+                base_seg.normal = (base_seg.p1 - base_seg.p0).cross(VectorValue<double>(0.0, 0.0, 1.0)).unit();
+                base_seg.du_jump_0 = jumps[sub];
+                base_seg.du_jump_1 = jumps[sub + 1];
+
+                if (include_unshifted)
+                {
+                    dst.push_back(base_seg);
+                }
+                if (has_periodic && !include_unshifted)
+                {
+                    const int sx_lo = periodic_shift(0) ? -1 : 0;
+                    const int sx_hi = periodic_shift(0) ? 1 : 0;
+                    const int sy_lo = periodic_shift(1) ? -1 : 0;
+                    const int sy_hi = periodic_shift(1) ? 1 : 0;
+                    for (int sx = sx_lo; sx <= sx_hi; ++sx)
+                    {
+                        for (int sy = sy_lo; sy <= sy_hi; ++sy)
+                        {
+                            if (sx == 0 && sy == 0) continue;
+                            const double ox = static_cast<double>(sx) * domain_len[0];
+                            const double oy = static_cast<double>(sy) * domain_len[1];
+                            const libMesh::Point q0(base_seg.p0(0) + ox, base_seg.p0(1) + oy, 0.0);
+                            const libMesh::Point q1(base_seg.p1(0) + ox, base_seg.p1(1) + oy, 0.0);
+                            const double s_lo_x = std::min(q0(0), q1(0));
+                            const double s_hi_x = std::max(q0(0), q1(0));
+                            const double s_lo_y = std::min(q0(1), q1(1));
+                            const double s_hi_y = std::max(q0(1), q1(1));
+                            if (s_hi_x >= pad_lo_x && s_lo_x <= pad_hi_x && s_hi_y >= pad_lo_y && s_lo_y <= pad_hi_y)
+                            {
+                                Segment2D img_seg = base_seg;
+                                img_seg.periodic_shift_id = (sx + 1) * 3 + (sy + 1) + 1;
+                                img_seg.p0 = q0;
+                                img_seg.p1 = q1;
+                                dst.push_back(img_seg);
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        int lp = 0;
+        for (PatchLevel<NDIM>::Iterator p_it(seg_level); p_it; p_it++, ++lp)
+        {
+            const Pointer<Patch<NDIM>> patch = seg_level->getPatch(p_it());
+            const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
+            const double* const patch_dx = patch_geom->getDx();
+            const double* const patch_x_lo = patch_geom->getXLower();
+            const double* const patch_x_up = patch_geom->getXUpper();
+            const double pad_lo_x = patch_x_lo[0] - 1.5 * patch_dx[0];
+            const double pad_lo_y = patch_x_lo[1] - 1.5 * patch_dx[1];
+            const double pad_hi_x = patch_x_up[0] + 1.5 * patch_dx[0];
+            const double pad_hi_y = patch_x_up[1] + 1.5 * patch_dx[1];
+
+            const std::vector<Elem*>& elems_p2 = fe_data_managers[p2]->getActivePatchElementMap()[lp];
+            for (Elem* const elem : elems_p2)
+            {
+                append_elem_segments(elem,
+                                     /*from_global*/ false,
+                                     patch_segments[lp],
+                                     pad_lo_x,
+                                     pad_lo_y,
+                                     pad_hi_x,
+                                     pad_hi_y,
+                                     /*include_unshifted*/ true);
+            }
+
+            if (has_periodic)
+            {
+                const bool touches_periodic =
+                    (periodic_shift(0) && (std::abs(patch_x_lo[0] - x_lo_dom[0]) <= 2.0 * patch_dx[0] ||
+                                           std::abs(patch_x_up[0] - x_up_dom[0]) <= 2.0 * patch_dx[0])) ||
+                    (periodic_shift(1) && (std::abs(patch_x_lo[1] - x_lo_dom[1]) <= 2.0 * patch_dx[1] ||
+                                           std::abs(patch_x_up[1] - x_up_dom[1]) <= 2.0 * patch_dx[1]));
+                if (touches_periodic)
+                {
+                    for (auto el_it = mesh_p2.active_elements_begin(); el_it != mesh_p2.active_elements_end(); ++el_it)
+                    {
+                        Elem* const elem = *el_it;
+                        double bx_lo = std::numeric_limits<double>::max();
+                        double by_lo = std::numeric_limits<double>::max();
+                        double bx_hi = -std::numeric_limits<double>::max();
+                        double by_hi = -std::numeric_limits<double>::max();
+                        const auto& x_dofs = x_cache_p2.dof_indices(elem);
+                        for (unsigned int k = 0; k < elem->n_nodes(); ++k)
+                        {
+                            const unsigned int dof_x = x_dofs[0][k];
+                            const unsigned int dof_y = x_dofs[1][k];
+                            bx_lo = std::min(bx_lo, x_global[p2][dof_x]);
+                            bx_hi = std::max(bx_hi, x_global[p2][dof_x]);
+                            by_lo = std::min(by_lo, x_global[p2][dof_y]);
+                            by_hi = std::max(by_hi, x_global[p2][dof_y]);
+                        }
+                        const bool near_dom_bdry =
+                            (periodic_shift(0) &&
+                             (bx_lo - x_lo_dom[0] <= 2.0 * patch_dx[0] || x_up_dom[0] - bx_hi <= 2.0 * patch_dx[0])) ||
+                            (periodic_shift(1) &&
+                             (by_lo - x_lo_dom[1] <= 2.0 * patch_dx[1] || x_up_dom[1] - by_hi <= 2.0 * patch_dx[1]));
+                        if (near_dom_bdry)
+                        {
+                            append_elem_segments(elem,
+                                                 /*from_global*/ true,
+                                                 patch_segments[lp],
+                                                 pad_lo_x,
+                                                 pad_lo_y,
+                                                 pad_hi_x,
+                                                 pad_hi_y,
+                                                 /*include_unshifted*/ false);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    std::vector<SegmentIndex2D> patch_segment_indices(num_local_patches);
+    for (int lp = 0; lp < num_local_patches; ++lp)
+    {
+        patch_segment_indices[lp].build(std::move(patch_segments[lp]));
+    }
+    return patch_segment_indices;
+}
+#elif (NDIM == 3)
+// Linear triangle in three spatial dimensions with vertex velocity-gradient jumps
+// (Facci, Sun, and Griffith, J. Comput. Phys. 567 (2026) 115303).
+struct Triangle3D
+{
+    unsigned int part = 0;
+    libMesh::dof_id_type elem_id = libMesh::DofObject::invalid_id;
+    int periodic_shift_id = 0;
+    libMesh::Point p0;
+    libMesh::Point p1;
+    libMesh::Point p2;
+    libMesh::VectorValue<double> normal;
+    std::array<std::array<double, 3>, 3> du_jump_0{
+        { { { 0.0, 0.0, 0.0 } }, { { 0.0, 0.0, 0.0 } }, { { 0.0, 0.0, 0.0 } } }
+    };
+    std::array<std::array<double, 3>, 3> du_jump_1{
+        { { { 0.0, 0.0, 0.0 } }, { { 0.0, 0.0, 0.0 } }, { { 0.0, 0.0, 0.0 } } }
+    };
+    std::array<std::array<double, 3>, 3> du_jump_2{
+        { { { 0.0, 0.0, 0.0 } }, { { 0.0, 0.0, 0.0 } }, { { 0.0, 0.0, 0.0 } } }
+    };
+};
+
+// Spatial R-tree index over surface triangles in three spatial dimensions.
+class TriangleIndex3D
+{
+public:
+    using Point3D = boost::geometry::model::point<double, 3, boost::geometry::cs::cartesian>;
+    using Box3D = boost::geometry::model::box<Point3D>;
+    using Entry = std::pair<Box3D, std::size_t>;
+    using RTree = boost::geometry::index::rtree<Entry, boost::geometry::index::rstar<16>>;
+
+    void build(std::vector<Triangle3D> triangles)
+    {
+        d_triangles = std::move(triangles);
+        std::vector<Entry> entries;
+        entries.reserve(d_triangles.size());
+        for (std::size_t idx = 0; idx < d_triangles.size(); ++idx)
+        {
+            const Triangle3D& tri = d_triangles[idx];
+            const double min_x = std::min({ tri.p0(0), tri.p1(0), tri.p2(0) });
+            const double min_y = std::min({ tri.p0(1), tri.p1(1), tri.p2(1) });
+            const double min_z = std::min({ tri.p0(2), tri.p1(2), tri.p2(2) });
+            const double max_x = std::max({ tri.p0(0), tri.p1(0), tri.p2(0) });
+            const double max_y = std::max({ tri.p0(1), tri.p1(1), tri.p2(1) });
+            const double max_z = std::max({ tri.p0(2), tri.p1(2), tri.p2(2) });
+            entries.emplace_back(Box3D(Point3D(min_x, min_y, min_z), Point3D(max_x, max_y, max_z)), idx);
+        }
+        d_rtree = RTree(entries.begin(), entries.end());
+    }
+
+    bool empty() const
+    {
+        return d_triangles.empty();
+    }
+
+    const Triangle3D& triangle(const std::size_t idx) const
+    {
+        return d_triangles[idx];
+    }
+
+    void queryBox(const libMesh::Point& lo, const libMesh::Point& hi, std::vector<std::size_t>& out_indices) const
+    {
+        out_indices.clear();
+        if (d_triangles.empty())
+        {
+            return;
+        }
+        const Box3D query_box(Point3D(lo(0), lo(1), lo(2)), Point3D(hi(0), hi(1), hi(2)));
+        for (auto it = d_rtree.qbegin(boost::geometry::index::intersects(query_box)); it != d_rtree.qend(); ++it)
+        {
+            out_indices.push_back(it->second);
+        }
+    }
+
+private:
+    std::vector<Triangle3D> d_triangles;
+    RTree d_rtree;
+};
+
+struct RayHit3D
+{
+    double t_ray;
+    double u_bary;
+    double v_bary;
+    libMesh::Point x_hit;
+    double crossing_sign;
+    std::size_t tri_idx;
+    unsigned int part;
+    libMesh::dof_id_type elem_id;
+    int periodic_shift_id;
+};
+
+struct SecondaryCorrScratch3D
+{
+    std::vector<std::size_t> candidate_indices;
+    std::vector<RayHit3D> hits;
+    std::vector<RayHit3D> accepted;
+};
+
+// Intersect ray_origin + t * ray_vec with tri, returning true for t in (0, 1).
+bool
+intersect_triangle_3d(const libMesh::Point& ray_origin,
+                      const libMesh::VectorValue<double>& ray_vec,
+                      const Triangle3D& tri,
+                      double& t_ray,
+                      double& u_bary,
+                      double& v_bary,
+                      const double edge_tol = 1.0e-12)
+{
+    const libMesh::VectorValue<double> e1 = tri.p1 - tri.p0;
+    const libMesh::VectorValue<double> e2 = tri.p2 - tri.p0;
+    const double area2 = e1.cross(e2).norm();
+    const double ray_len = ray_vec.norm();
+    if (area2 <= 1.0e-14 || ray_len <= 1.0e-14)
+    {
+        return false;
+    }
+
+    const libMesh::VectorValue<double> h_vec = ray_vec.cross(e2);
+    const double det = e1 * h_vec;
+    if (std::abs(det) <= 1.0e-14 * ray_len * area2)
+    {
+        return false;
+    }
+
+    const double inv_det = 1.0 / det;
+    const libMesh::VectorValue<double> s_vec = ray_origin - tri.p0;
+    const double u = (s_vec * h_vec) * inv_det;
+    if (u < -edge_tol || u > 1.0 + edge_tol)
+    {
+        return false;
+    }
+
+    const libMesh::VectorValue<double> q_vec = s_vec.cross(e1);
+    const double v = (ray_vec * q_vec) * inv_det;
+    if (v < -edge_tol || u + v > 1.0 + edge_tol)
+    {
+        return false;
+    }
+
+    t_ray = (e2 * q_vec) * inv_det;
+    if (!(t_ray > 1.0e-12 && t_ray < 1.0))
+    {
+        return false;
+    }
+
+    double u_c = std::clamp(u, 0.0, 1.0);
+    double v_c = std::clamp(v, 0.0, 1.0);
+    const double uv_sum = u_c + v_c;
+    if (uv_sum > 1.0)
+    {
+        u_c /= uv_sum;
+        v_c /= uv_sum;
+    }
+    u_bary = u_c;
+    v_bary = v_c;
+    return true;
+} // intersect_triangle_3d
+
+// Accumulate secondary velocity-gradient jump corrections along (x_corner - alpha_k)
+// across all distinct triangle crossings strictly between alpha_k and x_corner.
+double
+compute_secondary_velocity_correction_3d(const TriangleIndex3D& index,
+                                         const unsigned int self_part,
+                                         const libMesh::dof_id_type self_elem_id,
+                                         const libMesh::Point& alpha_k,
+                                         const libMesh::Point& x_corner,
+                                         const int comp,
+                                         const double mu,
+                                         SecondaryCorrScratch3D& scratch,
+                                         const double dedup_tol = 1.0e-9)
+{
+    if (index.empty())
+    {
+        return 0.0;
+    }
+
+    const libMesh::VectorValue<double> ray = x_corner - alpha_k;
+    const double ray_len = ray.norm();
+    if (ray_len <= 1.0e-14)
+    {
+        return 0.0;
+    }
+
+    const double pad = std::max(1.0e-12 * std::max(1.0, ray_len), dedup_tol);
+    const libMesh::Point lo(std::min(alpha_k(0), x_corner(0)) - pad,
+                            std::min(alpha_k(1), x_corner(1)) - pad,
+                            std::min(alpha_k(2), x_corner(2)) - pad);
+    const libMesh::Point hi(std::max(alpha_k(0), x_corner(0)) + pad,
+                            std::max(alpha_k(1), x_corner(1)) + pad,
+                            std::max(alpha_k(2), x_corner(2)) + pad);
+
+    index.queryBox(lo, hi, scratch.candidate_indices);
+    if (scratch.candidate_indices.empty())
+    {
+        return 0.0;
+    }
+
+    scratch.hits.clear();
+    for (const std::size_t tri_idx : scratch.candidate_indices)
+    {
+        const Triangle3D& tri = index.triangle(tri_idx);
+        if (tri.part == self_part && tri.elem_id == self_elem_id && tri.periodic_shift_id == 0)
+        {
+            continue;
+        }
+
+        double t_ray = 0.0;
+        double u_bary = 0.0;
+        double v_bary = 0.0;
+        if (!intersect_triangle_3d(alpha_k, ray, tri, t_ray, u_bary, v_bary))
+        {
+            continue;
+        }
+
+        const double rn = ray * tri.normal;
+        if (std::abs(rn) <= 1.0e-14 * ray_len)
+        {
+            continue;
+        }
+
+        const libMesh::Point x_hit = alpha_k + t_ray * ray;
+        const double crossing_sign = (rn > 0.0) ? 1.0 : -1.0;
+        scratch.hits.push_back(RayHit3D{
+            t_ray, u_bary, v_bary, x_hit, crossing_sign, tri_idx, tri.part, tri.elem_id, tri.periodic_shift_id });
+    }
+
+    if (scratch.hits.empty())
+    {
+        return 0.0;
+    }
+
+    // Sort deterministically by ray parameter and element identity.
+    std::sort(scratch.hits.begin(),
+              scratch.hits.end(),
+              [](const RayHit3D& a, const RayHit3D& b)
+              {
+                  if (a.t_ray != b.t_ray)
+                  {
+                      return a.t_ray < b.t_ray;
+                  }
+                  return std::tie(a.part, a.elem_id, a.periodic_shift_id, a.tri_idx) <
+                         std::tie(b.part, b.elem_id, b.periodic_shift_id, b.tri_idx);
+              });
+
+    scratch.accepted.clear();
+    for (const RayHit3D& hit : scratch.hits)
+    {
+        bool duplicate = false;
+        for (const RayHit3D& prev : scratch.accepted)
+        {
+            if (prev.part == hit.part && prev.crossing_sign == hit.crossing_sign)
+            {
+                if ((hit.x_hit - prev.x_hit).norm() <= dedup_tol)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+        }
+        if (!duplicate)
+        {
+            scratch.accepted.push_back(hit);
+        }
+    }
+
+    double secondary_corr = 0.0;
+    for (const RayHit3D& hit : scratch.accepted)
+    {
+        const Triangle3D& tri = index.triangle(hit.tri_idx);
+        const double w1 = hit.u_bary;
+        const double w2 = hit.v_bary;
+        const double w0 = 1.0 - w1 - w2;
+        double corr_num = 0.0;
+        for (unsigned int d = 0; d < 3; ++d)
+        {
+            const double mu_du_dd =
+                w0 * tri.du_jump_0[comp][d] + w1 * tri.du_jump_1[comp][d] + w2 * tri.du_jump_2[comp][d];
+            corr_num += mu_du_dd * (x_corner(d) - hit.x_hit(d));
+        }
+        secondary_corr += hit.crossing_sign * corr_num / mu;
+    }
+
+    return secondary_corr;
+} // compute_secondary_velocity_correction_3d
+
+std::vector<TriangleIndex3D>
+build_patch_triangle_indices_3d(const std::string& object_name,
+                                Pointer<PatchHierarchy<NDIM>> hierarchy,
+                                const std::vector<FEDataManager*>& fe_data_managers,
+                                const std::vector<PetscVector<double>*>& x_vecs,
+                                const std::vector<PetscVector<double>*>& x_ghost_vecs,
+                                const std::vector<std::array<PetscVector<double>*, NDIM>>& du_jump_half_vecs,
+                                const std::vector<std::array<PetscVector<double>*, NDIM>>& du_jump_ghost_vecs)
+{
+    const unsigned int num_parts = static_cast<unsigned int>(fe_data_managers.size());
+    const int level_num = fe_data_managers[0]->getFinestPatchLevelNumber();
+    Pointer<PatchLevel<NDIM>> tri_level = hierarchy->getPatchLevel(level_num);
+    const Pointer<CartesianGridGeometry<NDIM>> grid_geom = tri_level->getGridGeometry();
+    const IntVector<NDIM> periodic_shift = grid_geom->getPeriodicShift();
+    const bool has_periodic = periodic_shift.max() > 0;
+    const double* const x_lo_dom = grid_geom->getXLower();
+    const double* const x_up_dom = grid_geom->getXUpper();
+    const std::array<double, 3> domain_len = {
+        { x_up_dom[0] - x_lo_dom[0], x_up_dom[1] - x_lo_dom[1], x_up_dom[2] - x_lo_dom[2] }
+    };
+
+    std::vector<std::vector<double>> x_global(has_periodic ? num_parts : 0);
+    std::vector<std::array<std::vector<double>, NDIM>> du_global(has_periodic ? num_parts : 0);
+
+    for (unsigned int p2 = 0; p2 < num_parts; ++p2)
+    {
+        TBOX_ASSERT(fe_data_managers[p2]->getFinestPatchLevelNumber() == level_num);
+        TBOX_ASSERT(x_vecs[p2]);
+        copy_and_synch(*x_vecs[p2], *x_ghost_vecs[p2]);
+        x_ghost_vecs[p2]->close();
+        if (has_periodic)
+        {
+            x_vecs[p2]->localize(x_global[p2]);
+        }
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            copy_and_synch(*du_jump_half_vecs[p2][axis], *du_jump_ghost_vecs[p2][axis]);
+            du_jump_ghost_vecs[p2][axis]->close();
+            if (has_periodic)
+            {
+                du_jump_half_vecs[p2][axis]->localize(du_global[p2][axis]);
+            }
+        }
+    }
+
+    const int num_local_patches = tri_level->getProcessorMapping().getNumberOfLocalIndices();
+    std::vector<std::vector<Triangle3D>> patch_triangles(num_local_patches);
+
+    const std::vector<libMesh::Point> ref_pts_tri3 = { libMesh::Point(0.0, 0.0, 0.0),
+                                                       libMesh::Point(1.0, 0.0, 0.0),
+                                                       libMesh::Point(0.0, 1.0, 0.0) };
+    const std::vector<std::array<unsigned int, 3>> sub_tris_tri3 = { { { 0, 1, 2 } } };
+
+    const std::vector<libMesh::Point> ref_pts_tri6 = { libMesh::Point(0.0, 0.0, 0.0), libMesh::Point(1.0, 0.0, 0.0),
+                                                       libMesh::Point(0.0, 1.0, 0.0), libMesh::Point(0.5, 0.0, 0.0),
+                                                       libMesh::Point(0.5, 0.5, 0.0), libMesh::Point(0.0, 0.5, 0.0) };
+    const std::vector<std::array<unsigned int, 3>> sub_tris_tri6 = {
+        { { 0, 3, 5 } }, { { 3, 1, 4 } }, { { 5, 4, 2 } }, { { 3, 4, 5 } }
+    };
+
+    const std::vector<libMesh::Point> ref_pts_quad4 = { libMesh::Point(-1.0, -1.0, 0.0),
+                                                        libMesh::Point(1.0, -1.0, 0.0),
+                                                        libMesh::Point(1.0, 1.0, 0.0),
+                                                        libMesh::Point(-1.0, 1.0, 0.0),
+                                                        libMesh::Point(0.0, 0.0, 0.0) };
+    const std::vector<std::array<unsigned int, 3>> sub_tris_quad4 = {
+        { { 0, 1, 4 } }, { { 1, 2, 4 } }, { { 2, 3, 4 } }, { { 3, 0, 4 } }
+    };
+
+    const std::vector<libMesh::Point> ref_pts_quad9 = { libMesh::Point(-1.0, -1.0, 0.0), libMesh::Point(1.0, -1.0, 0.0),
+                                                        libMesh::Point(1.0, 1.0, 0.0),   libMesh::Point(-1.0, 1.0, 0.0),
+                                                        libMesh::Point(0.0, -1.0, 0.0),  libMesh::Point(1.0, 0.0, 0.0),
+                                                        libMesh::Point(0.0, 1.0, 0.0),   libMesh::Point(-1.0, 0.0, 0.0),
+                                                        libMesh::Point(0.0, 0.0, 0.0) };
+    const std::vector<std::array<unsigned int, 3>> sub_tris_quad9 = { { { 0, 4, 8 } }, { { 0, 8, 7 } }, { { 4, 1, 5 } },
+                                                                      { { 4, 5, 8 } }, { { 8, 5, 2 } }, { { 8, 2, 6 } },
+                                                                      { { 7, 8, 6 } }, { { 7, 6, 3 } } };
+
+    for (unsigned int p2 = 0; p2 < num_parts; ++p2)
+    {
+        EquationSystems* es_p2 = fe_data_managers[p2]->getEquationSystems();
+        const MeshBase& mesh_p2 = es_p2->get_mesh();
+        System& x_sys_p2 = es_p2->get_system(IIMethod::COORDS_SYSTEM_NAME);
+        const FEType x_fe_type_p2 = x_sys_p2.get_dof_map().variable_type(0);
+        FEDataManager::SystemDofMapCache& x_cache_p2 =
+            *fe_data_managers[p2]->getDofMapCache(IIMethod::COORDS_SYSTEM_NAME);
+        System& du0_sys_p2 = es_p2->get_system(IIMethod::VELOCITY_JUMP_SYSTEM_NAME[0]);
+        const FEType du_fe_type_p2 = du0_sys_p2.get_dof_map().variable_type(0);
+        std::array<FEDataManager::SystemDofMapCache*, NDIM> du_cache_p2;
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            du_cache_p2[axis] = fe_data_managers[p2]->getDofMapCache(IIMethod::VELOCITY_JUMP_SYSTEM_NAME[axis]);
+        }
+
+        std::unique_ptr<FEBase> fe_x_p2 = FEBase::build(2, x_fe_type_p2);
+        const auto& phi_x_p2 = fe_x_p2->get_phi();
+        std::unique_ptr<FEBase> fe_du_p2 = FEBase::build(2, du_fe_type_p2);
+        const auto& phi_du_p2 = fe_du_p2->get_phi();
+
+        boost::multi_array<double, 2> x_elem;
+        std::array<boost::multi_array<double, 2>, NDIM> du_elem;
+
+        const auto append_elem_triangles = [&](Elem* const elem,
+                                               const bool from_global,
+                                               std::vector<Triangle3D>& dst,
+                                               const std::array<double, 3>& pad_lo,
+                                               const std::array<double, 3>& pad_hi,
+                                               const bool include_unshifted)
+        {
+            const std::vector<libMesh::Point>* eval_pts = nullptr;
+            const std::vector<std::array<unsigned int, 3>>* sub_tris = nullptr;
+            if (elem->type() == libMesh::TRI3)
+            {
+                eval_pts = &ref_pts_tri3;
+                sub_tris = &sub_tris_tri3;
+            }
+            else if (elem->type() == libMesh::TRI6)
+            {
+                eval_pts = &ref_pts_tri6;
+                sub_tris = &sub_tris_tri6;
+            }
+            else if (elem->type() == libMesh::QUAD4)
+            {
+                eval_pts = &ref_pts_quad4;
+                sub_tris = &sub_tris_quad4;
+            }
+            else if (elem->type() == libMesh::QUAD9)
+            {
+                eval_pts = &ref_pts_quad9;
+                sub_tris = &sub_tris_quad9;
+            }
+            else
+            {
+                TBOX_ERROR(object_name << "::interpolateVelocity():\n"
+                                       << "  use_near_contact_u_interp_correction supports TRI3, TRI6, QUAD4, and "
+                                          "QUAD9 elements only\n");
+            }
+
+            const auto& x_dofs = x_cache_p2.dof_indices(elem);
+            const unsigned int n_x_nodes = static_cast<unsigned int>(x_dofs[0].size());
+            if (from_global)
+            {
+                x_elem.resize(boost::extents[n_x_nodes][NDIM]);
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    for (unsigned int k = 0; k < n_x_nodes; ++k)
+                    {
+                        x_elem[k][d] = x_global[p2][x_dofs[d][k]];
+                    }
+                }
+            }
+            else
+            {
+                get_values_for_interpolation(x_elem, *x_ghost_vecs[p2], x_dofs);
+            }
+
+            unsigned int n_du_nodes = 0;
+            for (unsigned int axis = 0; axis < NDIM; ++axis)
+            {
+                const auto& du_dofs = du_cache_p2[axis]->dof_indices(elem);
+                n_du_nodes = static_cast<unsigned int>(du_dofs[0].size());
+                if (from_global)
+                {
+                    du_elem[axis].resize(boost::extents[n_du_nodes][NDIM]);
+                    for (unsigned int d = 0; d < NDIM; ++d)
+                    {
+                        for (unsigned int k = 0; k < n_du_nodes; ++k)
+                        {
+                            du_elem[axis][k][d] = du_global[p2][axis][du_dofs[d][k]];
+                        }
+                    }
+                }
+                else
+                {
+                    get_values_for_interpolation(du_elem[axis], *du_jump_ghost_vecs[p2][axis], du_dofs);
+                }
+            }
+
+            fe_x_p2->reinit(elem, eval_pts);
+            fe_du_p2->reinit(elem, eval_pts);
+            const unsigned int n_pts = static_cast<unsigned int>(eval_pts->size());
+
+            std::vector<libMesh::Point> pts(n_pts);
+            std::vector<std::array<std::array<double, 3>, 3>> jumps(n_pts);
+            for (unsigned int q = 0; q < n_pts; ++q)
+            {
+                for (unsigned int d = 0; d < 3; ++d)
+                {
+                    double xv = 0.0;
+                    for (unsigned int k = 0; k < n_x_nodes; ++k)
+                    {
+                        xv += x_elem[k][d] * phi_x_p2[k][q];
+                    }
+                    pts[q](d) = xv;
+                }
+                for (unsigned int axis = 0; axis < 3; ++axis)
+                {
+                    for (unsigned int d = 0; d < 3; ++d)
+                    {
+                        double jv = 0.0;
+                        for (unsigned int k = 0; k < n_du_nodes; ++k)
+                        {
+                            jv += du_elem[axis][k][d] * phi_du_p2[k][q];
+                        }
+                        jumps[q][axis][d] = jv;
+                    }
+                }
+            }
+
+            for (const auto& tri_ids : *sub_tris)
+            {
+                Triangle3D base_tri;
+                base_tri.part = p2;
+                base_tri.elem_id = elem->id();
+                base_tri.periodic_shift_id = 0;
+                base_tri.p0 = pts[tri_ids[0]];
+                base_tri.p1 = pts[tri_ids[1]];
+                base_tri.p2 = pts[tri_ids[2]];
+                const libMesh::VectorValue<double> cross = (base_tri.p1 - base_tri.p0).cross(base_tri.p2 - base_tri.p0);
+                const double cross_norm = cross.norm();
+                if (cross_norm <= 1.0e-14)
+                {
+                    continue;
+                }
+                base_tri.normal = cross / cross_norm;
+                base_tri.du_jump_0 = jumps[tri_ids[0]];
+                base_tri.du_jump_1 = jumps[tri_ids[1]];
+                base_tri.du_jump_2 = jumps[tri_ids[2]];
+
+                if (include_unshifted)
+                {
+                    dst.push_back(base_tri);
+                }
+                if (has_periodic && !include_unshifted)
+                {
+                    const int sx_lo = periodic_shift(0) ? -1 : 0;
+                    const int sx_hi = periodic_shift(0) ? 1 : 0;
+                    const int sy_lo = periodic_shift(1) ? -1 : 0;
+                    const int sy_hi = periodic_shift(1) ? 1 : 0;
+                    const int sz_lo = periodic_shift(2) ? -1 : 0;
+                    const int sz_hi = periodic_shift(2) ? 1 : 0;
+                    for (int sx = sx_lo; sx <= sx_hi; ++sx)
+                    {
+                        for (int sy = sy_lo; sy <= sy_hi; ++sy)
+                        {
+                            for (int sz = sz_lo; sz <= sz_hi; ++sz)
+                            {
+                                if (sx == 0 && sy == 0 && sz == 0)
+                                {
+                                    continue;
+                                }
+                                const libMesh::Point offset(static_cast<double>(sx) * domain_len[0],
+                                                            static_cast<double>(sy) * domain_len[1],
+                                                            static_cast<double>(sz) * domain_len[2]);
+                                const libMesh::Point q0 = base_tri.p0 + offset;
+                                const libMesh::Point q1 = base_tri.p1 + offset;
+                                const libMesh::Point q2 = base_tri.p2 + offset;
+                                bool overlaps = true;
+                                for (unsigned int d = 0; d < 3; ++d)
+                                {
+                                    const double b_lo = std::min({ q0(d), q1(d), q2(d) });
+                                    const double b_hi = std::max({ q0(d), q1(d), q2(d) });
+                                    if (b_hi < pad_lo[d] || b_lo > pad_hi[d])
+                                    {
+                                        overlaps = false;
+                                        break;
+                                    }
+                                }
+                                if (overlaps)
+                                {
+                                    Triangle3D img_tri = base_tri;
+                                    img_tri.periodic_shift_id = (sx + 1) * 9 + (sy + 1) * 3 + (sz + 1) + 1;
+                                    img_tri.p0 = q0;
+                                    img_tri.p1 = q1;
+                                    img_tri.p2 = q2;
+                                    dst.push_back(img_tri);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        int lp = 0;
+        for (PatchLevel<NDIM>::Iterator p_it(tri_level); p_it; p_it++, ++lp)
+        {
+            const Pointer<Patch<NDIM>> patch = tri_level->getPatch(p_it());
+            const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
+            const double* const patch_dx = patch_geom->getDx();
+            const double* const patch_x_lo = patch_geom->getXLower();
+            const double* const patch_x_up = patch_geom->getXUpper();
+            const std::array<double, 3> pad_lo = { { patch_x_lo[0] - 1.5 * patch_dx[0],
+                                                     patch_x_lo[1] - 1.5 * patch_dx[1],
+                                                     patch_x_lo[2] - 1.5 * patch_dx[2] } };
+            const std::array<double, 3> pad_hi = { { patch_x_up[0] + 1.5 * patch_dx[0],
+                                                     patch_x_up[1] + 1.5 * patch_dx[1],
+                                                     patch_x_up[2] + 1.5 * patch_dx[2] } };
+
+            const std::vector<Elem*>& elems_p2 = fe_data_managers[p2]->getActivePatchElementMap()[lp];
+            for (Elem* const elem : elems_p2)
+            {
+                append_elem_triangles(
+                    elem, /*from_global*/ false, patch_triangles[lp], pad_lo, pad_hi, /*include_unshifted*/ true);
+            }
+
+            if (has_periodic)
+            {
+                bool touches_periodic = false;
+                for (unsigned int d = 0; d < 3; ++d)
+                {
+                    if (periodic_shift(d) && (std::abs(patch_x_lo[d] - x_lo_dom[d]) <= 2.0 * patch_dx[d] ||
+                                              std::abs(patch_x_up[d] - x_up_dom[d]) <= 2.0 * patch_dx[d]))
+                    {
+                        touches_periodic = true;
+                        break;
+                    }
+                }
+                if (touches_periodic)
+                {
+                    for (auto el_it = mesh_p2.active_elements_begin(); el_it != mesh_p2.active_elements_end(); ++el_it)
+                    {
+                        Elem* const elem = *el_it;
+                        std::array<double, 3> b_lo = { { std::numeric_limits<double>::max(),
+                                                         std::numeric_limits<double>::max(),
+                                                         std::numeric_limits<double>::max() } };
+                        std::array<double, 3> b_hi = { { -std::numeric_limits<double>::max(),
+                                                         -std::numeric_limits<double>::max(),
+                                                         -std::numeric_limits<double>::max() } };
+                        const auto& x_dofs = x_cache_p2.dof_indices(elem);
+                        for (unsigned int k = 0; k < x_dofs[0].size(); ++k)
+                        {
+                            for (unsigned int d = 0; d < 3; ++d)
+                            {
+                                const double val = x_global[p2][x_dofs[d][k]];
+                                b_lo[d] = std::min(b_lo[d], val);
+                                b_hi[d] = std::max(b_hi[d], val);
+                            }
+                        }
+                        bool near_dom_bdry = false;
+                        for (unsigned int d = 0; d < 3; ++d)
+                        {
+                            if (periodic_shift(d) && (b_lo[d] - x_lo_dom[d] <= 2.0 * patch_dx[d] ||
+                                                      x_up_dom[d] - b_hi[d] <= 2.0 * patch_dx[d]))
+                            {
+                                near_dom_bdry = true;
+                                break;
+                            }
+                        }
+                        if (near_dom_bdry)
+                        {
+                            append_elem_triangles(elem,
+                                                  /*from_global*/ true,
+                                                  patch_triangles[lp],
+                                                  pad_lo,
+                                                  pad_hi,
+                                                  /*include_unshifted*/ false);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    std::vector<TriangleIndex3D> patch_triangle_indices(num_local_patches);
+    for (int lp = 0; lp < num_local_patches; ++lp)
+    {
+        patch_triangle_indices[lp].build(std::move(patch_triangles[lp]));
+    }
+    return patch_triangle_indices;
+}
+#endif
 } // namespace
 
 const std::string IIMethod::COORDS_SYSTEM_NAME = "coordinates system";
@@ -911,6 +2114,60 @@ IIMethod::interpolateVelocity(const int u_data_idx,
     }
     batch_vec_ghost_update(vec_collection_update, INSERT_VALUES, SCATTER_FORWARD);
 
+#if (NDIM == 2)
+    std::vector<SegmentIndex2D> patch_segment_indices;
+    if (d_use_near_contact_u_interp_correction)
+    {
+        const std::vector<PetscVector<double>*>* active_x_vecs = nullptr;
+        if (MathUtilities<double>::equalEps(data_time, d_current_time))
+        {
+            active_x_vecs = &d_X_current_vecs;
+        }
+        else if (MathUtilities<double>::equalEps(data_time, d_half_time))
+        {
+            active_x_vecs = &d_X_half_vecs;
+        }
+        else if (MathUtilities<double>::equalEps(data_time, d_new_time))
+        {
+            active_x_vecs = &d_X_new_vecs;
+        }
+        TBOX_ASSERT(active_x_vecs);
+        patch_segment_indices = build_patch_segment_indices_2d(d_object_name,
+                                                               d_hierarchy,
+                                                               d_fe_data_managers,
+                                                               *active_x_vecs,
+                                                               d_X_IB_ghost_vecs,
+                                                               d_DU_jump_half_vecs,
+                                                               d_DU_jump_IB_ghost_vecs);
+    }
+#elif (NDIM == 3)
+    std::vector<TriangleIndex3D> patch_triangle_indices;
+    if (d_use_near_contact_u_interp_correction)
+    {
+        const std::vector<PetscVector<double>*>* active_x_vecs = nullptr;
+        if (MathUtilities<double>::equalEps(data_time, d_current_time))
+        {
+            active_x_vecs = &d_X_current_vecs;
+        }
+        else if (MathUtilities<double>::equalEps(data_time, d_half_time))
+        {
+            active_x_vecs = &d_X_half_vecs;
+        }
+        else if (MathUtilities<double>::equalEps(data_time, d_new_time))
+        {
+            active_x_vecs = &d_X_new_vecs;
+        }
+        TBOX_ASSERT(active_x_vecs);
+        patch_triangle_indices = build_patch_triangle_indices_3d(d_object_name,
+                                                                 d_hierarchy,
+                                                                 d_fe_data_managers,
+                                                                 *active_x_vecs,
+                                                                 d_X_IB_ghost_vecs,
+                                                                 d_DU_jump_half_vecs,
+                                                                 d_DU_jump_IB_ghost_vecs);
+    }
+#endif
+
     for (unsigned int part = 0; part < d_num_parts; ++part)
     {
         NumericVector<double>* U_vec = nullptr;
@@ -1058,6 +2315,7 @@ IIMethod::interpolateVelocity(const int u_data_idx,
         boost::multi_array<double, 2> x_node;
         std::array<boost::multi_array<double, 2>, NDIM> DU_jump_node;
         std::vector<double> U_qp, U_in_qp, U_out_qp, WSS_in_qp, WSS_out_qp, n_qp, x_qp, x_in_qp, x_out_qp;
+        std::vector<libMesh::dof_id_type> elem_id_qp;
         std::array<std::vector<double>, NDIM> DU_jump_qp;
         VectorValue<double> U, WSS_in, WSS_out, U_n, U_t, n;
         std::array<VectorValue<double>, 2> dx_dxi;
@@ -1119,6 +2377,10 @@ IIMethod::interpolateVelocity(const int u_data_idx,
             x_in_qp.resize(NDIM * n_qpoints_patch);
             x_out_qp.resize(NDIM * n_qpoints_patch);
             n_qp.resize(NDIM * n_qpoints_patch);
+            if (d_use_near_contact_u_interp_correction)
+            {
+                elem_id_qp.assign(n_qpoints_patch, libMesh::DofObject::invalid_id);
+            }
             for (unsigned int axis = 0; axis < NDIM; ++axis)
             {
                 DU_jump_qp[axis].resize(NDIM * n_qpoints_patch);
@@ -1228,6 +2490,10 @@ IIMethod::interpolateVelocity(const int u_data_idx,
                         x_in_qp[NDIM * (qp_offset + qp) + d] = x_qp[NDIM * (qp_offset + qp) + d] - n(d) * dh;
                         x_out_qp[NDIM * (qp_offset + qp) + d] = x_qp[NDIM * (qp_offset + qp) + d] + n(d) * dh;
                     }
+                    if (d_use_near_contact_u_interp_correction)
+                    {
+                        elem_id_qp[qp_offset + qp] = elem->id();
+                    }
                 }
                 qp_offset += n_qpoints;
             }
@@ -1255,6 +2521,23 @@ IIMethod::interpolateVelocity(const int u_data_idx,
             }
             else if (u_sc_data && d_use_u_interp_correction)
             {
+                if (d_use_near_contact_u_interp_correction)
+                {
+                    const int required_gcw =
+                        std::max(1,
+                                 static_cast<int>(std::ceil(dh / patch_dx_min)) +
+                                     LEInteractor::getMinimumGhostWidth(d_default_interp_spec.kernel_fcn));
+                    if (u_sc_data->getGhostCellWidth().min() < required_gcw)
+                    {
+                        TBOX_ERROR(d_object_name << "::interpolateVelocity():\n"
+                                                 << "  the velocity ghost cell width "
+                                                 << u_sc_data->getGhostCellWidth().min() << " is less than "
+                                                 << required_gcw
+                                                 << ", the width that use_near_contact_u_interp_correction requires\n"
+                                                 << "  increase min_ghost_cell_width\n");
+                    }
+                }
+
                 LEInteractor::interpolate(
                     U_in_qp, NDIM, x_in_qp, NDIM, u_sc_data, patch, ghost_box, d_default_interp_spec.kernel_fcn);
 
@@ -1312,6 +2595,9 @@ IIMethod::interpolateVelocity(const int u_data_idx,
                          ),
                         boost::fortran_storage_order());
 
+#if (NDIM == 3)
+                    SecondaryCorrScratch3D scratch_3d;
+#endif
                     for (unsigned int k = 0; k < local_indices.size(); ++k)
                     {
                         const int s = local_indices[k];
@@ -1396,8 +2682,18 @@ IIMethod::interpolateVelocity(const int u_data_idx,
 #if (NDIM == 2)
                                 // Use velocity correction term from
                                 // https://epubs.siam.org/doi/abs/10.1137/080712970
-                                Ujump[ic[0]][ic[1]][d] =
-                                    dx[0] * w[0][ic[0] - ic_lower[0]] * w[1][ic[1] - ic_lower[1]] * (wrc * du_jump);
+                                if (d_use_near_contact_u_interp_correction)
+                                {
+                                    const double corr = dx[0] * wr[0][ic_upper[0] - ic[0]] * du_jump(0) +
+                                                        dx[1] * wr[1][ic_upper[1] - ic[1]] * du_jump(1);
+                                    Ujump[ic[0]][ic[1]][d] =
+                                        w[0][ic[0] - ic_lower[0]] * w[1][ic[1] - ic_lower[1]] * corr;
+                                }
+                                else
+                                {
+                                    Ujump[ic[0]][ic[1]][d] =
+                                        dx[0] * w[0][ic[0] - ic_lower[0]] * w[1][ic[1] - ic_lower[1]] * (wrc * du_jump);
+                                }
 
 #endif
 
@@ -1405,9 +2701,21 @@ IIMethod::interpolateVelocity(const int u_data_idx,
 
                                 // Use velocity correction term from
                                 // https://epubs.siam.org/doi/abs/10.1137/080712970
-                                Ujump[ic[0]][ic[1]][ic[2]][d] = dx[0] * w[0][ic[0] - ic_lower[0]] *
-                                                                w[1][ic[1] - ic_lower[1]] * w[2][ic[2] - ic_lower[2]] *
-                                                                (wrc * du_jump);
+                                if (d_use_near_contact_u_interp_correction)
+                                {
+                                    const double corr = dx[0] * wr[0][ic_upper[0] - ic[0]] * du_jump(0) +
+                                                        dx[1] * wr[1][ic_upper[1] - ic[1]] * du_jump(1) +
+                                                        dx[2] * wr[2][ic_upper[2] - ic[2]] * du_jump(2);
+                                    Ujump[ic[0]][ic[1]][ic[2]][d] = w[0][ic[0] - ic_lower[0]] *
+                                                                    w[1][ic[1] - ic_lower[1]] *
+                                                                    w[2][ic[2] - ic_lower[2]] * corr;
+                                }
+                                else
+                                {
+                                    Ujump[ic[0]][ic[1]][ic[2]][d] = dx[0] * w[0][ic[0] - ic_lower[0]] *
+                                                                    w[1][ic[1] - ic_lower[1]] *
+                                                                    w[2][ic[2] - ic_lower[2]] * (wrc * du_jump);
+                                }
 
 #endif
                             }
@@ -1420,27 +2728,74 @@ IIMethod::interpolateVelocity(const int u_data_idx,
                             const hier::Index<NDIM>& ic = b();
 #if (NDIM == 2)
 
-                            U_axis[s] +=
-                                w[0][ic[0] - ic_lower[0]] * w[1][ic[1] - ic_lower[1]] * u_sc_data_array[ic[0]][ic[1]];
-                            const double nproj = n_qp[s * NDIM + 0] * wr[0][ic_upper[0] - ic[0]] +
-                                                 n_qp[s * NDIM + 1] * wr[1][ic_upper[1] - ic[1]];
+                            const double w_cell = w[0][ic[0] - ic_lower[0]] * w[1][ic[1] - ic_lower[1]];
+                            U_axis[s] += w_cell * u_sc_data_array[ic[0]][ic[1]];
+                            const double nproj = d_use_near_contact_u_interp_correction ?
+                                                     (n_qp[s * NDIM + 0] * dx[0] * wr[0][ic_upper[0] - ic[0]] +
+                                                      n_qp[s * NDIM + 1] * dx[1] * wr[1][ic_upper[1] - ic[1]]) :
+                                                     (n_qp[s * NDIM + 0] * wr[0][ic_upper[0] - ic[0]] +
+                                                      n_qp[s * NDIM + 1] * wr[1][ic_upper[1] - ic[1]]);
                             if (d_use_u_interp_correction)
                             {
                                 const double CC = (nproj > 0.0) ? Ujump[ic[0]][ic[1]][axis] : 0.0;
                                 U_axis[s] -= CC / mu;
+                                if (d_use_near_contact_u_interp_correction)
+                                {
+                                    const libMesh::Point alpha_k(x[0], x[1], 0.0);
+                                    const libMesh::Point x_corner(
+                                        x_lower_axis[0] + (static_cast<double>(ic[0] - ilower[0]) + 0.5) * dx[0],
+                                        x_lower_axis[1] + (static_cast<double>(ic[1] - ilower[1]) + 0.5) * dx[1],
+                                        0.0);
+                                    const double dedup_tol = std::min(d_fuzzy_tol, 1.0e-6) * patch_dx_min;
+                                    const double CC_sec =
+                                        compute_secondary_velocity_correction_2d(patch_segment_indices[local_patch_num],
+                                                                                 part,
+                                                                                 elem_id_qp[s],
+                                                                                 alpha_k,
+                                                                                 x_corner,
+                                                                                 static_cast<int>(axis),
+                                                                                 mu,
+                                                                                 dedup_tol);
+                                    U_axis[s] -= w_cell * CC_sec;
+                                }
                             }
 #endif
 #if (NDIM == 3)
 
-                            U_axis[s] += w[0][ic[0] - ic_lower[0]] * w[1][ic[1] - ic_lower[1]] *
-                                         w[2][ic[2] - ic_lower[2]] * u_sc_data_array[ic[0]][ic[1]][ic[2]];
-                            const double nproj = n_qp[s * NDIM + 0] * wr[0][ic_upper[0] - ic[0]] +
-                                                 n_qp[s * NDIM + 1] * wr[1][ic_upper[1] - ic[1]] +
-                                                 n_qp[s * NDIM + 2] * wr[2][ic_upper[2] - ic[2]];
+                            const double w_cell =
+                                w[0][ic[0] - ic_lower[0]] * w[1][ic[1] - ic_lower[1]] * w[2][ic[2] - ic_lower[2]];
+                            U_axis[s] += w_cell * u_sc_data_array[ic[0]][ic[1]][ic[2]];
+                            const double nproj = d_use_near_contact_u_interp_correction ?
+                                                     (n_qp[s * NDIM + 0] * dx[0] * wr[0][ic_upper[0] - ic[0]] +
+                                                      n_qp[s * NDIM + 1] * dx[1] * wr[1][ic_upper[1] - ic[1]] +
+                                                      n_qp[s * NDIM + 2] * dx[2] * wr[2][ic_upper[2] - ic[2]]) :
+                                                     (n_qp[s * NDIM + 0] * wr[0][ic_upper[0] - ic[0]] +
+                                                      n_qp[s * NDIM + 1] * wr[1][ic_upper[1] - ic[1]] +
+                                                      n_qp[s * NDIM + 2] * wr[2][ic_upper[2] - ic[2]]);
                             if (d_use_u_interp_correction)
                             {
                                 const double CC = (nproj > 0.0) ? Ujump[ic[0]][ic[1]][ic[2]][axis] : 0.0;
                                 U_axis[s] -= CC / mu;
+                                if (d_use_near_contact_u_interp_correction)
+                                {
+                                    const libMesh::Point alpha_k(x[0], x[1], x[2]);
+                                    const libMesh::Point x_corner(
+                                        x_lower_axis[0] + (static_cast<double>(ic[0] - ilower[0]) + 0.5) * dx[0],
+                                        x_lower_axis[1] + (static_cast<double>(ic[1] - ilower[1]) + 0.5) * dx[1],
+                                        x_lower_axis[2] + (static_cast<double>(ic[2] - ilower[2]) + 0.5) * dx[2]);
+                                    const double dedup_tol = std::min(d_fuzzy_tol, 1.0e-6) * patch_dx_min;
+                                    const double CC_sec = compute_secondary_velocity_correction_3d(
+                                        patch_triangle_indices[local_patch_num],
+                                        part,
+                                        elem_id_qp[s],
+                                        alpha_k,
+                                        x_corner,
+                                        static_cast<int>(axis),
+                                        mu,
+                                        scratch_3d,
+                                        dedup_tol);
+                                    U_axis[s] -= w_cell * CC_sec;
+                                }
                             }
 #endif
                         }
@@ -4653,6 +6008,21 @@ IIMethod::getFromInput(Pointer<Database> db, bool /*is_from_restart*/)
         d_use_u_interp_correction = true;
     }
     if (db->isBool("use_u_interp_correction")) d_use_u_interp_correction = db->getBool("use_u_interp_correction");
+    if (db->isBool("use_near_contact_u_interp_correction"))
+        d_use_near_contact_u_interp_correction = db->getBool("use_near_contact_u_interp_correction");
+    if (d_use_near_contact_u_interp_correction && (!d_use_velocity_jump_conditions || !d_use_u_interp_correction))
+    {
+        TBOX_ERROR(d_object_name << "::getFromInput():\n"
+                                 << "  use_near_contact_u_interp_correction requires both\n"
+                                 << "  use_velocity_jump_conditions = TRUE and use_u_interp_correction = TRUE\n");
+    }
+#if (NDIM != 2 && NDIM != 3)
+    if (d_use_near_contact_u_interp_correction)
+    {
+        TBOX_ERROR(d_object_name << "::getFromInput():\n"
+                                 << "  use_near_contact_u_interp_correction is supported only in 2D and 3D\n");
+    }
+#endif
     if (d_use_velocity_jump_conditions && d_use_u_interp_correction)
     {
         if (db->isDouble("wss_calc_width")) d_wss_calc_width = db->getDouble("wss_calc_width");
