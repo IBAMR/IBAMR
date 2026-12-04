@@ -1,0 +1,20 @@
+initial gridding:
+level 0: [(0,0),(11,11)]
+level 1: [(12,8),(19,15)] [(12,16),(23,23)]
+level 2: [(30,22),(37,39)] [(40,34),(47,39)] [(34,40),(47,47)]
+level 3: [(62,62),(73,69)] [(70,82),(77,95)] [(84,72),(91,95)]
+patches narrower than the ghost width, by direction: 0
+patch cells outside the domain: 0
+overlapping patch pairs: 0
+patch cells, coarsened, that the next coarser level does not cover: 0
+proper nesting buffer cells that the next coarser level does not cover: 0
+ghost cells outside the domain that no boundary fill box covers: 0
+cells in the domain the fill did not set: 0
+Program abort called with error message
+
+    GriddingAlgorithm:  New boxes [(38,39),(41,47)] and [(37,40),(40,47)] on level 3 (coarse index space)
+overlap, and removing the overlap leaves the box [(37,40),(37,47)],
+narrower than (2,2) cells, within that distance of the domain boundary.
+Change smallest_patch_size, the ghost cell width, or the proper nesting
+buffer.
+

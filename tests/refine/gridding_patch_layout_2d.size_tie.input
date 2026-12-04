@@ -1,0 +1,54 @@
+// Two overlapping level 2 boxes with the same number of cells, where trimming the first box in list order would leave
+// a narrow piece at the domain boundary. Overlap removal trims the other box, whatever the order of the boxes.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (11,11)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 0, 0
+}
+
+test {
+   ghost_width = 6
+}
+
+GriddingAlgorithm {
+   max_levels = 3
+   ratio_to_coarser {
+      level_1 = 2, 2
+      level_2 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+   efficiency_tolerance = 0.95
+   combine_efficiency   = 0.95
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         times   = 0.0, 0.5
+         boxes_0 = [(2,0), (7,1)], [(0,2), (2,3)], [(5,5), (5,7)]
+         boxes_1 = [(3,3), (5,5)]
+      }
+      level_1 {
+         times   = 0.0, 0.5
+         boxes_0 = [(0,6), (5,6)], [(3,0), (4,2)], [(9,0), (9,9)]
+         boxes_1 = [(11,2), (11,13)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
