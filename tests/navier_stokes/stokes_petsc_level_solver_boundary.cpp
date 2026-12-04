@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <memory>
 
 #include "../tests.h"
@@ -163,6 +164,32 @@ main(int argc, char* argv[])
                 TBOX_ERROR("The error in the solution is " << error << ".\n");
             }
             plog << "solution_norm = " << solution_norm << '\n';
+        }
+
+        // Clearing the null space of an initialized solver and deallocating the solver must leave no PETSc memory
+        // allocated. PETSc counts its allocations only when it traces them (a debugging build or -malloc_debug).
+        PetscBool malloc_traced = PETSC_FALSE, each_call = PETSC_FALSE, initialize_nan = PETSC_FALSE;
+        ierr = PetscMallocGetDebug(&malloc_traced, &each_call, &initialize_nan);
+        IBTK_CHKERRQ(ierr);
+        if (malloc_traced)
+        {
+            PetscLogDouble before = 0.0, after = 0.0;
+            ierr = PetscMallocGetCurrentUsage(&before);
+            IBTK_CHKERRQ(ierr);
+            solver.initializeSolverState(x, b);
+            solver.setNullSpace(false);
+            solver.deallocateSolverState();
+            ierr = PetscMallocGetCurrentUsage(&after);
+            IBTK_CHKERRQ(ierr);
+            if (after > before)
+            {
+                TBOX_ERROR("Clearing the null space and deallocating the solver left " << after - before
+                                                                                       << " bytes allocated.\n");
+            }
+        }
+        else
+        {
+            std::cout << "PETSc does not trace its allocations, so the null space memory check is skipped.\n";
         }
         ierr = VecDestroy(&expected);
         IBTK_CHKERRQ(ierr);
