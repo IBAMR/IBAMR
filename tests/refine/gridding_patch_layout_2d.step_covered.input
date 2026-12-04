@@ -1,6 +1,6 @@
-// A domain with a step as wide as the ghost width, which the narrow-feature stop accepts, and tags next to its inner
-// corner that change at the regrid. Without overlap removal, patches overlap.
-// Overlap removal must also leave no patch whose ghost cells reach past the corner without a boundary box.
+// The domain and tags of step.expect_error=true, with level-0 tags that make level 1 cover the row above the inner
+// corner, so that the extended level-2 box nests in level 1. Patches must not overlap, and no patch may have ghost
+// cells that reach past the corner without a boundary box.
 Main {
    log_file_name = "output"
    log_all_nodes = FALSE
@@ -38,7 +38,7 @@ StandardTagAndInitialize {
    RefineBoxes {
       level_0 {
          times   = 0.0, 0.5
-         boxes_0 = [(18,10), (29,15)], [(18,16), (23,21)]
+         boxes_0 = [(18,10), (29,15)], [(18,16), (23,21)], [(24,16), (27,16)]
          boxes_1 = [(25,12), (31,15)], [(20,26), (23,31)]
       }
       level_1 {
