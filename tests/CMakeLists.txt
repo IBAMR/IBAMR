@@ -222,6 +222,15 @@ SETUP(IB explicit_ex0.cpp IBAMR2d)
 SETUP(IB explicit_ex1.cpp IBAMR2d)
 SETUP(IB ib_body_force.cpp IBAMR2d)
 SETUP(IB ib_body_force_kirchhoff.cpp IBAMR3d)
+SETUP(IB lubricated_ib_3d_01.cpp IBAMR3d)
+TARGET_INCLUDE_DIRECTORIES(tests-IB_lubricated_ib_3d_01
+  PRIVATE "${CMAKE_SOURCE_DIR}/examples/IB/explicit/ex9")
+SETUP(IB lubricated_ib_3d_02.cpp IBAMR3d)
+TARGET_INCLUDE_DIRECTORIES(tests-IB_lubricated_ib_3d_02
+  PRIVATE "${CMAKE_SOURCE_DIR}/examples/IB/explicit/ex9")
+SETUP(IB lubricated_ib_3d_03.cpp IBAMR3d)
+TARGET_INCLUDE_DIRECTORIES(tests-IB_lubricated_ib_3d_03
+  PRIVATE "${CMAKE_SOURCE_DIR}/examples/IB/explicit/ex9")
 
 # IBFE:
 IF(${IBAMR_HAVE_LIBMESH})
