@@ -794,6 +794,18 @@ public:
     const std::shared_ptr<FEData>& getFEData() const;
 
     /*!
+     * \return The shared pointer to the FEProjector object associated with
+     * this manager.
+     */
+    std::shared_ptr<FEProjector>& getFEProjector();
+
+    /*!
+     * \return The shared pointer to the FEProjector object associated with
+     * this manager.
+     */
+    const std::shared_ptr<FEProjector>& getFEProjector() const;
+
+    /*!
      * \brief Spread a density from the FE mesh to the Cartesian grid using the
      * default spreading spec.
      *
