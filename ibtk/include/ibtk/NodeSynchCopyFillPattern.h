@@ -107,6 +107,11 @@ public:
      */
     const std::string& getPatternName() const override;
 
+    /*!
+     * Return whether the given fill pattern is a NodeSynchCopyFillPattern with the same axis.
+     */
+    bool computesSameOverlapsAs(const SAMRAI::xfer::VariableFillPattern<NDIM>& other) const override;
+
 private:
     /*!
      * \brief Default constructor.

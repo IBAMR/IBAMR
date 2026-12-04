@@ -1,0 +1,8 @@
+Program abort called with error message
+
+    RefineSchedule<DIM>::reset
+The schedule does not copy data from a patch to itself for an item whose
+source and scratch data are the same, so they must stay the same.
+The reset item has `Source' patch data q##v and `Scratch' patch data q##u.
+Create a new schedule instead.
+
