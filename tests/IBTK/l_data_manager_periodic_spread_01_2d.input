@@ -1,0 +1,51 @@
+// Domain: 16 x 16 coarse cells, doubly periodic. Level 1 (ratio 2) has two patches from refine boxes that gridding
+// uses as given. Box A starts one coarse cell from the lower x boundary, so its index ghost box crosses the boundary
+// without touching it. Box B touches the upper x boundary, and the points lie in its last fine column.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0, 0), (15, 15)]
+   x_lo               = 0, 0
+   x_up               = 1, 1
+   periodic_dimension = 1, 1
+}
+
+test {
+   kernel      = "IB_6"
+   ghost_width = 4
+   tag_buffer  = 0
+   points_x    = 0.9921875, 0.9921875, 0.9921875
+   points_y    = 0.390625, 0.515625, 0.640625
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   ratio_to_coarser {
+      level_1 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+   efficiency_tolerance = 0.85e0
+   combine_efficiency   = 0.85e0
+}
+
+StandardTagAndInitialize {
+   tagging_method = "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         boxes_0 = [(1,2),(4,13)], [(12,2),(15,13)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}

@@ -1,0 +1,6 @@
+kernel IB_6 level 1 patches 2
+entries across the periodic boundary expected: 3
+entries across the periodic boundary found: 3
+found entries that are expected: 3
+cached shifts that differ from the implied shift: 0
+recorded offsets that differ from the implied shift: 0
