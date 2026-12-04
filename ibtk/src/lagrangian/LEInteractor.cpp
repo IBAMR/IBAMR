@@ -6025,7 +6025,7 @@ LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
                                 std::vector<double>& periodic_shifts,
                                 const Box<NDIM>& box,
                                 const Pointer<Patch<NDIM>> patch,
-                                const IntVector<NDIM>& periodic_shift,
+                                const IntVector<NDIM>& /*periodic_shift*/,
                                 const Pointer<LIndexSetData<T>> idx_data)
 {
     local_indices.clear();
@@ -6036,18 +6036,10 @@ LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
     periodic_shifts.reserve(NDIM * upper_bound);
 
     const Box<NDIM>& patch_box = patch->getBox();
-    const hier::Index<NDIM>& ilower = patch_box.lower();
-    const hier::Index<NDIM>& iupper = patch_box.upper();
     const Box<NDIM>& ghost_box = idx_data->getGhostBox();
 
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const dx = pgeom->getDx();
-    std::array<bool, NDIM> patch_touches_lower_periodic_bdry, patch_touches_upper_periodic_bdry;
-    for (unsigned int axis = 0; axis < NDIM; ++axis)
-    {
-        patch_touches_lower_periodic_bdry[axis] = pgeom->getTouchesPeriodicBoundary(axis, 0);
-        patch_touches_upper_periodic_bdry[axis] = pgeom->getTouchesPeriodicBoundary(axis, 1);
-    }
 
     if (box == patch_box)
     {
@@ -6066,32 +6058,15 @@ LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
             const hier::Index<NDIM>& i = it.getIndex();
             if (!box.contains(i)) continue;
 
-            std::array<int, NDIM> offset;
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                if (patch_touches_lower_periodic_bdry[d] && i(d) < ilower(d))
-                {
-                    offset[d] = -periodic_shift(d); // X is ABOVE the top    of the patch --- need
-                                                    // to shift DOWN
-                }
-                else if (patch_touches_upper_periodic_bdry[d] && i(d) > iupper(d))
-                {
-                    offset[d] = +periodic_shift(d); // X is BELOW the bottom of the patch ---
-                                                    // need to shift UP
-                }
-                else
-                {
-                    offset[d] = 0;
-                }
-            }
             const LSet<T>& idx_set = it.getItem();
+            const IntVector<NDIM> offset = patch_box.contains(i) ? IntVector<NDIM>(0) : idx_set.getPeriodicOffset();
             for (auto n = idx_set.begin(); n != idx_set.end(); ++n)
             {
                 const typename LSet<T>::value_type& idx = *n;
                 local_indices.push_back(idx->getLocalPETScIndex());
                 for (unsigned int d = 0; d < NDIM; ++d)
                 {
-                    periodic_shifts.push_back(static_cast<double>(offset[d]) * dx[d]);
+                    periodic_shifts.push_back(static_cast<double>(offset(d)) * dx[d]);
                 }
             }
         }

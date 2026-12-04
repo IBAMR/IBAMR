@@ -1,0 +1,3 @@
+Fixed: Shift Lagrangian nodes in ghost cells across a periodic boundary in IBTK::LDataManager::spread() on patches that do not touch that boundary.
+<br>
+(Boyce Griffith, 2026/12/04)
