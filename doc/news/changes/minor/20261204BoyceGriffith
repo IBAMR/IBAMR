@@ -1,0 +1,3 @@
+Fixed: IBTK::LDataManager::spread() now shifts Lagrangian nodes in the ghost cells of a patch across a periodic boundary that the patch does not touch. Nodes in a patch that ends near a periodic boundary without touching it are copied across that boundary only with IBAMR/IBSAMRAI2#113.
+<br>
+(Boyce Griffith, 2026/12/04)

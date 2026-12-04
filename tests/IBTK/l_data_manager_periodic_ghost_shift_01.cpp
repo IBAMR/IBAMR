@@ -1,0 +1,411 @@
+// ---------------------------------------------------------------------
+//
+// Copyright (c) 2026 by the IBAMR developers
+// All rights reserved.
+//
+// This file is part of IBAMR.
+//
+// IBAMR is free software and is distributed under the 3-clause BSD
+// license. The full text of the license can be found in the file
+// COPYRIGHT at the top level directory of IBAMR.
+//
+// ---------------------------------------------------------------------
+
+// Spreads a force from fixed Lagrangian points through LDataManager on a two-level, doubly periodic hierarchy in which
+// the ghost box of one level-1 patch crosses a periodic boundary that the patch does not touch. Compares the result on
+// each patch with the same kernel applied to the points and their periodic images. All points lie next to one
+// boundary, because IBSAMRAI2 fills ghost cells across a periodic boundary only from a source patch that touches it.
+
+#include <ibtk/AppInitializer.h>
+#include <ibtk/IBTKInit.h>
+#include <ibtk/IBTK_MPI.h>
+#include <ibtk/IndexUtilities.h>
+#include <ibtk/LData.h>
+#include <ibtk/LDataManager.h>
+#include <ibtk/LEInteractor.h>
+#include <ibtk/LInitStrategy.h>
+#include <ibtk/LMesh.h>
+#include <ibtk/LNode.h>
+#include <ibtk/LNodeSet.h>
+#include <ibtk/LNodeSetData.h>
+#include <ibtk/RobinPhysBdryPatchStrategy.h>
+
+#include <tbox/Logger.h>
+#include <tbox/PIO.h>
+#include <tbox/Pointer.h>
+
+#include <BergerRigoutsos.h>
+#include <CartesianGridGeometry.h>
+#include <GriddingAlgorithm.h>
+#include <LoadBalancer.h>
+#include <PatchHierarchy.h>
+#include <PatchLevel.h>
+#include <SideData.h>
+#include <SideGeometry.h>
+#include <SideIndex.h>
+#include <SideVariable.h>
+#include <StandardTagAndInitStrategy.h>
+#include <StandardTagAndInitialize.h>
+#include <VariableDatabase.h>
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <ibtk/app_namespaces.h>
+
+static_assert(NDIM == 2, "two-dimensional test");
+
+namespace
+{
+// Points on one level, read from the input.
+class PointInitializer : public LInitStrategy
+{
+public:
+    PointInitializer(std::vector<IBTK::Point> points, const int lag_ln) : d_points(std::move(points)), d_lag_ln(lag_ln)
+    {
+    }
+
+    bool getLevelHasLagrangianData(const int level_number, const bool /*can_be_refined*/) const override
+    {
+        return level_number == d_lag_ln;
+    }
+
+    bool getIsAllLagrangianDataInDomain(Pointer<PatchHierarchy<NDIM>> /*hierarchy*/) const override
+    {
+        return true;
+    }
+
+    unsigned int computeGlobalNodeCountOnPatchLevel(Pointer<PatchHierarchy<NDIM>> /*hierarchy*/,
+                                                    const int level_number,
+                                                    const double /*init_data_time*/,
+                                                    const bool /*can_be_refined*/,
+                                                    const bool /*initial_time*/) override
+    {
+        return level_number == d_lag_ln ? static_cast<unsigned int>(d_points.size()) : 0;
+    }
+
+    unsigned int computeLocalNodeCountOnPatchLevel(Pointer<PatchHierarchy<NDIM>> hierarchy,
+                                                   const int level_number,
+                                                   const double /*init_data_time*/,
+                                                   const bool /*can_be_refined*/,
+                                                   const bool /*initial_time*/) override
+    {
+        if (level_number != d_lag_ln)
+        {
+            return 0;
+        }
+        unsigned int count = 0;
+        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(level_number);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            const Box<NDIM>& patch_box = level->getPatch(p())->getBox();
+            for (const IBTK::Point& X : d_points)
+            {
+                const CellIndex<NDIM> cell_idx =
+                    IndexUtilities::getAssignedCellIndex(X, hierarchy->getGridGeometry(), level->getRatio());
+                if (patch_box.contains(cell_idx))
+                {
+                    ++count;
+                }
+            }
+        }
+        return count;
+    }
+
+    void initializeStructureIndexingOnPatchLevel(std::map<int, std::string>& strct_id_to_strct_name_map,
+                                                 std::map<int, std::pair<int, int>>& strct_id_to_lag_idx_range_map,
+                                                 const int level_number,
+                                                 const double /*init_data_time*/,
+                                                 const bool /*can_be_refined*/,
+                                                 const bool /*initial_time*/,
+                                                 LDataManager* /*l_data_manager*/) override
+    {
+        if (level_number != d_lag_ln)
+        {
+            return;
+        }
+        strct_id_to_strct_name_map[0] = "points";
+        strct_id_to_lag_idx_range_map[0] = std::make_pair(0, static_cast<int>(d_points.size()));
+    }
+
+    unsigned int initializeDataOnPatchLevel(const int lag_node_index_idx,
+                                            const unsigned int global_index_offset,
+                                            const unsigned int local_index_offset,
+                                            Pointer<LData> X_data,
+                                            Pointer<LData> U_data,
+                                            Pointer<PatchHierarchy<NDIM>> hierarchy,
+                                            const int level_number,
+                                            const double /*init_data_time*/,
+                                            const bool /*can_be_refined*/,
+                                            const bool /*initial_time*/,
+                                            LDataManager* /*l_data_manager*/) override
+    {
+        if (level_number != d_lag_ln)
+        {
+            return 0;
+        }
+        boost::multi_array_ref<double, 2>& X_array = *X_data->getLocalFormVecArray();
+        boost::multi_array_ref<double, 2>& U_array = *U_data->getLocalFormVecArray();
+        unsigned int local_node_count = 0;
+        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(level_number);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            Pointer<LNodeSetData> index_data = patch->getPatchData(lag_node_index_idx);
+            const Box<NDIM>& patch_box = patch->getBox();
+            for (std::size_t k = 0; k < d_points.size(); ++k)
+            {
+                const CellIndex<NDIM> cell_idx =
+                    IndexUtilities::getAssignedCellIndex(d_points[k], hierarchy->getGridGeometry(), level->getRatio());
+                if (!patch_box.contains(cell_idx))
+                {
+                    continue;
+                }
+                const int local_petsc_idx = static_cast<int>(local_node_count + local_index_offset);
+                const int global_petsc_idx = local_petsc_idx + static_cast<int>(global_index_offset);
+                ++local_node_count;
+                for (int d = 0; d < NDIM; ++d)
+                {
+                    X_array[local_petsc_idx][d] = d_points[k][d];
+                    U_array[local_petsc_idx][d] = 0.0;
+                }
+                if (!index_data->isElement(cell_idx))
+                {
+                    index_data->appendItemPointer(cell_idx, new LNodeSet());
+                }
+                LNodeSet* const node_set = index_data->getItem(cell_idx);
+                node_set->push_back(new LNode(static_cast<int>(k), global_petsc_idx, local_petsc_idx));
+            }
+        }
+        X_data->restoreArrays();
+        U_data->restoreArrays();
+        return local_node_count;
+    }
+
+    void tagCellsForInitialRefinement(Pointer<PatchHierarchy<NDIM>> /*hierarchy*/,
+                                      const int /*level_number*/,
+                                      const double /*error_data_time*/,
+                                      const int /*tag_index*/) override
+    {
+    }
+
+private:
+    std::vector<IBTK::Point> d_points;
+    int d_lag_ln;
+};
+
+// Forwards level initialization to LDataManager as IBMethod does; sets no tags, so the input's refine boxes are the
+// only tags.
+class LDataStrategy : public StandardTagAndInitStrategy<NDIM>
+{
+public:
+    explicit LDataStrategy(LDataManager* l_data_manager) : d_l_data_manager(l_data_manager)
+    {
+    }
+
+    void initializeLevelData(Pointer<BasePatchHierarchy<NDIM>> hierarchy,
+                             const int level_number,
+                             const double init_data_time,
+                             const bool can_be_refined,
+                             const bool initial_time,
+                             Pointer<BasePatchLevel<NDIM>> old_level,
+                             const bool allocate_data) override
+    {
+        d_l_data_manager->setPatchHierarchy(hierarchy);
+        d_l_data_manager->setPatchLevels(0, hierarchy->getFinestLevelNumber());
+        d_l_data_manager->initializeLevelData(
+            hierarchy, level_number, init_data_time, can_be_refined, initial_time, old_level, allocate_data);
+    }
+
+    void resetHierarchyConfiguration(Pointer<BasePatchHierarchy<NDIM>> hierarchy,
+                                     const int coarsest_level,
+                                     const int finest_level) override
+    {
+        d_l_data_manager->setPatchHierarchy(hierarchy);
+        d_l_data_manager->setPatchLevels(0, hierarchy->getFinestLevelNumber());
+        d_l_data_manager->resetHierarchyConfiguration(hierarchy, coarsest_level, finest_level);
+    }
+
+    void applyGradientDetector(Pointer<BasePatchHierarchy<NDIM>> /*hierarchy*/,
+                               const int /*level_number*/,
+                               const double /*error_data_time*/,
+                               const int /*tag_index*/,
+                               const bool /*initial_time*/,
+                               const bool /*uses_richardson_extrapolation_too*/) override
+    {
+    }
+
+private:
+    LDataManager* d_l_data_manager;
+};
+
+double
+force_value(const int k, const int d)
+{
+    return d == 0 ? 1.0 + 0.125 * k : 2.0 - 0.0625 * k;
+}
+
+} // namespace
+
+int
+main(int argc, char* argv[])
+{
+    IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+    Logger::getInstance()->setWarning(false);
+    {
+        Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv);
+        const std::string kernel = "IB_6";
+        const int gcw = 4;
+        // Points in the last fine column of refine box B, next to the upper x boundary.
+        const std::vector<IBTK::Point> points = { IBTK::Point(0.9921875, 0.390625),
+                                                  IBTK::Point(0.9921875, 0.515625),
+                                                  IBTK::Point(0.9921875, 0.640625) };
+        const int n_points = static_cast<int>(points.size());
+
+        Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
+            "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
+        Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
+
+        // The test registers the Lagrangian data and the force variable before gridding, so that the descriptor's
+        // largest ghost width includes theirs.
+        LDataManager* const l_data_manager =
+            LDataManager::getManager("LDataManager", kernel, kernel, false, IntVector<NDIM>(gcw), false);
+        l_data_manager->registerLInitStrategy(new PointInitializer(points, 1));
+        VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+        Pointer<VariableContext> ctx = var_db->getContext("l_data_manager_periodic_ghost_shift_01");
+        Pointer<hier::Variable<NDIM>> f_var = new SideVariable<NDIM, double>("f");
+        const int f_idx = var_db->registerVariableAndContext(f_var, ctx, IntVector<NDIM>(gcw));
+
+        LDataStrategy strategy(l_data_manager);
+        Pointer<StandardTagAndInitialize<NDIM>> error_detector = new StandardTagAndInitialize<NDIM>(
+            "StandardTagAndInitialize", &strategy, app_initializer->getComponentDatabase("StandardTagAndInitialize"));
+        Pointer<BergerRigoutsos<NDIM>> box_generator = new BergerRigoutsos<NDIM>();
+        Pointer<LoadBalancer<NDIM>> load_balancer =
+            new LoadBalancer<NDIM>("LoadBalancer", app_initializer->getComponentDatabase("LoadBalancer"));
+        Pointer<GriddingAlgorithm<NDIM>> gridding_algorithm =
+            new GriddingAlgorithm<NDIM>("GriddingAlgorithm",
+                                        app_initializer->getComponentDatabase("GriddingAlgorithm"),
+                                        error_detector,
+                                        box_generator,
+                                        load_balancer,
+                                        false);
+
+        gridding_algorithm->makeCoarsestLevel(patch_hierarchy, 0.0);
+        gridding_algorithm->makeFinerLevel(patch_hierarchy, 0.0, true, 0);
+        const int ln = patch_hierarchy->getFinestLevelNumber();
+        if (ln != 1)
+        {
+            TBOX_ERROR("expected two levels, found " << ln + 1 << "\n");
+        }
+        for (int k = 0; k <= ln; ++k)
+        {
+            patch_hierarchy->getPatchLevel(k)->allocatePatchData(f_idx, 0.0);
+        }
+
+        // As IBHierarchyIntegrator does after the initial gridding: this fills the ghost cells of the Lagrangian
+        // index data and caches the periodic shifts.
+        l_data_manager->beginDataRedistribution();
+        l_data_manager->endDataRedistribution();
+
+        Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+        const int n_patches = level->getNumberOfPatches();
+        const double* const x_lo = grid_geometry->getXLower();
+        const double* const x_up = grid_geometry->getXUpper();
+        const int lnode_idx = l_data_manager->getLNodePatchDescriptorIndex();
+
+        // Every point and its eight periodic images, with the force of the point.
+        std::vector<double> X_img, Q_img;
+        for (int k = 0; k < n_points; ++k)
+        {
+            for (int s0 = -1; s0 <= 1; ++s0)
+            {
+                for (int s1 = -1; s1 <= 1; ++s1)
+                {
+                    const int s[NDIM] = { s0, s1 };
+                    for (int d = 0; d < NDIM; ++d)
+                    {
+                        X_img.push_back(points[k][d] + s[d] * (x_up[d] - x_lo[d]));
+                        Q_img.push_back(force_value(k, d));
+                    }
+                }
+            }
+        }
+
+        // Spread through LDataManager.
+        for (int k = 0; k <= ln; ++k)
+        {
+            Pointer<PatchLevel<NDIM>> lev = patch_hierarchy->getPatchLevel(k);
+            for (PatchLevel<NDIM>::Iterator p(lev); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = lev->getPatch(p());
+                Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_idx);
+                f_data->fillAll(0.0);
+            }
+        }
+        Pointer<LData> X_data = l_data_manager->getLData(LDataManager::POSN_DATA_NAME, ln);
+        Pointer<LData> F_data = l_data_manager->createLData("F", ln, NDIM);
+        {
+            boost::multi_array_ref<double, 2>& F_array = *F_data->getLocalFormVecArray();
+            for (const LNode* const node : l_data_manager->getLMesh(ln)->getLocalNodes())
+            {
+                for (int d = 0; d < NDIM; ++d)
+                {
+                    F_array[node->getLocalPETScIndex()][d] = force_value(node->getLagrangianIndex(), d);
+                }
+            }
+            F_data->restoreArrays();
+        }
+        RobinPhysBdryPatchStrategy* const no_bdry_op = nullptr;
+        l_data_manager->spread(f_idx, F_data, X_data, no_bdry_op, ln);
+
+        // The l2 norms of the spread force and of the image sum on each patch interior, and their largest difference.
+        std::vector<double> norm_sq(2 * n_patches, 0.0), max_diff(n_patches, 0.0), max_ref(n_patches, 0.0);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            const int pn = p();
+            Pointer<Patch<NDIM>> patch = level->getPatch(pn);
+            const Box<NDIM>& patch_box = patch->getBox();
+            Pointer<LNodeSetData> idx_data = patch->getPatchData(lnode_idx);
+            Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_idx);
+            Pointer<SideData<NDIM, double>> ref_data =
+                new SideData<NDIM, double>(patch_box, 1, f_data->getGhostCellWidth());
+            ref_data->fillAll(0.0);
+            LEInteractor::spread(ref_data, Q_img, NDIM, X_img, NDIM, patch, idx_data->getGhostBox(), kernel);
+            for (int axis = 0; axis < NDIM; ++axis)
+            {
+                for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
+                {
+                    const SideIndex<NDIM> si(b(), axis, SideIndex<NDIM>::Lower);
+                    norm_sq[2 * pn] += (*f_data)(si) * (*f_data)(si);
+                    norm_sq[2 * pn + 1] += (*ref_data)(si) * (*ref_data)(si);
+                    max_diff[pn] = std::max(max_diff[pn], std::abs((*f_data)(si) - (*ref_data)(si)));
+                    max_ref[pn] = std::max(max_ref[pn], std::abs((*ref_data)(si)));
+                }
+            }
+        }
+        IBTK_MPI::sumReduction(norm_sq.data(), 2 * n_patches);
+        IBTK_MPI::maxReduction(max_diff.data(), n_patches);
+        IBTK_MPI::maxReduction(max_ref.data(), n_patches);
+
+        plog << "kernel " << kernel << " level " << ln << " patches " << n_patches << '\n';
+        for (int pn = 0; pn < n_patches; ++pn)
+        {
+            plog << "patch " << level->getBoxes()[pn] << ": spread force l2 norm " << std::sqrt(norm_sq[2 * pn])
+                 << ", image sum l2 norm " << std::sqrt(norm_sq[2 * pn + 1]) << '\n';
+        }
+        plog.flush();
+        for (int pn = 0; pn < n_patches; ++pn)
+        {
+            if (max_diff[pn] > 1.0e-12 * max_ref[pn])
+            {
+                TBOX_ERROR("the spread force differs from the image sum on the patch with box "
+                           << level->getBoxes()[pn] << ": largest difference " << max_diff[pn]
+                           << ", largest image sum value " << max_ref[pn] << "\n");
+            }
+        }
+    }
+} // main

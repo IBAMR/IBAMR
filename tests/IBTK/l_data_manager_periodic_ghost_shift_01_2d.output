@@ -1,0 +1,3 @@
+kernel IB_6 level 1 patches 2
+patch [(2,4),(9,27)]: spread force l2 norm 11.0641, image sum l2 norm 11.0641
+patch [(24,4),(31,27)]: spread force l2 norm 1105.65, image sum l2 norm 1105.65

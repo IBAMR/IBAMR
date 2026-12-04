@@ -68,6 +68,9 @@ public:
 
     /*!
      * \brief Update the cached indexing data.
+     *
+     * \note This function ignores \a periodic_shift. It shifts each node in a
+     * ghost cell by the periodic offset stored in the node's index set.
      */
     void cacheLocalIndices(SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift);
