@@ -1,0 +1,11 @@
+Program abort called with error message
+
+    GriddingAlgorithm:  New box [(48,26),(55,31)] on level 2 (coarse index
+space) reaches cell (48,31), within the proper nesting buffer 1 of cell
+(48,32), which level 1 does not cover.  Extension to the domain
+boundary moved the box there, because its ghost cells would otherwise
+reach past a part of the boundary that it does not touch.  Tag the
+cells of level 0 under cell (48,32) so that level 1 covers it, for
+example with a larger tag buffer, or tag level 1 farther from the
+domain boundary near cell (48,31).
+
