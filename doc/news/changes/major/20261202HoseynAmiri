@@ -1,0 +1,3 @@
+Added: Quadrature-point internal state storage (via libMesh ExplicitSystem), initialization callbacks, committed start-of-step read-only evaluation, and accepted-step update callbacks on FEMechanicsBase::PK1StressFcnData and IBFESurfaceMethod::LagSurfaceForceFcnData, together with EquationSystems reinitialization on SAMRAI_BOX mesh repartitioning in IBFEMethod::endDataRedistribution().
+<br>
+(Hoseyn Amiri, 2026/12/02)

@@ -131,6 +131,14 @@ public:
         TBOX_ASSERT(PK1_stress_fcn_data);
         IBTK::TensorMeshFcnPtr PK1_stress_fcn = PK1_stress_fcn_data->fcn;
         void* PK1_stress_fcn_ctx = PK1_stress_fcn_data->ctx;
+        if (PK1_stress_fcn == nullptr)
+        {
+            TBOX_ERROR(
+                "IBFEPostProcessor::cauchy_stress_from_PK1_stress_fcn():\n"
+                "  PK1 stress function pointer is null; quadrature-point stateful PK1\n"
+                "  stress functions cannot be evaluated through stateless PK1 postprocessor\n"
+                "  callbacks.\n");
+        }
         libMesh::TensorValue<double> PP;
         PK1_stress_fcn(PP, FF, X, s, elem, system_var_data, system_grad_var_data, data_time, PK1_stress_fcn_ctx);
         sigma = PP * FF.transpose() / FF.det();
