@@ -1,0 +1,19 @@
+// A 16 x 16 domain; the test source sets up two fine patches with an
+// uncovered gap of two fine rows between them.
+
+// Fill ghost values of side data with ghost widths 2 and 3 across the gap.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (15,15)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+}
+
+test {
+   TEST_RIM_WIDTH = TRUE
+}

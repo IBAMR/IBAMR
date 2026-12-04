@@ -1,0 +1,20 @@
+// A 16 x 16 domain; the test source sets up coarse patches [0, 7] and [8, 15] in y and fine patches whose coarsened
+// boxes are [0, 8] and [9, 15] in y.
+
+// Coarsen side data into level 0 with one ghost cell, where the upper face of the first coarse patch's ghost box
+// lies on the lower border of the upper fine patch, which owns it.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (15,15)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+}
+
+test {
+   TEST_COARSEN_GHOST_FACES = TRUE
+}
