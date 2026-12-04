@@ -1,0 +1,9 @@
+Program abort called with error message
+
+    RefineSchedule<DIM>::fillData():  patch 0 [(8,8),(29,23)] of level 1
+has ghost cells outside the physical domain that no boundary box of the patch covers,
+for example [(32,5),(32,26)].  A patch gets boundary boxes only where it touches the
+boundary, so no boundary condition sets these cells.  Change the patch boxes so
+that each patch either touches the boundary there or stays at least its
+ghost cell width away from it.
+
