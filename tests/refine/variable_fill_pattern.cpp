@@ -26,8 +26,12 @@
 #include <CellData.h>
 #include <CellIterator.h>
 #include <CellVariable.h>
+#include <FirstLayerCellNoCornersFillPattern.h>
 #include <Index.h>
 #include <IntVector.h>
+#include <LocallyActiveDataPatchLevelManager.h>
+#include <LocallyActiveDataRefineAlgorithm.h>
+#include <LocallyActiveVariableDatabase.h>
 #include <Patch.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
@@ -39,6 +43,7 @@
 
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <ibtk/app_namespaces.h>
@@ -193,6 +198,12 @@ main(int argc, char** argv)
     const int narrow_idx =
         var_db->registerVariableAndContext(var, var_db->getContext("narrow"), hier::IntVector<NDIM>(2));
     const int wide_idx = var_db->registerVariableAndContext(var, var_db->getContext("wide"), hier::IntVector<NDIM>(2));
+    const int old_idx = var_db->registerVariableAndContext(var, var_db->getContext("old"), hier::IntVector<NDIM>(0));
+    const int new_idx = var_db->registerVariableAndContext(var, var_db->getContext("new"), hier::IntVector<NDIM>(0));
+    tbox::Pointer<xfer::RefineOperator<NDIM>> refine_op =
+        grid_geometry->lookupRefineOperator(var, "CONSERVATIVE_LINEAR_REFINE");
+    tbox::Pointer<xfer::TimeInterpolateOperator<NDIM>> time_op =
+        grid_geometry->lookupTimeInterpolateOperator(var, "STD_LINEAR_TIME_INTERPOLATE");
     auto no_corners = []() -> tbox::Pointer<xfer::VariableFillPattern<NDIM>>
     { return new IBTK::CellNoCornersFillPattern(1, /*overwrite_interior*/ false); };
 
@@ -240,5 +251,78 @@ main(int argc, char** argv)
         refine_alg.createSchedule(level)->fillData(0.0);
         report("one level, no corners, stencil width 1", level, narrow_idx, 0.0);
         report("one level, no corners, stencil width 2", level, wide_idx, 0.0);
+    }
+
+    // A time-interpolated item without corners.
+    {
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy =
+            make_hierarchy(grid_geometry, 1, { u_idx, old_idx, new_idx });
+        tbox::Pointer<hier::PatchLevel<NDIM>> level = hierarchy->getPatchLevel(0);
+        xfer::RefineAlgorithm<NDIM> refine_alg;
+        refine_alg.registerRefine(u_idx, new_idx, old_idx, new_idx, u_idx, nullptr, time_op, no_corners());
+        set_data(level, u_idx, 0.5);
+        set_data(level, old_idx, 0.0);
+        set_data(level, new_idx, 1.0);
+        refine_alg.createSchedule(level, level, nullptr, /*use_time_interpolation*/ true)->fillData(0.5);
+        report("one level, time interpolated, no corners", level, u_idx, 0.5);
+    }
+
+    // Fills of a refined level, each item on its own. No-corners patterns
+    // still fill corner ghost cells on the coarse-fine interface.
+    {
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, 2, { u_idx });
+        const std::vector<std::pair<std::string, tbox::Pointer<xfer::VariableFillPattern<NDIM>>>> patterns = {
+            { "default", nullptr },
+            { "IBTK no corners", no_corners() },
+            { "SAMRAI first layer no corners", new pdat::FirstLayerCellNoCornersFillPattern<NDIM>() }
+        };
+        for (const auto& pattern : patterns)
+        {
+            xfer::RefineAlgorithm<NDIM> refine_alg;
+            refine_alg.registerRefine(u_idx, u_idx, u_idx, refine_op, pattern.second);
+            set_data(hierarchy->getPatchLevel(0), u_idx, 0.0);
+            set_data(hierarchy->getPatchLevel(1), u_idx, 0.0);
+            refine_alg.createSchedule(hierarchy->getPatchLevel(1), 0, hierarchy)->fillData(0.0);
+            report("two levels, " + pattern.first, hierarchy->getPatchLevel(1), u_idx, 0.0);
+        }
+    }
+
+    // A time-interpolated fill of two equivalent items with the locally-active
+    // classes, which do not set fill patterns.
+    {
+        auto* active_var_db = hier::LocallyActiveVariableDatabase<NDIM>::getDatabase();
+        const int active_idx =
+            active_var_db->registerVariable(new pdat::CellVariable<NDIM, double>("active"), hier::IntVector<NDIM>(1));
+        const int active_2_idx =
+            active_var_db->registerVariable(new pdat::CellVariable<NDIM, double>("active 2"), hier::IntVector<NDIM>(1));
+        const int active_old_idx = active_var_db->registerVariable(new pdat::CellVariable<NDIM, double>("active::old"),
+                                                                   hier::IntVector<NDIM>(0));
+        const int active_new_idx = active_var_db->registerVariable(new pdat::CellVariable<NDIM, double>("active::new"),
+                                                                   hier::IntVector<NDIM>(0));
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, 1, {});
+        tbox::Pointer<hier::PatchLevel<NDIM>> level = hierarchy->getPatchLevel(0);
+        tbox::Pointer<hier::LocallyActiveDataPatchLevelManager<NDIM>> level_mgr =
+            active_var_db->getLocallyActiveDataPatchLevelManager(level);
+        const std::vector<std::pair<int, double>> idxs_and_times = {
+            { active_idx, 0.5 }, { active_2_idx, 0.5 }, { active_old_idx, 0.0 }, { active_new_idx, 1.0 }
+        };
+        for (const auto& idx_and_time : idxs_and_times)
+        {
+            for (int k = 0; k < level->getNumberOfPatches(); ++k)
+            {
+                level_mgr->setPatchDataActive(hier::PatchDataId(idx_and_time.first), hier::PatchNumber(k));
+            }
+            level_mgr->allocatePatchData(hier::PatchDataId(idx_and_time.first), idx_and_time.second);
+            set_data(level, idx_and_time.first, idx_and_time.second);
+        }
+        xfer::LocallyActiveDataRefineAlgorithm<NDIM> refine_alg;
+        refine_alg.registerRefine(
+            active_idx, active_new_idx, active_old_idx, active_new_idx, active_idx, nullptr, time_op);
+        refine_alg.registerRefine(
+            active_2_idx, active_new_idx, active_old_idx, active_new_idx, active_2_idx, nullptr, time_op);
+        refine_alg.createSchedule(level, level_mgr, level, level_mgr, nullptr, /*use_time_interpolation*/ true)
+            ->fillData(0.5, /*do_physical_boundary_fill*/ false);
+        report("one level, locally active, time interpolated", level, active_idx, 0.5);
+        report("one level, locally active, time interpolated, second item", level, active_2_idx, 0.5);
     }
 }

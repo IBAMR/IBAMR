@@ -1,0 +1,7 @@
+Program abort called with error message
+
+    RefineSchedule<DIM>::reset
+The new refine items do not match the schedule's: their patch data or fill
+patterns differ, or they form other equivalence classes.
+Create a new schedule instead.
+
