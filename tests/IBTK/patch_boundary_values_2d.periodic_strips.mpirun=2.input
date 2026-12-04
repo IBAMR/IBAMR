@@ -1,0 +1,20 @@
+// A 16 x 16 domain, periodic in the first direction; the test source sets up
+// strips of two and six cells.
+
+// Fill side data in place with ghost width 2 and check each ghost value's source.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (15,15)]
+   x_lo               = 0, 0
+   x_up               = 1, 1
+   periodic_dimension = 1, 0
+}
+
+test {
+   TEST_PERIODIC_STRIPS = TRUE
+}
