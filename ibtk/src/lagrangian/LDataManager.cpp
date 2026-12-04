@@ -600,7 +600,6 @@ LDataManager::spread(const int f_data_idx,
     }
 
     // Spread data from the Lagrangian mesh to the Eulerian grid.
-    Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         // If there are coarser levels in the patch hierarchy, prolong data from
@@ -616,7 +615,6 @@ LDataManager::spread(const int f_data_idx,
         if (F_data_ghost_node_update) F_data[ln]->endGhostUpdate();
         if (X_data_ghost_node_update) X_data[ln]->endGhostUpdate();
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-        const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
@@ -626,26 +624,22 @@ LDataManager::spread(const int f_data_idx,
             if (cc_data)
             {
                 Pointer<CellData<NDIM, double>> f_cc_data = f_data;
-                LEInteractor::spread(
-                    f_cc_data, F_data[ln], X_data[ln], idx_data, patch, box, periodic_shift, spread_kernel_fcn);
+                LEInteractor::spread(f_cc_data, F_data[ln], X_data[ln], idx_data, patch, box, spread_kernel_fcn);
             }
             if (ec_data)
             {
                 Pointer<EdgeData<NDIM, double>> f_ec_data = f_data;
-                LEInteractor::spread(
-                    f_ec_data, F_data[ln], X_data[ln], idx_data, patch, box, periodic_shift, spread_kernel_fcn);
+                LEInteractor::spread(f_ec_data, F_data[ln], X_data[ln], idx_data, patch, box, spread_kernel_fcn);
             }
             if (nc_data)
             {
                 Pointer<NodeData<NDIM, double>> f_nc_data = f_data;
-                LEInteractor::spread(
-                    f_nc_data, F_data[ln], X_data[ln], idx_data, patch, box, periodic_shift, spread_kernel_fcn);
+                LEInteractor::spread(f_nc_data, F_data[ln], X_data[ln], idx_data, patch, box, spread_kernel_fcn);
             }
             if (sc_data)
             {
                 Pointer<SideData<NDIM, double>> f_sc_data = f_data;
-                LEInteractor::spread(
-                    f_sc_data, F_data[ln], X_data[ln], idx_data, patch, box, periodic_shift, spread_kernel_fcn);
+                LEInteractor::spread(f_sc_data, F_data[ln], X_data[ln], idx_data, patch, box, spread_kernel_fcn);
             }
             if (f_phys_bdry_op)
             {
@@ -731,7 +725,6 @@ LDataManager::interp(const int f_data_idx,
     }
 
     // Interpolate data from the Eulerian grid to the Lagrangian mesh.
-    Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         if (!levelContainsLagrangianData(ln)) continue;
@@ -741,7 +734,6 @@ LDataManager::interp(const int f_data_idx,
             f_ghost_fill_scheds[ln]->fillData(fill_data_time);
         }
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-        const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
@@ -751,50 +743,26 @@ LDataManager::interp(const int f_data_idx,
             if (cc_data)
             {
                 Pointer<CellData<NDIM, double>> f_cc_data = f_data;
-                LEInteractor::interpolate(F_data[ln],
-                                          X_data[ln],
-                                          idx_data,
-                                          f_cc_data,
-                                          patch,
-                                          box,
-                                          periodic_shift,
-                                          d_default_interp_kernel_fcn);
+                LEInteractor::interpolate(
+                    F_data[ln], X_data[ln], idx_data, f_cc_data, patch, box, d_default_interp_kernel_fcn);
             }
             if (ec_data)
             {
                 Pointer<EdgeData<NDIM, double>> f_ec_data = f_data;
-                LEInteractor::interpolate(F_data[ln],
-                                          X_data[ln],
-                                          idx_data,
-                                          f_ec_data,
-                                          patch,
-                                          box,
-                                          periodic_shift,
-                                          d_default_interp_kernel_fcn);
+                LEInteractor::interpolate(
+                    F_data[ln], X_data[ln], idx_data, f_ec_data, patch, box, d_default_interp_kernel_fcn);
             }
             if (nc_data)
             {
                 Pointer<NodeData<NDIM, double>> f_nc_data = f_data;
-                LEInteractor::interpolate(F_data[ln],
-                                          X_data[ln],
-                                          idx_data,
-                                          f_nc_data,
-                                          patch,
-                                          box,
-                                          periodic_shift,
-                                          d_default_interp_kernel_fcn);
+                LEInteractor::interpolate(
+                    F_data[ln], X_data[ln], idx_data, f_nc_data, patch, box, d_default_interp_kernel_fcn);
             }
             if (sc_data)
             {
                 Pointer<SideData<NDIM, double>> f_sc_data = f_data;
-                LEInteractor::interpolate(F_data[ln],
-                                          X_data[ln],
-                                          idx_data,
-                                          f_sc_data,
-                                          patch,
-                                          box,
-                                          periodic_shift,
-                                          d_default_interp_kernel_fcn);
+                LEInteractor::interpolate(
+                    F_data[ln], X_data[ln], idx_data, f_sc_data, patch, box, d_default_interp_kernel_fcn);
             }
         }
     }
@@ -2080,7 +2048,6 @@ LDataManager::endDataRedistribution(const int coarsest_ln_in, const int finest_l
 
     // Update cached indexing information on each grid patch and setup new LMesh
     // data structures.
-    Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     d_local_and_ghost_nodes.resize(finest_ln + 1);
     for (int level_number = coarsest_ln; level_number <= finest_ln; ++level_number)
     {
@@ -2096,13 +2063,12 @@ LDataManager::endDataRedistribution(const int coarsest_ln_in, const int finest_l
             local_and_ghost_node_ptrs[k] = Pointer<LNode>(&(*new_local_and_ghost_nodes)[k], false);
         }
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_number);
-        const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
         std::set<int> local_petsc_idxs;
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
             Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-            idx_data->cacheLocalIndices(patch, periodic_shift);
+            idx_data->cacheLocalIndices(patch);
             const Box<NDIM>& ghost_box = idx_data->getGhostBox();
             for (LNodeSetData::DataIterator it = idx_data->data_begin(ghost_box); it != idx_data->data_end(); ++it)
             {
@@ -2449,8 +2415,6 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
         }
 
         // 4. Compute the initial distribution (indexing) data.
-        Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
-        const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
         std::set<LNode*, LNodeIndexLocalPETScIndexComp> local_nodes, ghost_nodes;
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
@@ -2462,7 +2426,7 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
 
             node_count_data->fillAll(0.0);
 
-            idx_data->cacheLocalIndices(patch, periodic_shift);
+            idx_data->cacheLocalIndices(patch);
             for (LNodeSetData::SetIterator it(*idx_data); it; it++)
             {
                 const CellIndex<NDIM>& i = it.getIndex();
