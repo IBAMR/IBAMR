@@ -1,0 +1,21 @@
+// A 16 x 16 domain, periodic in the first direction; the test source sets up
+// fine patches that coarsen to [1, 7] and [0, 0] in x.
+
+// Coarsen side data with one and with two ghost cells in one schedule.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (15,15)]
+   x_lo               = 0, 0
+   x_up               = 1, 1
+   periodic_dimension = 1, 0
+}
+
+test {
+   TEST_COARSEN_UNLISTED_IMAGE = TRUE
+   COARSEN_GHOST_WIDTHS        = 1, 2
+}
