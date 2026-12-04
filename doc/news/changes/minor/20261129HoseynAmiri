@@ -1,0 +1,3 @@
+New: Add IBFE example ex17 (IBFEPoroelasticity.h) demonstrating drained poroelastic Darcy skeleton slip inside IBAMR::IBFEMethod::interpolateVelocity().
+<br>
+(Hoseyn Amiri, 2026/11/29)
