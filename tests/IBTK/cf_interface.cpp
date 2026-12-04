@@ -125,14 +125,15 @@ set_or_check(Patch<NDIM>& patch,
 // operator from the coarser level, and count the values on fine patches, including their borders, that change.
 void
 test_in_place_fill(Pointer<Database> input_db,
+                   Pointer<Database> test_db,
                    Pointer<CartesianGridGeometry<NDIM>> grid_geometry,
                    Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                    Pointer<GriddingAlgorithm<NDIM>> gridding_algorithm)
 {
     const std::string centering = input_db->getString("CENTERING");
-    const bool use_complex = input_db->getStringWithDefault("DATA_TYPE", "DOUBLE") == "COMPLEX";
-    const bool second_variable = input_db->getBoolWithDefault("SECOND_VARIABLE_ALL_DIRECTIONS", false);
-    const std::string refine_type = input_db->getString("REFINE_TYPE");
+    const bool use_complex = test_db->getStringWithDefault("DATA_TYPE", "DOUBLE") == "COMPLEX";
+    const bool second_variable = test_db->getBoolWithDefault("SECOND_VARIABLE_ALL_DIRECTIONS", false);
+    const std::string refine_type = test_db->getString("REFINE_TYPE");
 
     // With a second variable, the first holds only the x components; both share an equivalence class unless the
     // classes compare side directions.
@@ -271,9 +272,11 @@ main(int argc, char* argv[])
                                         box_generator,
                                         load_balancer);
 
-        if (input_db->getStringWithDefault("FILL", "HIERARCHY_GHOST_CELL_INTERPOLATION") == "REFINE_ALGORITHM")
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        if (test_db &&
+            test_db->getStringWithDefault("FILL", "HIERARCHY_GHOST_CELL_INTERPOLATION") == "REFINE_ALGORITHM")
         {
-            test_in_place_fill(input_db, grid_geometry, patch_hierarchy, gridding_algorithm);
+            test_in_place_fill(input_db, test_db, grid_geometry, patch_hierarchy, gridding_algorithm);
             return 0;
         }
 
@@ -359,7 +362,7 @@ main(int argc, char* argv[])
 
         // Test out the filling of coarse fine interfaces. We use the coarse fine interface operator, which fills one
         // layer of ghost cells using quadratic interpolation, optionally after refining data from the coarser level.
-        const std::string refine_type = input_db->getStringWithDefault("REFINE_TYPE", "NONE");
+        const std::string refine_type = test_db ? test_db->getStringWithDefault("REFINE_TYPE", "NONE") : "NONE";
         using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         std::vector<InterpolationTransactionComponent> ghost_cell_comps(1);
         ghost_cell_comps[0] =

@@ -4,8 +4,11 @@ MAX_LEVELS = 2
 N = 8
 REF_RATIO = 2
 CENTERING = "NODE"
-FILL = "REFINE_ALGORITHM"
-REFINE_TYPE = "LINEAR_REFINE"
+
+test {
+   FILL = "REFINE_ALGORITHM"
+   REFINE_TYPE = "LINEAR_REFINE"
+}
 
 Main {
    log_file_name = "output"

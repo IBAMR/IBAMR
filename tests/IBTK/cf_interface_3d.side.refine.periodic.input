@@ -4,7 +4,10 @@ MAX_LEVELS = 2
 N = 8
 REF_RATIO = 2
 CENTERING = "SIDE"
-REFINE_TYPE = "CONSERVATIVE_LINEAR_REFINE"   // refine operator used when filling ghost values
+
+test {
+   REFINE_TYPE = "CONSERVATIVE_LINEAR_REFINE"   // refine operator used when filling ghost values
+}
 
 Main {
    log_file_name = "output"
