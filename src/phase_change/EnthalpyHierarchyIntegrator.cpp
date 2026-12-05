@@ -953,8 +953,8 @@ EnthalpyHierarchyIntegrator::computeDivergenceVelocitySourceTerm(int Div_U_F_idx
     d_hier_cc_data_ops->copyData(Div_U_F_idx, d_T_rhs_scratch_idx);
 
     // Use the same forcing evaluation time as computeEnthalpyResidual().
-    // For now we are not adding the source term. We need to test that effect.
-    // d_hier_cc_data_ops->axpy(Div_U_F_idx, 1.0, d_T_F_scratch_idx, Div_U_F_idx);
+    // The source term is already computed in computeEnthalpyResidual() and stored in d_T_F_scratch_idx.
+    d_hier_cc_data_ops->axpy(Div_U_F_idx, 1.0, d_T_F_scratch_idx, Div_U_F_idx);
 
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
