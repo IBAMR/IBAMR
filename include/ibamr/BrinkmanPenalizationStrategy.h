@@ -65,11 +65,21 @@ public:
 
     /*!
      * \brief Compute the Brinkman penalized velocity term.
+     *
+     * \note Implementations must add their contribution to the supplied patch
+     * data without clearing or overwriting existing contributions. The caller
+     * initializes the destination to zero before evaluating the registered
+     * strategies.
      */
     virtual void computeBrinkmanVelocity(int u_idx, double time, int cycle_num) = 0;
 
     /*!
      * \brief Demarcate the Brinkman penalization zone with Brinkman penalty term.
+     *
+     * \note Implementations must add their contribution to the supplied patch
+     * data without clearing or overwriting existing contributions. The caller
+     * initializes the destination to zero before evaluating the registered
+     * strategies.
      */
     virtual void demarcateBrinkmanZone(int u_idx, double time, int cycle_num) = 0;
 

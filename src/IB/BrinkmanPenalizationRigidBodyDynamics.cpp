@@ -606,8 +606,8 @@ BrinkmanPenalizationRigidBodyDynamics::computeBrinkmanVelocityWithoutSplitting(i
                     }
                     const double penalty = d_penalty_factor * (penalty_rho_scale + penalty_mu_scale);
 
-                    (*u_in_data)(s_i) = d_trans_vel_new(axis) + Wxdr(axis);
-                    (*u_in_data)(s_i) *= (1.0 - Hphi) * penalty;
+                    const double rigid_velocity = d_trans_vel_new(axis) + Wxdr(axis);
+                    (*u_in_data)(s_i) += (1.0 - Hphi) * penalty * rigid_velocity;
                 }
             }
         }
@@ -692,8 +692,8 @@ BrinkmanPenalizationRigidBodyDynamics::computeBrinkmanVelocityWithSplitting(int 
                     }
                     const double penalty = d_penalty_factor * (penalty_rho_scale + penalty_mu_scale);
 
-                    (*u_in_data)(s_i) = d_trans_vel_new(axis) + Wxdr(axis);
-                    (*u_in_data)(s_i) *= (1.0 - Hphi) * penalty;
+                    const double rigid_velocity = d_trans_vel_new(axis) + Wxdr(axis);
+                    (*u_in_data)(s_i) += (1.0 - Hphi) * penalty * rigid_velocity;
                 }
 
                 // Near the solid interface impose different penalty factors to normal
@@ -784,7 +784,7 @@ BrinkmanPenalizationRigidBodyDynamics::computeBrinkmanVelocityWithSplitting(int 
                     // time.
 
                     // Get the normal velocity contribution at s_i
-                    (*u_in_data)(s_i) = (1.0 - Hphi) * k_n * (Ub_dot_n - Ut_dot_n) * n(axis);
+                    (*u_in_data)(s_i) += (1.0 - Hphi) * k_n * (Ub_dot_n - Ut_dot_n) * n(axis);
 
                     // Add in the tangential velocity contribution
                     (*u_in_data)(s_i) += (1.0 - Hphi) * k_t * (Ub(axis) - (Ub_dot_n - Ut_dot_n) * n(axis));
@@ -859,7 +859,7 @@ BrinkmanPenalizationRigidBodyDynamics::demarcateBrinkmanZoneWithoutSplitting(int
                     }
 
                     const double penalty = d_penalty_factor * (penalty_rho_scale + penalty_mu_scale);
-                    (*u_data)(s_i) = (1.0 - Hphi) * penalty;
+                    (*u_data)(s_i) += (1.0 - Hphi) * penalty;
                 }
             }
         }
@@ -933,7 +933,7 @@ BrinkmanPenalizationRigidBodyDynamics::demarcateBrinkmanZoneWithSplitting(int u_
                     }
 
                     const double penalty = d_penalty_factor * (penalty_rho_scale + penalty_mu_scale);
-                    (*u_data)(s_i) = (1.0 - Hphi) * penalty;
+                    (*u_data)(s_i) += (1.0 - Hphi) * penalty;
                 }
 
                 // Near the solid interface impose different penalty factors to normal
@@ -1007,7 +1007,7 @@ BrinkmanPenalizationRigidBodyDynamics::demarcateBrinkmanZoneWithSplitting(int u_
                     //  time.
 
                     // Get the normal velocity contribution at s_i
-                    (*u_data)(s_i) = (1.0 - Hphi) * k_n * n(axis) * n(axis);
+                    (*u_data)(s_i) += (1.0 - Hphi) * k_n * n(axis) * n(axis);
 
                     // Add in the tangential velocity contribution
                     (*u_data)(s_i) += (1.0 - Hphi) * k_t * (1.0 - n(axis) * n(axis));

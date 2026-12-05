@@ -88,118 +88,16 @@ CarmanKozenyDragForce::preprocessComputeBrinkmanPenalization(double current_time
 } // preprocessComputeBrinkmanPenalization
 
 void
-CarmanKozenyDragForce::computeBrinkmanVelocity(int u_idx, double time, int /*cycle_num*/)
+CarmanKozenyDragForce::computeBrinkmanVelocity(int /*u_idx*/, double time, int /*cycle_num*/)
 {
 #if !defined(NDEBUG)
     TBOX_ASSERT(MathUtilities<double>::equalEps(time, d_new_time));
+#else
+    NULL_USE(time);
 #endif
-    const double dt = d_new_time - d_current_time;
 
-    // Get the interpolated density variable
-    const int rho_ins_idx = d_fluid_solver->getLinearOperatorRhoPatchDataIndex();
-
-    // Get the cell-centered viscosity patch data index. Returns mu_scratch with ghost cells filled.
-    const int mu_ins_idx = d_fluid_solver->getLinearOperatorMuPatchDataIndex();
-
-    // Ghost fill the heaviside and liquid fraction values.
-    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
-    const int H_idx = var_db->mapVariableAndContextToIndex(d_H_var, d_adv_diff_solver->getNewContext());
-    const int H_scratch_idx = var_db->mapVariableAndContextToIndex(d_H_var, d_adv_diff_solver->getScratchContext());
-
-    const int lf_new_idx = var_db->mapVariableAndContextToIndex(d_lf_var, d_adv_diff_solver->getNewContext());
-    const int lf_scratch_idx = var_db->mapVariableAndContextToIndex(d_lf_var, d_adv_diff_solver->getScratchContext());
-
-    Pointer<PatchHierarchy<NDIM>> patch_hierarchy = d_adv_diff_solver->getPatchHierarchy();
-    int finest_ln = patch_hierarchy->getFinestLevelNumber();
-    Pointer<PatchLevel<NDIM>> finest_level = patch_hierarchy->getPatchLevel(finest_ln);
-
-    typedef HierarchyGhostCellInterpolation::InterpolationTransactionComponent InterpolationTransactionComponent;
-    std::vector<InterpolationTransactionComponent> phi_transaction_comps(2);
-    phi_transaction_comps[0] = InterpolationTransactionComponent(H_scratch_idx,
-                                                                 H_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
-                                                                 "CONSERVATIVE_COARSEN",
-                                                                 "LINEAR",
-                                                                 false,
-                                                                 d_adv_diff_solver->getPhysicalBcCoefs(d_H_var));
-
-    // Using levelset bc for liquid fraction.
-    phi_transaction_comps[1] = InterpolationTransactionComponent(lf_scratch_idx,
-                                                                 lf_new_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
-                                                                 "CONSERVATIVE_COARSEN",
-                                                                 "LINEAR",
-                                                                 false,
-                                                                 d_adv_diff_solver->getPhysicalBcCoefs(d_H_var));
-
-    Pointer<HierarchyGhostCellInterpolation> hier_bdry_fill = new HierarchyGhostCellInterpolation();
-    hier_bdry_fill->initializeOperatorState(phi_transaction_comps, patch_hierarchy);
-    hier_bdry_fill->fillData(time);
-
-    // Set the rigid body velocity in u_idx
-    for (PatchLevel<NDIM>::Iterator p(finest_level); p; p++)
-    {
-        Pointer<Patch<NDIM>> patch = finest_level->getPatch(p());
-        const Box<NDIM>& patch_box = patch->getBox();
-        Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
-        const double* const patch_dx = patch_geom->getDx();
-        const double h_min = *(std::min_element(patch_dx, patch_dx + NDIM));
-
-        Pointer<CellData<NDIM, double>> H_data = patch->getPatchData(H_scratch_idx);
-        Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(lf_scratch_idx);
-        Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
-        Pointer<SideData<NDIM, double>> rho_data = patch->getPatchData(rho_ins_idx);
-        Pointer<CellData<NDIM, double>> mu_data = patch->getPatchData(mu_ins_idx);
-
-        for (unsigned int axis = 0; axis < NDIM; ++axis)
-        {
-            for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(patch_box, axis)); it; it++)
-            {
-                SideIndex<NDIM> s_i(it(), axis, SideIndex<NDIM>::Lower);
-
-                const double H_lower = (*H_data)(s_i.toCell(0));
-                const double H_upper = (*H_data)(s_i.toCell(1));
-                const double H = 0.5 * (H_lower + H_upper);
-
-                const double lf_lower = (*lf_data)(s_i.toCell(0));
-                const double lf_upper = (*lf_data)(s_i.toCell(1));
-                const double liquid_fraction = 0.5 * (lf_lower + lf_upper);
-
-                double alpha_s;
-                if (d_liquid_fraction_type == LiquidFractionType::CELL_VOLUME_FRACTION)
-                {
-                    alpha_s = H - liquid_fraction;
-                }
-                else
-                {
-                    alpha_s = H * (1.0 - liquid_fraction);
-                }
-
-                double penalty_rho_scale = 0.0, penalty_mu_scale = 0.0;
-                if (d_use_rho_scale)
-                {
-                    penalty_rho_scale = (*rho_data)(s_i) / dt;
-                }
-
-                if (d_use_mu_scale)
-                {
-                    const double mu_lower = (*mu_data)(s_i.toCell(0));
-                    const double mu_upper = (*mu_data)(s_i.toCell(1));
-                    const double mu = 0.5 * (mu_lower + mu_upper);
-                    penalty_mu_scale = mu / (h_min * h_min);
-                }
-                const double penalty = d_penalty_factor * (penalty_rho_scale + penalty_mu_scale);
-
-                const double solid_velocity = 0.0;
-
-                (*u_data)(s_i) = solid_velocity * penalty * alpha_s * alpha_s /
-                                 (std::pow(1.0 - alpha_s, 3.0) + d_avoid_division_by_zero_factor);
-            }
-        }
-    }
-
+    // The stationary solid contributes zero to the penalization RHS.
+    // Preserve contributions already accumulated by other strategies.
     return;
 } // computeBrinkmanVelocity
 
@@ -309,7 +207,7 @@ CarmanKozenyDragForce::demarcateBrinkmanZone(int u_idx, double time, int /*cycle
                     penalty_mu_scale = mu / (h_min * h_min);
                 }
                 const double penalty = d_penalty_factor * (penalty_rho_scale + penalty_mu_scale);
-                (*u_data)(s_i) =
+                (*u_data)(s_i) +=
                     penalty * alpha_s * alpha_s / (std::pow(1.0 - alpha_s, 3.0) + d_avoid_division_by_zero_factor);
             }
         }
