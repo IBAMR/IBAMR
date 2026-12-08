@@ -2515,8 +2515,9 @@ PETScMatUtilities::constructPatchLevelASMSubdomains_side(std::vector<IS>& is_ove
         // Check if the patch touches the c-f interface on the upper side of the patch.
         Array<Array<bool>> touches_cf_bdry(NDIM);
         Array<std::vector<Box<NDIM>>> upper_side_cf_bdry_box(NDIM);
+        const Array<BoundaryBox<NDIM>> empty_bdry_boxes;
         const Array<BoundaryBox<NDIM>>& cf_codim1_boxes =
-            (level_num == 0) ? Array<BoundaryBox<NDIM>>() :
+            (level_num == 0) ? empty_bdry_boxes :
                                cf_boundary->getBoundaries(patch->getPatchNumber(), /* boundary type */ 1);
         const int n_cf_codim1_boxes = cf_codim1_boxes.size();
         const bool patch_touches_cf_bdry = n_cf_codim1_boxes;

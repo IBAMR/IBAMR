@@ -223,7 +223,7 @@ private:
     void evaluate(const unsigned int location_index)
     {
         const unsigned int axis = location_index / 2;
-        const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+        const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
             PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*d_patch);
         for (int n = 0; n < physical_codim1_boxes.size(); ++n)
         {
@@ -627,7 +627,7 @@ PoissonUtilities::computeMatrixCoefficients(CellData<NDIM, double>& matrix_coeff
     }
 
     // Modify matrix coefficients to account for physical boundary conditions.
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
     const int n_physical_codim1_boxes = physical_codim1_boxes.size();
     for (int n = 0; n < n_physical_codim1_boxes; ++n)
@@ -783,7 +783,7 @@ PoissonUtilities::computeMatrixCoefficients(SideData<NDIM, double>& matrix_coeff
     const double D = poisson_spec.getDConstant();
 
     const Box<NDIM>& patch_box = patch->getBox();
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
     const int n_physical_codim1_boxes = physical_codim1_boxes.size();
     Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
@@ -1089,7 +1089,7 @@ PoissonUtilities::computeVCSCViscousOpMatrixCoefficients(
 #endif
 
     const Box<NDIM>& patch_box = patch->getBox();
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
     const int n_physical_codim1_boxes = physical_codim1_boxes.size();
     Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
@@ -1608,7 +1608,7 @@ PoissonUtilities::adjustRHSAtPhysicalBoundary(CellData<NDIM, double>& rhs_data,
     const double* const dx = pgeom->getDx();
 
     // Modify the rhs entries to account for inhomogeneous boundary conditions.
-    const Array<BoundaryBox<NDIM>> codim1_boxes = PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
+    const Array<BoundaryBox<NDIM>>& codim1_boxes = PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
     const int n_bdry_boxes = codim1_boxes.size();
     for (int n = 0; n < n_bdry_boxes; ++n)
     {
@@ -1700,7 +1700,7 @@ PoissonUtilities::adjustRHSAtPhysicalBoundary(SideData<NDIM, double>& rhs_data,
     }
     const Box<NDIM>& patch_box = patch->getBox();
     const double D = poisson_spec.getDConstant();
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
     const int n_physical_codim1_boxes = physical_codim1_boxes.size();
     Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
@@ -1939,7 +1939,7 @@ PoissonUtilities::adjustVCSCViscousOpRHSAtPhysicalBoundary(SideData<NDIM, double
 #endif
 
     const Box<NDIM>& patch_box = patch->getBox();
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
     const int n_physical_codim1_boxes = physical_codim1_boxes.size();
     Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();

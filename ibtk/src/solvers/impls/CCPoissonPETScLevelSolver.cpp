@@ -190,8 +190,9 @@ CCPoissonPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
             PoissonUtilities::adjustRHSAtPhysicalBoundary(
                 *b_adj_data, patch, d_poisson_spec, d_bc_coefs, d_solution_time, d_homogeneous_bc);
         }
+        const Array<BoundaryBox<NDIM>> empty_bdry_boxes;
         const Array<BoundaryBox<NDIM>>& type_1_cf_bdry =
-            level_zero ? Array<BoundaryBox<NDIM>>() :
+            level_zero ? empty_bdry_boxes :
                          d_cf_boundary->getBoundaries(patch->getPatchNumber(), /* boundary type */ 1);
         const bool at_cf_bdry = type_1_cf_bdry.size() > 0;
         if (at_cf_bdry)

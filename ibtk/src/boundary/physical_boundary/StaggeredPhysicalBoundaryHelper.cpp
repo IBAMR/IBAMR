@@ -307,9 +307,15 @@ StaggeredPhysicalBoundaryHelper::cacheBcCoefData(const std::vector<RobinBcCoefSt
             Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
             if (pgeom->getTouchesRegularBoundary())
             {
+                const Array<BoundaryBox<NDIM>>& patch_codim1_boxes =
+                    PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
+                const int n_physical_codim1_boxes = patch_codim1_boxes.size();
+                // Copy the elements: the copy assignment of a tbox::Array shares them.
                 Array<BoundaryBox<NDIM>>& physical_codim1_boxes = d_physical_codim1_boxes[ln][patch_num];
-                physical_codim1_boxes = PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
-                const int n_physical_codim1_boxes = physical_codim1_boxes.size();
+                physical_codim1_boxes = Array<BoundaryBox<NDIM>>(n_physical_codim1_boxes);
+                std::copy(patch_codim1_boxes.getPointer(),
+                          patch_codim1_boxes.getPointer() + n_physical_codim1_boxes,
+                          physical_codim1_boxes.getPointer());
                 std::vector<Pointer<ArrayData<NDIM, bool>>>& dirichlet_bdry_locs = d_dirichlet_bdry_locs[ln][patch_num];
                 dirichlet_bdry_locs.resize(n_physical_codim1_boxes);
                 Box<NDIM> bc_coef_box;
