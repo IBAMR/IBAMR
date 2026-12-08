@@ -1,0 +1,14 @@
+// A 16 x 16 domain of two patches, filled only on patch borders; the reset must
+// be accepted.
+fill_pattern = "FILL_PATCH_BORDERS_ONLY"
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (15,15)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+}
