@@ -40,6 +40,7 @@
 #include <SideVariable.h>
 #include <VariableFillPattern.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 
@@ -694,9 +695,11 @@ VCSCViscousOpPointRelaxationFACOperator::setDPatchDataInterpolationType(const IB
 } // setDPatchDataInterpolationType
 
 void
-VCSCViscousOpPointRelaxationFACOperator::setOperatorScaling(const Array<double> A_scale)
+VCSCViscousOpPointRelaxationFACOperator::setOperatorScaling(const Array<double>& A_scale)
 {
-    d_A_scale = A_scale;
+    // Copy the elements: the copy assignment of a tbox::Array shares them.
+    d_A_scale = Array<double>(A_scale.size());
+    std::copy(A_scale.getPointer(), A_scale.getPointer() + A_scale.size(), d_A_scale.getPointer());
     return;
 } // setOperatorScaling
 

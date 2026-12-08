@@ -56,7 +56,7 @@ AdvDiffPhysicalBoundaryUtilities::setPhysicalBoundaryConditions(Pointer<CellData
 {
     Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     if (!pgeom->getTouchesRegularBoundary()) return;
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
     if (physical_codim1_boxes.size() == 0) return;
 

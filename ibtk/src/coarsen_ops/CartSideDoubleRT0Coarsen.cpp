@@ -209,7 +209,7 @@ CartSideDoubleRT0Coarsen::coarsen(Patch<NDIM>& coarse,
 #endif
     const Box<NDIM>& patch_box_fine = fine.getBox();
     const Box<NDIM>& patch_box_crse = coarse.getBox();
-    Array<BoundaryBox<NDIM>> bboxes = PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(fine);
+    const Array<BoundaryBox<NDIM>>& bboxes = PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(fine);
     for (int depth = 0; depth < data_depth; ++depth)
     {
         double* const U_crse0 = cdata->getPointer(0, depth);

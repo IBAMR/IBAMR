@@ -1,0 +1,3 @@
+Changed: The boundary box functions of IBTK::PhysicalBoundaryUtilities, the momentum flag getters of IBAMR::ConstraintIBKinematics::StructureParameters, and IBAMR::INSVCStaggeredHierarchyIntegrator::getScalingFactor() now return a const reference to a SAMRAI::tbox::Array instead of a copy, and IBTK::VCSCViscousOpPointRelaxationFACOperator::setOperatorScaling() takes one.
+<br>
+(Boyce Griffith, 2026/12/07)

@@ -73,7 +73,7 @@ public:
         /*!
          * \brief Get the unlocked components of translational momentum.
          */
-        inline SAMRAI::tbox::Array<int> getCalculateTranslationalMomentum() const
+        inline const SAMRAI::tbox::Array<int>& getCalculateTranslationalMomentum() const
         {
             return d_calculate_trans_mom;
         } // getCalculateTranslationalMomentum
@@ -81,7 +81,7 @@ public:
         /*!
          * \brief Get the unlocked components of rotational momentum.
          */
-        inline SAMRAI::tbox::Array<int> getCalculateRotationalMomentum() const
+        inline const SAMRAI::tbox::Array<int>& getCalculateRotationalMomentum() const
         {
             return d_calculate_rot_mom;
         } // getCalculateRotationalMomentum

@@ -42,7 +42,7 @@ computeNetInflowPhysicalBoundary(Pointer<HierarchyMathOps> hier_math_ops, int u_
             Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
             if (!pgeom->getTouchesRegularBoundary()) continue;
 
-            const tbox::Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+            const tbox::Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
                 PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
             if (physical_codim1_boxes.size() == 0) continue;
 

@@ -139,7 +139,7 @@ main(int argc, char* argv[])
                 Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_sc_idx);
                 Pointer<PatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
 
-                tbox::Array<BoundaryBox<NDIM>> bdry_boxes =
+                const tbox::Array<BoundaryBox<NDIM>>& bdry_boxes =
                     PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
                 for (int i = 0; i < bdry_boxes.size(); ++i)
                 {
