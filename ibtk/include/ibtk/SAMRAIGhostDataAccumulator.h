@@ -46,8 +46,10 @@ class RobinPhysBdryPatchStrategy;
  * The accumulation stops with an error unless:
  * - patches are at least as wide as the ghost cell width in every direction in which the level has adjacent patches
  *   (within the ghost cell width of each other) or is periodic;
- * - each patch touches a physical boundary or is at least as far from it as the ghost cell width (for cell-centered
- *   data, also a periodic boundary);
+ * - each patch touches a physical boundary or is at least as far from it as the ghost cell width;
+ * - for cell-centered data, the level lists a periodic shift of each patch across every periodic boundary within the
+ *   ghost cell width of the patch, which SAMRAI 2.4.4 and older IBSAMRAI2 releases do only for patches that touch
+ *   the boundary;
  * - the levels are those that the constructor received.
  *
  * Destroy the object before regridding or redistributing the levels.

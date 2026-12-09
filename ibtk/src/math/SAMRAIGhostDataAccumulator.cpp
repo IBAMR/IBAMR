@@ -529,8 +529,10 @@ check_patch_widths(Pointer<PatchLevel<NDIM>> level, const IntVector<NDIM>& gcw)
 }
 
 /*!
- * Emit an error if a patch lies within the ghost cell width of a periodic boundary without touching it, because SAMRAI
- * lists periodic images only for patches that touch the boundary.
+ * Emit an error if a patch lies within the ghost cell width of a periodic boundary but the level lists no periodic
+ * shift of the patch across that boundary, because the schedules then exchange no data between the patch and its
+ * neighbors across the boundary. SAMRAI 2.4.4 and older IBSAMRAI2 releases list shifts only for patches that touch
+ * the boundary.
  */
 void
 check_periodic_images(Pointer<PatchLevel<NDIM>> level, const IntVector<NDIM>& gcw)
@@ -551,20 +553,24 @@ check_periodic_images(Pointer<PatchLevel<NDIM>> level, const IntVector<NDIM>& gc
         {
             continue;
         }
-        const int lower = domain_bounds.lower(d);
-        const int upper = domain_bounds.upper(d);
         for (int p = 0; p < patch_boxes.getNumberOfBoxes(); ++p)
         {
-            const int distance = std::min(patch_boxes[p].lower(d) == lower ? gcw(d) : patch_boxes[p].lower(d) - lower,
-                                          patch_boxes[p].upper(d) == upper ? gcw(d) : upper - patch_boxes[p].upper(d));
-            if (distance < gcw(d))
+            const bool near_lower = patch_boxes[p].lower(d) - gcw(d) < domain_bounds.lower(d);
+            const bool near_upper = patch_boxes[p].upper(d) + gcw(d) > domain_bounds.upper(d);
+            bool shifts_up = false, shifts_down = false;
+            for (tbox::List<IntVector<NDIM>>::Iterator shift(level->getShiftsForPatch(p)); shift; shift++)
+            {
+                if (shift()(d) > 0) shifts_up = true;
+                if (shift()(d) < 0) shifts_down = true;
+            }
+            if ((near_lower && !shifts_up) || (near_upper && !shifts_down))
             {
                 TBOX_ERROR("SAMRAIGhostDataAccumulator::check_periodic_images():\n"
                            << "  patch " << p << " of level " << level->getLevelNumber() << " (box " << patch_boxes[p]
-                           << ") is " << distance << " cells from the periodic boundary along axis " << d
-                           << ", less than the ghost cell width " << gcw(d) << "\n"
-                           << "  patches must touch a periodic boundary or be at least as far from it as the ghost "
-                              "cell width\n");
+                           << ") lies within the ghost cell width " << gcw(d) << " of the periodic boundary along axis "
+                           << d << " but has no periodic shift across it\n"
+                           << "  SAMRAI 2.4.4 and older IBSAMRAI2 releases give periodic shifts only to patches that "
+                              "touch a periodic boundary\n");
             }
         }
     }

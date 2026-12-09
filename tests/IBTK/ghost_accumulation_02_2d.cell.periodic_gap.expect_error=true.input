@@ -1,5 +1,6 @@
 // Two levels, periodic in y. A patch on the finer level lies within the ghost width of the periodic boundary without
-// touching it. The accumulation of cell-centered data therefore stops with an error.
+// touching it. Released IBSAMRAI2 gives that patch no periodic shift across the boundary, so the accumulation of
+// cell-centered data stops with an error.
 
 var_type = "CELL"
 ghost_width = 3
