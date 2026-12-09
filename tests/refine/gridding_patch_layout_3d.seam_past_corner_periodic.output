@@ -4,6 +4,7 @@ level 1: [(24,24,0),(31,31,7)]
 patches narrower than the ghost width, by direction: 0
 patch cells outside the domain: 0
 overlapping patch pairs: 0
+patch sides within the ghost width of a periodic boundary without a shift across it: 0
 patch cells, coarsened, that the next coarser level does not cover: 0
 proper nesting buffer cells that the next coarser level does not cover: 0
 ghost cells outside the domain that no boundary fill box covers: 0
@@ -14,6 +15,7 @@ level 1: [(22,22,0),(31,31,9)] [(22,32,0),(33,35,9)] [(22,22,28),(31,31,31)] [(2
 patches narrower than the ghost width, by direction: 0
 patch cells outside the domain: 0
 overlapping patch pairs: 0
+patch sides within the ghost width of a periodic boundary without a shift across it: 0
 patch cells, coarsened, that the next coarser level does not cover: 0
 proper nesting buffer cells that the next coarser level does not cover: 0
 ghost cells outside the domain that no boundary fill box covers: 0

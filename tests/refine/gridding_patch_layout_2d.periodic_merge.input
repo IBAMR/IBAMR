@@ -1,0 +1,51 @@
+// Tags near the upper corner of a domain periodic in x. Growth to the smallest patch size makes two level 2 boxes
+// overlap, and their merged box ends 2 coarse cells, less than the extension width, from the periodic boundary. Boxes
+// are not extended to a periodic boundary, so the merged box is kept as it is.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (31,31)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 1, 0
+}
+
+test {
+   ghost_width = 6
+}
+
+GriddingAlgorithm {
+   max_levels = 3
+   ratio_to_coarser {
+      level_1 = 2, 2
+      level_2 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 6, 6
+   }
+   efficiency_tolerance = 0.85
+   combine_efficiency   = 0.85
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         boxes_0 = [(28,27), (31,31)]
+      }
+      level_1 {
+         boxes_0 = [(56,54), (56,56)], [(59,58), (61,59)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
