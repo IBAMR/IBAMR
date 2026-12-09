@@ -15,6 +15,7 @@
 #include <ibtk/CartCellDoubleQuadraticCFInterpolation.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTKInit.h>
+#include <ibtk/IBTK_MPI.h>
 #include <ibtk/muParserCartGridFunction.h>
 
 #include <petscsys.h>
@@ -28,6 +29,10 @@
 #include <RefineAlgorithm.h>
 #include <RefineSchedule.h>
 #include <StandardTagAndInitialize.h>
+
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <ibtk/app_namespaces.h>
 
@@ -67,6 +72,9 @@ main(int argc, char* argv[])
                                         error_detector,
                                         box_generator,
                                         load_balancer);
+
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+
         // Create cell-centered and node-centered quantities, and initialize them with a function read from the input
         // file
         Pointer<Variable<NDIM>> Q_var;
@@ -147,16 +155,18 @@ main(int argc, char* argv[])
             }
         }
 
-        // Test out the filling of coarse fine interfaces. We only use the coarse fine interface operator, which fills
-        // one layer of ghost cells using quadratic interpolation.
+        // Fill coarse-fine interfaces with the coarse-fine interface operator, which fills one layer of ghost cells
+        // using quadratic interpolation, optionally after refining data from the coarser level.
+        const std::string refine_type = test_db ? test_db->getStringWithDefault("REFINE_TYPE", "NONE") : "NONE";
         using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         std::vector<InterpolationTransactionComponent> ghost_cell_comps(1);
         ghost_cell_comps[0] =
-            InterpolationTransactionComponent(Q_idx, "NONE", true, "NONE", "NONE", false, nullptr /*bdry_conds*/);
+            InterpolationTransactionComponent(Q_idx, refine_type, true, "NONE", "NONE", false, nullptr /*bdry_conds*/);
         HierarchyGhostCellInterpolation hier_ghost_cell;
         hier_ghost_cell.initializeOperatorState(ghost_cell_comps, patch_hierarchy);
         hier_ghost_cell.fillData(0.0);
 
+        int n_checked = 0, n_incorrect = 0;
         {
             int ln = patch_hierarchy->getFinestLevelNumber();
             Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
@@ -184,45 +194,63 @@ main(int argc, char* argv[])
                     ghost_box.shorten(d, -2);
                 }
 
-                if (Q_cc_data)
+                // Filling ghost cells must not change the values in the patch interior, including those on the patch
+                // boundary, so check them as well.
+                const std::pair<Box<NDIM>, std::string> boxes[] = { { ghost_box, "ghost" },
+                                                                    { patch->getBox(), "interior" } };
+                for (const auto& box : boxes)
                 {
-                    for (CellIterator<NDIM> ci(ghost_box); ci; ci++)
+                    if (Q_cc_data)
                     {
-                        const CellIndex<NDIM>& idx = ci();
-                        VectorNd x;
-                        for (int d = 0; d < NDIM; ++d)
-                            x[d] = xlow[d] + dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + 0.5);
-                        if (!IBTK::abs_equal_eps((*Q_cc_data)(idx)-Q_fcn(x), 0.0))
+                        for (CellIterator<NDIM> ci(box.first); ci; ci++)
                         {
-                            pout << "Incorrect ghost value!\n";
-                            pout << "On ghost cell " << idx << "\n";
-                            pout << "Computed value " << (*Q_cc_data)(idx) << "\n";
-                            pout << "Exact value:   " << Q_fcn(x) << "\n";
-                        }
-                    }
-                }
-                else if (Q_sc_data)
-                {
-                    for (int axis = 0; axis < NDIM; ++axis)
-                    {
-                        for (SideIterator<NDIM> si(ghost_box, axis); si; si++)
-                        {
-                            const SideIndex<NDIM>& idx = si();
+                            const CellIndex<NDIM>& idx = ci();
+                            ++n_checked;
                             VectorNd x;
                             for (int d = 0; d < NDIM; ++d)
-                                x[d] = xlow[d] +
-                                       dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + (d == axis ? 0.0 : 0.5));
-                            if (!IBTK::abs_equal_eps((*Q_sc_data)(idx)-Q_fcn(x), 0.0))
+                                x[d] = xlow[d] + dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + 0.5);
+                            if (!IBTK::abs_equal_eps((*Q_cc_data)(idx)-Q_fcn(x), 0.0))
                             {
-                                pout << "Incorrect ghost value!\n";
-                                pout << "On ghost cell " << idx << " and axis " << axis << "\n";
-                                pout << "Computed value " << (*Q_sc_data)(idx) << "\n";
+                                ++n_incorrect;
+                                pout << "Incorrect " << box.second << " value!\n";
+                                pout << "On " << box.second << " cell " << idx << "\n";
+                                pout << "Computed value " << (*Q_cc_data)(idx) << "\n";
                                 pout << "Exact value:   " << Q_fcn(x) << "\n";
+                            }
+                        }
+                    }
+                    else if (Q_sc_data)
+                    {
+                        for (int axis = 0; axis < NDIM; ++axis)
+                        {
+                            for (SideIterator<NDIM> si(box.first, axis); si; si++)
+                            {
+                                const SideIndex<NDIM>& idx = si();
+                                ++n_checked;
+                                VectorNd x;
+                                for (int d = 0; d < NDIM; ++d)
+                                    x[d] = xlow[d] +
+                                           dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + (d == axis ? 0.0 : 0.5));
+                                if (!IBTK::abs_equal_eps((*Q_sc_data)(idx)-Q_fcn(x), 0.0))
+                                {
+                                    ++n_incorrect;
+                                    pout << "Incorrect " << box.second << " value!\n";
+                                    pout << "On " << box.second << " cell " << idx << " and axis " << axis << "\n";
+                                    pout << "Computed value " << (*Q_sc_data)(idx) << "\n";
+                                    pout << "Exact value:   " << Q_fcn(x) << "\n";
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+        // Print counts only for inputs with a refine operator, so the other inputs' expected outputs stay empty.
+        if (refine_type != "NONE")
+        {
+            n_checked = IBTK_MPI::sumReduction(n_checked);
+            n_incorrect = IBTK_MPI::sumReduction(n_incorrect);
+            pout << "Q: " << n_checked << " fine values checked, " << n_incorrect << " incorrect\n";
         }
 
         // Deallocate patch data
