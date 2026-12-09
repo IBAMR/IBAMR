@@ -1,0 +1,55 @@
+// A level 2 box two cells wide lies between another box and cells outside the proper nesting boxes. No boxes at least
+// the ghost width wide cover those cells, so the box grows into its neighbor, the overlap cannot be removed, and
+// gridding stops.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (11,11)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 0, 0
+}
+
+test {
+   ghost_width = 6
+}
+
+GriddingAlgorithm {
+   max_levels = 3
+   ratio_to_coarser {
+      level_1 = 2, 2
+      level_2 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+   efficiency_tolerance = 0.95
+   combine_efficiency   = 0.95
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         times   = 0.0, 0.5
+         boxes_0 = [(8,5), (11,6)], [(7,8), (8,10)]
+         boxes_1 = [(9,9), (11,10)], [(4,5), (4,9)]
+      }
+      level_1 {
+         times   = 0.0, 0.5
+         boxes_0 = [(15,16), (19,23)], [(21,13), (21,23)]
+         boxes_1 = [(16,15), (23,15)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}

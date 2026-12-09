@@ -1,0 +1,61 @@
+// Four levels. At the regrid, a level 3 box one cell wide lies between two other boxes and has no free cells to grow
+// into. Growing it into a neighbor would make an overlap that no trim or merge removes, so gridding cuts it and that
+// neighbor into two boxes at least the ghost width wide.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (11,11)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 0, 0
+}
+
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 4
+   ratio_to_coarser {
+      level_1 = 2, 2
+      level_2 = 2, 2
+      level_3 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 8, 8
+   }
+   efficiency_tolerance = 0.85
+   combine_efficiency   = 0.85
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         times   = 0.0, 0.5
+         boxes_0 = [(8,9), (11,11)], [(8,4), (8,8)], [(6,10), (7,11)]
+         boxes_1 = [(10,8), (11,9)], [(7,10), (7,11)]
+      }
+      level_1 {
+         times   = 0.0, 0.5
+         boxes_0 = [(17,20), (21,21)], [(22,15), (23,23)], [(15,11), (15,19)]
+         boxes_1 = [(20,16), (21,23)]
+      }
+      level_2 {
+         times   = 0.0, 0.5
+         boxes_0 = [(29,41), (38,47)], [(24,31), (47,31)], [(42,36), (45,47)]
+         boxes_1 = [(46,31), (46,47)], [(23,40), (46,41)], [(22,40), (32,45)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
