@@ -2,17 +2,22 @@
 #define included_ibamr_RMTMethod
 
 #include <ibamr/config.h>
+#if (NDIM == 2)
 #include <ibamr/RMTForceFunction.h>
 
 #include <ibtk/CartGridFunction.h>
-#include <VisItDataWriter.h>
 
 #include <CellVariable.h>
 #include <PatchHierarchy.h>
+#include <VisItDataWriter.h>
+
+#include <string>
 
 #include <ibamr/app_namespaces.h>
 
-#include <string>
+// #if (NDIM != 2)
+// #error "RMTForceFunction is currently implemented only for 2D."
+// #endif
 
 class RMTMethod
 {
@@ -25,17 +30,22 @@ public:
               int phi_idx,
               int xi0_idx,
               int xi1_idx,
-              double band_width,
+            //   double band_width,
               int num_passes,
-              int reinit_num_iter,
               double reinit_dtau,
               double GGS,
-              double nu_s,
               double rho_s,
               double g0y,
               double Tramp);
 
     Pointer<IBTK::CartGridFunction> getForceFunction() const;
+
+    void setStressFunction(RMTForceFunction::StressFcnPtr stress_fcn);
+
+    // void setPatchDataIndices(int phi_idx, int xi0_idx, int xi1_idx);
+    void setPatchDataIndices(int phi_src_idx,
+                         int xi0_src_idx,
+                         int xi1_src_idx);
 
     void initializeForceFunction(int phi_cur,
                                  int phi_new,
@@ -53,6 +63,13 @@ public:
 
     void postprocess();
 
+    // static void callRMTPostprocessCallbackFunction(
+    // Pointer<PatchHierarchy<NDIM> > hierarchy,
+    // double current_time,
+    // double new_time,
+    // int cycle_num,
+    // void* ctx);
+
 private:
     std::string d_object_name;
 
@@ -61,7 +78,6 @@ private:
 
     Pointer<CellVariable<NDIM, double> > d_phi0_var;
     Pointer<CellVariable<NDIM, double> > d_w_var;
-    Pointer<CellVariable<NDIM, double> > d_phiw_err_var;
 
     int d_phi_idx = IBTK::invalid_index;
     int d_xi0_idx = IBTK::invalid_index;
@@ -69,12 +85,11 @@ private:
 
     int d_phi0_idx = IBTK::invalid_index;
     int d_w_idx = IBTK::invalid_index;
-    int d_phiw_err_idx = IBTK::invalid_index;
 
-    double d_band_width = 0.0;
+    // double d_band_width = 0.0;
     int d_num_passes = 0;
-    int d_reinit_num_iter = 0;
     double d_reinit_dtau = 0.0;
 };
 
 #endif
+#endif // NDIM == 2

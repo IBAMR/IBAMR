@@ -7,19 +7,22 @@
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 
 #include <CellVariable.h>
-#include <SideVariable.h>
 #include <Patch.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
+#include <SideVariable.h>
 #include <VariableContext.h>
-
-#include <ibamr/app_namespaces.h>
 
 #include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
 
+#include <ibamr/app_namespaces.h>
+
+// #if (NDIM != 2)
+// #error "RMTForceFunction is currently implemented only for 2D."
+// #endif
 
 #if (NDIM == 2)
 class RMTForceFunction : public IBTK::CartGridFunction
@@ -50,47 +53,34 @@ public:
         pout << "[RMTForce] initializeGhostFill DONE\n";
     }
 
-    int getF11Index() const
-    {
-        return d_F11_idx;
-    }
-    int getF12Index() const
-    {
-        return d_F12_idx;
-    }
-    int getF21Index() const
-    {
-        return d_F21_idx;
-    }
-    int getF22Index() const
-    {
-        return d_F22_idx;
-    }
-    int getFmagIndex() const
-    {
-        return d_Fmag_idx;
-    }
+    using StressFcnPtr = void (*)(double g1,
+                                  double g2,
+                                  double g3,
+                                  double g4,
+                                  double GGS,
+                                  double& Txx,
+                                  double& Txy,
+                                  double& Tyx,
+                                  double& Tyy);
 
-    int getDetFIndex() const
+    void setStressFunction(StressFcnPtr stress_fcn)
     {
-        return d_DetF_idx;
+        d_stress_fcn = stress_fcn;
     }
 
     RMTForceFunction(const std::string& name,
-                 Pointer<CellVariable<NDIM, double> > phi_var,
-                 Pointer<CellVariable<NDIM, double> > xi0_var,
-                 Pointer<CellVariable<NDIM, double> > xi1_var,
-                 double GGS,
-                 double nu_s,
-                 double rho_s,
-                 double g0y,
-                 double Tramp)
+                     Pointer<CellVariable<NDIM, double> > phi_var,
+                     Pointer<CellVariable<NDIM, double> > xi0_var,
+                     Pointer<CellVariable<NDIM, double> > xi1_var,
+                     double GGS,
+                     double rho_s,
+                     double g0y,
+                     double Tramp)
         : d_name(name),
           d_phi_var(phi_var),
           d_xi0_var(xi0_var),
           d_xi1_var(xi1_var),
           d_GGS(GGS),
-          d_nu_s(nu_s),
           d_rho_s(rho_s),
           d_g0y(g0y),
           d_Tramp(Tramp)
@@ -99,22 +89,6 @@ public:
         d_ctx = vdb->getContext("RMT_FORCE_SCRATCH");
 
         const SAMRAI::hier::IntVector<NDIM> gcw_cc(1);
-
-        d_F11_var = new SAMRAI::pdat::CellVariable<NDIM, double>(d_name + "::F11");
-        d_F12_var = new SAMRAI::pdat::CellVariable<NDIM, double>(d_name + "::F12");
-        d_F21_var = new SAMRAI::pdat::CellVariable<NDIM, double>(d_name + "::F21");
-        d_F22_var = new SAMRAI::pdat::CellVariable<NDIM, double>(d_name + "::F22");
-        d_Fmag_var = new SAMRAI::pdat::CellVariable<NDIM, double>(d_name + "::Fmag");
-
-        d_DetF_var = new SAMRAI::pdat::CellVariable<NDIM, double>(d_name + "::DetF");
-
-        d_F11_idx = vdb->registerVariableAndContext(d_F11_var, d_ctx, gcw_cc);
-        d_F12_idx = vdb->registerVariableAndContext(d_F12_var, d_ctx, gcw_cc);
-        d_F21_idx = vdb->registerVariableAndContext(d_F21_var, d_ctx, gcw_cc);
-        d_F22_idx = vdb->registerVariableAndContext(d_F22_var, d_ctx, gcw_cc);
-        d_Fmag_idx = vdb->registerVariableAndContext(d_Fmag_var, d_ctx, gcw_cc);
-
-        d_DetF_idx = vdb->registerVariableAndContext(d_DetF_var, d_ctx, gcw_cc);
 
         d_H_var = new SAMRAI::pdat::CellVariable<NDIM, double>(d_name + "::H", 1);
         d_F_var = new SAMRAI::pdat::CellVariable<NDIM, double>(d_name + "::F", 4);
@@ -172,15 +146,6 @@ public:
     }
 
 private:
-    Pointer<SAMRAI::pdat::CellVariable<NDIM, double> > d_F11_var, d_F12_var, d_F21_var, d_F22_var, d_Fmag_var,
-        d_DetF_var;
-    int d_F11_idx = IBTK::invalid_index;
-    int d_F12_idx = IBTK::invalid_index;
-    int d_F21_idx = IBTK::invalid_index;
-    int d_F22_idx = IBTK::invalid_index;
-    int d_Fmag_idx = IBTK::invalid_index;
-    int d_DetF_idx = IBTK::invalid_index;
-
     int d_phi0_idx = IBTK::invalid_index;
     int d_w_idx = IBTK::invalid_index;
 
@@ -203,10 +168,11 @@ private:
     mutable double d_last_fill_time = std::numeric_limits<double>::quiet_NaN();
 
     double d_GGS;
-    double d_nu_s;
     double d_rho_s;
     double d_g0y;
     double d_Tramp;
+
+    StressFcnPtr d_stress_fcn = nullptr;
 
     SAMRAI::tbox::Pointer<SAMRAI::hier::VariableContext> d_ctx;
 
@@ -224,4 +190,4 @@ private:
     int d_div_idx = IBTK::invalid_index;
 };
 #endif // NDIM == 2
-#endif // included_ibamr_RMTForceFunction 
+#endif // included_ibamr_RMTForceFunction
