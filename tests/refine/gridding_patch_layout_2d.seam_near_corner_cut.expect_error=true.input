@@ -1,0 +1,38 @@
+// An L-shaped domain of three boxes with 4 ghost cells, where the seam at x = 13 | 14 ends 2 cells before the
+// inner corner at (16,16). Every domain box touches a wall. With a largest patch size of 8, the load balancer
+// cuts out the patch [(7,8),(13,15)], which touches no boundary while its ghost cells [(16,16),(17,19)] lie
+// outside the domain. Gridding must stop after load balancing.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0),(13,15)], [(14,0),(31,15)], [(0,16),(15,31)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 0, 0
+}
+
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 8, 8
+   }
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
