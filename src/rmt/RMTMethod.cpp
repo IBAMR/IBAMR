@@ -1,5 +1,6 @@
+#include <ibamr/RMTForceFunction.h>
 #include <ibamr/RMTMethod.h>
-
+#if (NDIM == 2)
 #include <ibtk/IBTK_MPI.h>
 
 #include <Box.h>
@@ -15,8 +16,18 @@
 #include <fstream>
 #include <iomanip>
 #include <vector>
-#include <ibamr/RMTMethod.h>
-#include <ibamr/RMTForceFunction.h>
+#include <CartesianGridGeometry.h>
+
+
+
+namespace
+{
+inline double
+computeBandWidth(const double* const dx)
+{
+    return 2.0 * std::max(dx[0], dx[1]);
+}
+}
 
 RMTMethod::RMTMethod(const std::string& object_name,
                      Pointer<PatchHierarchy<NDIM> > hierarchy,
@@ -26,12 +37,10 @@ RMTMethod::RMTMethod(const std::string& object_name,
                      int phi_idx,
                      int xi0_idx,
                      int xi1_idx,
-                     double band_width,
+                    //  double band_width,
                      int num_passes,
-                     int reinit_num_iter,
                      double reinit_dtau,
                      double GGS,
-                     double nu_s,
                      double rho_s,
                      double g0y,
                      double Tramp)
@@ -40,47 +49,23 @@ RMTMethod::RMTMethod(const std::string& object_name,
       d_phi_idx(phi_idx),
       d_xi0_idx(xi0_idx),
       d_xi1_idx(xi1_idx),
-      d_band_width(band_width),
+    //   d_band_width(band_width),
       d_num_passes(num_passes),
-      d_reinit_num_iter(reinit_num_iter),
       d_reinit_dtau(reinit_dtau)
 {
-
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
 
-d_phi0_var = new CellVariable<NDIM, double>("PHI0");
-d_w_var = new CellVariable<NDIM, double>("W_FROM_XI");
-d_phiw_err_var = new CellVariable<NDIM, double>("PHI_MINUS_W");
+    d_phi0_var = new CellVariable<NDIM, double>("PHI0");
+    d_w_var = new CellVariable<NDIM, double>("W_FROM_XI");
 
-d_phi0_idx = var_db->registerVariableAndContext(
-    d_phi0_var,
-    var_db->getContext("PHI0_CONTEXT"),
-    IntVector<NDIM>(1));
+    d_phi0_idx = var_db->registerVariableAndContext(d_phi0_var, var_db->getContext("PHI0_CONTEXT"), IntVector<NDIM>(1));
 
-d_w_idx = var_db->registerVariableAndContext(
-    d_w_var,
-    var_db->getContext("W_FROM_XI_CONTEXT"),
-    IntVector<NDIM>(1));
+    d_w_idx = var_db->registerVariableAndContext(d_w_var, var_db->getContext("W_FROM_XI_CONTEXT"), IntVector<NDIM>(1));
 
-d_phiw_err_idx = var_db->registerVariableAndContext(
-    d_phiw_err_var,
-    var_db->getContext("PHI_MINUS_W_CTX"),
-    IntVector<NDIM>(0));
-
-    d_force_fcn =
-        new RMTForceFunction("rmt_force",
-                             phi_var,
-                             xi0_var,
-                             xi1_var,
-                             GGS,
-                             nu_s,
-                             rho_s,
-                             g0y,
-                             Tramp);
+    d_force_fcn = new RMTForceFunction("rmt_force", phi_var, xi0_var, xi1_var, GGS, rho_s, g0y, Tramp);
 
     d_force_fcn->setPhi0AndWIndices(d_phi0_idx, d_w_idx);
 }
-
 
 Pointer<IBTK::CartGridFunction>
 RMTMethod::getForceFunction() const
@@ -88,6 +73,19 @@ RMTMethod::getForceFunction() const
     return d_force_fcn;
 }
 
+void
+RMTMethod::setStressFunction(RMTForceFunction::StressFcnPtr stress_fcn)
+{
+    d_force_fcn->setStressFunction(stress_fcn);
+}
+
+void
+RMTMethod::setPatchDataIndices(int phi_idx, int xi0_idx, int xi1_idx)
+{
+    d_phi_idx = phi_idx;
+    d_xi0_idx = xi0_idx;
+    d_xi1_idx = xi1_idx;
+}
 
 
 void
@@ -101,29 +99,29 @@ RMTMethod::initializeLevelData(double init_time)
         {
             Pointer<Patch<NDIM> > patch = level->getPatch(p());
 
-            if (!patch->checkAllocated(d_phi0_idx))
-                patch->allocatePatchData(d_phi0_idx, init_time);
+            if (!patch->checkAllocated(d_phi0_idx)) patch->allocatePatchData(d_phi0_idx, init_time);
 
-            if (!patch->checkAllocated(d_w_idx))
-                patch->allocatePatchData(d_w_idx, init_time);
+            if (!patch->checkAllocated(d_w_idx)) patch->allocatePatchData(d_w_idx, init_time);
 
-            if (!patch->checkAllocated(d_phiw_err_idx))
-                patch->allocatePatchData(d_phiw_err_idx, init_time);
+            if (patch->getPatchData(d_w_idx).isNull())
+                {
+                    patch->allocatePatchData(d_w_idx, 0.0);
+                }
 
             auto phi0_data = Pointer<CellData<NDIM, double> >(patch->getPatchData(d_phi0_idx));
-            auto phi_data  = Pointer<CellData<NDIM, double> >(patch->getPatchData(d_phi_idx));
-            auto w_data    = Pointer<CellData<NDIM, double> >(patch->getPatchData(d_w_idx));
+            auto phi_data = Pointer<CellData<NDIM, double> >(patch->getPatchData(d_phi_idx));
+            auto w_data = Pointer<CellData<NDIM, double> >(patch->getPatchData(d_w_idx));
 
             TBOX_ASSERT(!phi0_data.isNull());
             TBOX_ASSERT(!phi_data.isNull());
             TBOX_ASSERT(!w_data.isNull());
 
             phi0_data->copy(*phi_data);
+
             w_data->fillAll(0.0);
         }
     }
 }
-
 
 void
 RMTMethod::registerVisItDataWriter(Pointer<VisItDataWriter<NDIM> > visit_data_writer)
@@ -131,7 +129,6 @@ RMTMethod::registerVisItDataWriter(Pointer<VisItDataWriter<NDIM> > visit_data_wr
     if (!visit_data_writer.isNull())
     {
         visit_data_writer->registerPlotQuantity("W_FROM_XI", "SCALAR", d_w_idx, 0, 1, "CELL");
-        visit_data_writer->registerPlotQuantity("PHI_MINUS_W", "SCALAR", d_phiw_err_idx, 0, 1, "CELL");
     }
 }
 
@@ -146,33 +143,25 @@ RMTMethod::initializeForceFunction(int phi_cur,
                                    int xi1_new,
                                    int xi1_scr)
 {
-    d_force_fcn->setIndices(phi_cur,
-                            phi_new,
-                            phi_scr,
-                            xi0_cur,
-                            xi0_new,
-                            xi0_scr,
-                            xi1_cur,
-                            xi1_new,
-                            xi1_scr);
+    d_force_fcn->setIndices(phi_cur, phi_new, phi_scr, xi0_cur, xi0_new, xi0_scr, xi1_cur, xi1_new, xi1_scr);
 
     d_force_fcn->initializeGhostFill(d_hierarchy);
 }
 
 
 
-static inline double
-clampDouble(const double x, const double a, const double b)
-{
-    return std::max(a, std::min(b, x));
-}
+
+
+
+
+
 
 static void
 extrapolateXiNarrowBand(Pointer<PatchHierarchy<NDIM> > hierarchy,
                         int phi_idx,
                         int xi0_idx,
                         int xi1_idx,
-                        double band_width,
+                        // double band_width,
                         int num_passes = -1)
 {
     TBOX_ASSERT(NDIM == 2);
@@ -200,6 +189,8 @@ extrapolateXiNarrowBand(Pointer<PatchHierarchy<NDIM> > hierarchy,
             TBOX_ASSERT(!geom.isNull());
 
             const double* dx = geom->getDx();
+            const double band_width =
+    computeBandWidth(dx);
             const double* xlo = geom->getXLower();
             const hier::Index<NDIM>& ilo = box.lower();
             const hier::Index<NDIM>& ihi = box.upper();
@@ -401,6 +392,7 @@ extrapolateXiNarrowBand(Pointer<PatchHierarchy<NDIM> > hierarchy,
 
 
 
+
 static double
 bilinearSampleCellDataPhysical(const SAMRAI::pdat::CellData<NDIM, double>& data,
                                const Box<NDIM>& box,
@@ -431,37 +423,35 @@ bilinearSampleCellDataPhysical(const SAMRAI::pdat::CellData<NDIM, double>& data,
     c11(0) = i1;
     c11(1) = j1;
 
-    CellIndex<NDIM> cc00;
-    cc00(0) = std::max(box.lower(0), std::min(box.upper(0), c00(0)));
-    cc00(1) = std::max(box.lower(1), std::min(box.upper(1), c00(1)));
-
-    CellIndex<NDIM> cc10;
-    cc10(0) = std::max(box.lower(0), std::min(box.upper(0), c10(0)));
-    cc10(1) = std::max(box.lower(1), std::min(box.upper(1), c10(1)));
-
-    CellIndex<NDIM> cc01;
-    cc01(0) = std::max(box.lower(0), std::min(box.upper(0), c01(0)));
-    cc01(1) = std::max(box.lower(1), std::min(box.upper(1), c01(1)));
-
-    CellIndex<NDIM> cc11;
-    cc11(0) = std::max(box.lower(0), std::min(box.upper(0), c11(0)));
-    cc11(1) = std::max(box.lower(1), std::min(box.upper(1), c11(1)));
-
     const double tx = i_f - std::floor(i_f);
     const double ty = j_f - std::floor(j_f);
 
-    const double v00 = data(cc00);
-    const double v10 = data(cc10);
-    const double v01 = data(cc01);
-    const double v11 = data(cc11);
+ CellIndex<NDIM> cc00;
+cc00(0) = std::max(box.lower(0), std::min(box.upper(0), c00(0)));
+cc00(1) = std::max(box.lower(1), std::min(box.upper(1), c00(1)));
+
+CellIndex<NDIM> cc10;
+cc10(0) = std::max(box.lower(0), std::min(box.upper(0), c10(0)));
+cc10(1) = std::max(box.lower(1), std::min(box.upper(1), c10(1)));
+
+CellIndex<NDIM> cc01;
+cc01(0) = std::max(box.lower(0), std::min(box.upper(0), c01(0)));
+cc01(1) = std::max(box.lower(1), std::min(box.upper(1), c01(1)));
+
+CellIndex<NDIM> cc11;
+cc11(0) = std::max(box.lower(0), std::min(box.upper(0), c11(0)));
+cc11(1) = std::max(box.lower(1), std::min(box.upper(1), c11(1)));
+
+const double v00 = data(cc00);
+const double v10 = data(cc10);
+const double v01 = data(cc01);
+const double v11 = data(cc11);
 
     const double v0 = (1.0 - tx) * v00 + tx * v10;
     const double v1 = (1.0 - tx) * v01 + tx * v11;
 
     return (1.0 - ty) * v0 + ty * v1;
 }
-
-
 
 static void
 buildWFromXiUsingPhi0(Pointer<PatchHierarchy<NDIM> > hierarchy,
@@ -502,13 +492,17 @@ buildWFromXiUsingPhi0(Pointer<PatchHierarchy<NDIM> > hierarchy,
             const double* x_lo = geom->getXLower();
             const hier::Index<NDIM>& ilo = box.lower();
 
-            const double dx_max = std::max(dx[0], dx[1]);
+            // const double dx_max = std::max(dx[0], dx[1]);
+            const double band_width =
+    computeBandWidth(dx);
 
             for (Box<NDIM>::Iterator it(box); it; it++)
             {
                 CellIndex<NDIM> ci(it());
 
-                if ((*phi)(ci) > 2.0 * dx_max)
+                // if ((*phi)(ci) > 2.0 * dx_max)
+                if ((*phi)(ci) > band_width)
+                // if (std::abs((*phi)(ci)) > 2.0 * dx_max)
                 {
                     (*w)(ci) = (*phi)(ci);
                     continue;
@@ -521,7 +515,8 @@ buildWFromXiUsingPhi0(Pointer<PatchHierarchy<NDIM> > hierarchy,
 
                 (*w)(ci) = wval;
 
-                if (std::abs((*phi)(ci)) < 2.0 * dx_max)
+                // if (std::abs((*phi)(ci)) < 2.0 * dx_max)
+                if (std::abs((*phi)(ci)) < band_width)
                 {
                     const double err = std::abs((*phi)(ci)-wval);
 
@@ -541,8 +536,8 @@ buildWFromXiUsingPhi0(Pointer<PatchHierarchy<NDIM> > hierarchy,
     pout << "[PHI-W MAX] "
          << " err=" << max_err << " i=" << imax << " j=" << jmax << " phi=" << phi_at_max << " w=" << w_at_max
          << std::endl;
+    
 }
-
 
 static void
 copyWToPhi(Pointer<PatchHierarchy<NDIM> > hierarchy, int phi_idx, int w_idx)
@@ -566,90 +561,71 @@ copyWToPhi(Pointer<PatchHierarchy<NDIM> > hierarchy, int phi_idx, int w_idx)
     }
 }
 
-static void
-computePhiWError(Pointer<PatchHierarchy<NDIM> > hierarchy, int phi_idx, int w_idx)
-{
-    double err_max = 0.0;
-
-    const int finest_ln = hierarchy->getFinestLevelNumber();
-
-    for (int ln = 0; ln <= finest_ln; ++ln)
-    {
-        Pointer<PatchLevel<NDIM> > level = hierarchy->getPatchLevel(ln);
-
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-        {
-            Pointer<Patch<NDIM> > patch = level->getPatch(p());
-
-            auto phi = Pointer<CellData<NDIM, double> >(patch->getPatchData(phi_idx));
-
-            auto w = Pointer<CellData<NDIM, double> >(patch->getPatchData(w_idx));
-
-            const Box<NDIM>& box = patch->getBox();
-
-            for (Box<NDIM>::Iterator it(box); it; it++)
-            {
-                CellIndex<NDIM> ci(it());
-
-                const double err = std::abs((*phi)(ci) - (*w)(ci));
-
-                err_max = std::max(err_max, err);
-            }
-        }
-    }
-
-    err_max = IBTK_MPI::maxReduction(err_max);
-
-    // pout << "[PHI-W ERROR] max = " << err_max << std::endl;
-}
+//
 
 
 
-static void
-fillPhiMinusW(Pointer<PatchHierarchy<NDIM> > hierarchy, int err_idx, int phi_idx, int w_idx)
-{
-    for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
-    {
-        Pointer<PatchLevel<NDIM> > level = hierarchy->getPatchLevel(ln);
 
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-        {
-            Pointer<Patch<NDIM> > patch = level->getPatch(p());
 
-            auto err = Pointer<CellData<NDIM, double> >(patch->getPatchData(err_idx));
-            auto phi = Pointer<CellData<NDIM, double> >(patch->getPatchData(phi_idx));
-            auto w = Pointer<CellData<NDIM, double> >(patch->getPatchData(w_idx));
 
-            if (err.isNull() || phi.isNull() || w.isNull()) continue;
+// void
+// RMTMethod::postprocess()
+// {
+//     extrapolateXiNarrowBand(d_hierarchy, d_phi_idx, d_xi0_idx, d_xi1_idx, d_band_width, d_num_passes);
 
-            const Box<NDIM>& box = patch->getBox();
+//     buildWFromXiUsingPhi0(d_hierarchy, d_w_idx, d_xi0_idx, d_xi1_idx, d_phi0_idx, d_phi_idx);
 
-            for (Box<NDIM>::Iterator it(box); it; it++)
-            {
-                CellIndex<NDIM> ci(it());
-                (*err)(ci) = (*phi)(ci) - (*w)(ci);
-            }
-        }
-    }
-}
+//     copyWToPhi(d_hierarchy, d_phi_idx, d_w_idx);
+// }
 
 void
 RMTMethod::postprocess()
 {
-    extrapolateXiNarrowBand(d_hierarchy,
-                            d_phi_idx,
-                            d_xi0_idx,
-                            d_xi1_idx,
-                            d_band_width,
-                            d_num_passes);
+    TBOX_ASSERT(d_phi_idx >= 0);
+    TBOX_ASSERT(d_xi0_idx >= 0);
+    TBOX_ASSERT(d_xi1_idx >= 0);
+    // TBOX_ASSERT(d_phi_dst_idx >= 0);
 
-    buildWFromXiUsingPhi0(d_hierarchy,
-                          d_w_idx,
-                          d_xi0_idx,
-                          d_xi1_idx,
-                          d_phi0_idx,
-                          d_phi_idx);
+    /*
+     * Use CURRENT data as the source, just like the old
+     * LSLocateColumnInterface implementation.
+     */
 
-    copyWToPhi(d_hierarchy, d_phi_idx, d_w_idx);
+//     Pointer<CartesianGridGeometry<NDIM> > grid_geometry =
+//     d_hierarchy->getGridGeometry();
 
+// const double* dx = grid_geometry->getDx();
+
+// const double band_width =
+//     2.0 * std::max(dx[0], dx[1]);
+
+    extrapolateXiNarrowBand(
+        d_hierarchy,
+        d_phi_idx,
+        d_xi0_idx,
+        d_xi1_idx,
+        // band_width,
+        d_num_passes);
+
+    /*
+     * Construct W from the CURRENT xi fields.
+     */
+    buildWFromXiUsingPhi0(
+        d_hierarchy,
+        d_w_idx,
+        d_xi0_idx,
+        d_xi1_idx,
+        d_phi0_idx,
+        d_phi_idx);
+
+    /*
+     * Copy the reconstructed level set into the destination,
+     * instead of overwriting the CURRENT source.
+     */
+    copyWToPhi(
+        d_hierarchy,
+        d_phi_idx,
+        d_w_idx);
 }
+
+#endif // NDIM == 2
