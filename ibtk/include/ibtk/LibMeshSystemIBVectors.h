@@ -88,6 +88,9 @@ public:
      * vec_name These vectors are ghosted with values determined by
      * IBTK::FEDataManager (i.e., based on SAMRAI's parallel partitioning).
      *
+     * @note The entry for a part that is not in the part mask is
+     * <code>nullptr</code>.
+     *
      * @note These vectors are managed by this object: the ghosted information
      * will not be valid after a regrid.
      */
