@@ -1,0 +1,3 @@
+Fixed: A refine algorithm no longer fills items whose IBTK fill patterns differ, for example in stencil width or axis, as if they had the same pattern.
+<br>
+(Boyce Griffith, 2026/12/08)
