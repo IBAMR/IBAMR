@@ -1,0 +1,10 @@
+// One process: a MessageStream sized for bool and char array data on boxes of 1, 3, and 5 cells.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+test {
+   mode = "box_list"
+}
