@@ -1,0 +1,3 @@
+Changed: The deprecated IBTK::SAMRAIGhostDataAccumulator::accumulateGhostData(int) no longer writes the sums into the ghost cells; only the interior values are defined after the call. Fill the ghost cells, for example with IBTK::HierarchyGhostCellInterpolation, before reading them.
+<br>
+(Boyce Griffith, 2026/11/27)
