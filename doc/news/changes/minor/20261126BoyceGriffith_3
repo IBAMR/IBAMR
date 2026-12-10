@@ -1,0 +1,3 @@
+Fixed: IBTK::HierarchyAveragedDataManager with output_data = TRUE no longer aborts for cell-centered data of depth less than NDIM, and plots every component of data deeper than NDIM. Depth NDIM is plotted as a vector, and any other depth as one scalar per component.
+<br>
+(Boyce Griffith, 2026/11/26)
