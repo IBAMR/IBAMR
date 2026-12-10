@@ -1,0 +1,4 @@
+NOT using subcycled timestepping.
+advection velocities in order: true
+source terms in order: true
+transported quantities in order: true

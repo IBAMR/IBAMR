@@ -1,0 +1,58 @@
+N = 16
+
+test {
+   check_registration_order = TRUE
+}
+
+AdvectorExplicitPredictorPatchOps {
+   limiter_type = "XSPPM7"
+}
+
+AdvectorPredictorCorrectorHyperbolicPatchOps {
+}
+
+HyperbolicLevelIntegrator {
+   cfl                      = 0.9975e0
+   cfl_init                 = 0.9975e0
+   lag_dt_computation       = TRUE
+   use_ghosts_to_compute_dt = FALSE
+}
+
+TimeRefinementIntegrator {
+   start_time           = 0.0e0
+   end_time             = 1.0e0
+   grow_dt              = 2.0e0
+   max_integrator_steps = 10000
+   tag_buffer           = 1
+}
+
+Main {
+   log_file_name = "advect_2d.log"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [ (0,0),(N - 1,N - 1) ]
+   x_lo = 0,0
+   x_up = 1,1
+   periodic_dimension = 1,1
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 = 4,4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}
