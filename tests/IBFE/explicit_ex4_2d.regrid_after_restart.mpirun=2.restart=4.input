@@ -1,7 +1,9 @@
 // Restart at a time step at which the hierarchy is regridded.
 // additional test parameters
 mesh_file = "explicit_ex4_2d.grid-1.xdr"
-test_markers = TRUE
+test {
+   test_markers = TRUE
+}
 
 // physical parameters
 MU  = 0.01
