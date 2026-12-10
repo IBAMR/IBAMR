@@ -1,0 +1,3 @@
+Improved: The Fortran kernels now use exact values of 1/6, 1/3, 2/3, and 4/3 instead of decimal constants truncated at 13 to 15 digits, so the weights of the IB_3 kernel and of the quadratic coarse-fine interpolation sum to one to round-off.
+<br>
+(Boyce Griffith, 2026/11/26)
