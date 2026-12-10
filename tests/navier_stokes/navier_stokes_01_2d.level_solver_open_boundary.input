@@ -1,0 +1,176 @@
+// Creeping shear flow on one level with a PETSc level solver as the Stokes solver. The velocity is prescribed on the
+// y boundaries. The x boundaries are open, with PSEUDO_TRACTION conditions, so the pressure has no null space. The
+// exact solution is u = 1 + exp(-pi^2 nu t) cos(pi y), v = 0, and p = 0, which gives zero traction data on the open
+// boundaries. The discrete pressure is also zero, so the error norms do not depend on the ghost pressure at the open
+// boundaries.
+
+// physical parameters
+MU  = 1.0                                 // fluid viscosity
+RHO = 1.0                                 // fluid density
+L   = 1.0
+
+// grid spacing parameters
+MAX_LEVELS = 1                            // maximum number of levels in locally refined grid
+N = 16                                    // number of grid cells in each direction
+
+// solver parameters
+SOLVER_TYPE        = "STAGGERED"          // the fluid solver to use
+CFL_MAX            = 0.3                  // maximum CFL number
+DT_MAX             = 0.0625/N             // maximum timestep size
+START_TIME         = 0.0e0                // initial simulation time
+END_TIME           = 4*DT_MAX             // final simulation time
+GROW_DT            = 2.0e0                // growth factor for timesteps
+NUM_CYCLES         = 1                    // number of cycles of fixed-point iteration
+VISCOUS_TS_TYPE    = "TRAPEZOIDAL_RULE"   // viscous time stepping type
+NORMALIZE_PRESSURE = FALSE                // the open boundaries determine the pressure
+REGRID_INTERVAL    = 10000000             // effectively disable regridding
+ENABLE_LOGGING     = FALSE
+TRACTION_BC_TYPE   = "PSEUDO_TRACTION"    // the traction data below hold only for PSEUDO_TRACTION
+
+// exact solution function expressions
+U = "1 + exp(-PI*PI*nu*t)*cos(PI*X_1)"
+V = "0.0"
+P = "0.0"
+
+// traction data on the open boundaries: the normal datum g gives p = -g, and the tangential datum g gives
+// mu*dv/dx = g
+T_N = "0.0"
+T_T = "0.0"
+
+VelocityInitialConditions {
+   nu = MU/RHO
+   function_0 = U
+   function_1 = V
+}
+
+// x-velocity: traction (open) on the x boundaries (locations 0 and 1), where the x-velocity is normal; prescribed on
+// the y boundaries (locations 2 and 3).
+VelocityBcCoefs_0 {
+   nu = MU/RHO
+
+   acoef_function_0 = "0.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+
+   bcoef_function_0 = "1.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+
+   gcoef_function_0 = T_N
+   gcoef_function_1 = T_N
+   gcoef_function_2 = U
+   gcoef_function_3 = U
+}
+
+// y-velocity: traction on the x boundaries, where the y-velocity is tangential; prescribed on the y boundaries.
+VelocityBcCoefs_1 {
+   nu = MU/RHO
+
+   acoef_function_0 = "0.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+
+   bcoef_function_0 = "1.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+
+   gcoef_function_0 = T_T
+   gcoef_function_1 = T_T
+   gcoef_function_2 = V
+   gcoef_function_3 = V
+}
+
+PressureInitialConditions {
+   nu = MU/RHO
+   function = P
+}
+
+INSStaggeredHierarchyIntegrator {
+   creeping_flow                 = TRUE
+   mu                            = MU
+   rho                           = RHO
+   start_time                    = START_TIME
+   end_time                      = END_TIME
+   grow_dt                       = GROW_DT
+   num_cycles                    = NUM_CYCLES
+   viscous_time_stepping_type    = VISCOUS_TS_TYPE
+   normalize_pressure            = NORMALIZE_PRESSURE
+   cfl                           = CFL_MAX
+   dt_max                        = DT_MAX
+   regrid_interval               = REGRID_INTERVAL
+   enable_logging                = ENABLE_LOGGING
+   traction_bc_type              = TRACTION_BC_TYPE
+
+   // One Richardson iteration with the SVD preconditioner solves the nonsingular system directly. The integrator
+   // gives the solver a nonzero initial guess, which KSP type preonly rejects.
+   stokes_solver_type = "PETSC_LEVEL_SOLVER"
+   stokes_solver_db {
+      ksp_type = "richardson"
+      pc_type = "svd"
+      max_iterations = 1
+   }
+
+   regrid_projection_solver_type = "PETSC_KRYLOV_SOLVER"
+   regrid_projection_precond_type = "POINT_RELAXATION_FAC_PRECONDITIONER"
+   regrid_projection_solver_db {
+      ksp_type = "fgmres"
+   }
+   regrid_projection_precond_db {
+      num_pre_sweeps  = 0
+      num_post_sweeps = 3
+      prolongation_method = "LINEAR_REFINE"
+      restriction_method  = "CONSERVATIVE_COARSEN"
+      coarse_solver_type  = "HYPRE_LEVEL_SOLVER"
+      coarse_solver_rel_residual_tol = 1.0e-12
+      coarse_solver_abs_residual_tol = 1.0e-50
+      coarse_solver_max_iterations = 1
+      coarse_solver_db {
+         solver_type          = "PFMG"
+         num_pre_relax_steps  = 0
+         num_post_relax_steps = 3
+         enable_logging       = FALSE
+      }
+      data_refine_type = "NONE"
+      use_cf_interpolation = TRUE
+      data_coarsen_type = "CUBIC_COARSEN"
+      bdry_extrap_type = "LINEAR"
+   }
+}
+
+Main {
+   solver_type = SOLVER_TYPE
+
+// log file parameters
+   log_file_name               = "output"
+   log_all_nodes               = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [ (0,0),(N - 1,N - 1) ]
+   x_lo = 0,0
+   x_up = L,L
+   periodic_dimension = 0,0
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 =   4,  4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}
