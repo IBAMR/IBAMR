@@ -12,7 +12,6 @@
 // ---------------------------------------------------------------------
 
 #include <ibamr/INSVCStaggeredNonConservativeHierarchyIntegrator.h>
-#include <ibamr/INSVCStaggeredVelocityBcCoef.h>
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
@@ -191,6 +190,20 @@ main(int argc, char* argv[])
         }
         ins_integrator->registerPhysicalBoundaryConditions(u_bc_coefs);
 
+        // A viscosity field requires a variable, initial values, and boundary conditions.
+        std::unique_ptr<muParserRobinBcCoefs> mu_bc_coef;
+        if (!ins_integrator->muIsConstant())
+        {
+            Pointer<CellVariable<NDIM, double>> mu_var = new CellVariable<NDIM, double>("mu");
+            Pointer<CartGridFunction> mu_fcn = new muParserCartGridFunction(
+                "mu_fcn", app_initializer->getComponentDatabase("ViscosityFunction"), grid_geometry);
+            ins_integrator->registerViscosityVariable(mu_var);
+            ins_integrator->registerViscosityInitialConditions(mu_fcn);
+            mu_bc_coef = std::make_unique<muParserRobinBcCoefs>(
+                "mu_bc_coef", app_initializer->getComponentDatabase("ViscosityBoundaryConditions"), grid_geometry);
+            ins_integrator->registerViscosityBoundaryConditions(mu_bc_coef.get());
+        }
+
         // The integrator requires the density or the viscosity to be a field.
         Pointer<CellVariable<NDIM, double>> rho_var = new CellVariable<NDIM, double>("rho");
         Pointer<CartGridFunction> rho_fcn = new muParserCartGridFunction(
@@ -200,15 +213,11 @@ main(int argc, char* argv[])
 
         ins_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
 
-        // Configure the integrator's velocity boundary condition objects, as it does at the start of a time step.
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            auto U_bc_coef =
-                dynamic_cast<INSVCStaggeredVelocityBcCoef*>(ins_integrator->getVelocityBoundaryConditions()[d]);
-            U_bc_coef->setStokesSpecifications(ins_integrator->getStokesSpecifications());
-            U_bc_coef->setPhysicalBcCoefs(u_bc_coefs);
-            U_bc_coef->setSolutionTime(ins_integrator->getIntegratorTime());
-        }
+        // The integrator sets up its velocity boundary condition objects and the interpolated viscosity at the
+        // start of a time step.
+        const double current_time = ins_integrator->getIntegratorTime();
+        ins_integrator->preprocessIntegrateHierarchy(
+            current_time, current_time + ins_integrator->getMaximumTimeStepSize(), 1);
         check_traction_velocity_bc(
             patch_hierarchy, ins_integrator, app_initializer->getComponentDatabase("ExactVelocity"));
     }
