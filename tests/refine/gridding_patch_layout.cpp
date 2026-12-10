@@ -17,6 +17,7 @@
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
+#include <tbox/List.h>
 #include <tbox/Logger.h>
 #include <tbox/PIO.h>
 #include <tbox/Pointer.h>
@@ -180,7 +181,8 @@ main(int argc, char** argv)
     {
         plog << stage << ":\n";
         const double src_value = 1.0, not_set = -1.0e3;
-        int too_narrow = 0, outside = 0, uncovered = 0, overlapping_pairs = 0;
+        int too_narrow = 0, outside = 0, uncovered = 0, overlapping_pairs = 0, missing_shifts = 0;
+        bool periodic = false;
         for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
@@ -209,6 +211,29 @@ main(int argc, char** argv)
                 }
             }
             plog << '\n';
+
+            // A patch within the ghost width of a periodic boundary needs the periodic shift across that boundary:
+            // its image fills the ghost cells of the patches on the other side.
+            const IntVector<NDIM> periodic_shift = grid_geometry->getPeriodicShift(level->getRatio());
+            const Box<NDIM> domain_box = domain.getBoundingBox();
+            for (int k = 0; k < boxes.size(); ++k)
+            {
+                for (int d = 0; d < NDIM; ++d)
+                {
+                    if (periodic_shift(d) == 0) continue;
+                    periodic = true;
+                    const bool near_lower = boxes[k].lower(d) - ghosts(d) < domain_box.lower(d);
+                    const bool near_upper = boxes[k].upper(d) + ghosts(d) > domain_box.upper(d);
+                    bool has_lower_shift = false, has_upper_shift = false;
+                    for (tbox::List<IntVector<NDIM>>::Iterator shift(level->getShiftsForPatch(k)); shift; shift++)
+                    {
+                        if (shift()(d) > 0) has_lower_shift = true;
+                        if (shift()(d) < 0) has_upper_shift = true;
+                    }
+                    if (near_lower && !has_lower_shift) ++missing_shifts;
+                    if (near_upper && !has_upper_shift) ++missing_shifts;
+                }
+            }
 
             // Periodic images fill the ghost cells beyond a periodic boundary.
             const BoxList<NDIM> image_domain =
@@ -257,6 +282,11 @@ main(int argc, char** argv)
         plog << "patches narrower than the ghost width, by direction: " << too_narrow << '\n';
         plog << "patch cells outside the domain: " << outside << '\n';
         plog << "overlapping patch pairs: " << overlapping_pairs << '\n';
+        if (periodic)
+        {
+            plog << "patch sides within the ghost width of a periodic boundary without a shift across it: "
+                 << missing_shifts << '\n';
+        }
 
         // Each level must cover the next finer level, coarsened, and its proper nesting buffer inside the domain,
         // with periodic images across periodic boundaries.
