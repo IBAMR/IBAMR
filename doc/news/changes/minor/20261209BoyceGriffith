@@ -1,0 +1,3 @@
+Fixed: Release IBAMR::CIBMobilitySolver without deleting it twice.
+<br>
+(Boyce Griffith, 2026/12/09)
