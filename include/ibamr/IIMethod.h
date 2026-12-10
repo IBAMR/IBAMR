@@ -625,11 +625,13 @@ protected:
     std::unique_ptr<IBTK::SAMRAIGhostDataAccumulator> d_ghost_data_accumulator;
 
     /*
-     * Scratch pressure index and the schedule that fills it for the traction,
-     * built on first use and released in beginDataRedistribution().
+     * Scratch pressure index, the schedule that fills it, and the physical
+     * boundary operator for the traction, built on first use and released in
+     * beginDataRedistribution().
      */
     std::optional<IBTK::SAMRAIDataCache::CachedPatchDataIndex> d_p_scratch_cached_idx;
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_p_ghost_fill_schedule;
+    std::unique_ptr<IBTK::RobinPhysBdryPatchStrategy> d_p_phys_bdry_op;
     std::optional<int> d_p_ghost_fill_source_idx;
 
     /*

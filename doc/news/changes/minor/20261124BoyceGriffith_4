@@ -1,0 +1,3 @@
+Fixed: IBAMR::IIMethod now fills the pressure ghost cells at physical boundaries with the INS pressure boundary conditions before it computes the fluid traction, so the traction is correct if a structure is near a non-periodic physical boundary.
+<br>
+(Boyce Griffith, 2026/11/24)
