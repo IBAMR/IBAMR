@@ -132,7 +132,8 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                           P_cc_var,
                           d_no_fill,
                           d_new_time);
-    // Add the traction term before vc_laplace(), whose coarse-fine synchronization restricts the complete fine value.
+    // Add the viscous part of the TRACTION and PSEUDO_TRACTION conditions before vc_laplace() synchronizes the
+    // coarse-fine interface, so that the fine values it restricts to the coarse level include it.
     d_bc_helper->addNormalTractionViscousTerm(A_U_idx,
                                               U_idx,
                                               d_U_problem_coefs.getDPatchDataId(),
@@ -189,7 +190,7 @@ VCStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, 
     StaggeredStokesOperator::initializeOperatorState(in, out);
     if (d_bc_helper)
     {
-        // The viscous coefficient is variable, so it may be nonzero.
+        // A variable D coefficient counts as nonzero.
         d_bc_helper->checkNormalTractionBdryInterpType(d_U_bc_coefs,
                                                        d_bdry_interp_type,
                                                        /*viscous_coef_nonzero*/ true,

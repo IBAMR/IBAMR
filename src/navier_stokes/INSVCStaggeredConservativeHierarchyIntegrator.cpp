@@ -401,8 +401,9 @@ INSVCStaggeredConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(cons
                                                               /*P_bc_coef*/ nullptr);
     // RHS^n = (C_rhs*I + L(D_rhs))*U^n
     //
-    // Add the traction term before vc_laplace(), whose coarse-fine synchronization restricts the complete fine value.
-    // The Stokes operator of this integrator uses LINEAR boundary interpolation.
+    // Add the viscous part of the TRACTION and PSEUDO_TRACTION conditions before vc_laplace() synchronizes the
+    // coarse-fine interface, so that the fine values it restricts to the coarse level include it. The Stokes operator
+    // of this integrator uses LINEAR boundary interpolation.
     d_hier_sc_data_ops->setToScalar(U_rhs_idx, 0.0, /*interior_only*/ false);
     d_bc_helper->addNormalTractionViscousTerm(U_rhs_idx,
                                               d_U_scratch_idx,

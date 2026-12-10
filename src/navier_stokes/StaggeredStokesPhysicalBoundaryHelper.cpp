@@ -15,6 +15,7 @@
 
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/StokesBcCoefStrategy.h>
+#include <ibamr/ibamr_enums.h>
 #include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
@@ -87,12 +88,10 @@ namespace
 #if (NDIM == 2)
 using ViscousCoefData = NodeData<NDIM, double>;
 constexpr int NUM_CELL_COEFS = 4;
-constexpr int NUM_FACE_COEFS = 2;
 #endif
 #if (NDIM == 3)
 using ViscousCoefData = EdgeData<NDIM, double>;
 constexpr int NUM_CELL_COEFS = 12;
-constexpr int NUM_FACE_COEFS = 4;
 #endif
 
 // Return the harmonic or arithmetic average of the first n entries of v, as the variable-coefficient viscous kernels
@@ -125,7 +124,7 @@ average_viscous_coefs(const std::array<double, NUM_CELL_COEFS>& v, const int n, 
     return sum / n;
 } // average_viscous_coefs
 
-// Return the average of the viscous coefficients on the cell i_c.
+// Return the average of the D coefficients on the cell i_c.
 double
 cell_viscous_coef(const ViscousCoefData& coef_data, const hier::Index<NDIM>& i_c, const VCInterpType interp_type)
 {
@@ -162,7 +161,7 @@ cell_viscous_coef(const ViscousCoefData& coef_data, const hier::Index<NDIM>& i_c
     return average_viscous_coefs(values, n, interp_type);
 } // cell_viscous_coef
 
-// Return the average of the viscous coefficients on the face i_f normal to normal_axis.
+// Return the average of the D coefficients on the face i_f normal to normal_axis.
 double
 face_viscous_coef(const ViscousCoefData& coef_data,
                   const hier::Index<NDIM>& i_f,
@@ -196,7 +195,6 @@ face_viscous_coef(const ViscousCoefData& coef_data,
         }
     }
 #endif
-    TBOX_ASSERT(n == NUM_FACE_COEFS);
     return average_viscous_coefs(values, n, interp_type);
 } // face_viscous_coef
 } // namespace
@@ -524,8 +522,9 @@ StaggeredStokesPhysicalBoundaryHelper::checkNormalTractionBdryInterpType(
                     if (bdry_locs_data(it(), 0) == 0.0)
                     {
                         TBOX_ERROR("StaggeredStokesPhysicalBoundaryHelper::checkNormalTractionBdryInterpType():\n"
-                                   << "  TRACTION conditions for the normal velocity require the boundary "
-                                      "interpolation type \"LINEAR\"\n"
+                                   << "  " << enum_to_string<TractionBcType>(traction_type)
+                                   << " conditions for the normal velocity require the boundary interpolation type "
+                                      "\"LINEAR\"\n"
                                    << "  set bdry_interp_type of the Stokes operator or U_P_bdry_interp_type of the "
                                       "integrator to \"LINEAR\"\n");
                     }
@@ -606,8 +605,10 @@ StaggeredStokesPhysicalBoundaryHelper::addNormalTractionViscousTerm(
     const int coarsest_ln,
     const int finest_ln) const
 {
-    // Add 2*(D_I*(u_I - u_B) + D_G*(u_B - u_G))/h^2 and subtract D_B*(u_I - u_div)/h^2 for PSEUDO_TRACTION. Subscripts
-    // I, B, and G mark interior, boundary, and ghost values of u and of the viscous coefficient D.
+    // With the added term, the normal part of vc_laplace() is 4*D_I*(u_I - u_B)/h^2, with no ghost value and a zero
+    // viscous normal stress at the boundary, so p_b = -g gives the traction g. For PSEUDO_TRACTION, the added term also
+    // includes -D_B*(u_I - u_div)/h^2, as in the overload above. I and B denote interior and boundary values of u and
+    // of the D coefficient (the viscosity times a scale factor); u_div is the divergence-free ghost value.
     TBOX_ASSERT(d_hierarchy);
     TBOX_ASSERT(bdry_interp_type != IBTK::BdryInterpType::UNKNOWN_BDRY_INTERP_TYPE);
     const int finest_hier_level = d_hierarchy->getFinestLevelNumber();
