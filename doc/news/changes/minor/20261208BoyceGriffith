@@ -1,0 +1,3 @@
+Fixed: IBTK's fill patterns implement VariableFillPattern::isSamePatternAs(), so refine items whose IBTK::CellNoCornersFillPattern or IBTK::SideNoCornersFillPattern objects have different stencil widths or overwrite_interior flags, or whose IBTK::EdgeSynchCopyFillPattern or IBTK::NodeSynchCopyFillPattern objects have different axes, no longer share overlaps. This needs an IBSAMRAI2 release with VariableFillPattern::isSamePatternAs().
+<br>
+(Boyce Griffith, 2026/12/08)
