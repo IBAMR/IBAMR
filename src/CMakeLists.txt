@@ -237,8 +237,6 @@ IF(${IBAMR_HAVE_LIBMESH})
     IB/IBFEDirectForcingKinematics.cpp
     IB/IBFEInstrumentPanel.cpp
     IB/IBFEMethod.cpp
-    # This file is not yet finished
-    # IB/IBFEPatchRecoveryPostProcessor.cpp
     IB/IBFEPostProcessor.cpp
     IB/IBFESurfaceMethod.cpp
     IB/IIMethod.cpp
