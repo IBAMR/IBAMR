@@ -37,11 +37,63 @@
 #include <LocationIndexRobinBcCoefs.h>
 #include <TimeRefinementIntegrator.h>
 
+#include <array>
+#include <string>
+#include <utility>
+
 // Set up application namespace declarations
 #include "QInit.h"
 #include "UFunction.h"
 
 #include <ibamr/app_namespaces.h>
+
+// Create two variables, the one at the higher address first, so that ordering them by address reverses their order of
+// creation.
+template <class VariableType>
+std::array<Pointer<VariableType>, 2>
+make_variables_in_decreasing_address_order(const std::string& name)
+{
+    std::array<Pointer<VariableType>, 2> vars = { new VariableType(name + "_0"), new VariableType(name + "_1") };
+    if (vars[0].getPointer() < vars[1].getPointer())
+    {
+        std::swap(vars[0], vars[1]);
+    }
+    return vars;
+}
+
+template <class VariableType>
+bool
+have_increasing_indices(const std::array<Pointer<VariableType>, 2>& vars, Pointer<VariableContext> ctx)
+{
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    return var_db->mapVariableAndContextToIndex(vars[0], ctx) < var_db->mapVariableAndContextToIndex(vars[1], ctx);
+}
+
+// Check that the patch operations register their variables with the level integrator in the order in which they were
+// added.
+void
+check_registration_order(Pointer<AdvectorPredictorCorrectorHyperbolicPatchOps> hyp_patch_ops,
+                         Pointer<HyperbolicLevelIntegrator<NDIM>> hyp_level_integrator,
+                         Pointer<GriddingAlgorithm<NDIM>> gridding_algorithm,
+                         std::ostream& output)
+{
+    const auto u_vars = make_variables_in_decreasing_address_order<FaceVariable<NDIM, double>>("u");
+    const auto F_vars = make_variables_in_decreasing_address_order<CellVariable<NDIM, double>>("F");
+    const auto Q_vars = make_variables_in_decreasing_address_order<CellVariable<NDIM, double>>("Q");
+    for (int k = 0; k < 2; ++k)
+    {
+        hyp_patch_ops->registerAdvectionVelocity(u_vars[k]);
+        hyp_patch_ops->registerSourceTerm(F_vars[k]);
+        hyp_patch_ops->registerTransportedQuantity(Q_vars[k]);
+    }
+    hyp_level_integrator->initializeLevelIntegrator(gridding_algorithm);
+
+    const Pointer<VariableContext> ctx = hyp_level_integrator->getCurrentContext();
+    output << std::boolalpha;
+    output << "advection velocities in order: " << have_increasing_indices(u_vars, ctx) << "\n";
+    output << "source terms in order: " << have_increasing_indices(F_vars, ctx) << "\n";
+    output << "transported quantities in order: " << have_increasing_indices(Q_vars, ctx) << "\n";
+}
 
 // A test based on the first advection example. Simply prints solution norms
 // after integrating in time a few steps.
@@ -127,6 +179,13 @@ main(int argc, char* argv[])
                                                patch_hierarchy,
                                                hyp_level_integrator,
                                                gridding_algorithm);
+
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        if (test_db && test_db->getBoolWithDefault("check_registration_order", false))
+        {
+            check_registration_order(hyp_patch_ops, hyp_level_integrator, gridding_algorithm, output);
+            return 0;
+        }
 
         // Setup the advection velocity.
         const bool u_is_div_free = main_db->getBoolWithDefault("u_is_div_free", false);

@@ -1,0 +1,3 @@
+Fixed: IBAMR::FESurfaceDistanceEvaluator now visits elements in order of element id, and IBAMR::AdvectorPredictorCorrectorHyperbolicPatchOps registers its variables in the order in which they were added, so neither depends on memory addresses.
+<br>
+(Boyce Griffith, 2026/11/27)
