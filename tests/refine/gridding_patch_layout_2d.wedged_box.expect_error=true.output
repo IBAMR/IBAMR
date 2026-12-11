@@ -1,4 +1,4 @@
 Program abort called with error message
 
-    GriddingAlgorithm:  Cannot remove the overlap of new boxes [(17,16),(23,23)] and [(15,17),(17,23)] on level 2 (coarse index space).  Trimming either box leaves a box narrower than (3,3) or one that needs extension to the domain boundary, and the merged box [(15,16),(23,23)] adds cells outside the proper nesting boxes or the boxes of level 1, is less efficient than combine_efficiency, or needs extension to the domain boundary.
+    GriddingAlgorithm:  Cannot remove the overlap of new boxes [(17,16),(23,23)] and [(15,17),(17,23)] on level 2 (coarse index space).  Trimming either box leaves a box narrower than (3,3) or one that needs extension to the domain boundary, and the merged box [(15,16),(23,23)] adds cells outside the proper nesting boxes.
 
