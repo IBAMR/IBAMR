@@ -210,9 +210,9 @@ jobs:
           cd ~/unpack-samrai
           # TEMPORARY (restore the release tag before this PR is ready for review)
           curl -L -o ibsamrai2.tar.gz \
-            "https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.11-preview1.tar.gz"
+            "https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.11-preview2.tar.gz"
           tar xf ibsamrai2.tar.gz
-          cd IBSAMRAI2-2026.12.11-preview1
+          cd IBSAMRAI2-2026.12.11-preview2
           mkdir -p build
           cd build
 

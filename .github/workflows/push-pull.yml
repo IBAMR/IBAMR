@@ -82,10 +82,10 @@ jobs:
         run: |
           set -e
           cd /tmp
-          URL="https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.11-preview1.tar.gz"
+          URL="https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.11-preview2.tar.gz"
           if [ -x "$(command -v wget)" ]; then wget -q -O ibsamrai2.tar.gz "$URL"; else curl -L -o ibsamrai2.tar.gz "$URL"; fi
           tar xf ibsamrai2.tar.gz
-          cd IBSAMRAI2-2026.12.11-preview1
+          cd IBSAMRAI2-2026.12.11-preview2
           mkdir build
           cd build
           if grep -q '^#define DEBUG_CHECK_ASSERTIONS' /samrai/include/SAMRAI_config.h; then
@@ -238,9 +238,9 @@ jobs:
           cd ~/unpack-samrai
           # TEMPORARY (restore the release tag before this PR is ready for review)
           curl -L -o ibsamrai2.tar.gz \
-            "https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.11-preview1.tar.gz"
+            "https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.11-preview2.tar.gz"
           tar xf ibsamrai2.tar.gz
-          cd IBSAMRAI2-2026.12.11-preview1
+          cd IBSAMRAI2-2026.12.11-preview2
           mkdir -p build
           cd build
 
@@ -347,10 +347,10 @@ jobs:
         run: |
           set -e
           cd /tmp
-          URL="https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.11-preview1.tar.gz"
+          URL="https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.11-preview2.tar.gz"
           if [ -x "$(command -v wget)" ]; then wget -q -O ibsamrai2.tar.gz "$URL"; else curl -L -o ibsamrai2.tar.gz "$URL"; fi
           tar xf ibsamrai2.tar.gz
-          cd IBSAMRAI2-2026.12.11-preview1
+          cd IBSAMRAI2-2026.12.11-preview2
           mkdir build
           cd build
           if grep -q '^#define DEBUG_CHECK_ASSERTIONS' /samrai/include/SAMRAI_config.h; then
