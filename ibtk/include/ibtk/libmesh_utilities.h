@@ -300,7 +300,7 @@ inline void
 batch_vec_copy(const std::vector<libMesh::PetscVector<double>*>& x_vecs,
                const std::vector<libMesh::PetscVector<double>*>& y_vecs)
 {
-#if defined(NDEBUG)
+#ifndef NDEBUG
     TBOX_ASSERT(x_vecs.size() == y_vecs.size());
 #endif
     for (unsigned int k = 0; k < x_vecs.size(); ++k)
@@ -315,7 +315,7 @@ inline void
 batch_vec_copy(const std::vector<std::vector<libMesh::PetscVector<double>*>>& x_vecs,
                const std::vector<std::vector<libMesh::PetscVector<double>*>>& y_vecs)
 {
-#if defined(NDEBUG)
+#ifndef NDEBUG
     TBOX_ASSERT(x_vecs.size() == y_vecs.size());
 #endif
     for (unsigned int n = 0; n < x_vecs.size(); ++n)
