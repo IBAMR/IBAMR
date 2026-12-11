@@ -1,0 +1,3 @@
+user variable coarsen operator = CONSERVATIVE_COARSEN
+user variable coarse value at lower corner = 1.9375
+user variable coarse value at upper corner = 3.0625
