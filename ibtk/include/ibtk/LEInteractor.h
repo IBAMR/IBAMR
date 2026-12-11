@@ -71,6 +71,10 @@ namespace IBTK
  * to interpolate data from Eulerian grid patches onto Lagrangian meshes and to
  * spread values (\em not densities) from Lagrangian meshes to Eulerian grid
  * patches.
+ *
+ * The functions with an LIndexSetData parameter ignore their \a periodic_shift
+ * argument. They shift each node in a ghost cell by the periodic offset stored
+ * in the node's index set.
  */
 class LEInteractor
 {
@@ -1369,7 +1373,6 @@ private:
                                   std::vector<double>& periodic_shifts,
                                   const SAMRAI::hier::Box<NDIM>& box,
                                   SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
-                                  const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                   SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data);
 
     /*!

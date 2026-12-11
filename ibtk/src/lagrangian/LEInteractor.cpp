@@ -2275,7 +2275,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const Pointer<CellData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
+                          const IntVector<NDIM>& /*periodic_shift*/,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2305,7 +2305,7 @@ LEInteractor::interpolate(double* const Q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, idx_data);
 
     // Interpolate.
     if (!local_indices.empty())
@@ -2339,7 +2339,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const Pointer<NodeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
+                          const IntVector<NDIM>& /*periodic_shift*/,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2369,7 +2369,7 @@ LEInteractor::interpolate(double* const Q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, idx_data);
 
     // Interpolate.
     if (!local_indices.empty())
@@ -2409,7 +2409,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const Pointer<SideData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
+                          const IntVector<NDIM>& /*periodic_shift*/,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2446,7 +2446,7 @@ LEInteractor::interpolate(double* const Q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, idx_data);
 
     // Interpolate.
     if (!local_indices.empty())
@@ -2498,7 +2498,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const Pointer<EdgeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
+                          const IntVector<NDIM>& /*periodic_shift*/,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2535,7 +2535,7 @@ LEInteractor::interpolate(double* const Q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, idx_data);
 
     // Interpolate.
     if (!local_indices.empty())
@@ -3506,7 +3506,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
+                     const IntVector<NDIM>& /*periodic_shift*/,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3536,7 +3536,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, idx_data);
 
     // Spread.
     if (!local_indices.empty())
@@ -3570,7 +3570,7 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
+                     const IntVector<NDIM>& /*periodic_shift*/,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3600,7 +3600,7 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, idx_data);
 
     // Spread.
     if (!local_indices.empty())
@@ -3640,7 +3640,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
+                     const IntVector<NDIM>& /*periodic_shift*/,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3677,7 +3677,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, idx_data);
 
     // Spread.
     if (!local_indices.empty())
@@ -3729,7 +3729,7 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
+                     const IntVector<NDIM>& /*periodic_shift*/,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3766,7 +3766,7 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, idx_data);
 
     // Spread.
     if (!local_indices.empty())
@@ -6025,7 +6025,6 @@ LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
                                 std::vector<double>& periodic_shifts,
                                 const Box<NDIM>& box,
                                 const Pointer<Patch<NDIM>> patch,
-                                const IntVector<NDIM>& periodic_shift,
                                 const Pointer<LIndexSetData<T>> idx_data)
 {
     local_indices.clear();
@@ -6036,18 +6035,10 @@ LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
     periodic_shifts.reserve(NDIM * upper_bound);
 
     const Box<NDIM>& patch_box = patch->getBox();
-    const hier::Index<NDIM>& ilower = patch_box.lower();
-    const hier::Index<NDIM>& iupper = patch_box.upper();
     const Box<NDIM>& ghost_box = idx_data->getGhostBox();
 
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const dx = pgeom->getDx();
-    std::array<bool, NDIM> patch_touches_lower_periodic_bdry, patch_touches_upper_periodic_bdry;
-    for (unsigned int axis = 0; axis < NDIM; ++axis)
-    {
-        patch_touches_lower_periodic_bdry[axis] = pgeom->getTouchesPeriodicBoundary(axis, 0);
-        patch_touches_upper_periodic_bdry[axis] = pgeom->getTouchesPeriodicBoundary(axis, 1);
-    }
 
     if (box == patch_box)
     {
@@ -6066,32 +6057,15 @@ LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
             const hier::Index<NDIM>& i = it.getIndex();
             if (!box.contains(i)) continue;
 
-            std::array<int, NDIM> offset;
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                if (patch_touches_lower_periodic_bdry[d] && i(d) < ilower(d))
-                {
-                    offset[d] = -periodic_shift(d); // X is ABOVE the top    of the patch --- need
-                                                    // to shift DOWN
-                }
-                else if (patch_touches_upper_periodic_bdry[d] && i(d) > iupper(d))
-                {
-                    offset[d] = +periodic_shift(d); // X is BELOW the bottom of the patch ---
-                                                    // need to shift UP
-                }
-                else
-                {
-                    offset[d] = 0;
-                }
-            }
             const LSet<T>& idx_set = it.getItem();
+            const IntVector<NDIM> offset = patch_box.contains(i) ? IntVector<NDIM>(0) : idx_set.getPeriodicOffset();
             for (auto n = idx_set.begin(); n != idx_set.end(); ++n)
             {
                 const typename LSet<T>::value_type& idx = *n;
                 local_indices.push_back(idx->getLocalPETScIndex());
                 for (unsigned int d = 0; d < NDIM; ++d)
                 {
-                    periodic_shifts.push_back(static_cast<double>(offset[d]) * dx[d]);
+                    periodic_shifts.push_back(static_cast<double>(offset(d)) * dx[d]);
                 }
             }
         }
@@ -6565,7 +6539,6 @@ template void IBTK::LEInteractor::buildLocalIndices(std::vector<int>& local_indi
                                                     std::vector<double>& periodic_shifts,
                                                     const SAMRAI::hier::Box<NDIM>& box,
                                                     const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
-                                                    const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                                     const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data);
 
 //////////////////////////////////////////////////////////////////////////////
