@@ -1,0 +1,3 @@
+New: IBAMR::INSVCStaggeredConservativeHierarchyIntegrator and IBAMR::INSVCStaggeredNonConservativeHierarchyIntegrator read bdry_interp_type ("LINEAR" by default or "QUADRATIC") and write it into stokes_solver_db, as IBAMR::INSStaggeredHierarchyIntegrator does, and use it in their velocity boundary fills. They stop with an error for "QUADRATIC" with TRACTION or PSEUDO_TRACTION conditions for the normal velocity, as IBAMR::INSStaggeredHierarchyIntegrator does for TRACTION conditions.
+<br>
+(Boyce Griffith, 2026/10/29)
