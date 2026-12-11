@@ -96,9 +96,13 @@ LibMeshSystemIBVectors::maybeAddIBGhosted(const std::string& vec_name)
     TBOX_ASSERT(d_fe_data_managers.size() == d_systems.size());
     std::vector<std::unique_ptr<libMesh::PetscVector<double>>>& stored_vectors = d_ib_ghosted_vectors[vec_name];
     if (stored_vectors.empty())
+    {
         for (unsigned int part = 0; part < d_systems.size(); ++part)
-            if (d_part_mask[part])
-                stored_vectors.emplace_back(d_fe_data_managers[part]->buildIBGhostedVector(d_system_name));
+        {
+            stored_vectors.emplace_back(
+                d_part_mask[part] ? d_fe_data_managers[part]->buildIBGhostedVector(d_system_name) : nullptr);
+        }
+    }
     return stored_vectors;
 }
 
