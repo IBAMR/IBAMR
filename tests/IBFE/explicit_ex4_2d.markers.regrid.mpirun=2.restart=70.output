@@ -44,16 +44,16 @@ Simulation time is 0.138672
 IBHierarchyIntegrator::advanceHierarchy(): time interval = [0.138671875000,0.140625000000], dt = 0.001953125000
 IBHierarchyIntegrator::advanceHierarchy(): regridding prior to timestep 71
 FEDataManager::buildGhostedSolutionVector(): building ghosted solution vector for system: IB coordinates system
-quadrature points on processor 0 = 66
-quadrature points on processor 1 = 9
-workload estimate on processor 0 = 412
-workload estimate on processor 1 = 392
+quadrature points on processor 0 = 55
+quadrature points on processor 1 = 20
+workload estimate on processor 0 = 416
+workload estimate on processor 1 = 416
 local active DoFs on processor 0 = 1110
 local active DoFs on processor 1 = 1029
 IBHierarchyIntegrator::regridHierarchy(): starting Lagrangian data movement
 IBHierarchyIntegrator::regridHierarchy(): regridding the patch hierarchy
-quadrature points on processor 0 = 66
-quadrature points on processor 1 = 9
+quadrature points on processor 0 = 55
+quadrature points on processor 1 = 20
 IBHierarchyIntegrator::regridHierarchy(): finishing Lagrangian data movement
 FEDataManager::buildGhostedSolutionVector(): building ghosted solution vector for system: IB coordinates system
 quadrature points on processor 0 = 18

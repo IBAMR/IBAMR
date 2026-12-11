@@ -1,0 +1,3 @@
+Changed: IBTK::HierarchyIntegrator::initializePatchHierarchy() can now raise SAMRAI's largest ghost width to the largest tag buffer. A program that initializes a second patch hierarchy after the first has levels now stops with an error if the second integrator's tag buffer is wider than the ghost width of every variable.
+<br>
+(Boyce Griffith, 2026/12/17)
