@@ -99,7 +99,12 @@ namespace IBAMR
  * regularized delta function kernels) and an immersed interface method (IIM)
  * scheme (E. M. Kolahdouz, A. P. S. Bhalla, B. A. Craven, and B. E. Griffith.
  * An immersed interface method for discrete surfaces. J Comput Phys,
- * 400:108854 (37 pages), 2020).
+ * 400:108854 (37 pages), 2020), with an optional two-correction near-contact
+ * velocity interpolation operator for EDGE2 and EDGE3 elements in two spatial
+ * dimensions and TRI3, TRI6, QUAD4, and QUAD9 elements in three spatial
+ * dimensions (M. J. Facci, Q. Sun, and B. E. Griffith. An immersed interface
+ * method for incompressible flows and near contact. J Comput Phys,
+ * 567:115303, 2026).
  *
  * \note When using the IIM implementation, it is recommended that users set
  * all linear solvers to use tight relative tolerances (1e-10).
@@ -685,6 +690,7 @@ protected:
     bool d_use_pressure_jump_conditions = false;
     bool d_use_velocity_jump_conditions = false;
     bool d_use_u_interp_correction = false;
+    bool d_use_near_contact_u_interp_correction = false;
     bool d_compute_fluid_traction = false;
     bool d_perturb_fe_mesh_nodes = true;
     std::vector<libMesh::FEFamily> d_fe_family;
