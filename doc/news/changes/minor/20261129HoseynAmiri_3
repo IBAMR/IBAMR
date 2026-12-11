@@ -1,0 +1,3 @@
+New: Add IB example ex8 (IBLubrication.h) demonstrating two-dimensional thin-film lubrication corrections inside IBAMR::IBMethod::interpolateVelocity().
+<br>
+(Hoseyn Amiri, 2026/11/29)
