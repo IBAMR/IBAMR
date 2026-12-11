@@ -32,6 +32,7 @@
 #include <tbox/Array.h>
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
+#include <tbox/Utilities.h>
 
 #include <petsclog.h>
 #include <petscvec.h>
@@ -47,6 +48,7 @@
 #include <IntVector.h>
 #include <MultiblockDataTranslator.h>
 #include <Patch.h>
+#include <PatchDescriptor.h>
 #include <PatchGeometry.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
@@ -63,6 +65,7 @@
 #include <VariableDatabase.h>
 
 #include <algorithm>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -277,7 +280,7 @@ StaggeredStokesPETScLevelSolver::generateFieldSplitSubdomains(std::vector<std::s
 
 void
 StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVectorReal<NDIM, double>& x,
-                                                                  const SAMRAIVectorReal<NDIM, double>& /*b*/)
+                                                                  const SAMRAIVectorReal<NDIM, double>& b)
 {
     // Physical boundary DOFs need the boundary helper. Fully periodic hierarchies
     // do not require a boundary helper.
@@ -293,6 +296,27 @@ StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVe
                                   << "  no StaggeredStokesPhysicalBoundaryHelper is set for a level that touches a "
                                      "physical boundary\n"
                                   << "  call setPhysicalBoundaryHelper()\n");
+            }
+        }
+    }
+
+    // The velocity and pressure data of both vectors must have a ghost layer. The data may be unallocated.
+    const Pointer<PatchDescriptor<NDIM>> patch_descriptor = VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor();
+    for (const SAMRAIVectorReal<NDIM, double>* const vec : { &x, &b })
+    {
+        for (int comp = 0; comp < 2; ++comp)
+        {
+            const int ghost_width = patch_descriptor->getPatchDataFactory(vec->getComponentDescriptorIndex(comp))
+                                        ->getGhostCellWidth()
+                                        .min();
+            if (ghost_width < 1)
+            {
+                TBOX_ERROR(d_object_name << "::initializeSolverStateSpecialized():\n"
+                                         << "  the " << (comp == 0 ? "velocity" : "pressure") << " data of the "
+                                         << (vec == &x ? "solution" : "right-hand side")
+                                         << " vector has ghost cell width " << ghost_width << "\n"
+                                         << "  allocate the velocity and pressure data with a ghost cell width of at "
+                                            "least one\n");
             }
         }
     }

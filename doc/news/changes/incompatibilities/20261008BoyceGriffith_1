@@ -1,3 +1,3 @@
-Changed: IBAMR::StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp() takes the pressure boundary condition object as a trailing argument.
+Changed: IBAMR::StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp() takes the pressure boundary condition object as a trailing argument. IBAMR::StaggeredStokesPETScLevelSolver::initializeSolverState() stops with an error if the velocity or pressure data of the solution or right-hand side vector has no ghost cell.
 <br>
 (Boyce Griffith, 2026/10/08)
