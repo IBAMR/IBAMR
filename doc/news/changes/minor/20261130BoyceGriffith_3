@@ -1,0 +1,3 @@
+Fixed: IBTK::LDataManager::displaceLagrangianStructure() and reinitLagrangianStructure() no longer leave ghost copies of the moved nodes, which made the next redistribution fail.
+<br>
+(Boyce Griffith, 2026/11/30)
