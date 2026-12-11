@@ -544,20 +544,17 @@ IBRedundantInitializer::initializeTargetPts()
     for (int ln = 0; ln < d_max_levels; ++ln)
     {
         const size_t num_base_filename = d_base_filename[ln].size();
-        TargetSpec default_spec;
-        default_spec.stiffness = 0.0;
-        default_spec.damping = 0.0;
         d_target_spec_data[ln].resize(num_base_filename);
         std::multimap<int, TargetSpec> tg_pt_spec;
         if (d_init_target_pt_on_level_fcn)
         {
             for (unsigned int j = 0; j < num_base_filename; ++j)
             {
+                tg_pt_spec.clear();
                 d_init_target_pt_on_level_fcn(j, ln, tg_pt_spec, d_init_target_pt_on_level_ctx);
 
                 int min_idx = 0;
                 int max_idx = d_num_vertex[ln][j];
-                d_target_spec_data[ln][j].resize(d_num_vertex[ln][j], default_spec);
                 for (const auto& spec_pair : tg_pt_spec)
                 {
                     const int& idx = spec_pair.first;
@@ -586,10 +583,7 @@ IBRedundantInitializer::initializeTargetPts()
         }
         else
         {
-            for (unsigned int j = 0; j < num_base_filename; ++j)
-            {
-                d_target_spec_data[ln][j].resize(d_num_vertex[ln][j], default_spec);
-            }
+            // No callback registered, so the map remains empty
         }
     }
     return;
@@ -778,15 +772,13 @@ IBRedundantInitializer::initializeAnchorPts()
     {
         const size_t num_base_filename = d_base_filename[ln].size();
         d_anchor_spec_data[ln].resize(num_base_filename);
-        AnchorSpec default_spec;
-        default_spec.is_anchor_point = false;
         if (d_init_anchor_pt_on_level_fcn)
         {
             std::multimap<int, AnchorSpec> anchor_map;
             for (unsigned int j = 0; j < num_base_filename; ++j)
             {
+                anchor_map.clear();
                 d_init_anchor_pt_on_level_fcn(j, ln, anchor_map, d_init_anchor_pt_on_level_ctx);
-                d_anchor_spec_data[ln][j].resize(d_num_vertex[ln][j], default_spec);
                 int min_idx = 0;
                 int max_idx = d_num_vertex[ln][j];
                 for (const auto& anchor_pair : anchor_map)
@@ -804,10 +796,7 @@ IBRedundantInitializer::initializeAnchorPts()
         }
         else
         {
-            for (unsigned int j = 0; j < num_base_filename; ++j)
-            {
-                d_anchor_spec_data[ln][j].resize(d_num_vertex[ln][j], default_spec);
-            }
+            // No callback registered, so the map remains empty
         }
     }
     return;
@@ -1475,16 +1464,20 @@ IBRedundantInitializer::getShiftedVertexPosn(const std::pair<int, int>& point_in
     return X;
 } // getShiftedVertexPosn
 
-const IBRedundantInitializer::TargetSpec&
+const IBRedundantInitializer::TargetSpec*
 IBRedundantInitializer::getVertexTargetSpec(const std::pair<int, int>& point_index, const int level_number) const
 {
-    return d_target_spec_data[level_number][point_index.first][point_index.second];
+    const std::map<int, TargetSpec>& spec_map = d_target_spec_data[level_number][point_index.first];
+    const auto it = spec_map.find(point_index.second);
+    return it != spec_map.end() ? &it->second : nullptr;
 } // getVertexTargetSpec
 
-const IBRedundantInitializer::AnchorSpec&
+const IBRedundantInitializer::AnchorSpec*
 IBRedundantInitializer::getVertexAnchorSpec(const std::pair<int, int>& point_index, const int level_number) const
 {
-    return d_anchor_spec_data[level_number][point_index.first][point_index.second];
+    const std::map<int, AnchorSpec>& spec_map = d_anchor_spec_data[level_number][point_index.first];
+    const auto it = spec_map.find(point_index.second);
+    return it != spec_map.end() ? &it->second : nullptr;
 } // getVertexAnchorSpec
 
 const IBRedundantInitializer::BdryMassSpec&
@@ -1657,19 +1650,21 @@ IBRedundantInitializer::initializeNodeData(const std::pair<int, int>& point_inde
     // Initialize any target point specifications associated with the present
     // vertex.
     {
-        const TargetSpec& spec_data = getVertexTargetSpec(point_index, level_number);
-        const double kappa_target = spec_data.stiffness;
-        const double eta_target = spec_data.damping;
-        const Point& X_target = getVertexPosn(point_index, level_number);
-        node_data.push_back(new IBTargetPointForceSpec(mastr_idx, kappa_target, eta_target, X_target));
+        const TargetSpec* spec_data = getVertexTargetSpec(point_index, level_number);
+        if (spec_data)
+        {
+            const double kappa_target = spec_data->stiffness;
+            const double eta_target = spec_data->damping;
+            const Point& X_target = getVertexPosn(point_index, level_number);
+            node_data.push_back(new IBTargetPointForceSpec(mastr_idx, kappa_target, eta_target, X_target));
+        }
     }
 
     // Initialize any anchor point specifications associated with the present
     // vertex.
     {
-        const AnchorSpec& spec_data = getVertexAnchorSpec(point_index, level_number);
-        const bool is_anchor_point = spec_data.is_anchor_point;
-        if (is_anchor_point)
+        const AnchorSpec* spec_data = getVertexAnchorSpec(point_index, level_number);
+        if (spec_data && spec_data->is_anchor_point)
         {
             node_data.push_back(new IBAnchorPointSpec(mastr_idx));
         }
