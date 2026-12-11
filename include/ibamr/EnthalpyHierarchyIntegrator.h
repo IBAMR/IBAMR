@@ -207,6 +207,10 @@ private:
 
     /*!
      * \brief Compute the residual of the enthalpy equation.
+     *
+     * \note The heat source term must already be stored in d_T_F_scratch_idx. It is
+     * evaluated once per cycle in integrateHierarchySpecialized(), before the Newton
+     * iterations.
      */
     void computeEnthalpyResidual(int h_residual_idx, double current_time, double new_time);
 

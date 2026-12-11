@@ -609,6 +609,19 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
     // Reuse the temperature solver, configured through the scaled solver factories.
     Pointer<PoissonSolver> correction_solver = getEnergyEquationHelmholtzSolver(d_T_var);
 
+    // Evaluate the heat source term F once per cycle, before the Newton iterations. F is
+    // held fixed during the iterations and is stored in d_T_F_scratch_idx, where it is used
+    // by computeEnthalpyResidual() and computeDivergenceVelocitySourceTerm(). This avoids
+    // re-evaluating expensive source functions (e.g., laser ray tracing) at every iteration.
+    if (d_T_F_fcn)
+    {
+        d_T_F_fcn->setDataOnPatchHierarchy(d_T_F_scratch_idx, d_T_F_var, d_hierarchy, new_time);
+    }
+    else
+    {
+        d_hier_cc_data_ops->setToScalar(d_T_F_scratch_idx, 0.0);
+    }
+
     // Inner iterations for the Newton-Ralphson scheme.
     const double damping = 1.0;
     bool converged = false;
@@ -952,8 +965,8 @@ EnthalpyHierarchyIntegrator::computeDivergenceVelocitySourceTerm(int Div_U_F_idx
     // Temporarily store Q = div(kappa*grad(T)) + S in Div_U_F_idx.
     d_hier_cc_data_ops->copyData(Div_U_F_idx, d_T_rhs_scratch_idx);
 
-    // Use the same forcing evaluation time as computeEnthalpyResidual().
-    // The source term is already computed in computeEnthalpyResidual() and stored in d_T_F_scratch_idx.
+    // The source term was computed in integrateHierarchySpecialized() before the Newton
+    // iterations and is stored in d_T_F_scratch_idx.
     d_hier_cc_data_ops->axpy(Div_U_F_idx, 1.0, d_T_F_scratch_idx, Div_U_F_idx);
 
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
@@ -1275,15 +1288,8 @@ EnthalpyHierarchyIntegrator::computeEnthalpyResidual(const int residual_idx,
     const double dt = new_time - current_time;
     const bool advection_is_computed = (d_solve_mass_conservation && d_u_adv_var);
 
-    // Account for forcing terms.
-    if (d_T_F_fcn)
-    {
-        d_T_F_fcn->setDataOnPatchHierarchy(d_T_F_scratch_idx, d_T_F_var, d_hierarchy, new_time);
-    }
-    else
-    {
-        d_hier_cc_data_ops->setToScalar(d_T_F_scratch_idx, 0.0);
-    }
+    // The forcing term F was evaluated in integrateHierarchySpecialized() before the Newton
+    // iterations and is stored in d_T_F_scratch_idx.
 
     /* Compute the temporal, advective, and source contributions:
      *
