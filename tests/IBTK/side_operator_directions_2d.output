@@ -1,0 +1,8 @@
+RT0_REFINE full: accepted
+RT0_REFINE direction 0: rejected
+SPECIALIZED_LINEAR_REFINE full: accepted
+SPECIALIZED_LINEAR_REFINE direction 0: rejected
+RT0_COARSEN full: accepted
+RT0_COARSEN direction 0: rejected
+CUBIC_COARSEN full: accepted
+CUBIC_COARSEN direction 0: rejected

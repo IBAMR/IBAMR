@@ -640,15 +640,6 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
     Pointer<Variable<NDIM>> var;
     var_db->mapIndexToVariable(patch_data_idx, var);
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-    if (patch_data_gcw != (patch_data->getGhostCellWidth()).min())
-    {
-        TBOX_ERROR(
-            "CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal():\n"
-            "  patch data for patch data index "
-            << patch_data_idx << " does not have uniform ghost cell widths." << std::endl);
-    }
-#endif
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
     // Set the boundary condition coefficients and then set the ghost cell
@@ -866,15 +857,6 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
     Pointer<Variable<NDIM>> var;
     var_db->mapIndexToVariable(patch_data_idx, var);
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-    if (patch_data_gcw != (patch_data->getGhostCellWidth()).min())
-    {
-        TBOX_ERROR(
-            "CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse():\n"
-            "  patch data for patch data index "
-            << patch_data_idx << " does not have uniform ghost cell widths." << std::endl);
-    }
-#endif
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
     std::array<Box<NDIM>, NDIM> side_box;
@@ -1138,15 +1120,6 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim2(const int patch_data_idx,
     Pointer<SideData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
     const int patch_data_depth = patch_data->getDepth();
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-    if (patch_data_gcw != (patch_data->getGhostCellWidth()).min())
-    {
-        TBOX_ERROR(
-            "CartSideRobinPhysBdryOp::fillGhostCellValuesCodim2():\n"
-            "  patch data for patch data index "
-            << patch_data_idx << " does not have uniform ghost cell widths." << std::endl);
-    }
-#endif
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
 #if (NDIM == 3)
@@ -1274,15 +1247,6 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim3(const int patch_data_idx,
     Pointer<SideData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
     const int patch_data_depth = patch_data->getDepth();
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-    if (patch_data_gcw != (patch_data->getGhostCellWidth()).min())
-    {
-        TBOX_ERROR(
-            "CartSideRobinPhysBdryOp::fillGhostCellValuesCodim3():\n"
-            "  patch data for patch data index "
-            << patch_data_idx << " does not have uniform ghost cell widths." << std::endl);
-    }
-#endif
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
     for (int n = 0; n < n_physical_codim3_boxes; ++n)
