@@ -670,13 +670,12 @@ StaggeredStokesPhysicalBoundaryHelper::addNormalTractionViscousTerm(
                     const double u_outside = (*u_data)(i_s_outside);
                     const double coef_inside = cell_viscous_coef(*coef_data, i_c, viscous_coef_interp_type);
                     const double coef_outside = cell_viscous_coef(*coef_data, i_g, viscous_coef_interp_type);
-                    const double coef_boundary =
-                        pseudo_traction ? face_viscous_coef(*coef_data, i, bdry_normal_axis, viscous_coef_interp_type) :
-                                          0.0;
                     double term =
                         2.0 * (coef_inside * (u_inside - u_boundary) + coef_outside * (u_boundary - u_outside));
                     if (pseudo_traction)
                     {
+                        const double coef_boundary =
+                            face_viscous_coef(*coef_data, i, bdry_normal_axis, viscous_coef_interp_type);
                         const double u_div =
                             detail::get_divergence_free_ghost_value(*u_data, i_g, bdry_normal_axis, is_lower, dx);
                         term -= coef_boundary * (u_inside - u_div);
