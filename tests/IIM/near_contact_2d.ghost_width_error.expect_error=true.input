@@ -1,0 +1,136 @@
+TEST_MODE = "SHEARING_PLATES"
+
+RHO     = 1.0
+MU      = 0.02
+U_UPPER =  0.003125
+U_LOWER = -0.003125
+
+L          = 2.0
+MAX_LEVELS = 1
+REF_RATIO  = 2
+N          = 32
+DX         = L/N
+MFAC       = 2.0
+GAP        = DX/20.0
+
+IB_DELTA_FUNCTION                    = "IB_3"
+USE_PRESSURE_JUMP_CONDITIONS         = TRUE
+USE_VELOCITY_JUMP_CONDITIONS         = TRUE
+USE_U_INTERP_CORRECTION              = TRUE
+USE_NEAR_CONTACT_U_INTERP_CORRECTION = TRUE
+USE_CONSISTENT_MASS_MATRIX           = TRUE
+IB_POINT_DENSITY                     = 4.0
+DT                                   = DX/100.0
+START_TIME                           = 0.0
+END_TIME                             = 2.0*DT
+GROW_DT                              = 2.0
+NUM_CYCLES                           = 1
+NORMALIZE_PRESSURE                   = TRUE
+CFL_MAX                              = 0.2
+ERROR_ON_DT_CHANGE                   = TRUE
+REGRID_FLUID_CFL_INTERVAL            = 0.5
+ENABLE_LOGGING                       = FALSE
+
+KAPPA_S = 192.0
+ETA_S   = 0.0
+
+VelocityInitialConditions {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+IBHierarchyIntegrator {
+   start_time                       = START_TIME
+   end_time                         = END_TIME
+   grow_dt                          = GROW_DT
+   num_cycles                       = NUM_CYCLES
+   regrid_fluid_cfl_interval        = REGRID_FLUID_CFL_INTERVAL
+   dt_max                           = DT
+   error_on_dt_change               = ERROR_ON_DT_CHANGE
+   enable_logging                   = ENABLE_LOGGING
+   enable_logging_solver_iterations = FALSE
+}
+
+IIMethod {
+   IB_delta_fcn                         = IB_DELTA_FUNCTION
+   use_pressure_jump_conditions         = USE_PRESSURE_JUMP_CONDITIONS
+   use_velocity_jump_conditions         = USE_VELOCITY_JUMP_CONDITIONS
+   use_u_interp_correction              = USE_U_INTERP_CORRECTION
+   use_near_contact_u_interp_correction = USE_NEAR_CONTACT_U_INTERP_CORRECTION
+   use_consistent_mass_matrix           = USE_CONSISTENT_MASS_MATRIX
+   IB_point_density                     = IB_POINT_DENSITY
+   min_ghost_cell_width                 = 1
+   enable_logging                       = ENABLE_LOGGING
+   enable_logging_solver_iterations     = FALSE
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu                            = MU
+   rho                           = RHO
+   start_time                    = START_TIME
+   end_time                      = END_TIME
+   creeping_flow                 = FALSE
+   grow_dt                       = GROW_DT
+   convective_time_stepping_type = "ADAMS_BASHFORTH"
+   convective_op_type            = "STABILIZED_PPM"
+   convective_difference_form    = "ADVECTIVE"
+   normalize_pressure            = NORMALIZE_PRESSURE
+   cfl                           = CFL_MAX
+   dt_max                        = DT
+   output_U                      = FALSE
+   output_P                      = FALSE
+   output_F                      = FALSE
+   output_Omega                  = FALSE
+   output_Div_U                  = FALSE
+   enable_logging                = ENABLE_LOGGING
+   enable_logging_solver_iterations = FALSE
+   stokes_solver_type            = "PETSC_KRYLOV_SOLVER"
+   stokes_solver_db {
+      ksp_type         = "fgmres"
+      rel_residual_tol = 1.0e-10
+      abs_residual_tol = 1.0e-12
+   }
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0,0),(N - 1,N - 1) ]
+   x_lo               = -0.5*L,-0.5*L
+   x_up               =  0.5*L, 0.5*L
+   periodic_dimension = 1,1
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 = 8,8
+   }
+   efficiency_tolerance = 0.80
+   combine_efficiency   = 0.80
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}
+
+TimerManager {
+   print_exclusive = FALSE
+   print_total     = FALSE
+   print_threshold = 0.1
+   timer_list      = "IBAMR::*::*"
+}
