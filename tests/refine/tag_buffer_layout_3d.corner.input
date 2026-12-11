@@ -1,0 +1,42 @@
+// The two-dimensional corner case extended in z: the cell (8,6,3) of one coarse patch is within the tag buffer of the
+// tag at (6,8,3) in another, but the two patches meet only along an edge.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0,0), (15,15,7)]
+   x_lo         = 0, 0, 0
+   x_up         = 1, 1, 0.5
+}
+
+test {
+   level_0_boxes = [(0,0,0), (7,7,7)], [(0,8,0), (7,15,7)], [(8,0,0), (15,7,7)], [(8,8,0), (15,15,7)]
+   tag_buffer    = 2
+   tagged_cells  = 6, 8, 3
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   ratio_to_coarser {
+      level_1 = 2, 2, 2
+   }
+   largest_patch_size {
+      level_0 = 1024, 1024, 1024
+   }
+   smallest_patch_size {
+      level_0 = 1, 1, 1
+   }
+   efficiency_tolerance = 0.999
+   combine_efficiency   = 0.999
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
