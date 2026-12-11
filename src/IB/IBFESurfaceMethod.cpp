@@ -46,6 +46,7 @@
 #include <libmesh/enum_quadrature_type.h>
 #include <libmesh/enum_xdr_mode.h>
 #include <libmesh/equation_systems.h>
+#include <libmesh/explicit_system.h>
 #include <libmesh/face.h>
 #include <libmesh/fe_base.h>
 #include <libmesh/fe_type.h>
@@ -141,6 +142,25 @@ libmesh_restart_file_name(const std::string& object_name,
     file_name_prefix << restart_dump_dirname << "/libmesh_data_" << object_name << "_part_" << part << "."
                      << std::setw(6) << std::setfill('0') << std::right << time_step_number << "." << extension;
     return file_name_prefix.str();
+}
+
+TensorValue<double>
+compute_surface_deformation_gradient(const std::array<VectorValue<double>, 2>& dX_dxi,
+                                     const std::array<VectorValue<double>, 2>& dx_dxi,
+                                     const VectorValue<double>& N,
+                                     const VectorValue<double>& n)
+{
+    TensorValue<double> A_ref, A_cur;
+    for (unsigned int i = 0; i < LIBMESH_DIM; ++i)
+    {
+        A_ref(i, 0) = dX_dxi[0](i);
+        A_ref(i, 1) = dX_dxi[1](i);
+        A_ref(i, 2) = N(i);
+        A_cur(i, 0) = dx_dxi[0](i);
+        A_cur(i, 1) = dx_dxi[1](i);
+        A_cur(i, 2) = n(i);
+    }
+    return A_cur * A_ref.inverse();
 }
 } // namespace
 
@@ -255,6 +275,35 @@ void
 IBFESurfaceMethod::registerLagSurfaceForceFunction(const LagSurfaceForceFcnData& data, const unsigned int part)
 {
     TBOX_ASSERT(part < d_num_parts);
+    const bool has_qp_fields = (data.n_qp_values > 0 || data.qp_data_fcn != nullptr ||
+                                data.qp_data_update_fcn != nullptr || data.qp_data_init_fcn != nullptr);
+    if (has_qp_fields)
+    {
+        if (d_fe_equation_systems_initialized)
+        {
+            TBOX_ERROR(d_object_name << "::registerLagSurfaceForceFunction():\n"
+                                     << "  stateful surface force functions cannot be registered after FE\n"
+                                     << "  EquationSystems have been initialized.\n");
+        }
+        if (data.fcn != nullptr)
+        {
+            TBOX_ERROR(d_object_name << "::registerLagSurfaceForceFunction():\n"
+                                     << "  stateless fcn and quadrature-point stateful callbacks are mutually\n"
+                                     << "  exclusive.\n");
+        }
+        if (data.n_qp_values == 0 || data.qp_data_fcn == nullptr || data.qp_data_update_fcn == nullptr)
+        {
+            TBOX_ERROR(d_object_name << "::registerLagSurfaceForceFunction():\n"
+                                     << "  stateful surface force registration requires n_qp_values > 0,\n"
+                                     << "  qp_data_fcn != nullptr, and qp_data_update_fcn != nullptr.\n");
+        }
+        if (data.quad_type == INVALID_Q_RULE || data.quad_order == INVALID_ORDER)
+        {
+            TBOX_ERROR(d_object_name << "::registerLagSurfaceForceFunction():\n"
+                                     << "  stateful surface force registration requires an explicit fixed\n"
+                                     << "  quad_type != INVALID_Q_RULE and quad_order != INVALID_ORDER.\n");
+        }
+    }
     d_lag_surface_force_fcn_data[part] = data;
     return;
 } // registerLagSurfaceForceFunction
@@ -318,8 +367,23 @@ IBFESurfaceMethod::preprocessIntegrateData(double current_time, double new_time,
 } // preprocessIntegrateData
 
 void
-IBFESurfaceMethod::postprocessIntegrateData(double /*current_time*/, double /*new_time*/, int /*num_cycles*/)
+IBFESurfaceMethod::postprocessIntegrateData(double current_time, double new_time, int /*num_cycles*/)
 {
+    bool has_stateful = false;
+    for (unsigned int part = 0; part < d_num_parts; ++part)
+    {
+        if (d_lag_surface_force_fcn_data[part].n_qp_values > 0)
+        {
+            has_stateful = true;
+            break;
+        }
+    }
+    if (has_stateful)
+    {
+        batch_vec_ghost_update({ d_X_vecs->get("new"), d_X_vecs->get("current") }, INSERT_VALUES, SCATTER_FORWARD);
+        updateLagSurfaceForceQPData(current_time, new_time);
+    }
+
     for (unsigned part = 0; part < d_num_parts; ++part)
     {
         // Reset time-dependent Lagrangian data.
@@ -707,11 +771,26 @@ IBFESurfaceMethod::computeLagrangianForce(const double data_time)
     TBOX_ASSERT(IBTK::rel_equal_eps(data_time, d_half_time));
     const std::string data_time_str = get_data_time_str(data_time, d_current_time, d_new_time);
     batch_vec_ghost_update(d_X_vecs->get(data_time_str), INSERT_VALUES, SCATTER_FORWARD);
+    bool any_stateful_surface_force = false;
+    for (unsigned int part = 0; part < d_num_parts; ++part)
+    {
+        if (d_lag_surface_force_fcn_data[part].n_qp_values > 0)
+        {
+            any_stateful_surface_force = true;
+            break;
+        }
+    }
+    if (any_stateful_surface_force)
+    {
+        batch_vec_ghost_update(d_X_vecs->get("current"), INSERT_VALUES, SCATTER_FORWARD);
+    }
     for (unsigned part = 0; part < d_num_parts; ++part)
     {
         EquationSystems* equation_systems = d_fe_data_managers[part]->getEquationSystems();
         MeshBase& mesh = equation_systems->get_mesh();
         const unsigned int dim = mesh.mesh_dimension();
+        const LagSurfaceForceFcnData& sf = d_lag_surface_force_fcn_data[part];
+        const bool is_stateful_sf = (sf.n_qp_values > 0);
 
         // Setup global and elemental right-hand-side vectors.
         PetscVector<double>& F_vec = d_F_vecs->get("half", part);
@@ -728,6 +807,7 @@ IBFESurfaceMethod::computeLagrangianForce(const double data_time)
         double DP_rhs_integral = 0.0;
         double surface_area = 0.0;
         PetscVector<double>& X_vec = d_X_vecs->get("half", part);
+        PetscVector<double>& X_start_vec = d_X_vecs->get("current", part);
 
         // Extract the FE systems and DOF maps, and setup the FE objects.
         System& F_system = equation_systems->get_system(FORCE_SYSTEM_NAME);
@@ -769,7 +849,9 @@ IBFESurfaceMethod::computeLagrangianForce(const double data_time)
 
         FEType fe_type = F_fe_type;
 
-        std::unique_ptr<QBase> qrule = QBase::build(d_default_quad_type[part], dim, d_default_quad_order[part]);
+        std::unique_ptr<QBase> qrule = QBase::build(is_stateful_sf ? sf.quad_type : d_default_quad_type[part],
+                                                    dim,
+                                                    is_stateful_sf ? sf.quad_order : d_default_quad_order[part]);
 
         std::unique_ptr<FEBase> fe = FEBase::build(dim, fe_type);
         fe->attach_quadrature_rule(qrule.get());
@@ -793,11 +875,20 @@ IBFESurfaceMethod::computeLagrangianForce(const double data_time)
         std::vector<const std::vector<VectorValue<double>>*> surface_force_grad_var_data,
             surface_pressure_grad_var_data;
 
+        const ExplicitSystem* qp_sys =
+            is_stateful_sf ? &equation_systems->get_system<ExplicitSystem>(getLagSurfaceForceQPStateSystemName()) :
+                             nullptr;
+        const DofMap* qp_dof_map = qp_sys ? &qp_sys->get_dof_map() : nullptr;
+        std::vector<libMesh::dof_id_type> qp_dof_indices;
+        std::vector<double> qp_state_buf(is_stateful_sf ? sf.n_qp_values : 0U, 0.0);
+        const double eval_current_time = std::isnan(d_current_time) ? data_time : d_current_time;
+        const double eval_new_time = std::isnan(d_new_time) ? data_time : d_new_time;
+
         // Loop over the elements to compute the right-hand side vector.
-        boost::multi_array<double, 2> X_node, x_node;
-        TensorValue<double> FF;
-        VectorValue<double> F, F_b, F_s, F_qp, N, X, n, x;
-        std::array<VectorValue<double>, 2> dX_dxi, dx_dxi;
+        boost::multi_array<double, 2> X_node, x_node, x_start_node;
+        TensorValue<double> FF, FF_start;
+        VectorValue<double> F, F_b, F_s, F_qp, N, X, n, n_start, x;
+        std::array<VectorValue<double>, 2> dX_dxi, dx_dxi, dx_start_dxi;
         std::vector<libMesh::dof_id_type> dof_id_scratch;
         const auto el_begin = mesh.active_local_elements_begin();
         const auto el_end = mesh.active_local_elements_end();
@@ -820,6 +911,10 @@ IBFESurfaceMethod::computeLagrangianForce(const double data_time)
             fe_interpolator.interpolate(elem);
             get_values_for_interpolation(x_node, X_vec, X_dof_indices);
             get_values_for_interpolation(X_node, X0_vec, X_dof_indices);
+            if (is_stateful_sf)
+            {
+                get_values_for_interpolation(x_start_node, X_start_vec, X_dof_indices);
+            }
             const unsigned int n_qp = qrule->n_points();
             const size_t n_basis = phi.size();
             for (unsigned int qp = 0; qp < n_qp; ++qp)
@@ -830,11 +925,19 @@ IBFESurfaceMethod::computeLagrangianForce(const double data_time)
                 {
                     interpolate(dX_dxi[k], qp, X_node, *dphi_dxi[k]);
                     interpolate(dx_dxi[k], qp, x_node, *dphi_dxi[k]);
+                    if (is_stateful_sf)
+                    {
+                        interpolate(dx_start_dxi[k], qp, x_start_node, *dphi_dxi[k]);
+                    }
                 }
                 if (NDIM == 2)
                 {
                     dX_dxi[1] = VectorValue<double>(0.0, 0.0, 1.0);
                     dx_dxi[1] = VectorValue<double>(0.0, 0.0, 1.0);
+                    if (is_stateful_sf)
+                    {
+                        dx_start_dxi[1] = VectorValue<double>(0.0, 0.0, 1.0);
+                    }
                 }
 
                 // Construct unit vectors in the reference and current
@@ -845,6 +948,13 @@ IBFESurfaceMethod::computeLagrangianForce(const double data_time)
                 n = dx_dxi[0].cross(dx_dxi[1]);
                 const double da = n.norm();
                 n = n.unit();
+
+                if (is_stateful_sf)
+                {
+                    n_start = dx_start_dxi[0].cross(dx_start_dxi[1]).unit();
+                    FF = compute_surface_deformation_gradient(dX_dxi, dx_dxi, N, n);
+                    FF_start = compute_surface_deformation_gradient(dX_dxi, dx_start_dxi, N, n_start);
+                }
 
                 F.zero();
 
@@ -874,7 +984,36 @@ IBFESurfaceMethod::computeLagrangianForce(const double data_time)
                     F -= P * n * da / dA;
                 }
 
-                if (d_lag_surface_force_fcn_data[part].fcn)
+                if (is_stateful_sf)
+                {
+                    fe_interpolator.setInterpolatedDataPointers(
+                        surface_force_var_data, surface_force_grad_var_data, surface_force_fcn_system_idxs, elem, qp);
+                    for (unsigned int v = 0; v < sf.n_qp_values; ++v)
+                    {
+                        qp_dof_map->dof_indices(elem, qp_dof_indices, qp * sf.n_qp_values + v);
+                        TBOX_ASSERT(qp_dof_indices.size() == 1);
+                        qp_state_buf[v] = (*qp_sys->current_local_solution)(qp_dof_indices[0]);
+                    }
+                    sf.qp_data_fcn(F_s,
+                                   n,
+                                   N,
+                                   FF,
+                                   FF_start,
+                                   x,
+                                   X,
+                                   elem,
+                                   /*side*/ 0,
+                                   qp,
+                                   qp_state_buf.data(),
+                                   surface_force_var_data,
+                                   surface_force_grad_var_data,
+                                   data_time,
+                                   eval_current_time,
+                                   eval_new_time,
+                                   sf.ctx);
+                    F += F_s;
+                }
+                else if (d_lag_surface_force_fcn_data[part].fcn)
                 {
                     // Compute the value of the surface force at the quadrature
                     // point and add the corresponding force to the
@@ -1139,6 +1278,59 @@ IBFESurfaceMethod::initializeFEEquationSystems()
             }
         }
 
+        const LagSurfaceForceFcnData& sf = d_lag_surface_force_fcn_data[part];
+        if (sf.n_qp_values > 0)
+        {
+            const unsigned int dim = d_meshes[part]->mesh_dimension();
+            std::unique_ptr<QBase> qrule = QBase::build(sf.quad_type, dim, sf.quad_order);
+            unsigned int max_elem_n_qp = 0U;
+            for (const auto* elem : d_meshes[part]->active_local_element_ptr_range())
+            {
+                qrule->init(elem->type(), elem->p_level());
+                max_elem_n_qp = std::max(max_elem_n_qp, qrule->n_points());
+            }
+            int max_elem_n_qp_int = static_cast<int>(max_elem_n_qp);
+            IBTK_MPI::maxReduction(max_elem_n_qp_int);
+            max_elem_n_qp = static_cast<unsigned int>(max_elem_n_qp_int);
+            if (max_elem_n_qp == 0U)
+            {
+                TBOX_ERROR(d_object_name << "::initializeFEEquationSystems():\n"
+                                         << "  stateful surface force function on part " << part
+                                         << " yielded max_elem_n_qp == 0.\n");
+            }
+            d_surface_force_qp_max_n_qp[part] = max_elem_n_qp;
+            const unsigned int n_vars = max_elem_n_qp * sf.n_qp_values;
+            const std::string sys_name = getLagSurfaceForceQPStateSystemName();
+            if (from_restart)
+            {
+                if (!equation_systems->has_system(sys_name))
+                {
+                    TBOX_ERROR(d_object_name << "::initializeFEEquationSystems():\n"
+                                             << "  restart file is missing stateful surface force QP state system '"
+                                             << sys_name << "' for part " << part << ".\n");
+                }
+                const auto& qp_sys = equation_systems->get_system<ExplicitSystem>(sys_name);
+                if (qp_sys.n_vars() != n_vars)
+                {
+                    TBOX_ERROR(d_object_name << "::initializeFEEquationSystems():\n"
+                                             << "  restarted surface force QP state system '" << sys_name << "' has "
+                                             << qp_sys.n_vars() << " variables; expected " << n_vars << ".\n");
+                }
+            }
+            else
+            {
+                auto& qp_sys = equation_systems->add_system<ExplicitSystem>(sys_name);
+                for (unsigned int q = 0; q < max_elem_n_qp; ++q)
+                {
+                    for (unsigned int v = 0; v < sf.n_qp_values; ++v)
+                    {
+                        qp_sys.add_variable(
+                            "qp_" + std::to_string(q) + "_val_" + std::to_string(v), CONSTANT, MONOMIAL);
+                    }
+                }
+            }
+        }
+
         setup_system_vectors(equation_systems,
                              { COORDS_SYSTEM_NAME },
                              { "INITIAL_COORDINATES", "current", "half", "new" },
@@ -1235,6 +1427,8 @@ IBFESurfaceMethod::initializeFEData()
             DP_system.assemble_before_solve = false;
             DP_system.assemble();
         }
+
+        initializeLagSurfaceForceQPData(part, from_restart);
     }
     d_fe_data_initialized = true;
     return;
@@ -1870,6 +2064,236 @@ IBFESurfaceMethod::initializeVelocity(const unsigned int part)
     return;
 } // initializeVelocity
 
+void
+IBFESurfaceMethod::initializeLagSurfaceForceQPData(const unsigned int part, const bool use_present_data)
+{
+    const LagSurfaceForceFcnData& sf = d_lag_surface_force_fcn_data[part];
+    if (sf.n_qp_values == 0) return;
+
+    EquationSystems* equation_systems = d_fe_data_managers[part]->getEquationSystems();
+    MeshBase& mesh = equation_systems->get_mesh();
+    const unsigned int dim = mesh.mesh_dimension();
+    auto& qp_sys = equation_systems->get_system<ExplicitSystem>(getLagSurfaceForceQPStateSystemName());
+    qp_sys.assemble_before_solve = false;
+    qp_sys.assemble();
+
+    if (use_present_data)
+    {
+        qp_sys.update();
+        return;
+    }
+
+    qp_sys.solution->zero();
+    if (sf.qp_data_init_fcn != nullptr)
+    {
+        System& X_system = equation_systems->get_system(COORDS_SYSTEM_NAME);
+        const DofMap& X_dof_map = X_system.get_dof_map();
+        FEDataManager::SystemDofMapCache& X_dof_map_cache =
+            *d_fe_data_managers[part]->getDofMapCache(COORDS_SYSTEM_NAME);
+        const FEType X_fe_type = X_dof_map.variable_type(0);
+        NumericVector<double>& X0_vec = X_system.get_vector("INITIAL_COORDINATES");
+        NumericVector<double>& X_vec = *X_system.current_local_solution;
+
+        std::unique_ptr<QBase> qrule = QBase::build(sf.quad_type, dim, sf.quad_order);
+        std::unique_ptr<FEBase> fe = FEBase::build(dim, X_fe_type);
+        fe->attach_quadrature_rule(qrule.get());
+        const std::vector<std::vector<double>>& phi = fe->get_phi();
+        std::array<const std::vector<std::vector<double>>*, NDIM - 1> dphi_dxi;
+        dphi_dxi[0] = &fe->get_dphidxi();
+        if (NDIM > 2) dphi_dxi[1] = &fe->get_dphideta();
+
+        FEDataInterpolation fe_interpolator(dim, d_fe_data_managers[part]->getFEData());
+        fe_interpolator.attachQuadratureRule(qrule.get());
+        std::vector<size_t> surface_force_fcn_system_idxs;
+        fe_interpolator.setupInterpolatedSystemDataIndexes(
+            surface_force_fcn_system_idxs, sf.system_data, equation_systems);
+        fe_interpolator.init();
+
+        std::vector<const std::vector<double>*> surface_force_var_data;
+        std::vector<const std::vector<VectorValue<double>>*> surface_force_grad_var_data;
+        const DofMap& qp_dof_map = qp_sys.get_dof_map();
+        std::vector<libMesh::dof_id_type> qp_dof_indices;
+        std::vector<double> qp_init(sf.n_qp_values, 0.0);
+        boost::multi_array<double, 2> X_node, x_node;
+        VectorValue<double> X, x, N, n;
+        std::array<VectorValue<double>, 2> dX_dxi, dx_dxi;
+
+        for (auto* elem : mesh.active_local_element_ptr_range())
+        {
+            const auto& X_dof_indices = X_dof_map_cache.dof_indices(elem);
+            fe->reinit(elem);
+            fe_interpolator.reinit(elem);
+            fe_interpolator.collectDataForInterpolation(elem);
+            fe_interpolator.interpolate(elem);
+            get_values_for_interpolation(x_node, X_vec, X_dof_indices);
+            get_values_for_interpolation(X_node, X0_vec, X_dof_indices);
+            const unsigned int n_qp = qrule->n_points();
+            for (unsigned int qp = 0; qp < n_qp; ++qp)
+            {
+                interpolate(X, qp, X_node, phi);
+                interpolate(x, qp, x_node, phi);
+                for (unsigned int k = 0; k < NDIM - 1; ++k)
+                {
+                    interpolate(dX_dxi[k], qp, X_node, *dphi_dxi[k]);
+                    interpolate(dx_dxi[k], qp, x_node, *dphi_dxi[k]);
+                }
+                if (NDIM == 2)
+                {
+                    dX_dxi[1] = VectorValue<double>(0.0, 0.0, 1.0);
+                    dx_dxi[1] = VectorValue<double>(0.0, 0.0, 1.0);
+                }
+                N = dX_dxi[0].cross(dX_dxi[1]).unit();
+                n = dx_dxi[0].cross(dx_dxi[1]).unit();
+                const TensorValue<double> FF = compute_surface_deformation_gradient(dX_dxi, dx_dxi, N, n);
+                fe_interpolator.setInterpolatedDataPointers(
+                    surface_force_var_data, surface_force_grad_var_data, surface_force_fcn_system_idxs, elem, qp);
+                std::fill(qp_init.begin(), qp_init.end(), 0.0);
+                sf.qp_data_init_fcn(qp_init.data(),
+                                    n,
+                                    N,
+                                    FF,
+                                    x,
+                                    X,
+                                    elem,
+                                    /*side*/ 0,
+                                    qp,
+                                    surface_force_var_data,
+                                    surface_force_grad_var_data,
+                                    0.0,
+                                    sf.ctx);
+                for (unsigned int v = 0; v < sf.n_qp_values; ++v)
+                {
+                    qp_dof_map.dof_indices(elem, qp_dof_indices, qp * sf.n_qp_values + v);
+                    TBOX_ASSERT(qp_dof_indices.size() == 1);
+                    qp_sys.solution->set(qp_dof_indices[0], qp_init[v]);
+                }
+            }
+        }
+    }
+    qp_sys.solution->close();
+    qp_sys.update();
+    return;
+} // initializeLagSurfaceForceQPData
+
+void
+IBFESurfaceMethod::updateLagSurfaceForceQPData(const double current_time, const double new_time)
+{
+    for (unsigned int part = 0; part < d_num_parts; ++part)
+    {
+        const LagSurfaceForceFcnData& sf = d_lag_surface_force_fcn_data[part];
+        if (sf.n_qp_values == 0) continue;
+
+        EquationSystems* equation_systems = d_fe_data_managers[part]->getEquationSystems();
+        MeshBase& mesh = equation_systems->get_mesh();
+        const unsigned int dim = mesh.mesh_dimension();
+        auto& qp_sys = equation_systems->get_system<ExplicitSystem>(getLagSurfaceForceQPStateSystemName());
+
+        System& X_system = equation_systems->get_system(COORDS_SYSTEM_NAME);
+        const DofMap& X_dof_map = X_system.get_dof_map();
+        FEDataManager::SystemDofMapCache& X_dof_map_cache =
+            *d_fe_data_managers[part]->getDofMapCache(COORDS_SYSTEM_NAME);
+        const FEType X_fe_type = X_dof_map.variable_type(0);
+        NumericVector<double>& X0_vec = X_system.get_vector("INITIAL_COORDINATES");
+        PetscVector<double>& X_new_vec = d_X_vecs->get("new", part);
+        PetscVector<double>& X_start_vec = d_X_vecs->get("current", part);
+
+        std::unique_ptr<QBase> qrule = QBase::build(sf.quad_type, dim, sf.quad_order);
+        std::unique_ptr<FEBase> fe = FEBase::build(dim, X_fe_type);
+        fe->attach_quadrature_rule(qrule.get());
+        const std::vector<std::vector<double>>& phi = fe->get_phi();
+        std::array<const std::vector<std::vector<double>>*, NDIM - 1> dphi_dxi;
+        dphi_dxi[0] = &fe->get_dphidxi();
+        if (NDIM > 2) dphi_dxi[1] = &fe->get_dphideta();
+
+        FEDataInterpolation fe_interpolator(dim, d_fe_data_managers[part]->getFEData());
+        fe_interpolator.attachQuadratureRule(qrule.get());
+        std::vector<size_t> surface_force_fcn_system_idxs;
+        fe_interpolator.setupInterpolatedSystemDataIndexes(
+            surface_force_fcn_system_idxs, sf.system_data, equation_systems);
+        fe_interpolator.init();
+
+        std::vector<const std::vector<double>*> surface_force_var_data;
+        std::vector<const std::vector<VectorValue<double>>*> surface_force_grad_var_data;
+        const DofMap& qp_dof_map = qp_sys.get_dof_map();
+        std::vector<libMesh::dof_id_type> qp_dof_indices;
+        std::vector<double> qp_old(sf.n_qp_values, 0.0);
+        std::vector<double> qp_new(sf.n_qp_values, 0.0);
+        boost::multi_array<double, 2> X_node, x_new_node, x_start_node;
+        VectorValue<double> X, x_new, N, n_new, n_start;
+        std::array<VectorValue<double>, 2> dX_dxi, dx_new_dxi, dx_start_dxi;
+
+        for (auto* elem : mesh.active_local_element_ptr_range())
+        {
+            const auto& X_dof_indices = X_dof_map_cache.dof_indices(elem);
+            fe->reinit(elem);
+            fe_interpolator.reinit(elem);
+            fe_interpolator.collectDataForInterpolation(elem);
+            fe_interpolator.interpolate(elem);
+            get_values_for_interpolation(x_new_node, X_new_vec, X_dof_indices);
+            get_values_for_interpolation(x_start_node, X_start_vec, X_dof_indices);
+            get_values_for_interpolation(X_node, X0_vec, X_dof_indices);
+            const unsigned int n_qp = qrule->n_points();
+            for (unsigned int qp = 0; qp < n_qp; ++qp)
+            {
+                interpolate(X, qp, X_node, phi);
+                interpolate(x_new, qp, x_new_node, phi);
+                for (unsigned int k = 0; k < NDIM - 1; ++k)
+                {
+                    interpolate(dX_dxi[k], qp, X_node, *dphi_dxi[k]);
+                    interpolate(dx_new_dxi[k], qp, x_new_node, *dphi_dxi[k]);
+                    interpolate(dx_start_dxi[k], qp, x_start_node, *dphi_dxi[k]);
+                }
+                if (NDIM == 2)
+                {
+                    dX_dxi[1] = VectorValue<double>(0.0, 0.0, 1.0);
+                    dx_new_dxi[1] = VectorValue<double>(0.0, 0.0, 1.0);
+                    dx_start_dxi[1] = VectorValue<double>(0.0, 0.0, 1.0);
+                }
+                N = dX_dxi[0].cross(dX_dxi[1]).unit();
+                n_new = dx_new_dxi[0].cross(dx_new_dxi[1]).unit();
+                n_start = dx_start_dxi[0].cross(dx_start_dxi[1]).unit();
+                const TensorValue<double> FF_new = compute_surface_deformation_gradient(dX_dxi, dx_new_dxi, N, n_new);
+                const TensorValue<double> FF_start =
+                    compute_surface_deformation_gradient(dX_dxi, dx_start_dxi, N, n_start);
+
+                fe_interpolator.setInterpolatedDataPointers(
+                    surface_force_var_data, surface_force_grad_var_data, surface_force_fcn_system_idxs, elem, qp);
+                for (unsigned int v = 0; v < sf.n_qp_values; ++v)
+                {
+                    qp_dof_map.dof_indices(elem, qp_dof_indices, qp * sf.n_qp_values + v);
+                    TBOX_ASSERT(qp_dof_indices.size() == 1);
+                    qp_old[v] = (*qp_sys.current_local_solution)(qp_dof_indices[0]);
+                    qp_new[v] = qp_old[v];
+                }
+                sf.qp_data_update_fcn(qp_new.data(),
+                                      qp_old.data(),
+                                      n_new,
+                                      N,
+                                      FF_new,
+                                      FF_start,
+                                      x_new,
+                                      X,
+                                      elem,
+                                      /*side*/ 0,
+                                      qp,
+                                      surface_force_var_data,
+                                      surface_force_grad_var_data,
+                                      current_time,
+                                      new_time,
+                                      sf.ctx);
+                for (unsigned int v = 0; v < sf.n_qp_values; ++v)
+                {
+                    qp_dof_map.dof_indices(elem, qp_dof_indices, qp * sf.n_qp_values + v);
+                    qp_sys.solution->set(qp_dof_indices[0], qp_new[v]);
+                }
+            }
+        }
+        qp_sys.solution->close();
+        qp_sys.update();
+    }
+    return;
+} // updateLagSurfaceForceQPData
+
 /////////////////////////////// PRIVATE //////////////////////////////////////
 
 void
@@ -1928,6 +2352,7 @@ IBFESurfaceMethod::commonConstructor(const std::string& object_name,
     d_initial_velocity_fcn_data.resize(d_num_parts);
     d_lag_surface_pressure_fcn_data.resize(d_num_parts);
     d_lag_surface_force_fcn_data.resize(d_num_parts);
+    d_surface_force_qp_max_n_qp.resize(d_num_parts, 0U);
     d_lag_surface_force_integral.resize(d_num_parts);
 
     // Determine whether we should use first-order or second-order shape

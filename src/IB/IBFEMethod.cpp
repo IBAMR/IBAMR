@@ -642,6 +642,8 @@ IBFEMethod::postprocessIntegrateData(double current_time, double new_time, int n
     if (d_Q_vecs) vecs.push_back(d_Q_vecs->get("half"));
     batch_vec_ghost_update(vecs, INSERT_VALUES, SCATTER_FORWARD);
 
+    updatePK1StressQPData(current_time, new_time);
+
     if (d_multistep_n_previous_steps > 0)
     {
         TBOX_ASSERT(d_multistep_n_previous_steps == 1);
@@ -1670,9 +1672,10 @@ IBFEMethod::endDataRedistribution(Pointer<PatchHierarchy<NDIM>> /*hierarchy*/,
             }
         }
 
-        // We only need to reinitialize FE data when AMR is enabled (which is
-        // not yet implemented)
-        if (d_libmesh_use_amr) reinitializeFEData();
+        // Reinitialize FE data when AMR is enabled or when SAMRAI_BOX repartitions
+        // the libMesh mesh across MPI ranks so DofMap send lists, solution
+        // vectors, and cached FEProjector operators migrate cleanly.
+        if (d_libmesh_use_amr || d_libmesh_partitioner_type == SAMRAI_BOX) reinitializeFEData();
 
         reinitElementMappings();
 
@@ -1959,6 +1962,12 @@ IBFEMethod::doInitializeFEData(const bool use_present_data)
     // Initialize FE equation systems.
     for (unsigned int part = 0; part < d_meshes.size(); ++part)
     {
+        if (use_present_data)
+        {
+            if (d_primary_fe_data_managers[part]) d_primary_fe_data_managers[part]->getFEProjector()->clear();
+            if (d_use_scratch_hierarchy && d_scratch_fe_data_managers[part])
+                d_scratch_fe_data_managers[part]->getFEProjector()->clear();
+        }
         EquationSystems& equation_systems = *d_equation_systems[part];
         if (d_stress_normalization_part[part])
         {
@@ -1980,6 +1989,12 @@ IBFEMethod::computeStressNormalization(PetscVector<double>& Phi_vec,
                                        const double data_time,
                                        const unsigned int part)
 {
+    if (partHasStatefulPK1Stress(part))
+    {
+        TBOX_ERROR(d_object_name << "::computeStressNormalization():\n"
+                                 << "  stress normalization is not supported with quadrature-point stateful PK1\n"
+                                 << "  stress functions (n_qp_values > 0).\n");
+    }
     // Extract the mesh.
     EquationSystems& equation_systems = *d_primary_fe_data_managers[part]->getEquationSystems();
     MeshBase& mesh = equation_systems.get_mesh();
@@ -2206,6 +2221,12 @@ IBFEMethod::spreadTransmissionForceDensity(const int f_data_idx,
         d_split_normal_force && !d_use_jump_conditions && !d_stress_normalization_part[part];
     const bool integrate_tangential_force = d_split_tangential_force;
     if (!integrate_normal_force && !integrate_tangential_force) return;
+    if (partHasStatefulPK1Stress(part))
+    {
+        TBOX_ERROR(d_object_name << "::spreadTransmissionForceDensity():\n"
+                                 << "  split normal/tangential boundary transmission forces are not supported with\n"
+                                 << "  quadrature-point stateful PK1 stress functions (n_qp_values > 0).\n");
+    }
 
     assertStructureOnFinestLevel();
     const int level_num = d_primary_fe_data_managers[part]->getFinestPatchLevelNumber();
@@ -2497,6 +2518,12 @@ IBFEMethod::imposeJumpConditions(const int f_data_idx,
     const bool integrate_normal_force =
         d_split_normal_force && d_use_jump_conditions && !d_stress_normalization_part[part];
     if (!integrate_normal_force) return;
+    if (partHasStatefulPK1Stress(part))
+    {
+        TBOX_ERROR(d_object_name << "::imposeJumpConditions():\n"
+                                 << "  jump conditions are not supported with quadrature-point stateful PK1 stress\n"
+                                 << "  functions (n_qp_values > 0).\n");
+    }
 
     // Extract the mesh.
     EquationSystems& equation_systems = *d_primary_fe_data_managers[part]->getEquationSystems();

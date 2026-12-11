@@ -1,0 +1,9 @@
+
+IBFEMethod: mesh part 0 is using SECOND order LAGRANGE finite elements.
+
+Program abort called with error message
+
+    IBFEPostProcessor::cauchy_stress_from_PK1_stress_fcn():
+  PK1 stress function pointer is null; quadrature-point stateful PK1
+  stress functions cannot be evaluated through stateless PK1 postprocessor
+  callbacks.

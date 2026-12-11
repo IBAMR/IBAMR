@@ -817,6 +817,20 @@ FEProjector::computeStabilizedL2Projection(PetscVector<double>& U_vec,
 }
 
 void
+FEProjector::clear()
+{
+    d_L2_proj_matrix.clear();
+    d_L2_proj_solver.clear();
+    d_lumped_L2_proj_matrix.clear();
+    d_lumped_L2_proj_solver.clear();
+    d_diag_L2_proj_matrix.clear();
+    d_stab_L2_proj_matrix.clear();
+    d_stab_L2_proj_solver.clear();
+    d_initial_guesses.clear();
+    return;
+}
+
+void
 FEProjector::setLoggingEnabled(const bool enable_logging)
 {
     d_enable_logging = enable_logging;

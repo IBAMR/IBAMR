@@ -97,6 +97,8 @@ FEMechanicsExplicitIntegrator::postprocessIntegrateData(double current_time, dou
     if (d_P_vecs) vecs.push_back(d_P_vecs->get("new"));
     batch_vec_ghost_update(vecs, INSERT_VALUES, SCATTER_FORWARD);
 
+    updatePK1StressQPData(current_time, new_time);
+
     d_X_vecs->copy("new", { "solution", "current" });
     d_U_vecs->copy("new", { "solution", "current" });
     d_F_vecs->copy("new", { "solution", "current" });
