@@ -169,7 +169,7 @@ initial_jacobian(const libMesh::Point& /*p*/,
 }
 
 void
-apply_initial_jacobian(EquationSystems& es, const string& system_name)
+apply_initial_jacobian(EquationSystems& es, [[maybe_unused]] const string& system_name)
 {
     libmesh_assert_equal_to(system_name, "JacobianDeterminant");
     ExplicitSystem& system = es.get_system<ExplicitSystem>("JacobianDeterminant");
