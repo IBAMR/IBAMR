@@ -78,11 +78,19 @@ LevelSetInitialConditionCircle::setDataOnPatch(const int data_idx,
                                  (coord[1] - d_origin[1]) * (coord[1] - d_origin[1]));
 #endif
 #if (NDIM == 3)
-            distance = std::sqrt((coord[0] - d_origin[0]) * (coord[0] - d_origin[0]) +  ( coord[1] - d_origin[1]) * (coord[1] - d_origin[1]) + (coord[2] - d_origin[2]) * (coord[2] - d_origin[2]);
+            distance = std::sqrt((coord[0] - d_origin[0]) * (coord[0] - d_origin[0]) +
+                                 (coord[1] - d_origin[1]) * (coord[1] - d_origin[1]) +
+                                 (coord[2] - d_origin[2]) * (coord[2] - d_origin[2]));
 #endif
             double sign = 0.0;
-            if (d_fluid_is_interior_to_cylinder) sign =  distance < d_radius ? 1.0 : -1.0;
-            else sign =  distance < d_radius ? -1.0 : 1.0;
+            if (d_fluid_is_interior_to_cylinder)
+            {
+                sign = distance < d_radius ? 1.0 : -1.0;
+            }
+            else
+            {
+                sign = distance < d_radius ? -1.0 : 1.0;
+            }
             (*D_data)(ci) = sign * std::abs(distance - d_radius);
         }
     }
