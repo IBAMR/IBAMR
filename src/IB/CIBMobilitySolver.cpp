@@ -80,7 +80,7 @@ CIBMobilitySolver::CIBMobilitySolver(std::string object_name,
                                              input_db->getDatabase("KrylovFreeBodyMobilitySolver"),
                                              "KFBMInv_",
                                              cib_strategy);
-        d_krylov_freebody_mob_solver->setMobilitySolver(this);
+        d_krylov_freebody_mob_solver->setMobilitySolver(Pointer<CIBMobilitySolver>(this, false));
         d_krylov_freebody_mob_solver->setStokesSpecifications(*navier_stokes_integrator->getStokesSpecifications());
     }
 
