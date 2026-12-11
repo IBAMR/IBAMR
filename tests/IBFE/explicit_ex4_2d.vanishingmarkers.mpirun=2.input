@@ -1,8 +1,10 @@
 // additional test parameters
 mesh_file = "explicit_ex4_2d.grid-1.xdr"
-// Add markers at the 90th time step to make sure that we can add markers late in the simulation correctly
-test_markers = TRUE
-test_vanishing_markers = TRUE
+test {
+   // Add markers at the 90th time step to make sure that we can add markers late in the simulation correctly
+   test_markers = TRUE
+   test_vanishing_markers = TRUE
+}
 
 // physical parameters
 MU  = 0.01

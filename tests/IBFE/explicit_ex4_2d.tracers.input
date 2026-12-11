@@ -1,10 +1,13 @@
 // additional test parameters
 mesh_file = "explicit_ex4_2d.grid-1.xdr"
-// The fine level is the fixed box [0.2,0.9] x [0.2,0.8] (coarse cells (2,2) to (8,7)). The 12 free tracer markers lie
-// half a fine cell inside its left, right, bottom, and top sides, so that the interpolation stencil of each reaches
-// the ghost cells that the coarse-fine fill sets.
-tracer_x = 0.2125, 0.2125, 0.2125, 0.8875, 0.8875, 0.8875, 0.5, 0.6, 0.7, 0.5, 0.6, 0.7
-tracer_y = 0.4, 0.5, 0.6, 0.4, 0.5, 0.6, 0.2125, 0.2125, 0.2125, 0.7875, 0.7875, 0.7875
+test {
+   // The fine level is the fixed box [0.2,0.9] x [0.2,0.8] (coarse cells (2,2) to (8,7)). The 12 free tracer markers
+   // lie half a fine cell inside its left, right, bottom, and top sides, so that the interpolation stencil of each
+   // reaches the ghost cells that the coarse-fine fill sets.
+   tracer_x = 0.2125, 0.2125, 0.2125, 0.8875, 0.8875, 0.8875, 0.5, 0.6, 0.7, 0.5, 0.6, 0.7
+   tracer_y = 0.4, 0.5, 0.6, 0.4, 0.5, 0.6, 0.2125, 0.2125, 0.2125, 0.7875, 0.7875, 0.7875
+   log_steps = FALSE
+}
 
 // physical parameters
 MU  = 0.01
@@ -54,7 +57,7 @@ OUTPUT_P                  = FALSE
 OUTPUT_F                  = FALSE
 OUTPUT_OMEGA              = FALSE
 OUTPUT_DIV_U              = FALSE
-ENABLE_LOGGING            = TRUE
+ENABLE_LOGGING            = FALSE
 
 // collocated solver parameters
 PROJECTION_METHOD_TYPE = "PRESSURE_UPDATE"
@@ -114,7 +117,7 @@ IBFEMethod {
    split_forces               = SPLIT_FORCES
    use_jump_conditions        = USE_JUMP_CONDITIONS
    IB_point_density           = IB_POINT_DENSITY
-   enable_logging             = TRUE
+   enable_logging             = FALSE
    skip_initial_workload_log  = TRUE
    libmesh_partitioner_type   = "LIBMESH_DEFAULT"
    workload_quad_point_weight = 0.0
