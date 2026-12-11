@@ -24,6 +24,7 @@
 #include <CartesianPatchGeometry.h>
 #include <CellVariable.h>
 #include <LoadBalancer.h>
+#include <PatchData.h>
 #include <SideData.h>
 #include <SideGeometry.h>
 #include <StandardTagAndInitialize.h>
@@ -39,12 +40,15 @@
 
 #include <ibamr/app_namespaces.h>
 
-// Check the velocity boundary conditions of the variable-coefficient staggered solver at TRACTION boundaries: report
-// the largest error in the tangential ghost values of a smooth velocity field outside the x boundaries.
+// Check the velocity boundary conditions of the variable-coefficient staggered solver at boundaries with a traction
+// condition: the error of the tangential ghost values of a smooth velocity field, and the number of those ghost values
+// that are NaN because they lie beyond the viscosity data. Exactly those ghost values must be NaN.
 void
 check_traction_velocity_bc(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
-                           Pointer<INSHierarchyIntegrator> ins_integrator,
-                           Pointer<Database> exact_velocity_db)
+                           Pointer<INSVCStaggeredHierarchyIntegrator> ins_integrator,
+                           Pointer<Database> exact_velocity_db,
+                           const int u_idx,
+                           const int ghost_cell_width)
 {
     std::array<double, NDIM> X;
     std::vector<mu::Parser> parsers(NDIM);
@@ -57,17 +61,16 @@ check_traction_velocity_bc(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
         }
     }
 
-    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
-    const Pointer<Variable<NDIM>> u_var = ins_integrator->getVelocityVariable();
-    const IntVector<NDIM> ghost_width(3);
-    const int u_idx =
-        var_db->registerVariableAndContext(u_var, var_db->getContext("traction_velocity_bc"), ghost_width);
+    const IntVector<NDIM> ghost_width(ghost_cell_width);
     const std::vector<RobinBcCoefStrategy<NDIM>*>& U_bc_coefs = ins_integrator->getVelocityBoundaryConditions();
     CartSideRobinPhysBdryOp bdry_op(u_idx, U_bc_coefs, /*homogeneous_bc*/ false);
     const double fill_time = ins_integrator->getIntegratorTime();
 
+    const bool mu_is_field = !ins_integrator->muIsConstant();
+    const int mu_idx = mu_is_field ? ins_integrator->getInterpolatedLinearOperatorMuPatchDataIndex() : -1;
     double ghost_error = 0.0;
     int ghost_count = 0;
+    int nan_count = 0;
     for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
@@ -94,24 +97,28 @@ check_traction_velocity_bc(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                 }
                 return parsers[axis].Eval();
             };
-            // Set the values on the patch and zero in the ghost cells.
-            u_data->fillAll(0.0);
+            // Set the smooth velocity field on the patch and its ghost cells. The fill replaces the ghost values
+            // outside the physical boundaries.
             for (unsigned int axis = 0; axis < NDIM; ++axis)
             {
-                for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
+                for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(u_data->getGhostBox(), axis)); b; b++)
                 {
                     u_data->getArrayData(axis)(b(), 0) = exact_velocity(axis, b());
                 }
             }
             bdry_op.setPatchDataIndex(u_idx);
             bdry_op.setPhysicalBoundaryConditions(*patch, fill_time, ghost_width);
+            Pointer<PatchData<NDIM>> mu_data = mu_is_field ? patch->getPatchData(mu_idx) : nullptr;
+            Box<NDIM> domain_box = patch_hierarchy->getGridGeometry()->getPhysicalDomain()[0];
+            domain_box.refine(level->getRatio());
             for (unsigned int axis = 1; axis < NDIM; ++axis)
             {
                 const Box<NDIM> side_box = SideGeometry<NDIM>::toSideBox(patch_box, axis);
                 for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(u_data->getGhostBox(), axis)); b; b++)
                 {
                     const hier::Index<NDIM>& i = b();
-                    bool beyond_x_boundary_only = i(0) < side_box.lower(0) || i(0) > side_box.upper(0);
+                    const bool beyond_x_boundary = i(0) < side_box.lower(0) || i(0) > side_box.upper(0);
+                    bool beyond_x_boundary_only = beyond_x_boundary;
                     for (unsigned int d = 1; d < NDIM; ++d)
                     {
                         beyond_x_boundary_only =
@@ -129,6 +136,28 @@ check_traction_velocity_bc(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                         ghost_error = std::max(ghost_error, error);
                         ++ghost_count;
                     }
+                    if (beyond_x_boundary && domain_box.lower(axis) <= i(axis) && i(axis) <= domain_box.upper(axis))
+                    {
+                        // A constant viscosity is known everywhere. The viscosity data extend one node beyond their
+                        // ghost cells along the boundary. Beyond the domain, the fill of the other boundary replaces
+                        // the value.
+                        bool beyond_mu = false;
+                        if (mu_data)
+                        {
+                            Box<NDIM> mu_box = mu_data->getGhostBox();
+                            mu_box.upper(axis) += 1;
+                            beyond_mu = i(axis) < mu_box.lower(axis) || i(axis) > mu_box.upper(axis);
+                        }
+                        const bool is_nan = std::isnan(u_data->getArrayData(axis)(i, 0));
+                        if (is_nan != beyond_mu)
+                        {
+                            TBOX_ERROR("The tangential ghost value at "
+                                       << i << " of axis " << axis
+                                       << (is_nan ? " is NaN but is not" : " is not NaN but is")
+                                       << " beyond the viscosity data.\n");
+                        }
+                        if (is_nan) ++nan_count;
+                    }
                 }
             }
         }
@@ -142,6 +171,7 @@ check_traction_velocity_bc(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
     }
     pout << "tangential ghost values checked outside the x boundaries = " << ghost_count << '\n'
          << std::setprecision(6) << std::scientific << "largest error in those ghost values = " << ghost_error << '\n';
+    pout << "NaN tangential ghost values beyond the viscosity data = " << nan_count << '\n';
     return;
 } // check_traction_velocity_bc
 
@@ -149,6 +179,9 @@ int
 main(int argc, char* argv[])
 {
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+
+    // SAMRAI warnings contain source file paths, which differ between builds.
+    Logger::getInstance()->setWarning(false);
 
     {
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "INS.log");
@@ -207,6 +240,16 @@ main(int argc, char* argv[])
         ins_integrator->registerMassDensityVariable(rho_var);
         ins_integrator->registerMassDensityInitialConditions(rho_fcn);
 
+        // A program may register velocity data after the integrator registers the viscosity, with a ghost width above
+        // that of the viscosity. The boundary boxes are sized for the largest registered ghost width.
+        Pointer<Database> input_db = app_initializer->getInputDatabase();
+        const Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        const int ghost_width = test_db ? test_db->getIntegerWithDefault("ghost_width", 3) : 3;
+        ins_integrator->initializeHierarchyIntegrator(patch_hierarchy, gridding_algorithm);
+        VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+        const int u_idx = var_db->registerVariableAndContext(ins_integrator->getVelocityVariable(),
+                                                             var_db->getContext("traction_velocity_bc"),
+                                                             IntVector<NDIM>(ghost_width));
         ins_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
 
         // The integrator sets up its velocity boundary condition objects and the interpolated viscosity at the
@@ -214,7 +257,10 @@ main(int argc, char* argv[])
         const double current_time = ins_integrator->getIntegratorTime();
         ins_integrator->preprocessIntegrateHierarchy(
             current_time, current_time + ins_integrator->getMaximumTimeStepSize(), 1);
-        check_traction_velocity_bc(
-            patch_hierarchy, ins_integrator, app_initializer->getComponentDatabase("ExactVelocity"));
+        check_traction_velocity_bc(patch_hierarchy,
+                                   ins_integrator,
+                                   app_initializer->getComponentDatabase("ExactVelocity"),
+                                   u_idx,
+                                   ghost_width);
     }
 } // main

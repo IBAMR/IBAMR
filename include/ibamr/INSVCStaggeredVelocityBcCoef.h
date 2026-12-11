@@ -74,6 +74,11 @@ namespace IBAMR
  *
  * Dirichlet, true traction, and pseudo-traction boundary conditions are
  * all supported.
+ *
+ * A tangential traction datum is divided by the viscosity at the face. If the
+ * viscosity is a field, a face beyond the viscosity data of the fluid solver
+ * has the viscosity 1 for a zero datum, which is exact, and NaN otherwise. A
+ * nonzero datum on a patch without viscosity data stops with an error.
  */
 class INSVCStaggeredVelocityBcCoef : public StokesBcCoefStrategy
 {
