@@ -41,14 +41,14 @@ IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
 At end       of timestep # 0
-Simulation time is 0.00195312
+Simulation time is 0.001953125
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 Computing error norms.
 
-Error in u at time 0.00195312:
+Error in u at time 0.001953125:
   L1-norm:  7.722552921e-05
   L2-norm:  0.0001536908717
   max-norm: 0.001034942494
