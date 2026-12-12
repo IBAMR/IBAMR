@@ -1,0 +1,3 @@
+bytes in a full stream after packing no values: 16
+values unpacked from a full stream: 1 2
+bytes in an empty stream: 0
