@@ -145,9 +145,14 @@ main(int argc, char* argv[])
         Pointer<Database> avg_manager_db = new InputDatabase("AvgManager");
         avg_manager_db->putBool("output_data", false);
         avg_manager_db->putBool("enable_logging", false);
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        const bool output_data = test_db && test_db->getBoolWithDefault("output_data", false);
+        Pointer<Database> c_avg_manager_db = new InputDatabase("CellAvgManager");
+        c_avg_manager_db->putBool("output_data", output_data);
+        c_avg_manager_db->putBool("enable_logging", false);
         Pointer<CellVariable<NDIM, double>> c_var = new CellVariable<NDIM, double>("c_var");
         std::unique_ptr<HierarchyAveragedDataManager> c_avg_manager(new HierarchyAveragedDataManager(
-            "CellAvgManager", c_var, avg_manager_db, time_pts, t_start, t_end, 0.2, grid_geometry, true));
+            "CellAvgManager", c_var, c_avg_manager_db, time_pts, t_start, t_end, 0.2, grid_geometry, true));
         Pointer<NodeVariable<NDIM, double>> n_var = new NodeVariable<NDIM, double>("n_var");
         std::unique_ptr<HierarchyAveragedDataManager> n_avg_manager(new HierarchyAveragedDataManager(
             "NodeAvgManager", n_var, avg_manager_db, time_pts, t_start, t_end, 0.2, grid_geometry, true));
@@ -183,6 +188,8 @@ main(int argc, char* argv[])
              noise_max,
              restart,
              restart_dir_name);
+        // With output_data, only the cell-centered manager writes plot data, so test only that one.
+        if (output_data) return 0;
         test("Node",
              n_idx,
              n_avg_manager,
