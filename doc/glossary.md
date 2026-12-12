@@ -329,6 +329,19 @@ each concept has one name.
   structure. The structure may be volumetric, so do not call it "the boundary".
   The immersed boundary literature also calls IB points "marker points".
 
+- **reference coordinates**: The coordinates
+  \f$ \vect{X} \in \Omega_0^{\mathrm{s}} \f$ that label material points in the
+  reference configuration of the structure. They do not change as the structure
+  moves. Lagrangian quantities, such as the force density
+  \f$ \vect{F}(\vect{X}, t) \f$, are functions of them.
+
+- **deformation map**: The map \f$ \vect{\chi}(\vect{X}, t) \f$ that gives the
+  current position of the material point with reference coordinates
+  \f$ \vect{X} \f$. The structure occupies
+  \f$ \vect{\chi}(\Omega_0^{\mathrm{s}}, t) \f$ at time \f$ t \f$, and
+  \f$ \partial \vect{\chi} / \partial t \f$ at fixed \f$ \vect{X} \f$ is the
+  Lagrangian velocity \f$ \vect{U} \f$.
+
 - **force**, **force density**, and **nodal force**: State which of the three a
   quantity is.
 
@@ -359,6 +372,27 @@ each concept has one name.
   `IBAMR::IBInstrumentPanel`, or code added to measure a program, such as timers
   and counters. Where both meanings could apply, as in IB code, name
   `IBInstrumentPanel` for the first.
+
+## Input and restart
+
+- **input database** (`SAMRAI::tbox::InputDatabase`, a typedef of
+  `SAMRAI::tbox::MemoryDatabase`): The block of keys and values in an input file
+  that configures one object. `SAMRAI::tbox::InputManager` parses the input
+  file, and an application passes each object its block, usually the one named
+  after the object's class. An object reads its input database whenever it is
+  constructed, including on a restart.
+
+- **restart database** (`SAMRAI::tbox::RestartManager::getRootDatabase()`): The
+  part of a restart file that stores one object's saved state, under its object
+  name. An object writes its state with `putToDatabase()` and reads it back in
+  its constructor on a restart. Only objects registered with the restart
+  manager are saved.
+
+- **object name**: The string passed to an object's constructor. It identifies
+  the object in log and error messages and names its restart database, so
+  objects registered with the restart manager must have distinct names;
+  `SAMRAI::tbox::RestartManager::registerRestartItem()` reports an error
+  otherwise.
 
 ## Tests, changelogs, and pull requests
 
