@@ -225,8 +225,8 @@ either mode, base each change on a rule.
 
 ## Terminology
 
-Use the terms that the [glossary](../glossary.md) defines, and replace the words
-in its Words to avoid table.
+Use the terms that the [glossary](../glossary.md) defines. Its Words to avoid
+table lists words to replace, each only in the sense given.
 
 ## Dimensions
 

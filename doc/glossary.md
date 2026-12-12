@@ -386,7 +386,7 @@ in other senses. Rules about verbs and agency, such as data that "hold",
 | Avoid | Write instead |
 | --- | --- |
 | rim (of a ghost box) | ghost region, or the outermost layer of the ghost region |
-| row (of cells) | layer |
+| row (of cells) | layer, for cells parallel to a boundary; line, for cells along one axis, as in a lexicographic sweep |
 | orientation, oriented (as a synonym for axis, for side, face, or edge data) | axis; one array per axis |
 | `n_arrays` (for the arrays of staggered data) | the number of axes, as in `n_axes` |
 | hold every face normal, hold only some face normals (for side data) | have an array for every axis, have arrays for only some axes |
