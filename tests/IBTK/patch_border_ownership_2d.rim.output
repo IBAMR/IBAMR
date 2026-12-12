@@ -1,0 +1,8 @@
+gap below D, phi false, ghost width 2: D's ghost faces y = 12: refined refined refined refined refined refined refined refined
+gap below D, phi false, ghost width 3: D's ghost faces y = 12: refined refined refined refined refined refined refined refined
+gap below D, phi true, ghost width 2: D's ghost faces y = 12: fine fine fine fine fine fine fine fine
+gap below D, phi true, ghost width 3: D's ghost faces y = 12: fine fine fine fine fine fine fine fine
+gap above D, phi false, ghost width 2: D's ghost faces y = 14: refined refined refined refined refined refined refined refined
+gap above D, phi false, ghost width 3: D's ghost faces y = 14: refined refined refined refined refined refined refined refined
+gap above D, phi true, ghost width 2: D's ghost faces y = 14: fine fine fine fine fine fine fine fine
+gap above D, phi true, ghost width 3: D's ghost faces y = 14: fine fine fine fine fine fine fine fine
