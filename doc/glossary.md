@@ -4,11 +4,11 @@ This page defines the terms used in IBAMR's documentation, comments, error
 messages, changelog entries, and pull requests. Each term has one meaning, and
 each concept has one name.
 
-- Use the terms on this page. Where a SAMRAI, PETSc, or deal.II class defines
+- Use the terms on this page. If a SAMRAI, PETSc, or deal.II class defines
   a term, the entry names that class, and its documentation is the reference.
 - For a concept the glossary does not list, use the term from SAMRAI, PETSc,
   deal.II, or the numerical-methods literature, defined where it is first used.
-- A PR may introduce a new term only when all three hold: (1) no glossary,
+- A PR may introduce a new term only if all three hold: (1) no glossary,
   SAMRAI, PETSc, deal.II, or literature term names the concept; (2) the
   concept recurs, across files, in an API, or in the documentation, so the
   name saves more words than it costs; (3) the term is defined once where
@@ -73,7 +73,7 @@ each concept has one name.
 - **owner**: The patch whose value is used for a location that several patches
   store, such as a value on a patch boundary or the interior value behind
   another patch's ghost cell. The owner of a ghost cell is the patch whose box
-  contains it or a periodic image of it. Where adjacent patches both contain a
+  contains it or a periodic image of it. If adjacent patches both contain a
   location, state the rule that picks the owner, such as the patch with the
   highest touching cell. PETSc and deal.II use "owned" in the same sense for
   rows and cells.
@@ -179,7 +179,7 @@ each concept has one name.
 - **open boundary**: A part of the physical boundary through which fluid can
   enter or leave the domain, so that the normal velocity is not prescribed
   there. In IBAMR the normal velocity at an open boundary has a `TRACTION` or
-  `PSEUDO_TRACTION` condition. Name these conditions where the difference
+  `PSEUDO_TRACTION` condition. Name these conditions if the difference
   between them matters.
 
 - **periodic shift** and **periodic image**: In a periodic direction, the
@@ -232,7 +232,7 @@ each concept has one name.
   out the corners. Name a fill pattern by its class.
 
 - **fill width**: The number of ghost cells in each direction that a fill sets:
-  the ghost cell width, or less where the fill pattern's stencil width
+  the ghost cell width, or less if the fill pattern's stencil width
   (`SAMRAI::xfer::VariableFillPattern::getStencilWidth()`) is smaller.
 
 - **schedule** and **transaction** (`SAMRAI::tbox::Schedule`,
@@ -282,7 +282,7 @@ each concept has one name.
 - **null space**: Name its basis vectors, as in "the null space contains the
   constant pressure vector". Write "null space" as two words in prose; existing
   identifiers such as `setNullSpace()` and `d_nullspace_*` are unchanged.
-  PETSc's object for a null space is a `MatNullSpace`; name it that way when the
+  PETSc's object for a null space is a `MatNullSpace`; name it that way if the
   text means the object.
 
 - **Schur complement**: Name it by its variables, as in "pressure Schur
@@ -360,7 +360,7 @@ each concept has one name.
 
 - **interpolation**: In immersed boundary coupling, the map from Eulerian
   velocities to Lagrangian velocities with a regularized delta function. Because
-  refine operators also interpolate, state which interpolation is meant where
+  refine operators also interpolate, state which interpolation is meant if
   both could apply.
 
 - **marker point** (`IBTK::MarkerPatchHierarchy`): In IBAMR, a passive tracer: a
@@ -370,7 +370,7 @@ each concept has one name.
 
 - **instrumentation**: Either the flow meters and pressure gauges of
   `IBAMR::IBInstrumentPanel`, or code added to measure a program, such as timers
-  and counters. Where both meanings could apply, as in IB code, name
+  and counters. If both meanings could apply, as in IB code, name
   `IBInstrumentPanel` for the first.
 
 ## Input and restart
@@ -445,7 +445,7 @@ in other senses. Rules about verbs and agency, such as data that "hold",
 | baseline (for a test's expected output) | expected output |
 | mark (for a test value) | value |
 | regression (alone) | regression test |
-| check (when the code only asserts) | asserts, in Debug builds |
+| check (if the code only asserts) | asserts, in Debug builds |
 | purity, important, and other words for an unnamed property | the property, such as "the input vector is unchanged" |
 | legacy | deprecated, or name the API |
 | parity, live, pin, probe | the precise relation or action |
