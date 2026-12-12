@@ -21,6 +21,7 @@
 #include <ibtk/config.h>
 
 #include <ibtk/FACPreconditioner.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/ConstPointer.h>
 #include <tbox/DescribedClass.h>
@@ -32,6 +33,11 @@
 
 namespace SAMRAI
 {
+namespace hier
+{
+template <int DIM>
+class PatchHierarchy;
+} // namespace hier
 namespace solv
 {
 template <int DIM, class TYPE>
@@ -234,8 +240,32 @@ public:
 
 protected:
     /*!
+     * \brief Allocate and compute the level control volumes of the given
+     * levels, which are the cell and side volumes on every cell and side of a
+     * level, whether or not a finer level covers it.  Only the centerings of
+     * the components of \a vec that have a control volume are allocated.
+     *
+     * \note This function must be called before getLevelSAMRAIVectorReal().
+     */
+    void allocateLevelControlVolumes(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& vec,
+                                     int coarsest_ln,
+                                     int finest_ln);
+
+    /*!
+     * \brief Deallocate the level control volumes of the given levels.
+     */
+    void deallocateLevelControlVolumes(SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
+                                       int coarsest_ln,
+                                       int finest_ln);
+
+    /*!
      * \brief Return a SAMRAIVectorReal object that corresponds to the given
      * object but restricted to a single level of the patch hierarchy.
+     *
+     * The returned vector carries the level control volumes, not the control
+     * volumes of the given vector, which vanish where a finer level covers a
+     * cell.  Cell-centered and side-centered components with a control volume
+     * index have it replaced; components without one remain unweighted.
      */
     virtual SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>
     getLevelSAMRAIVectorReal(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& vec, int level_num) const;
@@ -249,6 +279,9 @@ protected:
     // Boolean value to indicate whether the preconditioner is presently
     // initialized.
     bool d_is_initialized = false;
+
+    // Patch data indices of the level control volumes.
+    int d_level_cell_control_volume_idx = invalid_index, d_level_side_control_volume_idx = invalid_index;
 
     // Solver configuration.
     double d_solution_time = std::numeric_limits<double>::quiet_NaN(),

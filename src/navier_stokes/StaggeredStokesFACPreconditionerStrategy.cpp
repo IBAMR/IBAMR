@@ -722,6 +722,9 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     d_coarsest_ln = solution.getCoarsestLevelNumber();
     d_finest_ln = solution.getFinestLevelNumber();
 
+    // Setup the level control volumes of the level vectors given to the coarse and level solvers.
+    allocateLevelControlVolumes(solution, std::max(d_coarsest_ln, coarsest_reset_ln), finest_reset_ln);
+
     // Setup boundary condition handling objects.
     d_U_bc_op = new CartSideRobinPhysBdryOp(d_side_scratch_idx, d_U_bc_coefs, false);
     d_P_bc_op = new CartCellRobinPhysBdryOp(d_cell_scratch_idx, d_P_bc_coef, false);
@@ -953,12 +956,14 @@ StaggeredStokesFACPreconditionerStrategy::deallocateOperatorState()
     deallocateOperatorStateSpecialized(coarsest_reset_ln, finest_reset_ln);
 
     // Deallocate scratch data.
-    for (int ln = coarsest_reset_ln; ln <= std::min(d_finest_ln, finest_reset_ln); ++ln)
+    const int finest_dealloc_ln = std::min({ d_finest_ln, finest_reset_ln, d_hierarchy->getFinestLevelNumber() });
+    for (int ln = coarsest_reset_ln; ln <= finest_dealloc_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
         if (level->checkAllocated(d_side_scratch_idx)) level->deallocatePatchData(d_side_scratch_idx);
         if (level->checkAllocated(d_cell_scratch_idx)) level->deallocatePatchData(d_cell_scratch_idx);
     }
+    deallocateLevelControlVolumes(d_hierarchy, coarsest_reset_ln, finest_dealloc_ln);
 
     // Delete the solution and rhs vectors.
     d_solution->resetLevels(d_solution->getCoarsestLevelNumber(),
