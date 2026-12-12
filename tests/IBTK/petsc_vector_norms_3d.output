@@ -1,0 +1,5 @@
+cell data: L1 norm = 240 (exact 240), L2 norm = 21.9089023002 (exact 21.9089023002)
+node data: L1 norm = 420 (exact 420), L2 norm = 28.9827534924 (exact 28.9827534924)
+side data: L1 norm = 868 (exact 868), L2 norm = 41.665333312 (exact 41.665333312)
+face data: L1 norm = 868 (exact 868), L2 norm = 41.665333312 (exact 41.665333312)
+edge data: L1 norm = 1046 (exact 1046), L2 norm = 45.7383865041 (exact 45.7383865041)
