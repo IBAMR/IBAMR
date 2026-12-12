@@ -1,0 +1,37 @@
+// An L-shaped prism with walls on every side. The middle layer, z = 4..11, has the five boxes of
+// inner_box_near_corner; the layers below and above have two boxes each. The box [(6,4,4),(13,15,11)] touches
+// no boundary, but its ghost cells [(16,16,0),(17,19,15)] lie past the inner edge. Gridding must stop.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0,4),(31,3,11)], [(0,4,4),(5,15,11)], [(6,4,4),(13,15,11)], [(14,4,4),(31,15,11)], [(0,16,4),(15,31,11)], [(0,0,0),(31,15,3)], [(0,16,0),(15,31,3)], [(0,0,12),(31,15,15)], [(0,16,12),(15,31,15)]
+   x_lo         = 0, 0, 0
+   x_up         = 1, 1, 1
+   periodic_dimension = 0, 0, 0
+}
+
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4, 4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}

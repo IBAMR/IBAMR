@@ -1,0 +1,4 @@
+Program abort called with error message
+
+    GriddingAlgorithm:  Patch [(7,8),(13,15)] of level 0 touches no regular boundary, but its ghost cell (16,16) lies outside the domain for ghost cell width (4,4).
+
