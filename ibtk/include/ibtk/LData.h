@@ -58,7 +58,7 @@ public:
      * object.  Data management for this PETSc Vec object is handled by the
      * LData object.
      */
-    LData(std::string name,
+    LData(const std::string& name,
           unsigned int num_local_nodes,
           unsigned int depth,
           std::vector<int> nonlocal_petsc_indices = std::vector<int>(0));
@@ -76,7 +76,7 @@ public:
      * appropriately.  Its value is used to determine the data depth (i.e., the
      * number of data components per node).
      */
-    LData(std::string name,
+    LData(const std::string& name,
           Vec vec,
           std::vector<int> nonlocal_petsc_indices = std::vector<int>(0),
           const bool manage_petsc_vec = true);

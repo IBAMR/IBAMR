@@ -40,11 +40,11 @@ namespace IBTK
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
-LData::LData(std::string name,
+LData::LData(const std::string& name,
              const unsigned int num_local_nodes,
              const unsigned int depth,
              std::vector<int> nonlocal_petsc_indices)
-    : d_name(std::move(name)), d_depth(depth), d_nonlocal_petsc_indices(std::move(nonlocal_petsc_indices))
+    : d_name(name), d_depth(depth), d_nonlocal_petsc_indices(std::move(nonlocal_petsc_indices))
 {
     // Create the PETSc Vec that provides storage for the Lagrangian data.
     d_global_vec = setup_petsc_vector(num_local_nodes, d_depth, d_nonlocal_petsc_indices);
@@ -62,8 +62,8 @@ LData::LData(std::string name,
     return;
 } // LData
 
-LData::LData(std::string name, Vec vec, std::vector<int> nonlocal_petsc_indices, const bool manage_petsc_vec)
-    : d_name(std::move(name)),
+LData::LData(const std::string& name, Vec vec, std::vector<int> nonlocal_petsc_indices, const bool manage_petsc_vec)
+    : d_name(name),
       d_nonlocal_petsc_indices(std::move(nonlocal_petsc_indices)),
       d_global_vec(vec),
       d_managing_petsc_vec(manage_petsc_vec)

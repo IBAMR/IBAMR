@@ -86,6 +86,8 @@
 - Order declarations `public`, `protected`, then `private`; keep definitions in
   declaration order. Avoid public member data. In declarations, omit top-level
   `const` on by-value parameters; definitions may use it for unchanged values.
+- Pass a name, such as an object, variable, system, or kernel name, by
+  `const std::string&`, not by value, so that classes take names the same way.
 - End a line of streamed output with `"\n"`, not `std::endl`, which also flushes
   the stream. The flush slows output in loops and does nothing in `TBOX_ERROR()`
   and `TBOX_WARNING()`, which build their message in a string stream. Write

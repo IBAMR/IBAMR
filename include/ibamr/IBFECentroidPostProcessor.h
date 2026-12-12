@@ -52,7 +52,7 @@ public:
     /*!
      * Constructor.
      */
-    IBFECentroidPostProcessor(std::string name, IBTK::FEDataManager* fe_data_manager);
+    IBFECentroidPostProcessor(const std::string& name, IBTK::FEDataManager* fe_data_manager);
 
     /*!
      * Register a scalar-valued variable for reconstruction.
