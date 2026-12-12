@@ -1,0 +1,3 @@
+Fixed: IBAMR::IBFEMethod no longer stops with an error or indexes past the end of a vector when only some parts have a body source.
+<br>
+(Boyce Griffith, 2026/12/09)

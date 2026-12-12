@@ -91,7 +91,9 @@ PoissonFACPreconditionerStrategy::PoissonFACPreconditionerStrategy(std::string o
           new LocationIndexRobinBcCoefs<NDIM>(d_object_name + "::default_bc_coef", Pointer<Database>(nullptr))),
       d_bc_coefs(1, d_default_bc_coef.get()),
       d_gcw(ghost_cell_width),
-      d_coarse_solver_default_options_prefix(default_options_prefix + "_coarse")
+      // PETSc rejects option names that begin with an underscore.
+      d_coarse_solver_default_options_prefix(default_options_prefix.empty() ? "coarse_" :
+                                                                              default_options_prefix + "_coarse")
 {
     // Initialize the Poisson specifications.
     d_poisson_spec.setCZero();

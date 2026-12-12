@@ -1249,8 +1249,7 @@ ConstraintIBMethod::calculateMomentumOfKinematicsVelocity(const int position_han
     using StructureParameters = ConstraintIBKinematics::StructureParameters;
     Pointer<ConstraintIBKinematics> ptr_ib_kinematics = d_ib_kinematics[position_handle];
     const StructureParameters& struct_param = ptr_ib_kinematics->getStructureParameters();
-    tbox::Array<int> calculate_trans_mom = struct_param.getCalculateTranslationalMomentum();
-    tbox::Array<int> calculate_rot_mom = struct_param.getCalculateRotationalMomentum();
+    const tbox::Array<int>& calculate_trans_mom = struct_param.getCalculateTranslationalMomentum();
     const int coarsest_ln = struct_param.getCoarsestLevelNumber();
     const int finest_ln = struct_param.getFinestLevelNumber();
     const std::vector<std::pair<int, int>>& range = struct_param.getLagIdxRange();
@@ -1378,6 +1377,7 @@ ConstraintIBMethod::calculateMomentumOfKinematicsVelocity(const int position_han
 
 #if (NDIM == 3)
         solveSystemOfEqns(d_omega_com_def_new[position_handle], d_moment_of_inertia_new[position_handle]);
+        const tbox::Array<int>& calculate_rot_mom = struct_param.getCalculateRotationalMomentum();
         for (int d = 0; d < 3; ++d)
             if (!calculate_rot_mom[d]) d_omega_com_def_new[position_handle][d] = 0.0;
 #endif
@@ -1597,7 +1597,7 @@ ConstraintIBMethod::calculateRigidTranslationalMomentum()
         if (struct_param.getStructureIsSelfTranslating())
         {
             IBTK_MPI::sumReduction(d_rigid_trans_vel_new[struct_no].data(), d_rigid_trans_vel_new[struct_no].size());
-            tbox::Array<int> calculate_trans_mom = struct_param.getCalculateTranslationalMomentum();
+            const tbox::Array<int>& calculate_trans_mom = struct_param.getCalculateTranslationalMomentum();
             for (int d = 0; d < NDIM; ++d)
             {
                 if (calculate_trans_mom[d])
@@ -1708,7 +1708,7 @@ ConstraintIBMethod::calculateRigidRotationalMomentum()
 
 #if (NDIM == 3)
             solveSystemOfEqns(d_rigid_rot_vel_new[struct_no], d_moment_of_inertia_new[struct_no]);
-            tbox::Array<int> calculate_rot_mom = struct_param.getCalculateRotationalMomentum();
+            const tbox::Array<int>& calculate_rot_mom = struct_param.getCalculateRotationalMomentum();
             for (int d = 0; d < NDIM; ++d)
             {
                 if (!calculate_rot_mom[d]) d_rigid_rot_vel_new[struct_no][d] = 0.0;

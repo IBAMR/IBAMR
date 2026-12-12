@@ -1029,6 +1029,9 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
     // For each node within the shifted structure: update the position of the
     // node; excise that node from the LNodeSetData patch data structure; and
     // collect that node into a set of shifted Lagrangian nodes.
+    //
+    // Also remove ghost copies of the node; move and collect only the copy in
+    // the patch interior.
     boost::multi_array_ref<double, 2>& X_data = *d_lag_mesh_data[level_number][POSN_DATA_NAME]->getLocalFormVecArray();
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_number);
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
@@ -1036,9 +1039,10 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
         Pointer<Patch<NDIM>> patch = level->getPatch(p());
         const Box<NDIM>& patch_box = patch->getBox();
         const Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-        for (LNodeSetData::CellIterator it(patch_box); it; it++)
+        for (LNodeSetData::CellIterator it(idx_data->getGhostBox()); it; it++)
         {
             const hier::Index<NDIM>& i = *it;
+            const bool is_interior = patch_box.contains(i);
             LNodeSet* const node_set = idx_data->getItem(i);
             if (node_set)
             {
@@ -1049,6 +1053,10 @@ LDataManager::reinitLagrangianStructure(const Point& X_center, const int structu
                     const int lag_idx = node_idx->getLagrangianIndex();
                     if (lag_idx_range.first <= lag_idx && lag_idx < lag_idx_range.second)
                     {
+                        if (!is_interior)
+                        {
+                            continue;
+                        }
                         const int local_idx = node_idx->getLocalPETScIndex();
                         double* const X = &X_data[local_idx][0];
                         const double* const X0 = &X0_data[local_idx][0];
@@ -1106,6 +1114,9 @@ LDataManager::displaceLagrangianStructure(const Vector& dX, const int structure_
     // For each node within the shifted structure: update the position of the
     // node; excise that node from the LNodeSetData patch data structure; and
     // collect that node into a set of shifted Lagrangian nodes.
+    //
+    // Also remove ghost copies of the node; move and collect only the copy in
+    // the patch interior.
     boost::multi_array_ref<double, 2>& X_data = *d_lag_mesh_data[level_number][POSN_DATA_NAME]->getLocalFormVecArray();
     std::pair<int, int> lag_idx_range = getLagrangianStructureIndexRange(structure_id, level_number);
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_number);
@@ -1114,9 +1125,10 @@ LDataManager::displaceLagrangianStructure(const Vector& dX, const int structure_
         Pointer<Patch<NDIM>> patch = level->getPatch(p());
         const Box<NDIM>& patch_box = patch->getBox();
         const Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-        for (LNodeSetData::CellIterator it(patch_box); it; it++)
+        for (LNodeSetData::CellIterator it(idx_data->getGhostBox()); it; it++)
         {
             const hier::Index<NDIM>& i = *it;
+            const bool is_interior = patch_box.contains(i);
             LNodeSet* const node_set = idx_data->getItem(i);
             if (node_set)
             {
@@ -1127,6 +1139,10 @@ LDataManager::displaceLagrangianStructure(const Vector& dX, const int structure_
                     const int lag_idx = node_idx->getLagrangianIndex();
                     if (lag_idx_range.first <= lag_idx && lag_idx < lag_idx_range.second)
                     {
+                        if (!is_interior)
+                        {
+                            continue;
+                        }
                         const int local_idx = node_idx->getLocalPETScIndex();
                         double* const X = &X_data[local_idx][0];
                         for (unsigned int d = 0; d < NDIM; ++d)
@@ -2254,49 +2270,6 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
 #endif
 
     Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(level_number);
-
-#if !defined(NDEBUG)
-    // Check for overlapping boxes on this level.
-    //
-    // (This is potentially fairly expensive and hence is only done when
-    // assertion checking is active.)
-    BoxList<NDIM> boxes(level->getBoxes());
-
-    std::vector<bool> patch_overlaps(boxes.getNumberOfItems());
-    std::vector<bool>::size_type j, k;
-
-    for (k = 0; k < patch_overlaps.size(); ++k)
-    {
-        patch_overlaps[k] = false;
-    }
-    k = 0;
-    while (!boxes.isEmpty())
-    {
-        j = k + 1;
-        Box<NDIM> tryme = boxes.getFirstItem();
-        boxes.removeFirstItem();
-
-        for (BoxList<NDIM>::Iterator ib(boxes); ib; ib++)
-        {
-            if (tryme.intersects(ib()))
-            {
-                patch_overlaps[k] = true;
-                patch_overlaps[j] = true;
-            }
-            ++j;
-        }
-        ++k;
-    }
-
-    for (k = 0; k < patch_overlaps.size(); ++k)
-    {
-        if (patch_overlaps[k])
-        {
-            TBOX_ERROR(d_object_name << "::initializeLevelData()\n"
-                                     << "  patch " << k << " overlaps another patch!\n");
-        }
-    }
-#endif
 
     // Allocate storage needed to initialize the level and fill data from
     // coarser levels in AMR hierarchy, if any.

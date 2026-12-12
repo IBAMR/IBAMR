@@ -553,7 +553,7 @@ PETScLevelSolver::initializeSolverState(const SAMRAIVectorReal<NDIM, double>& x,
             ierr = VecGetOwnershipRange(d_petsc_x, &n_lo, &n_hi);
             IBTK_CHKERRQ(ierr);
             IS local_idx;
-            ierr = ISCreateStride(PETSC_COMM_WORLD, n_hi - n_lo, n_lo, 1, &local_idx);
+            ierr = ISCreateStride(PETSC_COMM_SELF, n_hi - n_lo, n_lo, 1, &local_idx);
             IBTK_CHKERRQ(ierr);
             std::vector<IS> local_idxs(d_n_local_subdomains, local_idx);
             ierr = MatCreateSubMatrices(d_petsc_mat,
@@ -580,7 +580,8 @@ PETScLevelSolver::initializeSolverState(const SAMRAIVectorReal<NDIM, double>& x,
             Mat& sub_mat = d_sub_mat[i];
             ierr = KSPCreate(PETSC_COMM_SELF, &sub_ksp);
             IBTK_CHKERRQ(ierr);
-            std::string sub_prefix = d_options_prefix + "_sub";
+            // PETSc rejects option names that begin with an underscore.
+            const std::string sub_prefix = d_options_prefix.empty() ? "sub_" : d_options_prefix + "_sub";
             ierr = KSPSetOptionsPrefix(sub_ksp, sub_prefix.c_str());
             IBTK_CHKERRQ(ierr);
             ierr = KSPSetOperators(sub_ksp, sub_mat, sub_mat);

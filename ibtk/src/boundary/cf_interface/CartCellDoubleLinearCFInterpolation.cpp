@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/CartCellDoubleLinearCFInterpolation.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Array.h>
 
@@ -142,6 +143,14 @@ CartCellDoubleLinearCFInterpolation::setPatchDataIndex(const int patch_data_inde
 void
 CartCellDoubleLinearCFInterpolation::setPatchDataIndices(const std::set<int>& patch_data_indices)
 {
+    for (const int patch_data_index : patch_data_indices)
+    {
+        if (!detail::has_uniform_ghost_cell_width(patch_data_index))
+        {
+            TBOX_ERROR("CartCellDoubleLinearCFInterpolation::setPatchDataIndices():\n"
+                       << "   patch data does not have uniform ghost cell widths" << std::endl);
+        }
+    }
     d_patch_data_indices.clear();
     d_patch_data_indices = patch_data_indices;
     return;
@@ -243,13 +252,6 @@ CartCellDoubleLinearCFInterpolation::computeNormalExtension(Patch<NDIM>& patch,
         TBOX_ASSERT(data);
 #endif
         const int U_ghosts = (data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-        if (U_ghosts != (data->getGhostCellWidth()).min())
-        {
-            TBOX_ERROR("CartCellDoubleLinearCFInterpolation::computeNormalExtension():\n"
-                       << "   patch data does not have uniform ghost cell widths" << std::endl);
-        }
-#endif
         const int data_depth = data->getDepth();
         const IntVector<NDIM> ghost_width_to_fill = GHOST_WIDTH_TO_FILL;
         Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();

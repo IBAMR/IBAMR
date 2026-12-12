@@ -221,7 +221,7 @@ main(int argc, char* argv[])
                     else if (extrap_type == "QUADRATIC")
                     {
                         ghost_boxes.push_back(patch->getBox());
-                        const tbox::Array<BoundaryBox<NDIM>> codim1_boxes =
+                        const tbox::Array<BoundaryBox<NDIM>>& codim1_boxes =
                             PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
                         if (codim1_boxes.size() != 0)
                         {
@@ -267,7 +267,7 @@ main(int argc, char* argv[])
                     else if (extrap_type == "QUADRATIC")
                     {
                         ghost_boxes.push_back(patch->getBox());
-                        const tbox::Array<BoundaryBox<NDIM>> codim1_boxes =
+                        const tbox::Array<BoundaryBox<NDIM>>& codim1_boxes =
                             PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
                         if (codim1_boxes.size() != 0)
                         {

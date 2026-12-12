@@ -160,6 +160,15 @@ main(int argc, char* argv[])
                                          ib_method_ops,
                                          "SP_");
 
+        // Destroying a CIBMobilitySolver must not delete it twice.
+        {
+            Pointer<CIBMobilitySolver> mobility_solver =
+                new CIBMobilitySolver("TestCIBMobilitySolver",
+                                      input_db->getDatabase("CIBStaggeredStokesSolver"),
+                                      navier_stokes_integrator,
+                                      ib_method_ops);
+        }
+
         // Register the Krylov solver with INS integrator
         navier_stokes_integrator->setStokesSolver(CIBSolver);
 

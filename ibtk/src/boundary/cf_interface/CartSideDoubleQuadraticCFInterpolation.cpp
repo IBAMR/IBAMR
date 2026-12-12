@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/CartSideDoubleQuadraticCFInterpolation.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Array.h>
 
@@ -246,16 +247,6 @@ CartSideDoubleQuadraticCFInterpolation::postprocessRefine(Patch<NDIM>& fine,
         const int U_crse_ghosts = (cdata->getGhostCellWidth()).max();
         const int indicator_ghosts = (indicator_data->getGhostCellWidth()).max();
 #if !defined(NDEBUG)
-        if (U_fine_ghosts != (fdata->getGhostCellWidth()).min())
-        {
-            TBOX_ERROR("CartSideDoubleQuadraticCFInterpolation::postprocessRefine():\n"
-                       << "   patch data does not have uniform ghost cell widths" << std::endl);
-        }
-        if (U_crse_ghosts != (cdata->getGhostCellWidth()).min())
-        {
-            TBOX_ERROR("CartSideDoubleQuadraticCFInterpolation::postprocessRefine():\n"
-                       << "   patch data does not have uniform ghost cell widths" << std::endl);
-        }
         TBOX_ASSERT((indicator_data->getGhostCellWidth()).max() == GHOST_WIDTH_TO_FILL);
         TBOX_ASSERT((indicator_data->getGhostCellWidth()).min() == GHOST_WIDTH_TO_FILL);
 #endif
@@ -349,6 +340,14 @@ CartSideDoubleQuadraticCFInterpolation::setPatchDataIndex(const int patch_data_i
 void
 CartSideDoubleQuadraticCFInterpolation::setPatchDataIndices(const std::set<int>& patch_data_indices)
 {
+    for (const int patch_data_index : patch_data_indices)
+    {
+        if (!detail::has_uniform_ghost_cell_width(patch_data_index))
+        {
+            TBOX_ERROR("CartSideDoubleQuadraticCFInterpolation::setPatchDataIndices():\n"
+                       << "   patch data does not have uniform ghost cell widths" << std::endl);
+        }
+    }
     d_patch_data_indices.clear();
     d_patch_data_indices = patch_data_indices;
     return;
@@ -473,16 +472,6 @@ CartSideDoubleQuadraticCFInterpolation::computeNormalExtension(Patch<NDIM>& patc
         const int W_ghosts = (data_copy.getGhostCellWidth()).max();
         const int indicator_ghosts = (indicator_data->getGhostCellWidth()).max();
 #if !defined(NDEBUG)
-        if (U_ghosts != (data->getGhostCellWidth()).min())
-        {
-            TBOX_ERROR("CartSideDoubleQuadraticCFInterpolation::computeNormalExtension():\n"
-                       << "   patch data does not have uniform ghost cell widths" << std::endl);
-        }
-        if (W_ghosts != (data_copy.getGhostCellWidth()).min())
-        {
-            TBOX_ERROR("CartSideDoubleQuadraticCFInterpolation::computeNormalExtension():\n"
-                       << "   patch data does not have uniform ghost cell widths" << std::endl);
-        }
         TBOX_ASSERT((indicator_data->getGhostCellWidth()).max() == GHOST_WIDTH_TO_FILL);
         TBOX_ASSERT((indicator_data->getGhostCellWidth()).min() == GHOST_WIDTH_TO_FILL);
 #endif

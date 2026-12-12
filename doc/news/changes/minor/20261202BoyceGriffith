@@ -1,0 +1,3 @@
+Fixed: The Poisson FAC preconditioners and the PETSc subdomain level solver no longer give PETSc an option prefix that begins with an underscore when the default options prefix is empty. A PETSc Krylov coarse solver or subdomain solver now uses the prefix "coarse_" or "sub_" in that case, instead of aborting with an invalid-option error. Nonempty prefixes are unchanged.
+<br>
+(Boyce Griffith, 2026/12/02)

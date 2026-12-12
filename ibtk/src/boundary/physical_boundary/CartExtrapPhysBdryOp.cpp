@@ -210,7 +210,7 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
     std::vector<std::pair<Box<NDIM>, std::pair<int, int>>> bdry_fill_boxes;
 
     // Compute the boundary fill boxes in order of increasing co-dimension; see compute_quadratic_extrap().
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
     const int n_physical_codim1_boxes = physical_codim1_boxes.size();
     for (int n = 0; n < n_physical_codim1_boxes; ++n)
@@ -222,7 +222,7 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
         bdry_fill_boxes.push_back(std::make_pair(bdry_fill_box, std::make_pair(location_index, codim)));
     }
 #if (NDIM > 1)
-    const Array<BoundaryBox<NDIM>> physical_codim2_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim2_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim2Boxes(patch);
     const int n_physical_codim2_boxes = physical_codim2_boxes.size();
     for (int n = 0; n < n_physical_codim2_boxes; ++n)
@@ -234,7 +234,7 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
         bdry_fill_boxes.push_back(std::make_pair(bdry_fill_box, std::make_pair(location_index, codim)));
     }
 #if (NDIM > 2)
-    const Array<BoundaryBox<NDIM>> physical_codim3_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim3_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim3Boxes(patch);
     const int n_physical_codim3_boxes = physical_codim3_boxes.size();
     for (int n = 0; n < n_physical_codim3_boxes; ++n)

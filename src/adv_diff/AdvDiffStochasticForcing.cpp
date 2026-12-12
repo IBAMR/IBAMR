@@ -288,7 +288,7 @@ AdvDiffStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
                 {
                     side_boxes[d] = SideGeometry<NDIM>::toSideBox(patch_box, d);
                 }
-                const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+                const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
                     PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
                 const int n_physical_codim1_boxes = physical_codim1_boxes.size();
                 for (int n = 0; n < n_physical_codim1_boxes; ++n)

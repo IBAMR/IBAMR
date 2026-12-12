@@ -118,8 +118,9 @@ bool
 CartSideDoubleSpecializedLinearRefine::findRefineOperator(const Pointer<Variable<NDIM>>& var,
                                                           const std::string& op_name) const
 {
+    // The operator reads every axis of the data.
     const Pointer<SideVariable<NDIM, double>> sc_var = var;
-    return (sc_var && op_name == s_op_name);
+    return sc_var && sc_var->getDirectionVector() == IntVector<NDIM>(1) && op_name == s_op_name;
 } // findRefineOperator
 
 const std::string&
@@ -160,15 +161,19 @@ CartSideDoubleSpecializedLinearRefine::refine(Patch<NDIM>& fine,
 
     const Box<NDIM>& fdata_box = fdata->getBox();
     const int fdata_gcw = fdata->getGhostCellWidth().max();
-#if !defined(NDEBUG)
-    TBOX_ASSERT(fdata_gcw == fdata->getGhostCellWidth().min());
-#endif
+    if (fdata_gcw != fdata->getGhostCellWidth().min())
+    {
+        TBOX_ERROR("CartSideDoubleSpecializedLinearRefine::refine():\n"
+                   << "  the fine data must have uniform ghost cell widths.\n");
+    }
 
     const Box<NDIM>& cdata_box = cdata->getBox();
     const int cdata_gcw = cdata->getGhostCellWidth().max();
-#if !defined(NDEBUG)
-    TBOX_ASSERT(cdata_gcw == cdata->getGhostCellWidth().min());
-#endif
+    if (cdata_gcw != cdata->getGhostCellWidth().min())
+    {
+        TBOX_ERROR("CartSideDoubleSpecializedLinearRefine::refine():\n"
+                   << "  the coarse data must have uniform ghost cell widths.\n");
+    }
 
     // Refine the data.
     for (int depth = 0; depth < data_depth; ++depth)

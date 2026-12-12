@@ -1676,7 +1676,7 @@ HierarchyIntegrator::setupTagBuffer(Pointer<GriddingAlgorithm<NDIM>> gridding_al
         else if (i > 0)
             new_tag_buffer[i] = new_tag_buffer[i - 1];
     }
-    d_tag_buffer = new_tag_buffer;
+    d_tag_buffer = std::move(new_tag_buffer);
     return;
 } // setupTagBuffer
 

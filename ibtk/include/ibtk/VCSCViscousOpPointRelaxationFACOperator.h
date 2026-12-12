@@ -170,7 +170,7 @@ public:
     /*!
      * \brief Set the scaling of the viscous operator and right-hand side
      */
-    void setOperatorScaling(SAMRAI::tbox::Array<double> A_scale);
+    void setOperatorScaling(const SAMRAI::tbox::Array<double>& A_scale);
 
     /*!
      * \brief Get the coarse level solver

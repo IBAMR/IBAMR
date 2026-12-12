@@ -381,21 +381,21 @@ CartCellRobinPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
     // then extrapolate those values to the co-dimension two and three boundary
     // boxes.
     static const bool adjoint_op = false;
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
     for (const auto& patch_data_idx : d_patch_data_indices)
     {
         fillGhostCellValuesCodim1(
             patch_data_idx, physical_codim1_boxes, fill_time, ghost_width_to_fill, patch, adjoint_op);
     }
-    const Array<BoundaryBox<NDIM>> physical_codim2_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim2_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim2Boxes(patch);
     for (const auto& patch_data_idx : d_patch_data_indices)
     {
         fillGhostCellValuesCodim2(patch_data_idx, physical_codim2_boxes, ghost_width_to_fill, patch, adjoint_op);
     }
 #if (NDIM > 2)
-    const Array<BoundaryBox<NDIM>> physical_codim3_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim3_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim3Boxes(patch);
     for (const auto& patch_data_idx : d_patch_data_indices)
     {
@@ -450,20 +450,20 @@ CartCellRobinPhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<NDIM>& patch,
     // boxes.
     static const bool adjoint_op = true;
 #if (NDIM > 2)
-    const Array<BoundaryBox<NDIM>> physical_codim3_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim3_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim3Boxes(patch);
     for (const auto& patch_data_idx : d_patch_data_indices)
     {
         fillGhostCellValuesCodim3(patch_data_idx, physical_codim3_boxes, ghost_width_to_fill, patch, adjoint_op);
     }
 #endif
-    const Array<BoundaryBox<NDIM>> physical_codim2_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim2_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim2Boxes(patch);
     for (const auto& patch_data_idx : d_patch_data_indices)
     {
         fillGhostCellValuesCodim2(patch_data_idx, physical_codim2_boxes, ghost_width_to_fill, patch, adjoint_op);
     }
-    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
     for (const auto& patch_data_idx : d_patch_data_indices)
     {
@@ -495,15 +495,6 @@ CartCellRobinPhysBdryOp::fillGhostCellValuesCodim1(const int patch_data_idx,
     Pointer<Variable<NDIM>> var;
     var_db->mapIndexToVariable(patch_data_idx, var);
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-    if (patch_data_gcw != (patch_data->getGhostCellWidth()).min())
-    {
-        TBOX_ERROR(
-            "CartCellRobinPhysBdryOp::fillGhostCellValuesCodim1():\n"
-            "  patch data for patch data index "
-            << patch_data_idx << " does not have uniform ghost cell widths." << std::endl);
-    }
-#endif
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
     // Set the boundary condition coefficients and then set the ghost cell
@@ -706,15 +697,6 @@ CartCellRobinPhysBdryOp::fillGhostCellValuesCodim2(const int patch_data_idx,
     Pointer<CellData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
     const int patch_data_depth = patch_data->getDepth();
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-    if (patch_data_gcw != (patch_data->getGhostCellWidth()).min())
-    {
-        TBOX_ERROR(
-            "CartCellRobinPhysBdryOp::fillGhostCellValuesCodim2():\n"
-            "  patch data for patch data index "
-            << patch_data_idx << " does not have uniform ghost cell widths." << std::endl);
-    }
-#endif
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
     for (int n = 0; n < n_physical_codim2_boxes; ++n)
@@ -765,15 +747,6 @@ CartCellRobinPhysBdryOp::fillGhostCellValuesCodim3(const int patch_data_idx,
     Pointer<CellData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
     const int patch_data_depth = patch_data->getDepth();
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
-    if (patch_data_gcw != (patch_data->getGhostCellWidth()).min())
-    {
-        TBOX_ERROR(
-            "CartCellRobinPhysBdryOp::fillGhostCellValuesCodim3():\n"
-            "  patch data for patch data index "
-            << patch_data_idx << " does not have uniform ghost cell widths." << std::endl);
-    }
-#endif
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
     for (int n = 0; n < n_physical_codim3_boxes; ++n)
