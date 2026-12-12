@@ -1,0 +1,19 @@
+// Level 1 patch touching the upper x wall: every ghost cell outside the domain gets a boundary value.
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (15,15)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 0, 0
+}
+
+test {
+   ghost_width = 3
+   level_0 = [(0,0), (15,15)]
+   level_1 = [(8,8),(31,23)]
+}
