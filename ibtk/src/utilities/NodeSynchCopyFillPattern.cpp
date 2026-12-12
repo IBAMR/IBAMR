@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <string>
+#include <typeinfo>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
 
@@ -109,6 +110,13 @@ NodeSynchCopyFillPattern::getPatternName() const
 {
     return PATTERN_NAME;
 } // getPatternName
+
+bool
+NodeSynchCopyFillPattern::isSamePatternAs(const VariableFillPattern<NDIM>& other) const
+{
+    if (typeid(other) != typeid(*this)) return false;
+    return d_axis == static_cast<const NodeSynchCopyFillPattern&>(other).d_axis;
+} // isSamePatternAs
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 

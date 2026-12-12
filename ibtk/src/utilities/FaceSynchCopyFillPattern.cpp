@@ -25,6 +25,7 @@
 #include <FaceOverlap.h>
 
 #include <string>
+#include <typeinfo>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
 
@@ -101,6 +102,12 @@ FaceSynchCopyFillPattern::getPatternName() const
 {
     return PATTERN_NAME;
 } // getPatternName
+
+bool
+FaceSynchCopyFillPattern::isSamePatternAs(const VariableFillPattern<NDIM>& other) const
+{
+    return typeid(other) == typeid(*this);
+} // isSamePatternAs
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 

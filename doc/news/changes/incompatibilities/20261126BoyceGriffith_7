@@ -1,0 +1,3 @@
+Changed: IBAMR now requires IBSAMRAI2 2026.11.30, which requires C++17. Its gridding fixes change some patch layouts and, with them, some results.
+<br>
+(Boyce Griffith, 2026/11/26)
