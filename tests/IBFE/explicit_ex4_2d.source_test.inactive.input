@@ -1,8 +1,10 @@
 // additional test parameters
 mesh_file = "explicit_ex4_2d.grid-2.xdr"
 
-// part 0 has a body source and part 1, an inactive mesh, has none
-use_inactive_mesh = TRUE
+test {
+   // part 0 has a body source and part 1, an inactive mesh, has none
+   use_inactive_mesh = TRUE
+}
 
 // physical parameters
 MU  = 0.01
