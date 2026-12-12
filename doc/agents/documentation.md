@@ -205,6 +205,8 @@ either mode, base each change on a rule.
     for a simple numerical experiment, "test"; for a fuller experiment tied to
     published results, "benchmark"; for a formulation, "model".
 15. Punctuate a displayed formula as part of the sentence that contains it.
+16. In PR descriptions and changelog entries, limit claims of accuracy,
+    stability, or scalability to the cases tested.
 
 | Avoid | Write |
 | --- | --- |
@@ -223,25 +225,8 @@ either mode, base each change on a rule.
 
 ## Terminology
 
-- Use "Eulerian grid" for the fluid grid and "Lagrangian mesh", "markers", or
-  "nodes" for the structure. "Cartesian grid" is also correct for the fluid grid.
-  Do not call the structure "the boundary" when it may be volumetric.
-- Spreading maps Lagrangian force densities to Eulerian force densities with a
-  regularized delta function. Interpolation maps Eulerian velocities to
-  Lagrangian velocities. The continuum coupling through the Dirac delta
-  distribution is not spreading. State whether a quantity is a force, a force
-  density, or a nodal force.
-- Define "explicit", "semi-implicit", and "fully implicit" by the terms evaluated
-  at the start and end of the time step. Distinguish the time step from the
-  time-step size, and write "time-stepping scheme".
-- Use "row" only for a row of a matrix. Cells parallel to a boundary form layers,
-  as in "the two layers of ghost cells" and `num_inward_layers`.
-- Write "geometric multigrid". Name a Schur complement by its variables, as in
-  "pressure Schur complement". A matrix acts on degrees of freedom, not on a
-  physical domain.
-- In PR descriptions and changelog entries, write "indicates" for an empirical
-  result and "proves" only for an analytical one. Limit claims of accuracy,
-  stability, or scalability to the cases tested.
+Use the terms that the [glossary](../glossary.md) defines, and replace the words
+in its Words to avoid table.
 
 ## Dimensions
 

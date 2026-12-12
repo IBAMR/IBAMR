@@ -1,0 +1,417 @@
+# Glossary
+
+This page defines the terms used in IBAMR's documentation, comments, error
+messages, changelog entries, and pull requests. Each term has one meaning, and
+each concept has one name.
+
+- Use the terms on this page. Where a SAMRAI, PETSc, or deal.II class defines
+  a term, the entry names that class, and its documentation is the reference.
+- For a concept the glossary does not list, use the term from SAMRAI, PETSc,
+  deal.II, or the numerical-methods literature, defined where it is first used.
+- A PR may introduce a new term only when all three hold: (1) no glossary,
+  SAMRAI, PETSc, deal.II, or literature term names the concept; (2) the
+  concept recurs, across files, in an API, or in the documentation, so the
+  name saves more words than it costs; (3) the term is defined once where
+  readers first meet it, and the same PR adds it to the glossary. Names of
+  internal structs and classes are terms too.
+- The Words to avoid table at the end of this page lists words that reviewers
+  have questioned, along with their replacements.
+
+## Grids and patches
+
+- **box** (`SAMRAI::hier::Box`): A logically rectangular set of cell indices,
+  given by its lower and upper cell indices. Boxes are in cell index space for
+  every centering.
+
+- **patch** (`SAMRAI::hier::Patch`): A box of cells on one level, together with
+  the data defined on those cells. Each patch is assigned to one MPI process.
+
+- **level** (`SAMRAI::hier::PatchLevel`): The patches with the same grid
+  spacing. Level `ln + 1` refines part of level `ln` by the refinement ratio.
+
+- **patch hierarchy** (`SAMRAI::hier::PatchHierarchy`): The levels of a locally
+  refined Cartesian grid. Level 0 is the coarsest.
+
+- **patch layout**: The boxes of the patches of a level and the MPI process that
+  each patch is assigned to (`SAMRAI::hier::ProcessorMapping`). A regrid can
+  replace the `PatchLevel` object of a level without changing its patch layout.
+
+- **load balancer** (`SAMRAI::mesh::LoadBalancer`): The object that splits the
+  boxes of a new level and assigns the patches to MPI processes. Write that it
+  splits boxes, as SAMRAI's documentation does.
+
+- **spatial index**: A data structure that finds the boxes that intersect a
+  query box faster than checking every box, such as `SAMRAI::hier::BoxTree`.
+  Write "spatial index" or name the class; a bare "index" means a patch data
+  index or a cell index.
+
+- **physical domain** (`SAMRAI::hier::GridGeometry::getPhysicalDomain()`): The
+  union of a list of boxes on the coarsest level. It may consist of several
+  boxes. A point is outside the physical domain if it lies outside every one of
+  these boxes.
+
+- **notch**: A region outside the physical domain that boxes of the domain bound
+  on two or more sides, such as the region next to the reentrant corner of an
+  L-shaped domain.
+
+- **seam**: The faces where two boxes of the physical domain meet. A seam lies
+  inside the domain; it is not part of the physical boundary.
+
+- **secondary hierarchy** (`IBTK::SecondaryHierarchy`): A patch hierarchy with
+  the same index space as another hierarchy but a different parallel
+  partitioning. `IBAMR::IBFEMethod` calls its secondary hierarchy the scratch
+  hierarchy (input key `use_scratch_hierarchy`); keep that name for IBFEMethod's
+  object, and write "secondary hierarchy" or `IBTK::SecondaryHierarchy` for the
+  class.
+
+- **patch boundary**: The boundary of the box of a patch. Node, side, face, and
+  edge data have values on it, and adjacent patches each store a value at the
+  same location (`SAMRAI::hier::Variable::dataLivesOnPatchBorder()`). Write
+  "patch boundary", and "the value stored on patch `k`" for one patch's value
+  there.
+
+- **owner**: The patch whose value is used for a location that several patches
+  store, such as a value on a patch boundary or the interior value behind
+  another patch's ghost cell. The owner of a ghost cell is the patch whose box
+  contains it or a periodic image of it. Where adjacent patches both contain a
+  location, state the rule that picks the owner, such as the patch with the
+  highest touching cell. PETSc and deal.II use "owned" in the same sense for
+  rows and cells.
+
+- **junction**: A point or edge where three or more patches meet.
+
+- **ghost cells**: Storage outside the box of a patch. Ghost values come from
+  neighboring patches, from coarser levels, or from boundary conditions. The
+  ghost box (`SAMRAI::hier::PatchData::getGhostBox()`) is the box of a patch
+  grown by the ghost cell width. The ghost region is the part of the ghost box
+  outside the box of the patch.
+
+- **ghost cell width** (`SAMRAI::hier::IntVector`): The number of cells of ghost
+  storage outside the box of a patch in each direction.
+
+- **layer**: A set of cells parallel to a boundary, one or more cells thick, as
+  in "the two layers of ghost cells", "a ghost layer two cells wide", and
+  `num_inward_layers`.
+
+## Patch data
+
+- **centering**: The location of data values relative to a cell: cell, side,
+  face, edge, or node. Name the centering by the SAMRAI data class, as in "side
+  data".
+
+- **cell data** (`SAMRAI::pdat::CellData`): Values at cell centers, stored in
+  one array.
+
+- **node data** (`SAMRAI::pdat::NodeData`): Values at cell vertices, stored in
+  one array.
+
+- **staggered data**: Side, face, and edge data: centerings that store one array
+  per axis.
+
+- **axis**: For staggered data, the coordinate direction that selects one of the
+  `NDIM` arrays: the normal direction for side and face data, and the tangent
+  direction for edge data. SAMRAI uses this name in
+  `SAMRAI::pdat::SideIndex::getAxis()` and `SAMRAI::pdat::EdgeData`. Do not call
+  an axis an orientation, or call staggered data oriented. An orientation is one
+  of the two choices of sign for a normal or tangent vector. Side data may store
+  arrays for only some axes (`SideData::getDirectionVector()`); write that the
+  data "have an array for every axis" or "have arrays for only some axes".
+
+- **side data** (`SAMRAI::pdat::SideData`): Values at the centers of cell sides,
+  stored in one array per axis. The array for axis `d` contains the values on
+  the sides normal to direction `d`. IBAMR's staggered-grid discretizations
+  store the velocity as side data. Its values lie on cell faces, which may also
+  be called cell sides, as is natural in two spatial dimensions. Call the data
+  itself side data, not face data.
+
+- **face data** (`SAMRAI::pdat::FaceData`): The same locations as side data. The
+  indices of each array are permuted so that the normal direction is the
+  fastest-varying index.
+
+- **edge data** (`SAMRAI::pdat::EdgeData`): Values on cell edges, stored in one
+  array per axis. The array for axis `d` contains the values on the edges
+  parallel to direction `d`. In two spatial dimensions, the edges are cell
+  sides: the array for axis 0 contains the values on the sides normal to
+  direction 1.
+
+- **index type**: The SAMRAI class that indexes the values of a centering:
+  `pdat::CellIndex`, `NodeIndex`, `SideIndex`, `FaceIndex`, or `EdgeIndex`. The
+  native index type of patch data is the index type of its own centering.
+
+- **depth**: The number of values at each index location, such as the `NDIM`
+  components of a vector field that is stored as cell data.
+
+- **variable** (`SAMRAI::hier::Variable`): A description of a quantity: its
+  name, centering, depth, and data type. A variable contains no values.
+
+- **variable context** (`SAMRAI::hier::VariableContext`): A label that
+  distinguishes data for the same variable, such as current, new, and scratch
+  data.
+
+- **patch data index**: The integer that
+  `SAMRAI::hier::VariableDatabase::registerVariableAndContext()` returns for a
+  variable, a context, and a ghost cell width. It identifies the same patch data
+  on every patch.
+
+- **vector** (`SAMRAI::solv::SAMRAIVectorReal`): One or more patch data indices
+  on a range of levels, treated by a solver as a single vector. Each patch data
+  index in it is a component of the vector. A variable is not a vector, and
+  neither is a patch data index.
+
+- **copy** and **reference**: Used as in C++. A copy is a separate value or
+  object with the same contents, so changing it leaves the original unchanged,
+  as with SAMRAI's `PatchData::copy()`. A reference or pointer, including
+  `SAMRAI::tbox::Pointer`, refers to the original object itself. Do not call a
+  reference a copy.
+
+## Boundaries and ghost filling
+
+- **physical boundary**: The boundary of the physical domain. Boundary
+  conditions determine the ghost values there, except in periodic directions.
+
+- **Robin boundary condition**: The condition
+  \f$ a u + b \partial u / \partial n = g \f$ on the physical boundary, with
+  \f$ n \f$ the outward normal.
+  `SAMRAI::solv::RobinBcCoefStrategy::setBcCoefs()` sets the coefficients in
+  `acoef_data`, `bcoef_data`, and `gcoef_data`. The class documentation writes
+  them as \f$ \alpha \f$, \f$ \beta \f$, and \f$ \gamma \f$.
+
+- **open boundary**: A part of the physical boundary through which fluid can
+  enter or leave the domain, so that the normal velocity is not prescribed
+  there. In IBAMR the normal velocity at an open boundary has a `TRACTION` or
+  `PSEUDO_TRACTION` condition. Name these conditions where the difference
+  between them matters.
+
+- **periodic shift** and **periodic image**: In a periodic direction, the
+  periodic shift (`SAMRAI::hier::GridGeometry::getPeriodicShift()`) is the
+  number of cells of a level across the physical domain. The periodic image of a
+  box or an index is that box or index translated by an integer multiple of the
+  periodic shift.
+
+- **coarse-fine interface**: The cell faces between a fine level and the coarser
+  cells next to it: the part of the boundary of a fine level that is neither a
+  physical boundary nor shared with another patch of the same level. In prose,
+  write "coarse-fine". Existing identifiers abbreviate it as CF, as in
+  `IBTK::CartCellDoubleQuadraticCFInterpolation`, `cf_bdry`, and the
+  `cf_interface` directory, and new identifiers may use the same abbreviation.
+
+- **coarse-fine boundary** (`SAMRAI::hier::CoarseFineBoundary`): The boundary
+  boxes of a fine level along its coarse-fine interface: the ghost cells just
+  outside the interface. Use this name for the SAMRAI object and its boxes, and
+  "coarse-fine interface" for the faces themselves.
+
+- **coarse-fine synchronization**: Replacing the coarse values on the faces of a
+  coarse-fine interface with the restriction of the fine values there, as
+  `IBTK::HierarchyMathOps::synchronizeCoarseFineBoundary()` does.
+
+- **boundary box** (`SAMRAI::hier::BoundaryBox`): A box that describes one piece
+  of the boundary of a patch. Its codimension (`getBoundaryType()`) is 1 for a
+  side, 2 for an edge in three spatial dimensions or a node in two, and 3 for a
+  node in three spatial dimensions.
+
+- **location index** (`SAMRAI::hier::BoundaryBox::getLocationIndex()`): The
+  number of the side, edge, or node of a patch that a boundary box lies on. For
+  codimension 1, location index `2 d` is the lower side and `2 d + 1` the upper
+  side in direction `d`. Use SAMRAI's numbering for any index over the sides of
+  a patch.
+
+- **refine operator** and **coarsen operator**: The spatial interpolation from a
+  coarse level to a fine level, and the restriction from a fine level to a
+  coarse level. They are registered with the grid geometry by name, as in
+  `"CONSERVATIVE_LINEAR_REFINE"`.
+
+- **ghost filling** (`IBTK::HierarchyGhostCellInterpolation`): Setting the ghost
+  values of patch data: copying from neighboring patches, interpolating at
+  coarse-fine interfaces, and applying physical boundary conditions. SAMRAI
+  performs the copies and refinement with `SAMRAI::xfer::RefineSchedule`.
+
+- **fill pattern** (`SAMRAI::xfer::VariableFillPattern`): The rule that selects
+  which indices of the destination a refine schedule sets. The default,
+  `SAMRAI::xfer::BoxGeometryFillPattern`, sets every ghost cell;
+  `IBTK::CellNoCornersFillPattern` and `IBTK::SideNoCornersFillPattern` leave
+  out the corners. Name a fill pattern by its class.
+
+- **fill width**: The number of ghost cells in each direction that a fill sets:
+  the ghost cell width, or less where the fill pattern's stencil width
+  (`SAMRAI::xfer::VariableFillPattern::getStencilWidth()`) is smaller.
+
+- **schedule** and **transaction** (`SAMRAI::tbox::Schedule`,
+  `SAMRAI::tbox::Transaction`): A transaction moves the values of one source
+  patch to a box of one destination patch, which may be on another MPI process,
+  possibly shifted by a periodic shift. A schedule is a set of transactions that
+  run together, as in `SAMRAI::xfer::RefineSchedule`. Use "transaction" for one
+  such movement of values, also in the names of structs that describe one.
+
+- **equivalence class** (`SAMRAI::xfer::RefineClasses`): A set of refine items
+  that can share one communication pattern in a refine schedule. The first item
+  registered in a class is its representative (`getClassRepresentative()`).
+
+- **physical boundary operator** (`IBTK::RobinPhysBdryPatchStrategy`): An object
+  that sets ghost values at physical boundaries, such as
+  `IBTK::CartSideRobinPhysBdryOp` and `IBTK::CartExtrapPhysBdryOp`. Class names
+  abbreviate it as `PhysBdryOp`. Name a particular operator by its class or by
+  what it imposes, as in "the divergence-free physical boundary operator"
+  (`IBAMR::INSStaggeredDivergenceFreePhysBdryOp`).
+
+- **extension** (of data beyond a physical boundary): Values set outside the
+  physical domain so that a stencil can be applied next to the boundary, as in
+  "the extension of the coarse data beyond the physical boundary" before
+  coarse-fine interpolation. Extrapolation is one way to compute an extension.
+  Say what is extended and beyond which boundary.
+
+- **boundary treatment** (`IBAMR::BoundaryTreatment`): The discretization of the
+  velocity and pressure at physical boundaries: the interpolation type of the
+  ghost values (`IBTK::BdryInterpType`) and the extrapolation type of coarse
+  data beyond the boundary.
+
+## Time stepping
+
+- **explicit**, **semi-implicit**, and **fully implicit**: Define these by the
+  terms that are evaluated at the start and at the end of the time step.
+
+- **time step** and **time-step size**: The time step is the interval
+  \f$ [t^n, t^{n+1}] \f$. The time-step size is
+  \f$ \Delta t = t^{n+1} - t^n \f$. Write "time-stepping scheme".
+
+## Linear algebra and solvers
+
+- **matrix**, **row**, **apply**, and **transpose**: Use linear-algebra terms
+  for linear maps. A matrix acts on degrees of freedom, not on a physical
+  domain. Use "row" only for a row of a matrix.
+
+- **null space**: Name its basis vectors, as in "the null space contains the
+  constant pressure vector". Write "null space" as two words in prose; existing
+  identifiers such as `setNullSpace()` and `d_nullspace_*` are unchanged.
+  PETSc's object for a null space is a `MatNullSpace`; name it that way when the
+  text means the object.
+
+- **Schur complement**: Name it by its variables, as in "pressure Schur
+  complement".
+
+- **C and D coefficients** (`SAMRAI::solv::PoissonSpecifications`): The
+  coefficients of the operator \f$ C u + \nabla \cdot (D \nabla u) \f$. Write
+  "the D coefficient", and say at first use what it is, as in "the D
+  coefficient, which is \f$ -K \mu \f$, with \f$ K \f$ the weight of the
+  implicit viscous term (1/2 for the trapezoidal rule)". Use "viscosity" only
+  for \f$ \mu \f$ itself.
+
+- **geometric multigrid**: Multigrid on the levels of a grid. Write "geometric
+  multigrid", not "multigrid" alone, wherever algebraic multigrid could also be
+  meant.
+
+- **smoother**: An iterative method applied on one level of a multigrid cycle to
+  reduce the high-frequency components of the error, such as
+  `PATCH_GAUSS_SEIDEL` or `RED_BLACK_GAUSS_SEIDEL`. Each application is a sweep.
+  An FAC preconditioner applies `num_pre_sweeps` sweeps before the coarse-level
+  correction and `num_post_sweeps` after it.
+
+- **FAC preconditioner** (`IBTK::FACPreconditioner`): Geometric multigrid on a
+  patch hierarchy (fast adaptive composite grid). Its cycles are `V_CYCLE`,
+  `W_CYCLE`, and `F_CYCLE`.
+
+- **level solver**: A solver for the equations on one level. In an FAC
+  preconditioner, the coarse level solver solves on the coarsest level. A level
+  solver may also be a smoother on finer levels.
+
+## Fluid models
+
+- **complex fluid**: A viscoelastic fluid whose extra stress satisfies a
+  constitutive model, such as Oldroyd-B, Giesekus, or Rolie-Poly. In prose,
+  write "complex fluid", and write "complex-fluid" before a noun. The classes in
+  `src/complex_fluids` use the prefix CF, as in `IBAMR::CFINSForcing`.
+
+## Immersed boundary methods
+
+- **Eulerian grid** or **Cartesian grid**: The grid on which the fluid equations
+  are discretized.
+
+- **Lagrangian mesh**, **nodes**, and **IB points**: The discretization of the
+  structure. The structure may be volumetric, so do not call it "the boundary".
+  The immersed boundary literature also calls IB points "marker points".
+
+- **force**, **force density**, and **nodal force**: State which of the three a
+  quantity is.
+
+- **regularized delta function** or **kernel**: The function \f$ \delta_h \f$
+  used for spreading and interpolation. Name a kernel by its IBAMR name, such as
+  `IB_4`, `IB_6`, `BSPLINE_3`, or `COMPOSITE_BSPLINE_32`.
+
+- **stencil width**: The number of grid points in each direction on which a
+  kernel is nonzero. `IBTK::LEInteractor::getStencilSize()` returns it. A
+  kernel's support is the closure of the set on which it is nonzero. The support
+  of the IB_3 kernel extends 1.5 cells on each side of the point.
+
+- **spreading**: The map from Lagrangian force densities to Eulerian force
+  densities with a regularized delta function. The continuum coupling through
+  the Dirac delta distribution is not spreading.
+
+- **interpolation**: In immersed boundary coupling, the map from Eulerian
+  velocities to Lagrangian velocities with a regularized delta function. Because
+  refine operators also interpolate, state which interpolation is meant where
+  both could apply.
+
+- **marker point** (`IBTK::MarkerPatchHierarchy`): In IBAMR, a passive tracer: a
+  point that moves with the fluid velocity and applies no force to the fluid.
+  Also called a particle. Prefer "IB points" or "nodes" for the structure, so
+  that "marker points" refers to passive tracers.
+
+- **instrumentation**: Either the flow meters and pressure gauges of
+  `IBAMR::IBInstrumentPanel`, or code added to measure a program, such as timers
+  and counters. Where both meanings could apply, as in IB code, name
+  `IBInstrumentPanel` for the first.
+
+## Tests, changelogs, and pull requests
+
+- **expected output**: The `.output` file that `attest` compares with the output
+  of a test run.
+
+- **regression test**: A test whose expected output records the current results
+  so that later changes are detected. Write "regression test", not "regression".
+
+- **changelog entry**: A file in `doc/news/changes/` that describes a
+  user-visible change. Describe the behavior users see, in the terms on this
+  page. Do not describe internal data structures.
+
+- **indicates** and **proves**: In pull requests and changelog entries, write
+  "indicates" for an empirical result and "proves" only for an analytical one.
+
+## Words to avoid
+
+This table covers text in the repository and in pull requests. Each row
+replaces a word only in the sense given in parentheses; the word stays correct
+in other senses. Rules about verbs and agency, such as data that "hold",
+"keep", or "need" something, are in the Language rules of
+`doc/agents/documentation.md`.
+
+| Avoid | Write instead |
+| --- | --- |
+| rim (of a ghost box) | ghost region, or the outermost layer of the ghost region |
+| row (of cells) | layer |
+| orientation, oriented (as a synonym for axis, for side, face, or edge data) | axis; one array per axis |
+| `n_arrays` (for the arrays of staggered data) | the number of axes, as in `n_axes` |
+| hold every face normal, hold only some face normals (for side data) | have an array for every axis, have arrays for only some axes |
+| face data, face-centered (for `SAMRAI::pdat::SideData`); side data, side-centered (for `SAMRAI::pdat::FaceData`) | the centering's own name; "cell faces" and "cell sides" stay for the geometry |
+| data kind | the centering and depth of the data |
+| copy (for a reference or pointer) | reference, or pointer |
+| wall (for a physical boundary) | physical boundary; "wall" stays for a solid boundary in the physics, such as a channel wall |
+| geometry (for the boxes and transactions of a fill) | name its contents; "grid geometry", "patch geometry", and "box geometry" stay for SAMRAI's objects |
+| receiver (for a destination patch) | destination patch, as in `dst_patch` |
+| slot (for values received from another patch) | buffer |
+| shape, kind (of a fill pattern) | the fill pattern's class; equivalent fill patterns |
+| heads (a class) | is the representative of the equivalence class |
+| set-up (of a fill's boundary conditions) | the quantity that changed, such as the extrapolation type |
+| coarse extension (alone) | the extension of the coarse data beyond the physical boundary |
+| the traction term | the viscous part of the `TRACTION` (and `PSEUDO_TRACTION`) conditions |
+| tape, slot, replay (for a linear map) | matrix rows, apply, apply the transpose |
+| nullspace | null space, or `MatNullSpace` for the PETSc object |
+| geometrical multigrid | geometric multigrid |
+| placement (of a stencil) | the lower stencil index |
+| padding, natural number of stencil points | stencil width |
+| reach (of a kernel) | support |
+| baseline (for a test's expected output) | expected output |
+| mark (for a test value) | value |
+| regression (alone) | regression test |
+| check (when the code only asserts) | asserts, in Debug builds |
+| purity, important, and other words for an unnamed property | the property, such as "the input vector is unchanged" |
+| legacy | deprecated, or name the API |
+| parity, live, pin, probe | the precise relation or action |
