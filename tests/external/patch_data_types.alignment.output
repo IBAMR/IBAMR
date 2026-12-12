@@ -1,0 +1,13 @@
+stream size 112, bytes packed 112
+offsets: 0 12 52 56 72 80 92
+5 doubles: data start at 12, misaligned
+2 doubles: data start at 56, aligned
+double ArrayData: data start at 96, aligned
+ints: 1 2 3
+5 doubles: 0.5 1.5 2.5 3.5 4.5
+chars: abc
+bytes after chars: 88 88
+2 doubles: -1.25 2.75
+bools: 1 0 1 1 0
+int array data: 7 8 9
+double array data: 0.25 0.75
