@@ -1,0 +1,43 @@
+// Periodic in x. The tag at (29,8) lies in a coarse patch that does not touch the periodic boundary, and its tag
+// buffer reaches across that boundary through the patch [0,1] into the patch [2,5], which does not touch it either.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (31,15)]
+   x_lo               = 0, 0
+   x_up               = 2, 1
+   periodic_dimension = 1, 0
+}
+
+test {
+   level_0_boxes = [(0,0), (1,15)], [(2,0), (5,15)], [(6,0), (27,15)], [(28,0), (29,15)], [(30,0), (31,15)]
+   tag_buffer    = 5
+   tagged_cells  = 29, 8
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   ratio_to_coarser {
+      level_1 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 1024, 1024
+   }
+   smallest_patch_size {
+      level_0 = 1, 1
+   }
+   efficiency_tolerance = 0.999
+   combine_efficiency   = 0.999
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}

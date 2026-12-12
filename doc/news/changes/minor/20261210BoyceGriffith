@@ -1,0 +1,3 @@
+Fixed: Tags buffered by more than one cell no longer depend on the patch layout. HierarchyIntegrator now passes its largest tag buffer to IBSAMRAI2's GriddingAlgorithm before the first level exists.
+<br>
+(Boyce Griffith, 2026/12/10)

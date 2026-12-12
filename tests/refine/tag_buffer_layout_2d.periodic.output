@@ -1,0 +1,12 @@
+initial gridding:
+level 0: [(0,0),(1,15)] [(2,0),(5,15)] [(6,0),(27,15)] [(28,0),(29,15)] [(30,0),(31,15)]
+level 1: [(0,6),(5,27)] [(48,6),(63,27)]
+cells within the tag buffer: 121
+of these, cells level 1 does not cover: 0
+cells level 1 covers outside the tag buffer: 0
+after one regrid:
+level 0: [(0,0),(1,15)] [(2,0),(5,15)] [(6,0),(27,15)] [(28,0),(29,15)] [(30,0),(31,15)]
+level 1: [(0,0),(15,31)] [(38,0),(63,31)]
+cells within the tag buffer: 336
+of these, cells level 1 does not cover: 0
+cells level 1 covers outside the tag buffer: 0
