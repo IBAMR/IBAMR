@@ -19,6 +19,8 @@
 #include <petscsys.h>
 
 // Headers for basic SAMRAI objects
+#include <tbox/InputDatabase.h>
+
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
 #include <LoadBalancer.h>
@@ -193,6 +195,9 @@ main(int argc, char** argv)
         // and enable file logging.
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "IB.log");
         Pointer<Database> input_db = app_initializer->getInputDatabase();
+        // The keys that select the checks and the logging of this test are in its test database.
+        Pointer<Database> test_db =
+            input_db->keyExists("test") ? input_db->getDatabase("test") : Pointer<Database>(new InputDatabase("test"));
 
         const bool dump_restart_data = app_initializer->dumpRestartData();
         const int restart_dump_interval = app_initializer->getRestartDumpInterval();
@@ -221,7 +226,7 @@ main(int argc, char** argv)
         {
             libMesh::subdomain_id_type inner_id = 1;
             libMesh::subdomain_id_type outer_id = 2;
-            if (input_db->getBoolWithDefault("use_huge_subdomains", false))
+            if (test_db->getBoolWithDefault("use_huge_subdomains", false))
             {
                 inner_id = std::numeric_limits<libMesh::subdomain_id_type>::max() - 3;
                 outer_id = std::numeric_limits<libMesh::subdomain_id_type>::max() - 1;
@@ -241,7 +246,7 @@ main(int argc, char** argv)
             }
         }
 
-        const bool use_amr = input_db->getBoolWithDefault("use_amr", false);
+        const bool use_amr = test_db->getBoolWithDefault("use_amr", false);
         if (use_amr)
         {
             const MeshBase::element_iterator el_end = mesh.elements_end();
@@ -283,7 +288,7 @@ main(int argc, char** argv)
         ReplicatedMesh mesh_2(init.comm(), NDIM);
         // extra parameter controlling whether or not to add an inactive mesh
         // to test our ability to turn structures off and on
-        const bool use_inactive_mesh = input_db->getBoolWithDefault("use_inactive_mesh", false);
+        const bool use_inactive_mesh = test_db->getBoolWithDefault("use_inactive_mesh", false);
         if (use_inactive_mesh)
         {
             // Add a substantial mesh near the top of the domain
@@ -440,7 +445,7 @@ main(int argc, char** argv)
         FEDataManager* fe_data_manager = ib_method_ops->getFEDataManager();
 
         FEDataManager* other_manager = nullptr;
-        const bool use_separate_fe_data_manager = input_db->getBoolWithDefault("use_separate_fe_data_manager", false);
+        const bool use_separate_fe_data_manager = test_db->getBoolWithDefault("use_separate_fe_data_manager", false);
         if (use_separate_fe_data_manager)
         {
             FEDataManager::WorkloadSpec workload_spec;
@@ -462,8 +467,8 @@ main(int argc, char** argv)
             other_manager = fe_data_manager;
         }
 
-        const bool log_postprocessor = input_db->getBoolWithDefault("log_postprocessor", false);
-        const int postprocessor_sampling_rate = input_db->getIntegerWithDefault("postprocessor_sampling_rate", 25);
+        const bool log_postprocessor = test_db->getBoolWithDefault("log_postprocessor", false);
+        const int postprocessor_sampling_rate = test_db->getIntegerWithDefault("postprocessor_sampling_rate", 25);
 
         Pointer<IBFEPostProcessor> ib_post_processor =
             new IBFECentroidPostProcessor("IBFEPostProcessor", other_manager);
@@ -549,13 +554,44 @@ main(int argc, char** argv)
 
         // First test for markers: add them at the start (but don't clobber
         // restart marker data)
-        if (input_db->getBoolWithDefault("test_markers", false) && time_integrator->getNumberOfMarkers() == 0)
+        if (test_db->getBoolWithDefault("test_markers", false) && time_integrator->getNumberOfMarkers() == 0)
         {
             add_markers();
             tbox::pout << "\nAdded new markers before main time loop.\n\n";
         }
         else if (time_integrator->getNumberOfMarkers() != 0)
             tbox::pout << "\nMarkers added from restart file.\n\n";
+
+        // Free tracer markers, not tied to structure nodes, at the listed positions. They are advected by the fluid
+        // and can cross coarse-fine interfaces.
+        const bool use_tracers = test_db->keyExists("tracer_x");
+        if (use_tracers && time_integrator->getNumberOfMarkers() == 0)
+        {
+            const tbox::Array<double> tracer_x = test_db->getDoubleArray("tracer_x");
+            const tbox::Array<double> tracer_y = test_db->getDoubleArray("tracer_y");
+#if NDIM == 3
+            const tbox::Array<double> tracer_z = test_db->getDoubleArray("tracer_z");
+#endif
+            TBOX_ASSERT(tracer_x.size() == tracer_y.size());
+            std::vector<IBTK::Point> positions;
+            for (int i = 0; i < tracer_x.size(); ++i)
+            {
+#if NDIM == 2
+                positions.push_back(IBTK::Point(tracer_x[i], tracer_y[i]));
+#else
+                positions.push_back(IBTK::Point(tracer_x[i], tracer_y[i], tracer_z[i]));
+#endif
+            }
+            time_integrator->setMarkers(positions);
+            tbox::pout << "\nAdded " << positions.size() << " tracer markers before main time loop.\n\n";
+
+            // Log the boxes of the finest level, which show where the tracers lie relative to its boundary.
+            Pointer<PatchLevel<NDIM>> finest_level =
+                patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
+            const BoxArray<NDIM> boxes = finest_level->getBoxes();
+            plog << "Finest level boxes:\n";
+            for (int i = 0; i < boxes.size(); ++i) plog << boxes[i] << '\n';
+        }
 
         // Write out initial visualization data.
         int iteration_num = time_integrator->getIntegratorStep();
@@ -564,32 +600,44 @@ main(int argc, char** argv)
         // Main time step loop.
         double loop_time_end = time_integrator->getEndTime();
         double dt = 0.0;
+        // With log_steps = FALSE, the output omits the numbers of elements and DoFs, the time step banners, and the
+        // volume of the structure.
+        const bool log_steps = test_db->getBoolWithDefault("log_steps", true);
         plog << std::setprecision(20);
-        plog << "Total number of elems: " << mesh.n_elem() << std::endl;
-        plog << "Total number of DoFs: " << equation_systems->n_dofs() << std::endl;
+        if (log_steps)
+        {
+            plog << "Total number of elems: " << mesh.n_elem() << std::endl;
+            plog << "Total number of DoFs: " << equation_systems->n_dofs() << std::endl;
+        }
         while (!IBTK::rel_equal_eps(loop_time, loop_time_end) && time_integrator->stepsRemaining())
         {
             iteration_num = time_integrator->getIntegratorStep();
             loop_time = time_integrator->getIntegratorTime();
 
             if (use_inactive_mesh)
-                if (input_db->getIntegerWithDefault("inactivate_timestep", 0) == iteration_num)
+                if (test_db->getIntegerWithDefault("inactivate_timestep", 0) == iteration_num)
                     ib_method_ops->inactivateLagrangianStructure(1);
 
-            pout << "\n";
-            pout << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
-            pout << "At beginning of timestep # " << iteration_num << "\n";
-            pout << "Simulation time is " << loop_time << "\n";
+            if (log_steps)
+            {
+                pout << "\n";
+                pout << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
+                pout << "At beginning of timestep # " << iteration_num << "\n";
+                pout << "Simulation time is " << loop_time << "\n";
+            }
 
             dt = time_integrator->getMaximumTimeStepSize();
             time_integrator->advanceHierarchy(dt);
             loop_time += dt;
 
-            pout << "\n";
-            pout << "At end       of timestep # " << iteration_num << "\n";
-            pout << "Simulation time is " << loop_time << "\n";
-            pout << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
-            pout << "\n";
+            if (log_steps)
+            {
+                pout << "\n";
+                pout << "At end       of timestep # " << iteration_num << "\n";
+                pout << "Simulation time is " << loop_time << "\n";
+                pout << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
+                pout << "\n";
+            }
 
             iteration_num += 1;
             if (log_postprocessor && iteration_num % 10 == 0)
@@ -625,47 +673,51 @@ main(int argc, char** argv)
             }
 
             // Compute the volume of the structure.
-            double J_integral = 0.0;
-            System& X_system = equation_systems->get_system<System>(ib_method_ops->getCurrentCoordinatesSystemName());
-            NumericVector<double>* X_vec = X_system.solution.get();
-            NumericVector<double>* X_ghost_vec = X_system.current_local_solution.get();
-            copy_and_synch(*X_vec, *X_ghost_vec);
-            DofMap& X_dof_map = X_system.get_dof_map();
-            vector<vector<unsigned int>> X_dof_indices(NDIM);
-            std::unique_ptr<FEBase> fe(FEBase::build(NDIM, X_dof_map.variable_type(0)));
-            std::unique_ptr<QBase> qrule = QBase::build(QGAUSS, NDIM, FIFTH);
-            fe->attach_quadrature_rule(qrule.get());
-            const vector<double>& JxW = fe->get_JxW();
-            const vector<vector<VectorValue<double>>>& dphi = fe->get_dphi();
-            TensorValue<double> FF;
-            boost::multi_array<double, 2> X_node;
-            const auto el_begin = mesh.active_local_elements_begin();
-            const auto el_end = mesh.active_local_elements_end();
-            for (auto el_it = el_begin; el_it != el_end; ++el_it)
+            if (log_steps)
             {
-                const auto elem = *el_it;
-                fe->reinit(elem);
-                for (unsigned int d = 0; d < NDIM; ++d)
+                double J_integral = 0.0;
+                System& X_system =
+                    equation_systems->get_system<System>(ib_method_ops->getCurrentCoordinatesSystemName());
+                NumericVector<double>* X_vec = X_system.solution.get();
+                NumericVector<double>* X_ghost_vec = X_system.current_local_solution.get();
+                copy_and_synch(*X_vec, *X_ghost_vec);
+                DofMap& X_dof_map = X_system.get_dof_map();
+                vector<vector<unsigned int>> X_dof_indices(NDIM);
+                std::unique_ptr<FEBase> fe(FEBase::build(NDIM, X_dof_map.variable_type(0)));
+                std::unique_ptr<QBase> qrule = QBase::build(QGAUSS, NDIM, FIFTH);
+                fe->attach_quadrature_rule(qrule.get());
+                const vector<double>& JxW = fe->get_JxW();
+                const vector<vector<VectorValue<double>>>& dphi = fe->get_dphi();
+                TensorValue<double> FF;
+                boost::multi_array<double, 2> X_node;
+                const auto el_begin = mesh.active_local_elements_begin();
+                const auto el_end = mesh.active_local_elements_end();
+                for (auto el_it = el_begin; el_it != el_end; ++el_it)
                 {
-                    X_dof_map.dof_indices(elem, X_dof_indices[d], d);
+                    const auto elem = *el_it;
+                    fe->reinit(elem);
+                    for (unsigned int d = 0; d < NDIM; ++d)
+                    {
+                        X_dof_map.dof_indices(elem, X_dof_indices[d], d);
+                    }
+                    const int n_qp = qrule->n_points();
+                    get_values_for_interpolation(X_node, *X_ghost_vec, X_dof_indices);
+                    for (int qp = 0; qp < n_qp; ++qp)
+                    {
+                        jacobian(FF, qp, X_node, dphi);
+                        J_integral += abs(FF.det()) * JxW[qp];
+                    }
                 }
-                const int n_qp = qrule->n_points();
-                get_values_for_interpolation(X_node, *X_ghost_vec, X_dof_indices);
-                for (int qp = 0; qp < n_qp; ++qp)
+                J_integral = IBTK_MPI::sumReduction(J_integral);
+                if (IBTK_MPI::getRank() == 0)
                 {
-                    jacobian(FF, qp, X_node, dphi);
-                    J_integral += abs(FF.det()) * JxW[qp];
+                    plog << std::setprecision(12) << std::fixed << loop_time << " " << J_integral << std::endl;
                 }
-            }
-            J_integral = IBTK_MPI::sumReduction(J_integral);
-            if (IBTK_MPI::getRank() == 0)
-            {
-                plog << std::setprecision(12) << std::fixed << loop_time << " " << J_integral << std::endl;
             }
 
             // Second test for markers: add them after a restart (some users
             // want to add markers later in a simulation)
-            if (iteration_num == 90 && input_db->getBoolWithDefault("test_markers_90", false))
+            if (iteration_num == 90 && test_db->getBoolWithDefault("test_markers_90", false))
             {
                 add_markers();
                 tbox::pout << "\nAdded new markers at time step 90.\n\n";
@@ -673,12 +725,12 @@ main(int argc, char** argv)
 
             // third test for markers: make sure we can reset them to
             // something new in the middle of time stepping
-            if (iteration_num == 50 && input_db->getBoolWithDefault("test_vanishing_markers", false))
+            if (iteration_num == 50 && test_db->getBoolWithDefault("test_vanishing_markers", false))
             {
                 time_integrator->setMarkers({});
                 tbox::pout << "\nCleared markers at time step 50.\n\n";
             }
-            if (iteration_num == 70 && input_db->getBoolWithDefault("test_vanishing_markers", false))
+            if (iteration_num == 70 && test_db->getBoolWithDefault("test_vanishing_markers", false))
             {
                 add_markers();
                 tbox::pout << "\nAdded new markers at time step 70.\n\n";
@@ -686,7 +738,7 @@ main(int argc, char** argv)
 
             // fourth test for markers: make sure that things are set up
             // correctly after we restart and regrid
-            if (iteration_num == 75 && input_db->getBoolWithDefault("test_restart_markers", false))
+            if (iteration_num == 75 && test_db->getBoolWithDefault("test_restart_markers", false))
             {
                 time_integrator->setMarkers({});
                 tbox::pout << "Cleared markers at time step 75.\n\n";
@@ -694,8 +746,8 @@ main(int argc, char** argv)
         }
 
         // Markers should still be in the same positions as nodes
-        if ((input_db->getBoolWithDefault("test_markers", false) ||
-             (iteration_num > 90 && input_db->getBoolWithDefault("test_markers_90", false))) &&
+        if ((test_db->getBoolWithDefault("test_markers", false) ||
+             (iteration_num > 90 && test_db->getBoolWithDefault("test_markers_90", false))) &&
             time_integrator->getNumberOfMarkers() > 0)
         {
             System& X_system = equation_systems->get_system<System>(ib_method_ops->getCurrentCoordinatesSystemName());
@@ -762,7 +814,23 @@ main(int argc, char** argv)
             plog << "Maximum velocity difference between markers and nodes = " << max_velocity_difference << '\n';
         }
 
-        if (input_db->getBoolWithDefault("log_scratch_partitioning", false))
+        // Tracers read the velocity ghost values that the integrator fills at coarse-fine interfaces.
+        if (use_tracers)
+        {
+            const auto pair = time_integrator->collectAllMarkers();
+            plog << std::setprecision(12) << std::fixed;
+            plog << "Tracer markers: " << pair.first.size() << '\n';
+            for (std::size_t i = 0; i < pair.first.size(); ++i)
+            {
+                plog << "Tracer " << i << " X =";
+                for (unsigned int d = 0; d < NDIM; ++d) plog << ' ' << pair.first[i][d];
+                plog << " U =";
+                for (unsigned int d = 0; d < NDIM; ++d) plog << ' ' << pair.second[i][d];
+                plog << '\n';
+            }
+        }
+
+        if (test_db->getBoolWithDefault("log_scratch_partitioning", false))
         {
             Pointer<PatchHierarchy<NDIM>> scratch_hier = ib_method_ops->getScratchHierarchy();
             TBOX_ASSERT(scratch_hier);

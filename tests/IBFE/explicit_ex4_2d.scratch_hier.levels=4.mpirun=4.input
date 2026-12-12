@@ -2,8 +2,10 @@
 //
 // should produce the same results as the test without a scratch hierarchy.
 
-// test parameters
-log_scratch_partitioning = TRUE
+test {
+   // test parameters
+   log_scratch_partitioning = TRUE
+}
 mesh_file = "explicit_ex4_2d.grid-2.xdr"
 
 // physical parameters

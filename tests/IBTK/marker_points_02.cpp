@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------
 
 #include <ibtk/AppInitializer.h>
-#include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTKInit.h>
@@ -92,7 +92,8 @@ main(int argc, char** argv)
     Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
         "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
     grid_geometry->addSpatialRefineOperator(new CartesianCellDoubleLinearRefine<NDIM>());
-    grid_geometry->addSpatialRefineOperator(new CartSideDoubleSpecializedLinearRefine());
+    // The driver fills a side-centered velocity with LINEAR_REFINE, which only the INS integrators register.
+    grid_geometry->addSpatialRefineOperator(new CartSideDoubleLinearRefine());
 
     Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
     Pointer<StandardTagAndInitialize<NDIM>> error_detector = new StandardTagAndInitialize<NDIM>(
@@ -167,14 +168,8 @@ main(int argc, char** argv)
         // sync ghost data:
         using ITC = IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         std::vector<ITC> ghost_cell_components(1);
-        ghost_cell_components[0] = ITC(u_idx,
-                                       "CONSERVATIVE_LINEAR_REFINE",
-                                       false,
-                                       "CONSERVATIVE_COARSEN",
-                                       "LINEAR",
-                                       true,
-                                       u_bc_coef_ptrs,
-                                       nullptr);
+        ghost_cell_components[0] =
+            ITC(u_idx, "LINEAR_REFINE", false, "CONSERVATIVE_COARSEN", "LINEAR", true, u_bc_coef_ptrs, nullptr);
         IBTK::HierarchyGhostCellInterpolation ghost_fill_op;
         ghost_fill_op.initializeOperatorState(ghost_cell_components, patch_hierarchy);
         ghost_fill_op.fillData(/*time*/ 0.0);

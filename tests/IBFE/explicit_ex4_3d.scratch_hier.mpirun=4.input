@@ -1,5 +1,7 @@
-// test parameters
-log_scratch_partitioning = TRUE
+test {
+   // test parameters
+   log_scratch_partitioning = TRUE
+}
 
 // physical parameters
 MU  = 0.01

@@ -2,7 +2,9 @@
 //
 // Like the other basic amr test but grid-3 has already been refined
 mesh_file = "explicit_ex4_2d.grid-1-amr.xdr"
-use_amr = FALSE
+test {
+   use_amr = FALSE
+}
 
 // physical parameters
 MU  = 0.01
