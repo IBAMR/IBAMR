@@ -328,25 +328,16 @@ each concept has one name.
 - **Lagrangian mesh**, **nodes**, and **IB points**: The discretization of the
   structure. The structure may be volumetric, so do not call it "the boundary".
   The immersed boundary literature also calls IB points "marker points".
-
-- **reference coordinates**: The coordinates
-  \f$ \vect{X} \in \Omega_0^{\mathrm{s}} \f$ that label material points in the
-  reference configuration of the structure. They do not change as the structure
-  moves. Lagrangian quantities, such as the force density
-  \f$ \vect{F}(\vect{X}, t) \f$, are functions of them.
-
-- **deformation map**: The map \f$ \vect{\chi}(\vect{X}, t) \f$ that gives the
-  current position of the material point with reference coordinates
-  \f$ \vect{X} \f$. The structure occupies
-  \f$ \vect{\chi}(\Omega_0^{\mathrm{s}}, t) \f$ at time \f$ t \f$, and
-  \f$ \partial \vect{\chi} / \partial t \f$ at fixed \f$ \vect{X} \f$ is the
-  Lagrangian velocity \f$ \vect{U} \f$.
+  `IBTK::LDataManager` and `IBAMR::IBMethod` and related classes also say
+  "curvilinear mesh"; it is a synonym there.
 
 - **force**, **force density**, and **nodal force**: State which of the three a
   quantity is, and for a force density, per unit of what. In the continuum
   formulation, the Lagrangian force is a force density. `IBAMR::IBMethod`
   computes nodal forces. `IBAMR::IBFEMethod` computes force densities, per unit
-  volume for a volumetric structure and per unit area for a surface.
+  volume for a volumetric structure and per unit area for a surface. The
+  Eulerian force density \f$ \vect{f} \f$ is per unit volume in the current
+  configuration.
 
 - **kernel** or **kernel function**: The basic function from which a
   regularized delta function is built: the one-dimensional function
@@ -384,6 +375,97 @@ each concept has one name.
   `IBAMR::IBInstrumentPanel`, or code added to measure a program, such as timers
   and counters. If both meanings could apply, as in IB code, name
   `IBInstrumentPanel` for the first.
+
+## Continuum mechanics
+
+These are the standard terms of continuum mechanics. Each concept has one name
+in IBAMR's prose, and the synonyms listed are also correct.
+
+- **reference configuration**: The fixed region \f$ \Omega_0^{\mathrm{s}} \f$ on
+  which the reference coordinates of a structure are defined. It labels
+  material points and need not be stress free. "Reference domain" is a synonym.
+
+- **initial configuration**: The region
+  \f$ \vect{\chi}(\Omega_0^{\mathrm{s}}, 0) \f$ that a structure occupies at the
+  initial time. It is the reference configuration unless an initial coordinate
+  mapping is registered, as with
+  `IBAMR::FEMechanicsBase::registerInitialCoordinateMappingFunction()`.
+
+- **current configuration**: The region
+  \f$ \Omega_t^{\mathrm{s}} = \vect{\chi}(\Omega_0^{\mathrm{s}}, t) \f$ that a
+  structure occupies at time \f$ t \f$. "Current solid domain" and "deformed
+  configuration" are synonyms.
+
+- **Lagrangian coordinates**, **material coordinates**, or **reference
+  coordinates**: The coordinates \f$ \vect{X} \in \Omega_0^{\mathrm{s}} \f$ that
+  label material points in the reference configuration. They do not change as
+  the structure moves, and Lagrangian quantities, such as the force density
+  \f$ \vect{F}(\vect{X}, t) \f$, are functions of them. The three are synonyms;
+  use the one natural to the context: "Lagrangian coordinates" in
+  `IBAMR::IBMethod` and related classes, and "reference coordinates" or
+  "material coordinates" in continuum-mechanics text, such as on stresses and
+  the deformation gradient.
+
+- **deformation map**: The map \f$ \vect{\chi}(\vect{X}, t) \f$ that gives the
+  current position of the material point with reference coordinates
+  \f$ \vect{X} \f$. The structure occupies
+  \f$ \vect{\chi}(\Omega_0^{\mathrm{s}}, t) \f$ at time \f$ t \f$, and
+  \f$ \partial \vect{\chi} / \partial t \f$ at fixed \f$ \vect{X} \f$ is the
+  Lagrangian velocity \f$ \vect{U} \f$.
+
+- **deformation gradient** or **deformation gradient tensor**: The tensor
+  \f$ \tensF = \partial \vect{\chi} / \partial \vect{X} \f$, written `FF` in
+  code.
+
+- **Jacobian determinant** or **volume ratio**: \f$ J = \det \tensF \f$, the
+  ratio of a volume element in the current configuration to the corresponding
+  volume element in the reference configuration, so that
+  \f$ dv = J \, dV \f$. Write "Jacobian determinant", not "Jacobian" alone,
+  which also means the Jacobian matrix of a nonlinear system.
+
+- **surface Jacobian determinant** or **area ratio**:
+  \f$ j = J \, \| \tensF^{\invtran} \vect{N} \| \f$, the ratio of an area
+  element of a surface in the current configuration to the corresponding area
+  element in the reference configuration, so that \f$ da = j \, dA \f$. Here
+  \f$ \vect{N} \f$ is the unit normal in the reference configuration. It
+  follows from Nanson's relation,
+  \f$ \vect{n} \, da = J \tensF^{\invtran} \vect{N} \, dA \f$. In
+  `IBAMR::IBFEMethod`, `dA_da` is \f$ 1 / j \f$.
+
+- **first Piola-Kirchhoff stress tensor**, **first Piola-Kirchhoff stress**,
+  or **PK1 stress**: The tensor \f$ \tensP = J \tenssigma \tensF^{\invtran} \f$,
+  which gives the force per unit area in the reference configuration. Prefer
+  "stress tensor"; "stress" alone is also correct. Users of the FE-based IB
+  classes supply it through `IBAMR::FEMechanicsBase::PK1StressFcnPtr`
+  functions.
+
+- **Cauchy stress tensor** or **Cauchy stress**: The tensor
+  \f$ \tenssigma \f$, which gives the force per unit area in the current
+  configuration.
+
+- **material point**: A point of a structure, labeled by its Lagrangian
+  coordinates \f$ \vect{X} \f$.
+
+- **Lagrangian description** and **Eulerian description**: Writing a quantity
+  as a function of the Lagrangian coordinates \f$ \vect{X} \f$ and time, or of
+  the position \f$ \vect{x} \f$ in the physical domain and time. "Material
+  description" and "spatial description" are synonyms.
+
+- **Lagrangian velocity**: The velocity
+  \f$ \vect{U}(\vect{X}, t) = \partial \vect{\chi} / \partial t \f$ of the
+  material point \f$ \vect{X} \f$. "Material velocity" is a synonym. In the
+  continuum IB formulation,
+  \f$ \vect{U}(\vect{X}, t) = \vect{u}(\vect{\chi}(\vect{X}, t), t) \f$, and
+  interpolation discretizes this relation.
+
+- **hyperelastic material**: A material whose stress derives from a
+  strain-energy density.
+
+- **strain-energy density** or **strain-energy function**: The function
+  \f$ W(\tensF) \f$ that gives the stored energy of a hyperelastic material per
+  unit volume in the reference configuration, so that
+  \f$ \tensP = \partial W / \partial \tensF \f$. "Stored-energy function" is a
+  synonym.
 
 ## Input and restart
 
@@ -460,4 +542,4 @@ in other senses. Rules about verbs and agency, such as data that "hold",
 | check (if the code only asserts) | asserts, in Debug builds |
 | purity, important, and other words for an unnamed property | the property, such as "the input vector is unchanged" |
 | legacy | deprecated, or name the API |
-| parity, live, pin, probe | the precise relation or action |
+| parity, live, pin, probe (as working vocabulary from developing a change, such as "pin the value" or "parity between two code paths") | the precise relation or action; "pin" stays for a pinned version and a lease pinned to a SHA |
