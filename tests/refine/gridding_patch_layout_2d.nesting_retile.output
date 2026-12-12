@@ -1,0 +1,24 @@
+initial gridding:
+level 0: [(0,0),(11,11)]
+level 1: [(12,8),(19,15)] [(12,16),(23,23)]
+level 2: [(30,22),(37,39)] [(40,34),(47,39)] [(34,40),(47,47)]
+level 3: [(62,62),(73,69)] [(70,82),(77,95)] [(84,72),(91,95)]
+patches narrower than the ghost width, by direction: 0
+patch cells outside the domain: 0
+overlapping patch pairs: 0
+patch cells, coarsened, that the next coarser level does not cover: 0
+proper nesting buffer cells that the next coarser level does not cover: 0
+ghost cells outside the domain that no boundary fill box covers: 0
+cells in the domain the fill did not set: 0
+after one regrid:
+level 0: [(0,0),(11,11)]
+level 1: [(10,6),(23,23)]
+level 2: [(28,20),(39,31)] [(28,32),(47,47)]
+level 3: [(60,60),(75,71)] [(60,74),(67,81)] [(68,78),(75,95)] [(82,68),(95,77)] [(76,80),(79,95)] [(80,78),(95,95)]
+patches narrower than the ghost width, by direction: 0
+patch cells outside the domain: 0
+overlapping patch pairs: 0
+patch cells, coarsened, that the next coarser level does not cover: 0
+proper nesting buffer cells that the next coarser level does not cover: 0
+ghost cells outside the domain that no boundary fill box covers: 0
+cells in the domain the fill did not set: 0
