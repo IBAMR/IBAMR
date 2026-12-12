@@ -343,11 +343,23 @@ each concept has one name.
   Lagrangian velocity \f$ \vect{U} \f$.
 
 - **force**, **force density**, and **nodal force**: State which of the three a
-  quantity is.
+  quantity is, and for a force density, per unit of what. In the continuum
+  formulation, the Lagrangian force is a force density. `IBAMR::IBMethod`
+  computes nodal forces. `IBAMR::IBFEMethod` computes force densities, per unit
+  volume for a volumetric structure and per unit area for a surface.
 
-- **regularized delta function** or **kernel**: The function \f$ \delta_h \f$
-  used for spreading and interpolation. Name a kernel by its IBAMR name, such as
-  `IB_4`, `IB_6`, `BSPLINE_3`, or `COMPOSITE_BSPLINE_32`.
+- **kernel** or **kernel function**: The basic function from which a
+  regularized delta function is built: the one-dimensional function
+  \f$ \phi \f$, or its tensor product
+  \f$ \Phi(\vect{x}) = \prod_{i} \phi(x_i) \f$. Name a kernel by its IBAMR
+  name, such as `IB_4`, `IB_6`, `BSPLINE_3`, or `COMPOSITE_BSPLINE_32`. Write
+  "one-dimensional kernel" if the distinction matters. "Kernel" also names
+  Fortran compute routines; write "kernel function" if both could apply.
+
+- **regularized delta function**: The kernel rescaled to the grid,
+  \f$ \delta_h(\vect{x}) = \prod_{i} h_i^{-1} \phi(x_i / h_i) \f$, with
+  \f$ h_i \f$ the grid spacing in direction \f$ i \f$. It is used for spreading
+  and interpolation.
 
 - **stencil width**: The number of grid points in each direction on which a
   kernel is nonzero. `IBTK::LEInteractor::getStencilSize()` returns it. A
