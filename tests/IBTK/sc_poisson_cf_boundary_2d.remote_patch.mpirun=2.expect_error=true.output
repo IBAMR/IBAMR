@@ -1,0 +1,5 @@
+Program abort called with error message
+
+    CoarseFineBoundary::getBoundaries():  patch 2 is not local to this processor.
+Boundary boxes are computed for local patches only.
+
