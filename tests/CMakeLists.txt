@@ -126,6 +126,8 @@ SETUP(external eelgenerator3d.cpp IBAMR2d)
 SETUP(external array_01.cpp IBAMR2d)
 SETUP(external array_02.cpp IBAMR2d)
 SETUP(external array_03.cpp IBAMR2d)
+SETUP(external array_04.cpp IBAMR2d)
+SETUP(external array_06.cpp IBAMR2d)
 SETUP(external bin_pack_01.cpp IBAMR2d)
 
 # fe_mechanics:

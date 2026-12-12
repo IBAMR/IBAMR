@@ -1,0 +1,5 @@
+Program abort called with error message
+
+    tbox::Array::Array():  negative size -1.
+A patch data size may have overflowed an int.
+
