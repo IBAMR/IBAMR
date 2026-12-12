@@ -1,0 +1,3 @@
+Fixed: Advection-diffusion integrators coupled to an INS integrator now receive the fluid velocity after each regrid, and at the initial time also when the INS integrator is a child integrator, for example under an IBHierarchyIntegrator.
+<br>
+(Hoseyn Amiri, 2026/11/26)
