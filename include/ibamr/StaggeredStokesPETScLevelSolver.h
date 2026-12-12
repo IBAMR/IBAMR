@@ -38,6 +38,7 @@
 
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SAMRAI
@@ -71,6 +72,10 @@ namespace IBAMR
  *
  * If the level has physical boundaries, setPhysicalBoundaryHelper() must be called before initialization with a
  * helper that has cached boundary data for the hierarchy.
+ *
+ * A prescribed normal velocity has an identity row of the matrix \f$A\f$, but the divergence rows have entries in its
+ * column, so a null vector \f$n\f$ is not left null.  The transpose null space subtracts \f$(w, b) n\f$ from a
+ * right-hand side \f$b\f$, with the left null vector \f$w = n - A^T n\f$, which changes only the rows of \f$n\f$.
  *
  * \see INSStaggeredHierarchyIntegrator
  */
@@ -145,6 +150,12 @@ protected:
                       SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
                       SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;
 
+    /*!
+     * \brief Set up the null space, and a transpose null space that makes the right-hand side consistent by changing
+     * only the rows of the null vectors.
+     */
+    void setupNullSpace() override;
+
 private:
     /*!
      * \brief Default constructor.
@@ -187,6 +198,9 @@ private:
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, int>> d_p_dof_index_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_p_nullspace_var;
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_data_synch_sched, d_ghost_fill_sched;
+
+    // Pairs (w_k, n_k) of a left null vector and an orthonormal null vector, with (w_j, n_k) = delta_jk.
+    std::vector<std::pair<Vec, Vec>> d_transpose_nullspace_vecs;
 
     //\}
 };

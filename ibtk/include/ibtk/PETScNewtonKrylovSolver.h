@@ -77,6 +77,10 @@ namespace IBTK
  *   caller's responsibility to ensure that the supplied SNES object is properly
  *   destroyed via SNESDestroy().
  *
+ * PETSc sets the Jacobian of the SNES object as the operator of its KSP object at each Newton iteration, so the
+ * linear solver returned by getLinearSolver() supports no null space: the linear solves remove a null space neither
+ * from the right-hand side nor from the initial guess or the solution.
+ *
  * Sample parameters for initialization from database (and their default
  * values): \verbatim
 

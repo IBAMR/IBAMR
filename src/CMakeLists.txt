@@ -132,6 +132,7 @@ SET(CXX_SRC
   navier_stokes/StaggeredStokesOperator.cpp
   navier_stokes/INSCollocatedCenteredConvectiveOperator.cpp
   navier_stokes/StaggeredStokesSolver.cpp
+  navier_stokes/stokes_null_space_vectors.cpp
   navier_stokes/INSVCStaggeredHierarchyIntegrator.cpp
 
   # phase_change

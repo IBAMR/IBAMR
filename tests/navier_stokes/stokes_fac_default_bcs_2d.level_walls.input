@@ -1,10 +1,15 @@
 // Level relaxation on walls, with no boundary condition objects given to the solver.
-solver_type = "LEVEL_RELAXATION_FAC_PRECONDITIONER"
-f_u {
-   function_0 = "1 + sin(2*PI*X_1)"
-   function_1 = "2 + sin(2*PI*X_0)"
+N = 8
+
+test {
+   solver_type = "LEVEL_RELAXATION_FAC_PRECONDITIONER"
+   ghost_width = 1
+   f_u {
+      function_0 = "1 + sin(2*PI*X_1)"
+      function_1 = "2 + sin(2*PI*X_0)"
+   }
 }
-test { ghost_width = 1 }
+
 Main {
    log_file_name = "output"
    log_all_nodes = FALSE
@@ -12,7 +17,6 @@ Main {
    viz_dump_dirname = "viz2d"
    visit_number_procs_per_file = 1
 }
-N = 8
 CartesianGeometry {
    domain_boxes = [(0, 0), (N - 1, N - 1)]
    x_lo = 0.0, 0.0

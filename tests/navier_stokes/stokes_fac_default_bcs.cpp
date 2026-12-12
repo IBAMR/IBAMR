@@ -15,7 +15,9 @@
 #include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StaggeredStokesSolverManager.h>
 
+#include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTKInit.h>
+#include <ibtk/LinearSolver.h>
 #include <ibtk/muParserCartGridFunction.h>
 
 #include <CartesianGridGeometry.h>
@@ -37,14 +39,15 @@
 
 #include <ibamr/app_namespaces.h>
 
-// Apply one cycle of a Stokes FAC preconditioner without boundary condition objects on a two-level hierarchy. The
-// preconditioner has a boundary helper only if the domain has physical boundaries.
+// Apply one cycle of a Stokes FAC preconditioner, or a Stokes Krylov solve, without boundary condition objects on a
+// two-level hierarchy. The solver has a boundary helper only if the domain has physical boundaries.
 int
 main(int argc, char* argv[])
 {
     IBTKInit init(argc, argv, MPI_COMM_WORLD);
     Pointer<AppInitializer> app = new AppInitializer(argc, argv, "output");
     Pointer<Database> input_db = app->getInputDatabase();
+    Pointer<Database> test_db = input_db->getDatabase("test");
     const auto hierarchy_data = setup_hierarchy<NDIM>(app);
     Pointer<PatchHierarchy<NDIM>> hierarchy = std::get<0>(hierarchy_data);
     Pointer<CartesianGridGeometry<NDIM>> grid_geometry = hierarchy->getGridGeometry();
@@ -69,19 +72,38 @@ main(int argc, char* argv[])
             level->allocatePatchData(idx);
         }
     }
+    // The vectors carry the composite control volumes, which a null space on two levels requires.
+    HierarchyMathOps hier_math_ops("hier_math_ops", hierarchy);
+    const int wgt_sc_idx = hier_math_ops.getSideWeightPatchDescriptorIndex();
+    const int wgt_cc_idx = hier_math_ops.getCellWeightPatchDescriptorIndex();
     SAMRAIVectorReal<NDIM, double> x_vec("x", hierarchy, 0, 1), f_vec("f", hierarchy, 0, 1);
-    x_vec.addComponent(u_var, u_idx);
-    x_vec.addComponent(p_var, p_idx);
-    f_vec.addComponent(f_u_var, f_u_idx);
-    f_vec.addComponent(f_p_var, f_p_idx);
+    x_vec.addComponent(u_var, u_idx, wgt_sc_idx);
+    x_vec.addComponent(p_var, p_idx, wgt_cc_idx);
+    f_vec.addComponent(f_u_var, f_u_idx, wgt_sc_idx);
+    f_vec.addComponent(f_p_var, f_p_idx, wgt_cc_idx);
     x_vec.setToScalar(0.0, /*interior_only*/ false);
     f_vec.setToScalar(0.0, /*interior_only*/ false);
-    muParserCartGridFunction f_u_fcn("f_u", input_db->getDatabase("f_u"), grid_geometry);
+    muParserCartGridFunction f_u_fcn("f_u", test_db->getDatabase("f_u"), grid_geometry);
     f_u_fcn.setDataOnPatchHierarchy(f_u_idx, f_u_var, hierarchy, 0.0);
 
     Pointer<Database> fac_db = input_db->getDatabase("FACPreconditioner");
-    Pointer<StaggeredStokesSolver> fac = StaggeredStokesSolverManager::getManager()->allocateSolver(
-        input_db->getString("solver_type"), "fac", fac_db, "fac_");
+    Pointer<StaggeredStokesSolver> fac;
+    if (test_db->keyExists("precond_type"))
+    {
+        fac = StaggeredStokesSolverManager::getManager()->allocateSolver(test_db->getString("solver_type"),
+                                                                         "fac",
+                                                                         input_db->getDatabase("KrylovSolver"),
+                                                                         "fac_",
+                                                                         test_db->getString("precond_type"),
+                                                                         "fac_pc",
+                                                                         fac_db,
+                                                                         "fac_pc_");
+    }
+    else
+    {
+        fac = StaggeredStokesSolverManager::getManager()->allocateSolver(
+            test_db->getString("solver_type"), "fac", fac_db, "fac_");
+    }
     PoissonSpecifications poisson_spec("poisson_spec");
     poisson_spec.setCConstant(1.0);
     poisson_spec.setDConstant(-1.0);
@@ -109,6 +131,16 @@ main(int argc, char* argv[])
     fac->setTimeInterval(0.0, 1.0);
     fac->setSolutionTime(1.0);
     fac->initializeSolverState(x_vec, f_vec);
+    if (test_db->getBoolWithDefault("reinitialize", false))
+    {
+        // A second initialization of an initialized solver must leave it with the same null space.
+        Pointer<LinearSolver> linear_solver = fac;
+        plog << "null space vectors after the first initialization = "
+             << linear_solver->getNullSpaceBasisVectors().size() << '\n';
+        fac->initializeSolverState(x_vec, f_vec);
+        plog << "null space vectors after the second initialization = "
+             << linear_solver->getNullSpaceBasisVectors().size() << '\n';
+    }
     fac->solveSystem(x_vec, f_vec);
     fac->deallocateSolverState();
 

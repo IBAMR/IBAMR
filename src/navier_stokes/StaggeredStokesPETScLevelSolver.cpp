@@ -32,6 +32,7 @@
 #include <tbox/Pointer.h>
 
 #include <petsclog.h>
+#include <petscmat.h>
 #include <petscvec.h>
 
 #include <BoundaryBox.h>
@@ -60,6 +61,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <ibamr/namespaces.h> // IWYU pragma: keep
@@ -76,6 +78,37 @@ namespace
 static const int CELLG = 1;
 static const int SIDEG = 1;
 static const int NOGHOST = 0;
+
+// Transpose null space function: subtract (w_k, b) n_k from b for each pair (w_k, n_k) in ctx.
+PetscErrorCode
+remove_left_null_space_component(MatNullSpace /*nullsp*/, Vec b, void* ctx)
+{
+    PetscFunctionBeginUser;
+    int ierr;
+    for (const auto& [left_null_vec, null_vec] : *static_cast<const std::vector<std::pair<Vec, Vec>>*>(ctx))
+    {
+        PetscScalar dot = 0.0;
+        ierr = VecDot(b, left_null_vec, &dot);
+        CHKERRQ(ierr);
+        ierr = VecAXPY(b, -dot, null_vec);
+        CHKERRQ(ierr);
+    }
+    PetscFunctionReturn(0);
+} // remove_left_null_space_component
+
+void
+destroy_vec_pairs(std::vector<std::pair<Vec, Vec>>& vec_pairs)
+{
+    for (auto& [first_vec, second_vec] : vec_pairs)
+    {
+        int ierr = VecDestroy(&first_vec);
+        IBTK_CHKERRQ(ierr);
+        ierr = VecDestroy(&second_vec);
+        IBTK_CHKERRQ(ierr);
+    }
+    vec_pairs.clear();
+    return;
+} // destroy_vec_pairs
 
 // Subtract from the right-hand side of each velocity side on a coarse-fine interface the term of the pressure in the
 // cell across the interface, which has no degree of freedom.
@@ -309,6 +342,7 @@ StaggeredStokesPETScLevelSolver::deallocateSolverStateSpecialized()
     // Deallocate DOF index data.
     if (d_level->checkAllocated(d_u_dof_index_idx)) d_level->deallocatePatchData(d_u_dof_index_idx);
     if (d_level->checkAllocated(d_p_dof_index_idx)) d_level->deallocatePatchData(d_p_dof_index_idx);
+    destroy_vec_pairs(d_transpose_nullspace_vecs);
     return;
 } // deallocateSolverStateSpecialized
 
@@ -422,6 +456,67 @@ StaggeredStokesPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
 
     return;
 } // setupKSPVecs
+
+void
+StaggeredStokesPETScLevelSolver::setupNullSpace()
+{
+    PETScLevelSolver::setupNullSpace();
+    destroy_vec_pairs(d_transpose_nullspace_vecs);
+
+    // A^T n lies in the identity rows of prescribed normal velocities, so w = n - A^T n satisfies w^T A = 0, and
+    // (w_j, n_k) = delta_jk for orthonormal null vectors with A n_k = 0. Subtracting (w_k, b) n_k from b therefore
+    // makes b consistent and changes only the rows in which the null vectors are nonzero.
+    int ierr;
+    PetscBool has_cnst = PETSC_FALSE;
+    PetscInt num_vecs = 0;
+    const Vec* vecs = nullptr;
+    ierr = MatNullSpaceGetVecs(d_petsc_nullsp, &has_cnst, &num_vecs, &vecs);
+    IBTK_CHKERRQ(ierr);
+    std::vector<Vec> null_vecs;
+    if (has_cnst)
+    {
+        Vec constant_vec = nullptr;
+        ierr = MatCreateVecs(d_petsc_mat, nullptr, &constant_vec);
+        IBTK_CHKERRQ(ierr);
+        ierr = VecSet(constant_vec, 1.0);
+        IBTK_CHKERRQ(ierr);
+        ierr = VecNormalize(constant_vec, nullptr);
+        IBTK_CHKERRQ(ierr);
+        null_vecs.push_back(constant_vec);
+    }
+    for (PetscInt k = 0; k < num_vecs; ++k)
+    {
+        Vec null_vec = nullptr;
+        ierr = VecDuplicate(vecs[k], &null_vec);
+        IBTK_CHKERRQ(ierr);
+        ierr = VecCopy(vecs[k], null_vec);
+        IBTK_CHKERRQ(ierr);
+        null_vecs.push_back(null_vec);
+    }
+    for (Vec null_vec : null_vecs)
+    {
+        Vec left_null_vec = nullptr;
+        ierr = VecDuplicate(null_vec, &left_null_vec);
+        IBTK_CHKERRQ(ierr);
+        ierr = MatMultTranspose(d_petsc_mat, null_vec, left_null_vec);
+        IBTK_CHKERRQ(ierr);
+        ierr = VecAYPX(left_null_vec, -1.0, null_vec);
+        IBTK_CHKERRQ(ierr);
+        d_transpose_nullspace_vecs.emplace_back(left_null_vec, null_vec);
+    }
+
+    // The transpose null space has no vectors of its own: its function makes the right-hand side consistent.
+    MatNullSpace transpose_nullsp = nullptr;
+    ierr = MatNullSpaceCreate(PETSC_COMM_WORLD, PETSC_FALSE, 0, nullptr, &transpose_nullsp);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatNullSpaceSetFunction(transpose_nullsp, remove_left_null_space_component, &d_transpose_nullspace_vecs);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatSetTransposeNullSpace(d_petsc_mat, transpose_nullsp);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatNullSpaceDestroy(&transpose_nullsp);
+    IBTK_CHKERRQ(ierr);
+    return;
+} // setupNullSpace
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
 
