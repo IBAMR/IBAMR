@@ -135,6 +135,7 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <limits>
 #include <memory>
 #include <ostream>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -1070,9 +1071,10 @@ IBFEMethod::spreadForce(const int f_data_idx,
     // handle this before we do that.
     if (f_phys_bdry_op)
     {
+        const std::set<int> f_phys_bdry_op_indices = f_phys_bdry_op->getPatchDataIndices();
+        f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
         for (int ln = getCoarsestPatchLevelNumber(); ln <= getFinestPatchLevelNumber(); ++ln)
         {
-            f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
@@ -1081,6 +1083,7 @@ IBFEMethod::spreadForce(const int f_data_idx,
                 f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
             }
         }
+        f_phys_bdry_op->setPatchDataIndices(f_phys_bdry_op_indices);
     }
 
     // Accumulate forces spread into patch ghost regions.
@@ -1322,6 +1325,7 @@ IBFEMethod::spreadFluidSource(const int q_data_idx,
     // ignores ghost cells that do not correspond to degrees of freedom.
     if (q_phys_bdry_op)
     {
+        const std::set<int> q_phys_bdry_op_indices = q_phys_bdry_op->getPatchDataIndices();
         q_phys_bdry_op->setPatchDataIndex(q_scratch_data_idx);
         for (int ln = getCoarsestPatchLevelNumber(); ln <= getFinestPatchLevelNumber(); ++ln)
         {
@@ -1333,7 +1337,7 @@ IBFEMethod::spreadFluidSource(const int q_data_idx,
                 q_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, q_data->getGhostCellWidth());
             }
         }
-        q_phys_bdry_op->setPatchDataIndex(q_data_idx);
+        q_phys_bdry_op->setPatchDataIndices(q_phys_bdry_op_indices);
     }
 
     // Sum the sources spread into patch ghost regions into the owning patches.

@@ -599,6 +599,11 @@ LDataManager::spread(const int f_data_idx,
         if (X_data_ghost_node_update) X_data[ln]->beginGhostUpdate();
     }
 
+    // The transpose of the physical boundary fill below changes the patch data indices of f_phys_bdry_op; restore them
+    // afterward.
+    const std::set<int> f_phys_bdry_op_indices =
+        f_phys_bdry_op ? f_phys_bdry_op->getPatchDataIndices() : std::set<int>();
+
     // Spread data from the Lagrangian mesh to the Eulerian grid.
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
@@ -654,6 +659,8 @@ LDataManager::spread(const int f_data_idx,
             }
         }
     }
+
+    if (f_phys_bdry_op) f_phys_bdry_op->setPatchDataIndices(f_phys_bdry_op_indices);
 
     // Accumulate data.
     f_data_ops->swapData(f_copy_data_idx, f_data_idx);

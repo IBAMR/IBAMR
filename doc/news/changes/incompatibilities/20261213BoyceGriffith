@@ -1,0 +1,3 @@
+Changed: IBTK::SAMRAIGhostDataAccumulator stops with an error for patch layouts in which it would drop accumulated ghost values, for example patches one ghost width apart. Such layouts previously lost the values silently.
+<br>
+(Boyce Griffith, 2026/12/13)
