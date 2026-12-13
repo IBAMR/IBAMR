@@ -547,4 +547,4 @@ in other senses. Rules about verbs and agency, such as data that "hold",
 | purity, important, and other words for an unnamed property | the property, such as "the input vector is unchanged" |
 | legacy | deprecated, or name the API |
 | parity, live, pin, probe (as working vocabulary from developing a change, such as "pin the value" or "parity between two code paths") | the precise relation or action; "pin" stays for a pinned version and a lease pinned to a SHA |
-| `loc` (for location, alone or in a name, such as `touches_wall_loc_idx`) | `location`, as in `location_index`; another complete word, such as `position`; or nothing, if the name is clear without it |
+| `loc` (alone or in a name, such as `touches_wall_loc_idx`) | `location`, as in `location_index`; another complete word, such as `position`; or nothing, if the name is clear without it |
