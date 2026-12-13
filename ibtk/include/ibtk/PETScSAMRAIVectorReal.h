@@ -53,6 +53,12 @@ namespace IBTK
  * through the static member functions that create and destroy PETSc vector
  * objects.
  *
+ * \note PETSc norms are unweighted sums. This class weights norms by any
+ * control volumes and reports the process count as the global size N. After
+ * VecSet(v, a) with nonzero a, VecNorm() and VecNormalize() use the stored
+ * norms N |a| and sqrt(N) |a| until an operation other than VecScale(),
+ * VecCopy(), or VecSwap() discards them. IBTK::NormOps gives the class norms.
+ *
  * Finally, we remark that PETSc allows vectors with complex-valued entries.
  * This class and the class SAMRAI::solv::SAMRAIVectorReal assume real-values
  * vectors, i.e., data of type \p double or \p float.  The (currently
