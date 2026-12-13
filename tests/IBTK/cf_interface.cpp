@@ -103,11 +103,12 @@ main(int argc, char* argv[])
         // application.  These objects are configured from the input database.
         Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
             "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
-        const int ghost_width = input_db->getIntegerWithDefault("GHOST_WIDTH", 1);
+        Pointer<Database> test_db = input_db->getDatabase("test");
+        const int ghost_width = test_db->getIntegerWithDefault("GHOST_WIDTH", 1);
         // The fill sets the layers 1 to min(g, R) of the ghost cells.
         const int depth_limit = ghost_width;
-        const std::string refine_op_name = input_db->getStringWithDefault("REFINE_OP", "NONE");
-        const bool is_cell = input_db->getString("CENTERING").compare("CELL") == 0;
+        const std::string refine_op_name = test_db->getStringWithDefault("REFINE_OP", "NONE");
+        const bool is_cell = test_db->getString("CENTERING").compare("CELL") == 0;
 
         // Create cell-centered or side-centered quantities, and initialize them with a quadratic function. The second
         // quantity is filled with a no-corners fill pattern.

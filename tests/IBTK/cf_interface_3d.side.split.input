@@ -3,7 +3,10 @@
 MAX_LEVELS = 2
 N = 8
 REF_RATIO = 2
-CENTERING = "SIDE"
+
+test {
+   CENTERING = "SIDE"
+}
 
 Main {
 // log file parameters

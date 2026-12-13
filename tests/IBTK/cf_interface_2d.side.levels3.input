@@ -3,11 +3,14 @@ MAX_LEVELS = 3
 N = 16
 REF_RATIO = 2,2
 REF_RATIO_2 = 2,2
-CENTERING = "SIDE"
-GHOST_WIDTH = 2
-REFINE_OP = "NONE"
 FINE_BOXES = [(8,8),(23,23)]
 FINE_BOXES_2 = [(18,18),(31,45)], [(32,18),(45,45)]
+
+test {
+   CENTERING = "SIDE"
+   GHOST_WIDTH = 2
+   REFINE_OP = "NONE"
+}
 
 Main {
    log_file_name = "output"

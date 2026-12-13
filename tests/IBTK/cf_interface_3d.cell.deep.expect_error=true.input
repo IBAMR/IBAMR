@@ -2,10 +2,13 @@
 MAX_LEVELS = 2
 N = 16
 REF_RATIO = 2
-CENTERING = "CELL"
-GHOST_WIDTH = 3
-REFINE_OP = "NONE"
 FINE_BOXES = [(8,8,8),(15,15,15)], [(16,8,8),(23,15,15)], [(16,16,8),(23,23,15)]
+
+test {
+   CENTERING = "CELL"
+   GHOST_WIDTH = 3
+   REFINE_OP = "NONE"
+}
 
 Main {
    log_file_name = "output"
