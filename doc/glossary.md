@@ -16,6 +16,10 @@ each concept has one name.
   internal structs and classes are terms too.
 - The Words to avoid table at the end of this page lists words that reviewers
   have questioned, along with their replacements.
+- A name that a third-party library defines, such as MPI's `MPI_MINLOC`, is
+  correct if the text refers to that library's object, even if the Words to
+  avoid table lists a word in the name. An IBAMR name for such an object may use
+  the same word, as in `IBTK_MPI::minMaxLocReduction()`.
 
 ## Grids and patches
 
