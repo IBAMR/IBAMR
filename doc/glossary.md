@@ -48,6 +48,11 @@ one sense, state which one is meant wherever the context leaves it open.
   boxes of a new level and assigns the patches to MPI processes. Write that it
   splits boxes, as SAMRAI's documentation does.
 
+- **workload** (`IBTK::HierarchyIntegrator::getWorkloadDataIndex()`): Cell data
+  that estimate the cost of computing on each cell. The load balancer uses them
+  as weights when it assigns patches to MPI processes. Integrators and IB
+  methods add their own estimates, as with `workload_quad_point_weight`.
+
 - **spatial index**: A data structure that finds the boxes that intersect a
   query box faster than checking every box, such as `SAMRAI::hier::BoxTree`.
   Write "spatial index" or name the class; a bare "index" means a patch data
@@ -278,11 +283,47 @@ one sense, state which one is meant wherever the context leaves it open.
   \f$ [t^n, t^{n+1}] \f$. The time-step size is
   \f$ \Delta t = t^{n+1} - t^n \f$. Write "time-stepping scheme".
 
+- **hierarchy integrator** (`IBTK::HierarchyIntegrator`): An object that
+  advances the data on a patch hierarchy through time steps and regrids the
+  hierarchy every `regrid_interval` steps. It may own child integrators, such
+  as the fluid solver of an IB integrator.
+
+- **cycle**: One pass of a hierarchy integrator over a time step. A time step
+  takes `num_cycles` cycles, as in a predictor-corrector scheme.
+
 ## Linear algebra and solvers
 
 - **matrix**, **row**, **apply**, and **transpose**: Use linear-algebra terms
   for linear maps. A matrix acts on degrees of freedom, not on a physical
   domain. Use "row" only for a row of a matrix.
+
+- **Krylov solver** (`IBTK::PETScKrylovLinearSolver`, PETSc's `KSP`): An
+  iterative solver for a linear system, such as GMRES or CG. Name the method
+  if it matters, by its PETSc name (`ksp_type`).
+
+- **preconditioner** (PETSc's `PC`): An approximate inverse that a Krylov solver
+  applies to speed up convergence, such as an FAC preconditioner. Name it by
+  its class or by its PETSc name (`pc_type`).
+
+- **Newton solver** (`IBTK::PETScNewtonKrylovSolver`, PETSc's `SNES`): A solver
+  for a nonlinear system that solves a linear system with the Jacobian at each
+  iteration. Write "Jacobian operator" (`IBTK::JacobianOperator`) for that
+  linear map, not "Jacobian" alone.
+
+- **operator**: Name the kind: a linear operator (`IBTK::LinearOperator`), a
+  refine or coarsen operator, a physical boundary operator, or a convective
+  operator.
+
+- **options prefix** (input key `options_prefix`): The string that PETSc puts in
+  front of a solver's option names, such as `ksp_type`, in the PETSc options
+  database, so that each solver has its own options.
+
+- **relative and absolute residual tolerances** (`rel_residual_tol`,
+  `abs_residual_tol`): The convergence tolerances of an iterative solver, which
+  PETSc calls `rtol` and `atol`.
+
+- **shell matrix** (PETSc's `MatShell`): A PETSc matrix defined only by the
+  function that applies it. IBTK wraps linear operators as shell matrices.
 
 - **null space**: Name its basis vectors, as in "the null space contains the
   constant pressure vector". Write "null space" as two words in prose; existing
@@ -335,6 +376,23 @@ one sense, state which one is meant wherever the context leaves it open.
   The immersed boundary literature also calls IB points "marker points".
   `IBTK::LDataManager` and `IBAMR::IBMethod` and related classes also say
   "curvilinear mesh"; it is a synonym there.
+
+- **Lagrangian index** (`IBTK::LNodeIndex::getLagrangianIndex()`): The number
+  that identifies an IB point for the whole simulation. It does not change when
+  points move between MPI processes. Write the kind of any index, such as
+  "Lagrangian index", "PETSc index", "patch data index", or "cell index".
+
+- **PETSc index**: The position of an IB point's values in the PETSc vectors of
+  `IBTK::LData`. It changes when points are redistributed. The local PETSc
+  index (`getLocalPETScIndex()`) counts from zero on each process, and the
+  global PETSc index (`getGlobalPETScIndex()`) counts over all processes.
+  `IBTK::LDataManager` maps Lagrangian indices to PETSc indices with a PETSc
+  application ordering (`AO`).
+
+- **local nodes** and **ghost nodes**: The IB points whose owner is this MPI
+  process, and copies of points owned by other processes that this process also
+  needs (`IBTK::LDataManager::getNumberOfLocalNodes()` and
+  `getNumberOfGhostNodes()`). Ghost nodes are unrelated to ghost cells.
 
 - **force**, **force density**, and **nodal force**: State which of the three a
   quantity is, and for a force density, per unit of what. In the continuum
