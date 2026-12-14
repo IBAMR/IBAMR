@@ -7,6 +7,10 @@ one sense, state which one is meant wherever the context leaves it open.
 
 - Use the terms on this page. If a SAMRAI, PETSc, or deal.II class defines
   a term, the entry names that class, and its documentation is the reference.
+- SAMRAI terms are defined in the [SAMRAI
+  glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) (proposed in
+  IBAMR/IBSAMRAI2\#157), including its Words to avoid table. Each section below
+  names the SAMRAI terms it relies on, and adds only what is specific to IBAMR.
 - For a concept the glossary does not list, use the term from SAMRAI, PETSc,
   deal.II, or the numerical-methods literature, defined where it is first used.
 - A PR may introduce a new term only if all three hold: (1) no glossary,
@@ -27,41 +31,23 @@ one sense, state which one is meant wherever the context leaves it open.
 
 ## Grids and patches
 
-- **box** (`SAMRAI::hier::Box`): A logically rectangular set of cell indices,
-  given by its lower and upper cell indices. Boxes are in cell index space for
-  every centering.
-
-- **patch** (`SAMRAI::hier::Patch`): A box of cells on one level, together with
-  the data defined on those cells. Each patch is assigned to one MPI process.
-
-- **level** (`SAMRAI::hier::PatchLevel`): The patches with the same grid
-  spacing. Level `ln + 1` refines part of level `ln` by the refinement ratio.
-
-- **patch hierarchy** (`SAMRAI::hier::PatchHierarchy`): The levels of a locally
-  refined Cartesian grid. Level 0 is the coarsest.
+The [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) defines box,
+patch, level, patch hierarchy, physical domain, load balancer, search tree,
+patch boundary, owner, ghost cells, ghost box, ghost region, and ghost cell
+width. The entries below add terms and rules specific to IBAMR.
 
 - **patch layout**: The boxes of the patches of a level and the MPI process that
-  each patch is assigned to (`SAMRAI::hier::ProcessorMapping`). A regrid can
-  replace the `PatchLevel` object of a level without changing its patch layout.
-
-- **load balancer** (`SAMRAI::mesh::LoadBalancer`): The object that splits the
-  boxes of a new level and assigns the patches to MPI processes. Write that it
-  splits boxes, as SAMRAI's documentation does.
+  each patch is assigned to. The
+  [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) calls these the
+  box configuration and the processor mapping. A regrid can replace the
+  `PatchLevel` object of a level without changing its patch layout.
 
 - **workload** (`IBTK::HierarchyIntegrator::getWorkloadDataIndex()`): Cell data
   that estimate the cost of computing on each cell. The load balancer uses them
   as weights when it assigns patches to MPI processes. Integrators and IB
-  methods add their own estimates, as with `workload_quad_point_weight`.
-
-- **spatial index**: A data structure that finds the boxes that intersect a
-  query box faster than checking every box, such as `SAMRAI::hier::BoxTree`.
-  Write "spatial index" or name the class; a bare "index" means a patch data
-  index or a cell index.
-
-- **physical domain** (`SAMRAI::hier::GridGeometry::getPhysicalDomain()`): The
-  union of a list of boxes on the coarsest level. It may consist of several
-  boxes. A point is outside the physical domain if it lies outside every one of
-  these boxes.
+  methods add their own estimates, as with `workload_quad_point_weight`. The
+  [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) describes how the
+  load balancer uses them.
 
 - **notch**: A region outside the physical domain that boxes of the domain bound
   on two or more sides, such as the region next to the reentrant corner of an
@@ -77,30 +63,11 @@ one sense, state which one is meant wherever the context leaves it open.
   object, and write "secondary hierarchy" or `IBTK::SecondaryHierarchy` for the
   class.
 
-- **patch boundary**: The boundary of the box of a patch. Node, side, face, and
-  edge data have values on it, and adjacent patches each store a value at the
-  same location (`SAMRAI::hier::Variable::dataLivesOnPatchBorder()`). Write
-  "patch boundary", and "the value stored on patch `k`" for one patch's value
-  there.
-
-- **owner**: The patch whose value is used for a location that several patches
-  store, such as a value on a patch boundary or the interior value behind
-  another patch's ghost cell. The owner of a ghost cell is the patch whose box
-  contains it or a periodic image of it. If adjacent patches both contain a
-  location, state the rule that picks the owner, such as the patch with the
-  highest touching cell. PETSc and deal.II use "owned" in the same sense for
-  rows and cells.
+- **owner**: The MPI process that a patch is assigned to, as the [SAMRAI
+  glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) defines it. In IBAMR,
+  matrix rows and Lagrangian nodes have owners in the same sense.
 
 - **junction**: A point or edge where three or more patches meet.
-
-- **ghost cells**: Storage outside the box of a patch. Ghost values come from
-  neighboring patches, from coarser levels, or from boundary conditions. The
-  ghost box (`SAMRAI::hier::PatchData::getGhostBox()`) is the box of a patch
-  grown by the ghost cell width. The ghost region is the part of the ghost box
-  outside the box of the patch.
-
-- **ghost cell width** (`SAMRAI::hier::IntVector`): The number of cells of ghost
-  storage outside the box of a patch in each direction.
 
 - **layer**: A set of cells parallel to a boundary, one or more cells thick, as
   in "the two layers of ghost cells", "a ghost layer two cells wide", and
@@ -108,63 +75,10 @@ one sense, state which one is meant wherever the context leaves it open.
 
 ## Patch data
 
-- **centering**: The location of data values relative to a cell: cell, side,
-  face, edge, or node. Name the centering by the SAMRAI data class, as in "side
-  data".
-
-- **cell data** (`SAMRAI::pdat::CellData`): Values at cell centers, stored in
-  one array.
-
-- **node data** (`SAMRAI::pdat::NodeData`): Values at cell vertices, stored in
-  one array.
-
-- **staggered data**: Side, face, and edge data: centerings that store one array
-  per axis.
-
-- **axis**: For staggered data, the coordinate direction that selects one of the
-  `NDIM` arrays: the normal direction for side and face data, and the tangent
-  direction for edge data. SAMRAI uses this name in
-  `SAMRAI::pdat::SideIndex::getAxis()` and `SAMRAI::pdat::EdgeData`. Do not call
-  an axis an orientation, or call staggered data oriented. An orientation is one
-  of the two choices of sign for a normal or tangent vector. Side data may store
-  arrays for only some axes (`SideData::getDirectionVector()`); write that the
-  data "have an array for every axis" or "have arrays for only some axes".
-
-- **side data** (`SAMRAI::pdat::SideData`): Values at the centers of cell sides,
-  stored in one array per axis. The array for axis `d` contains the values on
-  the sides normal to direction `d`. IBAMR's staggered-grid discretizations
-  store the velocity as side data. Its values lie on cell faces, which may also
-  be called cell sides, as is natural in two spatial dimensions. Call the data
-  itself side data, not face data.
-
-- **face data** (`SAMRAI::pdat::FaceData`): The same locations as side data. The
-  indices of each array are permuted so that the normal direction is the
-  fastest-varying index.
-
-- **edge data** (`SAMRAI::pdat::EdgeData`): Values on cell edges, stored in one
-  array per axis. The array for axis `d` contains the values on the edges
-  parallel to direction `d`. In two spatial dimensions, the edges are cell
-  sides: the array for axis 0 contains the values on the sides normal to
-  direction 1.
-
-- **index type**: The SAMRAI class that indexes the values of a centering:
-  `pdat::CellIndex`, `NodeIndex`, `SideIndex`, `FaceIndex`, or `EdgeIndex`. The
-  native index type of patch data is the index type of its own centering.
-
-- **depth**: The number of values at each index location, such as the `NDIM`
-  components of a vector field that is stored as cell data.
-
-- **variable** (`SAMRAI::hier::Variable`): A description of a quantity: its
-  name, centering, depth, and data type. A variable contains no values.
-
-- **variable context** (`SAMRAI::hier::VariableContext`): A label that
-  distinguishes data for the same variable, such as current, new, and scratch
-  data.
-
-- **patch data index**: The integer that
-  `SAMRAI::hier::VariableDatabase::registerVariableAndContext()` returns for a
-  variable, a context, and a ghost cell width. It identifies the same patch data
-  on every patch.
+The [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) defines
+centering, cell data, node data, staggered data, side data, face data, edge
+data, axis, depth, index class, variable, variable context, and patch data
+index. IBAMR's staggered-grid discretizations store the velocity as side data.
 
 - **vector** (`SAMRAI::solv::SAMRAIVectorReal`): One or more patch data indices
   on a range of levels, treated by a solver as a single vector. Each patch data
@@ -179,8 +93,15 @@ one sense, state which one is meant wherever the context leaves it open.
 
 ## Boundaries and ghost filling
 
-- **physical boundary**: The boundary of the physical domain. Boundary
-  conditions determine the ghost values there, except in periodic directions.
+The [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) defines
+physical boundary, periodic shift, periodic image, coarse-fine boundary,
+boundary box, location index, refine and coarsen operators, fill pattern, fill
+ghost width, stencil width, schedule, transaction, and equivalence class. Use
+SAMRAI's location index numbering for any index over the sides of a patch. Name
+a fill pattern by its class, such as `IBTK::CellNoCornersFillPattern` or
+`IBTK::SideNoCornersFillPattern`, which leave out the corners. Use "transaction"
+for one movement of values from a source patch to a destination patch, also in
+the names of structs that describe one.
 
 - **Robin boundary condition**: The condition
   \f$ a u + b \partial u / \partial n = g \f$ on the physical boundary, with
@@ -195,72 +116,21 @@ one sense, state which one is meant wherever the context leaves it open.
   `PSEUDO_TRACTION` condition. Name these conditions if the difference
   between them matters.
 
-- **periodic shift** and **periodic image**: In a periodic direction, the
-  periodic shift (`SAMRAI::hier::GridGeometry::getPeriodicShift()`) is the
-  number of cells of a level across the physical domain. The periodic image of a
-  box or an index is that box or index translated by an integer multiple of the
-  periodic shift.
-
-- **coarse-fine interface**: The cell faces between a fine level and the coarser
-  cells next to it: the part of the boundary of a fine level that is not shared
-  with another patch of the same level or a periodic image of one, and does not
-  lie on a nonperiodic part of the physical boundary. It can lie on a periodic
-  part of the physical boundary. Level 0 has no coarse-fine interface. In prose,
-  write "coarse-fine". Existing identifiers abbreviate it as CF, as in
+- **coarse-fine interface**: Defined with the coarse-fine boundary in the
+  [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157). In prose, write
+  "coarse-fine". Existing identifiers abbreviate it as CF, as in
   `IBTK::CartCellDoubleQuadraticCFInterpolation`, `cf_bdry`, and the
   `cf_interface` directory. New identifiers spell out `CoarseFine`, because the
   complex-fluid classes also use the prefix CF.
-
-- **coarse-fine boundary** (`SAMRAI::hier::CoarseFineBoundary`): The boundary
-  boxes of a fine level along its coarse-fine interface: the ghost cells just
-  outside the interface. Use this name for the SAMRAI object and its boxes, and
-  "coarse-fine interface" for the faces themselves.
 
 - **coarse-fine synchronization**: Replacing the coarse values on the faces of a
   coarse-fine interface with the restriction of the fine values there, as
   `IBTK::HierarchyMathOps::synchronizeCoarseFineBoundary()` does.
 
-- **boundary box** (`SAMRAI::hier::BoundaryBox`): A box that describes one piece
-  of the boundary of a patch. Its codimension (`getBoundaryType()`) is 1 for a
-  side, 2 for an edge in three spatial dimensions or a node in two, and 3 for a
-  node in three spatial dimensions.
-
-- **location index** (`SAMRAI::hier::BoundaryBox::getLocationIndex()`): The
-  number of the side, edge, or node of a patch that a boundary box lies on. For
-  codimension 1, location index `2 d` is the lower side and `2 d + 1` the upper
-  side in direction `d`. Use SAMRAI's numbering for any index over the sides of
-  a patch.
-
-- **refine operator** and **coarsen operator**: The spatial interpolation from a
-  coarse level to a fine level, and the restriction from a fine level to a
-  coarse level. They are registered with the grid geometry by name, as in
-  `"CONSERVATIVE_LINEAR_REFINE"`.
-
 - **ghost filling** (`IBTK::HierarchyGhostCellInterpolation`): Setting the ghost
   values of patch data: copying from neighboring patches, interpolating at
   coarse-fine interfaces, and applying physical boundary conditions. SAMRAI
   performs the copies and refinement with `SAMRAI::xfer::RefineSchedule`.
-
-- **fill pattern** (`SAMRAI::xfer::VariableFillPattern`): The rule that selects
-  which indices of the destination a refine schedule sets. The default,
-  `SAMRAI::xfer::BoxGeometryFillPattern`, sets every ghost cell;
-  `IBTK::CellNoCornersFillPattern` and `IBTK::SideNoCornersFillPattern` leave
-  out the corners. Name a fill pattern by its class.
-
-- **fill width**: The number of ghost cells in each direction that a fill sets:
-  the ghost cell width, or less if the fill pattern's stencil width
-  (`SAMRAI::xfer::VariableFillPattern::getStencilWidth()`) is smaller.
-
-- **schedule** and **transaction** (`SAMRAI::tbox::Schedule`,
-  `SAMRAI::tbox::Transaction`): A transaction moves the values of one source
-  patch to a box of one destination patch, which may be on another MPI process,
-  possibly shifted by a periodic shift. A schedule is a set of transactions that
-  run together, as in `SAMRAI::xfer::RefineSchedule`. Use "transaction" for one
-  such movement of values, also in the names of structs that describe one.
-
-- **equivalence class** (`SAMRAI::xfer::RefineClasses`): A set of refine items
-  that can share one communication pattern in a refine schedule. The first item
-  registered in a class is its representative (`getClassRepresentative()`).
 
 - **physical boundary operator** (`IBTK::RobinPhysBdryPatchStrategy`): An object
   that sets ghost values at physical boundaries, such as
@@ -419,7 +289,8 @@ one sense, state which one is meant wherever the context leaves it open.
 - **stencil width**: The number of grid points in each direction on which a
   kernel is nonzero. `IBTK::LEInteractor::getStencilSize()` returns it. SAMRAI
   uses "stencil width" for the ghost cells of source data that an operator
-  reads, and for the ghost width within which a fill pattern sets values. State
+  reads, and for the ghost width within which a fill pattern sets values (see
+  the [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157)). State
   which sense is meant if both could apply. A
   kernel's support is the closure of the set on which it is nonzero. The support
   of the IB_3 kernel extends 1.5 cells on each side of the point.
@@ -537,24 +408,9 @@ in IBAMR's prose, and the synonyms listed are also correct.
 
 ## Input and restart
 
-- **input database** (`SAMRAI::tbox::InputDatabase`, a typedef of
-  `SAMRAI::tbox::MemoryDatabase`): The block of keys and values in an input file
-  that configures one object. `SAMRAI::tbox::InputManager` parses the input
-  file, and an application passes each object its block, usually the one named
-  after the object's class. An object reads its input database whenever it is
-  constructed, including on a restart.
-
-- **restart database** (`SAMRAI::tbox::RestartManager::getRootDatabase()`): The
-  part of a restart file that stores one object's saved state, under its object
-  name. An object writes its state with `putToDatabase()` and reads it back in
-  its constructor on a restart. Only objects registered with the restart
-  manager are saved.
-
-- **object name**: The string passed to an object's constructor. It identifies
-  the object in log and error messages and names its restart database, so
-  objects registered with the restart manager must have distinct names;
-  `SAMRAI::tbox::RestartManager::registerRestartItem()` reports an error
-  otherwise.
+The [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) defines input
+database, restart database, and object name.
+`doc/input-and-restart-databases.md` describes how IBAMR objects use them.
 
 ## Tests, changelogs, and pull requests
 
