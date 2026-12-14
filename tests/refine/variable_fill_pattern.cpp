@@ -31,8 +31,12 @@
 #include <CellIterator.h>
 #include <CellOverlap.h>
 #include <CellVariable.h>
+#include <FirstLayerCellNoCornersFillPattern.h>
 #include <Index.h>
 #include <IntVector.h>
+#include <LocallyActiveDataPatchLevelManager.h>
+#include <LocallyActiveDataRefineAlgorithm.h>
+#include <LocallyActiveVariableDatabase.h>
 #include <Patch.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
@@ -43,6 +47,7 @@
 #include <VariableFillPattern.h>
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <ibtk/app_namespaces.h>
@@ -187,6 +192,53 @@ public:
     }
 };
 
+// A pattern derived from BoxGeometryFillPattern whose overlaps leave out the
+// corner ghost cells. A time-interpolated fill must still set only those
+// overlaps.
+class NoCornersBoxGeometryFillPattern : public xfer::BoxGeometryFillPattern<NDIM>
+{
+public:
+    tbox::Pointer<hier::BoxOverlap<NDIM>> calculateOverlap(const hier::BoxGeometry<NDIM>& dst_geometry,
+                                                           const hier::BoxGeometry<NDIM>& src_geometry,
+                                                           const hier::Box<NDIM>& dst_patch_box,
+                                                           const hier::Box<NDIM>& src_mask,
+                                                           const bool overwrite_interior,
+                                                           const hier::IntVector<NDIM>& src_offset) const override
+    {
+        return d_no_corners.calculateOverlap(
+            dst_geometry, src_geometry, dst_patch_box, src_mask, overwrite_interior, src_offset);
+    }
+
+    // CellNoCornersFillPattern leaves out the corners only on its target level,
+    // so forward the level-aware functions too.
+    tbox::Pointer<hier::BoxOverlap<NDIM>> calculateOverlapOnLevel(const hier::BoxGeometry<NDIM>& dst_geometry,
+                                                                  const hier::BoxGeometry<NDIM>& src_geometry,
+                                                                  const hier::Box<NDIM>& dst_patch_box,
+                                                                  const hier::Box<NDIM>& src_mask,
+                                                                  const bool overwrite_interior,
+                                                                  const hier::IntVector<NDIM>& src_offset,
+                                                                  const int dst_level_num,
+                                                                  const int src_level_num) const override
+    {
+        return d_no_corners.calculateOverlapOnLevel(dst_geometry,
+                                                    src_geometry,
+                                                    dst_patch_box,
+                                                    src_mask,
+                                                    overwrite_interior,
+                                                    src_offset,
+                                                    dst_level_num,
+                                                    src_level_num);
+    }
+
+    void setTargetPatchLevelNumber(const int level_num) override
+    {
+        d_no_corners.setTargetPatchLevelNumber(level_num);
+    }
+
+private:
+    IBTK::CellNoCornersFillPattern d_no_corners{ 1, /*overwrite_interior*/ false };
+};
+
 // The lower half of the domain in the first direction has 2^(NDIM-1) patches
 // and the upper half is one patch, so that face neighbors supply ghost cells at
 // corners, and in 3D diagonal neighbors do too.
@@ -229,6 +281,25 @@ make_hierarchy(tbox::Pointer<geom::CartesianGridGeometry<NDIM>> grid_geometry, c
     }
     return hierarchy;
 }
+
+// Add level 1, refined by a factor of 2, over the middle of the domain away
+// from the physical boundary, so that its ghost cells lie on the coarse-fine
+// interface.
+void
+add_fine_level(tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy, const std::vector<int>& idxs)
+{
+    const int ratio = 2;
+    const int n = hierarchy->getGridGeometry()->getPhysicalDomain()[0].numberCells(0) / 2;
+    hier::BoxArray<NDIM> boxes(1);
+    boxes[0] = hier::Box<NDIM>(hier::Index<NDIM>(ratio * n / 2), hier::Index<NDIM>(ratio * 3 * n / 2 - 1));
+    hier::ProcessorMapping mapping(boxes.size());
+    mapping.setProcessorAssignment(0, 0);
+    hierarchy->makeNewPatchLevel(1, hier::IntVector<NDIM>(ratio), boxes, mapping);
+    for (const int idx : idxs)
+    {
+        hierarchy->getPatchLevel(1)->allocatePatchData(idx, 0.0);
+    }
+}
 } // namespace
 
 int
@@ -246,6 +317,12 @@ main(int argc, char** argv)
     const int narrow_idx =
         var_db->registerVariableAndContext(var, var_db->getContext("narrow"), hier::IntVector<NDIM>(2));
     const int wide_idx = var_db->registerVariableAndContext(var, var_db->getContext("wide"), hier::IntVector<NDIM>(2));
+    const int old_idx = var_db->registerVariableAndContext(var, var_db->getContext("old"), hier::IntVector<NDIM>(0));
+    const int new_idx = var_db->registerVariableAndContext(var, var_db->getContext("new"), hier::IntVector<NDIM>(0));
+    tbox::Pointer<xfer::RefineOperator<NDIM>> refine_op =
+        grid_geometry->lookupRefineOperator(var, "CONSERVATIVE_LINEAR_REFINE");
+    tbox::Pointer<xfer::TimeInterpolateOperator<NDIM>> time_op =
+        grid_geometry->lookupTimeInterpolateOperator(var, "STD_LINEAR_TIME_INTERPOLATE");
     auto no_corners = []() -> tbox::Pointer<xfer::VariableFillPattern<NDIM>>
     { return new IBTK::CellNoCornersFillPattern(1, /*overwrite_interior*/ false); };
 
@@ -320,5 +397,99 @@ main(int argc, char** argv)
         refine_alg.createSchedule(level)->fillData(0.0);
         report("one level, no corners, stencil width 1", level, narrow_idx, 0.0);
         report("one level, no corners, stencil width 2", level, wide_idx, 0.0);
+    }
+
+    // A time-interpolated item without corners.
+    {
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy =
+            make_hierarchy(grid_geometry, { u_idx, old_idx, new_idx });
+        tbox::Pointer<hier::PatchLevel<NDIM>> level = hierarchy->getPatchLevel(0);
+        xfer::RefineAlgorithm<NDIM> refine_alg;
+        refine_alg.registerRefine(u_idx, new_idx, old_idx, new_idx, u_idx, nullptr, time_op, no_corners());
+        set_data(level, u_idx, 0.5);
+        set_data(level, old_idx, 0.0);
+        set_data(level, new_idx, 1.0);
+        refine_alg.createSchedule(level, level, nullptr, /*use_time_interpolation*/ true)->fillData(0.5);
+        report("one level, time interpolated, no corners", level, u_idx, 0.5);
+    }
+
+    // The same fill with a pattern derived from BoxGeometryFillPattern.
+    {
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy =
+            make_hierarchy(grid_geometry, { u_idx, old_idx, new_idx });
+        tbox::Pointer<hier::PatchLevel<NDIM>> level = hierarchy->getPatchLevel(0);
+        xfer::RefineAlgorithm<NDIM> refine_alg;
+        refine_alg.registerRefine(
+            u_idx, new_idx, old_idx, new_idx, u_idx, nullptr, time_op, new NoCornersBoxGeometryFillPattern());
+        set_data(level, u_idx, 0.5);
+        set_data(level, old_idx, 0.0);
+        set_data(level, new_idx, 1.0);
+        refine_alg.createSchedule(level, level, nullptr, /*use_time_interpolation*/ true)->fillData(0.5);
+        report("one level, time interpolated, derived box geometry pattern without corners", level, u_idx, 0.5);
+    }
+
+    // Fills of a refined level, each item on its own. No-corners patterns
+    // still fill corner ghost cells on the coarse-fine interface. New data are
+    // allocated on the temporary coarse level for each fill and may reuse the
+    // memory of the previous one. Each fill therefore uses its own time: data
+    // left from an earlier fill do not match the exact values.
+    {
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, { u_idx });
+        add_fine_level(hierarchy, { u_idx });
+        const std::vector<std::pair<std::string, tbox::Pointer<xfer::VariableFillPattern<NDIM>>>> patterns = {
+            { "default", nullptr },
+            { "IBTK no corners", no_corners() },
+            { "SAMRAI first layer no corners", new pdat::FirstLayerCellNoCornersFillPattern<NDIM>() }
+        };
+        double time = 0.0;
+        for (const auto& pattern : patterns)
+        {
+            xfer::RefineAlgorithm<NDIM> refine_alg;
+            refine_alg.registerRefine(u_idx, u_idx, u_idx, refine_op, pattern.second);
+            set_data(hierarchy->getPatchLevel(0), u_idx, time);
+            set_data(hierarchy->getPatchLevel(1), u_idx, time);
+            refine_alg.createSchedule(hierarchy->getPatchLevel(1), 0, hierarchy)->fillData(time);
+            report("two levels, " + pattern.first, hierarchy->getPatchLevel(1), u_idx, time);
+            time += 1.0;
+        }
+    }
+
+    // A time-interpolated fill of two equivalent items with the locally-active
+    // classes, which do not set fill patterns.
+    {
+        auto* active_var_db = hier::LocallyActiveVariableDatabase<NDIM>::getDatabase();
+        const int active_idx =
+            active_var_db->registerVariable(new pdat::CellVariable<NDIM, double>("active"), hier::IntVector<NDIM>(1));
+        const int active_2_idx =
+            active_var_db->registerVariable(new pdat::CellVariable<NDIM, double>("active 2"), hier::IntVector<NDIM>(1));
+        const int active_old_idx = active_var_db->registerVariable(new pdat::CellVariable<NDIM, double>("active::old"),
+                                                                   hier::IntVector<NDIM>(0));
+        const int active_new_idx = active_var_db->registerVariable(new pdat::CellVariable<NDIM, double>("active::new"),
+                                                                   hier::IntVector<NDIM>(0));
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, {});
+        tbox::Pointer<hier::PatchLevel<NDIM>> level = hierarchy->getPatchLevel(0);
+        tbox::Pointer<hier::LocallyActiveDataPatchLevelManager<NDIM>> level_mgr =
+            active_var_db->getLocallyActiveDataPatchLevelManager(level);
+        const std::vector<std::pair<int, double>> idxs_and_times = {
+            { active_idx, 0.5 }, { active_2_idx, 0.5 }, { active_old_idx, 0.0 }, { active_new_idx, 1.0 }
+        };
+        for (const auto& idx_and_time : idxs_and_times)
+        {
+            for (int k = 0; k < level->getNumberOfPatches(); ++k)
+            {
+                level_mgr->setPatchDataActive(hier::PatchDataId(idx_and_time.first), hier::PatchNumber(k));
+            }
+            level_mgr->allocatePatchData(hier::PatchDataId(idx_and_time.first), idx_and_time.second);
+            set_data(level, idx_and_time.first, idx_and_time.second);
+        }
+        xfer::LocallyActiveDataRefineAlgorithm<NDIM> refine_alg;
+        refine_alg.registerRefine(
+            active_idx, active_new_idx, active_old_idx, active_new_idx, active_idx, nullptr, time_op);
+        refine_alg.registerRefine(
+            active_2_idx, active_new_idx, active_old_idx, active_new_idx, active_2_idx, nullptr, time_op);
+        refine_alg.createSchedule(level, level_mgr, level, level_mgr, nullptr, /*use_time_interpolation*/ true)
+            ->fillData(0.5, /*do_physical_boundary_fill*/ false);
+        report("one level, locally active, time interpolated", level, active_idx, 0.5);
+        report("one level, locally active, time interpolated, second item", level, active_2_idx, 0.5);
     }
 }
