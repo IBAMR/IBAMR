@@ -800,6 +800,14 @@ HierarchyIntegrator::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>>
     if (allocate_data)
     {
         level->allocatePatchData(d_current_data, init_data_time);
+
+        // The load balancer reads this level's workload when it divides a finer level, so give each cell a workload
+        // of 1 until updateWorkloadEstimates() replaces it.
+        if (d_workload_idx != IBTK::invalid_index)
+        {
+            HierarchyCellDataOpsReal<NDIM, double> level_cc_data_ops(hierarchy, level_number, level_number);
+            level_cc_data_ops.setToScalar(d_workload_idx, 1.0, /*interior_only*/ false);
+        }
     }
     else
     {

@@ -21,6 +21,7 @@
 // Headers for basic SAMRAI objects
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
+#include <HierarchyCellDataOpsReal.h>
 #include <LoadBalancer.h>
 #include <StandardTagAndInitialize.h>
 
@@ -511,6 +512,18 @@ main(int argc, char** argv)
         // Initialize hierarchy configuration and data on all patches.
         ib_method_ops->initializeFEData();
         time_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
+
+        // Nothing updates the workload before the first regrid, so this is the workload that initial gridding read.
+        if (input_db->getBoolWithDefault("print_workload", false))
+        {
+            for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
+            {
+                HierarchyCellDataOpsReal<NDIM, double> level_cc_data_ops(patch_hierarchy, ln, ln);
+                pout << "Workload of level " << ln
+                     << " after initial gridding: " << level_cc_data_ops.L1Norm(time_integrator->getWorkloadDataIndex())
+                     << "\n";
+            }
+        }
 
         if (ib_post_processor)
         {
