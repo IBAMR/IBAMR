@@ -13,13 +13,13 @@
   Retain `TBOX_ERROR()` for invalid external input that must fail in Release.
 - Make an error or warning look like the other errors and warnings of the same
   class, then of its sibling classes: prefix, line breaks and indentation,
-  capitalization, punctuation, and length. Where they give no lead, write
+  capitalization, punctuation, and length. If they give no lead, write
   `TBOX_ERROR(d_object_name << "::functionName():\n" << "  message\n");`
   with a literal class or function name in static and free functions, and the
   message in lower case without a final period.
 - An error or warning says what is wrong and names the offending input key and
-  value, in one line. Where possible, a second line says how to fix the problem
-  or what is allowed; when changing an existing message, add that if it is
+  value, in one line. If possible, a second line says how to fix the problem
+  or what is allowed. When changing an existing message, add that line if it is
   missing. Do not explain the method or why the check exists. If the user could
   still fix the problem without a sentence, remove it.
 - Report a warning with `TBOX_WARNING()`, in the same form, not by writing
@@ -28,7 +28,7 @@
 - Write per-step diagnostics to `plog` under the class's logging flag, usually
   `d_enable_logging`, as `d_object_name << "::functionName(): message\n"`. Use
   `pout` only for output every user must see.
-- Use `noexcept` when required by an interface or when it has a concrete
+- Use `noexcept` if an interface requires it or if it has a concrete
   performance benefit, such as enabling standard-library containers to move
   elements instead of copying them. Verify that all operations performed support
   the nonthrowing guarantee. Do not annotate ordinary functions solely because
@@ -97,7 +97,7 @@
   path; if so, use it directly.
 - Review frequently called code affected by the change for repeated conversions,
   lookups, allocations, and indirect calls. Move invariant work outside loops
-  when practical, and use profiling when an uncertain cost could matter to the
+  if practical, and use profiling if an uncertain cost could matter to the
   change. This does not require a benchmark for every PR or prohibit indirect
   calls where they are appropriate. Include repeated setup and rebuild costs;
   choose data structures for their access pattern and allocation cost, especially
@@ -127,13 +127,14 @@ Avoid throwing `std::runtime_error`, catching it in the caller, broadcasting
 - Validate the rules IBAMR introduces. Let SAMRAI handle database syntax and PETSc
   handle PETSc option syntax and values instead of implementing a second parser
   or a more restrictive set of rules in IBAMR.
-- Prefer direct processing when no intermediate representation is needed. Use a
+- Prefer direct processing if no intermediate representation is needed. Use a
   standard-library conversion or algorithm when it fits, rather than adding a
   custom text helper or Boost usage. Check that conversion preserves the intended
   value; do not add normalization or locale handling without a concrete need.
 - Prefer `std::filesystem::path` consistently for filesystem operations, converting
-  to strings where an interface requires them. Use nonthrowing overloads when
-  handling filesystem errors through `TBOX_ERROR()`, and check the reported error.
+  to strings if an interface requires them. Use nonthrowing overloads if
+  filesystem errors are handled through `TBOX_ERROR()`, and check the error
+  they report.
 
 | Prefer | Avoid |
 | --- | --- |

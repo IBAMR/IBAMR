@@ -21,8 +21,9 @@ alongside [CONTRIBUTING.md](CONTRIBUTING.md) and the surrounding code.
 - Reuse a suitable native test or explain why a new executable is needed. Verify
   fixture discovery and assigned Debug coverage. For bug fixes, normally show
   failure without the fix and success with it; explain impractical comparisons.
-- Investigate changed numerical baselines; never replace expected results merely
-  to make a test pass. Report changed baselines and their justification.
+- Investigate changed numerical expected outputs. Never replace an expected
+  output merely to make a test pass. Report changed expected outputs and their
+  justification.
 - For source changes, read [scripts/formatting/README.md](scripts/formatting/README.md),
   use the formatter required by `scripts/formatting/indent_common.sh`, and inspect
   the changes. Markdown-only work needs document checks, not library builds.
@@ -38,8 +39,8 @@ alongside [CONTRIBUTING.md](CONTRIBUTING.md) and the surrounding code.
   and destination. Use concise, accurate commit and PR text and the applicable
   complete [.github/pull_request_template.md](.github/pull_request_template.md).
 - Check conditional checklist items after verifying they do not apply; check the
-  issue-citation item when no relevant issue exists. Leave the full-suite item
-  unchecked until CI passes on the anticipated final PR revision.
+  issue-citation item when no relevant issue exists. Leave the test-suite item
+  unchecked: reviewers check it once CI passes on the final revision.
 - After an authorized push, check CI on that exact commit and report its state
   accurately. After a restack, verify every affected head, not only the tip.
 

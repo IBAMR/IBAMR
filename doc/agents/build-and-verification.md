@@ -7,12 +7,12 @@
   working-stack integration and performance phase, or an explicit targeted request.
   Pending Release qualification does not block implementation-task completion,
   handoff, or otherwise-authorized publication.
-- Reuse compatible out-of-tree builds when available; configure a new build when
+- Reuse compatible out-of-tree builds if available; configure a new build if
   needed. Verify source paths, compilers, dependencies, and effective compile
-  commands. "Fresh results" means results from the current source. When persistent
+  commands. "Fresh results" means results from the current source. If persistent
   storage is available, retain useful builds and caches across related work. Keep
   verification results for later qualification and handoff.
-- When `ccache` is available and suitable for the toolchain, consider using it to
+- If `ccache` is available and suitable for the toolchain, consider using it to
   speed up repeated builds. Configure the relevant compiler launchers
   (`CMAKE_C_COMPILER_LAUNCHER`, `CMAKE_CXX_COMPILER_LAUNCHER`) and check activity
   with `ccache -p` and `ccache -s -v` after a build that compiles files. Use valid
@@ -43,13 +43,21 @@
   directory. Stop an owned build promptly if a required configuration change
   invalidates it; preserve unrelated work. Rebuild dependent executables after
   an ABI/header change before diagnosing apparent runtime regressions.
-- Run the affected tests on the final formatted code and repeat sensitive cases
-  to check determinism. Include relevant setup/teardown and integration coverage
-  for ownership or solver-composition changes. Run broader suites when warranted;
-  focused passes do not replace an assigned broad run such as `attest -R 'IB/'`.
-  Do not run the whole test suite locally as a routine check: run the test
-  groups the change touches, and by name any test that CI excludes and the
-  change plausibly affects, and rely on CI for the rest.
+- Run locally only the tests that bear on the change, each named by its input
+  file, as in `attest -R '^IBTK/name\.case\.input$'`: the tests whose results
+  the change should alter, a new or changed test, and, for a bug fix, the
+  regression test without and with the fix. The cases of a new executable may be
+  named by its prefix, as in [testing.md](testing.md). Also run by name any test
+  that CI excludes and the change could affect, and make the base-branch
+  comparisons that testing.md requires for branches no committed case reaches.
+  Include relevant setup/teardown and integration coverage for ownership or
+  solver-composition changes.
+- Do not run the whole test suite, a whole directory or group such as
+  `attest -R 'IB/'`, or `attest` without `-R`, unless the task assigns that run.
+  CI runs the rest. After a CI failure, fix the cause and rerun only the failing
+  tests. Do not rerun tests after committing tested changes, a squash,
+  formatting, or a change to comments or documentation only. Do not repeat a
+  passing run.
 - Report commands, configuration, tested revision, and limitations concisely.
   A 3D library build is not a 3D test run; a simulated compatibility compile is not
   testing an old dependency installation. Local passes are not hosted CI passes.
@@ -72,7 +80,7 @@ Choose evidence appropriate to the claim and report verification limits.
 Locate the actual dependency roots and library variants, and verify paths and
 options from any existing cache before reusing them. Choose compiler and warning
 flags up front. Changing flags changes cache keys, so avoid unnecessary
-full rebuilds while retaining strict checks. Where a change touches dependency
+full rebuilds while retaining strict checks. If a change touches dependency
 APIs, compare local versions with the CI matrix and account for API differences.
 Do not turn an inherited warning from one machine into a standing suppression.
 

@@ -1,12 +1,12 @@
 # Focused, trustworthy tests
 
-- Include a focused native `attest` regression in the same PR as each feature or
-  bug fix. First look for a suitable executable on the actual target branch and
-  add another case when initialization, lifecycle, and linkage fit. The point of
-  reusing an executable is that its existing setup, driven by a new input file,
-  can exercise the new or repaired functionality. An executable on an unmerged
-  sibling branch is not available coverage. Explain the need for a new
-  executable in the task report and, when material to review, the PR. Do not
+- Include a focused native `attest` regression test in the same PR as each
+  feature or bug fix. First look for a suitable executable on the actual target
+  branch and add another case if initialization, lifecycle, and linkage fit. The
+  point of reusing an executable is that its existing setup, driven by a new
+  input file, can exercise the new or repaired functionality. An executable on
+  an unmerged sibling branch is not available coverage. Explain the need for a
+  new executable in the task report and, if material to review, the PR. Do not
   add a separate CTest test in place of native coverage.
 - A test source is one test if it runs the same steps after setup and writes
   the same quantities for every input. Inputs may differ in values and in the
@@ -40,13 +40,17 @@
   check in the test source that no other case runs. Each expected-error case
   should reach a different check.
 - A change that should not alter results, such as removing redundant work,
-  normally needs no new case when existing cases reach the changed code and
+  normally needs no new case if existing cases reach the changed code and
   their expected outputs do not change. Do not add a case that counts internal
-  operations such as ghost fills, messages, or timer calls. For changed branches
-  that no committed case reaches, compare outputs with the base branch locally
-  using temporary inputs, and report that comparison instead of committing the
-  cases.
-- Add an expected-error case when the error path contains logic that could
+  operations such as ghost fills, messages, or timer calls. The one exception is
+  a reuse path, such as reuse of a setup. To show that it gives the right
+  result, print a norm of its error and the max norm of its difference from the
+  ordinary path. If the test must also confirm that the reuse path ran, count it
+  in the test's own subclass, stop with `TBOX_ERROR` on an unexpected count, and
+  write no count to the output. For changed branches that no committed case
+  reaches, compare outputs with the base branch locally using temporary inputs,
+  and report that comparison instead of committing the cases.
+- Add an expected-error case if the error path contains logic that could
   plausibly be wrong, such as detecting a nonfinite or unconverged result. A
   precondition or argument check that is evident by inspection does not need one.
 - For numerical results, normally write the values to `output` through `plog` and
@@ -59,7 +63,7 @@
   enough digits to expose relevant differences. Do not print values at roundoff
   level. Do not write the input database to `output`, so that adding or changing
   an input key does not change the expected output. Use an additional numerical
-  check when a required property is not adequately checked by the output
+  check if a required property is not adequately checked by the output
   comparison.
 - Keep a test simple enough that a reviewer can see what it checks. Prefer a
   few labeled numbers in the expected output to checks made in the test source.
@@ -72,23 +76,26 @@
   where it failed.
 - Give a test one way to receive its settings. Read solver and other parameters
   from the input file; do not build a default database in the test source that
-  the input may replace.
+  the input may replace. Put input keys that only a test reads in a `test { }`
+  database. An input key that turns on test-only behavior is off unless the
+  input sets it.
 - Use existing assertions for suitable non-numerical conditions instead of a
   bespoke Boolean-checking wrapper. Ensure required checks remain active in the
   tested configuration: a Debug-only assertion is not Release coverage. An
-  assertion-only case can have empty expected output only when its actual logging
-  is empty; the run must still create `output`. With `AppInitializer`, normally
+  assertion-only case can have empty expected output only if its actual logging
+  is empty. The run must still create `output`. With `AppInitializer`, normally
   set `log_file_name = "output"` in the input file's `Main` database. In a test
   without `AppInitializer`, follow the existing `std::ofstream` output pattern.
-  Do not remove real integrator logging to obtain an empty baseline or add a
+  Do not remove real integrator logging to obtain empty expected output or add a
   transcript of `PASS` messages.
 - An expected-error case must compare the actual, stable diagnostic against a
   nonempty expected output. Reuse logging helpers such as `TestAppender` in
-  [tests/tests.h](../../tests/tests.h) where suitable. If the operation unexpectedly
+  [tests/tests.h](../../tests/tests.h) if suitable. If the operation unexpectedly
   succeeds, return normally so `expect_error=true` rejects the run.
 - Keep test-only instrumentation in tests, not the library. For example, an
-  allocation counter may use PETSc logging when enabled, but must not report zero
-  allocations as measured when logging is unavailable; numerical checks still run.
+  allocation counter may use PETSc logging if it is enabled, but must not report
+  zero allocations as measured if logging is unavailable. Numerical checks
+  still run.
 
 For example, `plog << "interpolated_velocity = " << velocity << '\n';` leaves a
 useful numerical result for `numdiff` and a human reviewer. Printing every entry
@@ -101,8 +108,8 @@ continuation return `EXIT_SUCCESS`. Do **not** print the anticipated diagnostic
 yourself and then abort with "the operation should have failed": that can pass
 even when the intended validation is absent. Check a new failure mechanism once
 with a small, recoverable negative control, then restore the fixture. For a bug
-fix, normally demonstrate that the regression fails without the fix and passes
-with it; report both results, or explicitly explain why that comparison is
+fix, normally demonstrate that the test fails without the fix and passes
+with it. Report both results, or explicitly explain why that comparison is
 impractical. A before/after comparison that exercises the failure mechanism is
 sufficient; do not duplicate it with another mutation check. Use an isolated,
 recoverable comparison that preserves other work. Do not require mutation testing
@@ -144,9 +151,11 @@ appropriate to the change. Use joined job syntax such as `-j2` if needed.
 - In IBSAMRAI2, `TBOX_ASSERT` is unconditional; `TBOX_CHECK_ASSERT` depends on
   `DEBUG_CHECK_ASSERTIONS`. Check the installed definitions and surrounding
   preprocessor guards when relying on Release coverage. Use a condition with
-  `TBOX_ERROR` when an explicit runtime failure is needed.
-- Ensure failed conditions actually fail the test. Reject nonfinite values when
-  a norm or maximum could hide a NaN. Keep checks proportional to the contract.
+  `TBOX_ERROR` if an explicit runtime failure is needed.
+- Ensure failed conditions actually fail the test. Check for nonfinite values
+  only if a NaN or infinity can arise and would otherwise go unnoticed, for
+  example if a norm or maximum could hide one. Do not add routine `isfinite`
+  checks. Keep checks proportional to the contract.
 
 For hierarchy setup and norm comparisons, follow the ghost-width registration
 and composite-norm masking guidance in [Errors and numerics](errors-and-numerics.md).
@@ -166,10 +175,11 @@ and composite-norm masking guidance in [Errors and numerics](errors-and-numerics
 
 ## Expected-output changes
 
-Never replace an expected result or loosen a tolerance merely to obtain a pass.
-Trace each numerical baseline change to an intended algorithm or behavior change
-and confirm it with an independent calculation or control run. Review new
-baselines with the same care. List changed baselines and reasons in the task
-report, grouping equivalent changes; distinguish numerical changes from diagnostic
-or other text-only changes. Reviewed generation and deliberate text edits are
-allowed when they reflect verified behavior.
+Never replace an expected output or loosen a tolerance merely to obtain a pass.
+Trace each changed numerical expected output to an intended algorithm or
+behavior change, and confirm it with an independent calculation or control run.
+Review new expected outputs with the same care. List changed expected outputs
+and their reasons in the task report, grouping equivalent changes. Distinguish
+numerical changes from diagnostic or other text-only changes. Reviewed
+generation and deliberate text edits are allowed if they reflect verified
+behavior.

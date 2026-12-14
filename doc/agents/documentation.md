@@ -1,7 +1,7 @@
 # Comments and class documentation
 
 - Write comments for information a caller or maintainer needs. Use direct
-  mathematical and library terminology; explain unfamiliar terms when needed.
+  mathematical and library terminology; explain unfamiliar terms if needed.
   State concrete behavior, requirements, or reasons for non-obvious choices.
   Omit development history, hypothetical extensions, and prose that merely
   restates the declaration or promotes the design.
@@ -23,10 +23,10 @@
   of a PR stack.
 - A class header should explain what the class represents and how to use or
   extend its interface. Include mathematical meaning, inputs, results, limitations,
-  ownership, lifetime, invalidation, and calling requirements only where a user or
+  ownership, lifetime, invalidation, and calling requirements only if a user or
   implementer of the interface needs them. Describe allocation, caching, storage,
-  or forwarding only when it establishes a requirement or guarantee the reader
-  needs. Include a small, complete example when it makes usage clearer.
+  or forwarding only if it establishes a requirement or guarantee the reader
+  needs. Include a small, complete example if it makes usage clearer.
 - Review API documentation by asking, in order: "Would removing this sentence leave
   someone unsure how to use or extend the class correctly?" If so, "Is that
   information already explained where the API is defined, usually in a base class?"
@@ -60,8 +60,8 @@
 - Document member functions. A concise Doxygen sentence is enough for most;
   documenting every member does not mean repeating class documentation. Private
   members may be documented in groups: every private member belongs to a
-  documented group, and is documented separately only when the group's comment
-  does not cover it. Use Doxygen links, `\see`, or `\copydoc` when useful, with
+  documented group, and is documented separately only if the group's comment
+  does not cover it. Use Doxygen links, `\see`, or `\copydoc` if useful, with
   valid targets; no automatic cross-reference is needed at every override. State
   additional requirements of an overload beside that overload.
 - Explain implementation choices and non-obvious mathematical relationships
@@ -89,7 +89,7 @@ explicit, for example:
 | Bind immutable evaluator storage to generic matrix construction. | Return a matrix builder that owns a const evaluator. |
 
 Verify mathematical and behavioral claims against the implementation or tests.
-Define specialized method terminology and cite the relevant method when needed.
+Define specialized method terminology and cite the relevant method if needed.
 Document necessary preconditions that the code cannot check. Apply the same
 accuracy review to changelog entries and PR descriptions.
 
@@ -139,13 +139,13 @@ either mode, base each change on a rule.
    stencils, or markers as the subject, use a verb that states a property, a
    relation, or an effect: a box contains a cell, a stencil extends to a face,
    the fine boxes determine the stencil, a flag indicates unset data, and a
-   value comes from the input file. When the subject does not act, name what
+   value comes from the input file. If the subject does not act, name what
    does: write "the FAC preconditioner requires no scratch data on a single
    level", not "a single level uses no scratch data".
 2. Code, which includes functions, classes, tests, programs, commits, and PRs,
    may act with any verb except decide, answer, say, ask, know, want, and
    expect. For those, write determines, returns, checks, or calls.
-3. Do not use hold, keep, retain, need, or live when the subject is code or one
+3. Do not use hold, keep, retain, need, or live if the subject is code or one
    of the things listed in rule 1. Do not use kept or retained as adjectives for
    them either: write "the recorded levels" or "the remaining terms". Use "take"
    only for the arguments of a function, the values of a mathematical function,
@@ -175,13 +175,14 @@ either mode, base each change on a rule.
      function requires a precondition;
    - a marker moves, a test fails, and a program stops with an error.
 6. Give each sentence one main clause and at most one relative clause. Clauses
-   with if, when, or because do not count. A colon may introduce a second main
-   clause that explains or illustrates the first. A semicolon may not. Split
-   longer sentences. Call each thing by one name throughout.
+   with if, when, while, whenever, whereas, or because do not count. A colon may
+   introduce a second main clause that explains or illustrates the first. A
+   semicolon may not. Split longer sentences. Call each thing by one name
+   throughout.
 7. Use definite, specific, and concrete language without needless words. Prefer
-   the positive form when it says the same thing: write "is unchanged", not
+   the positive form if it says the same thing: write "is unchanged", not
    "does not change". A plain negative such as "no error was emitted" is fine.
-   Use the active voice when the actor matters. Otherwise use the passive voice,
+   Use the active voice if the actor matters. Otherwise use the passive voice,
    as in "the first time that a face beyond the corner is filled".
 8. Use American spelling and the serial (Oxford) comma. Do not use the first
    person ("I", "we", "our", or "us") in any text these rules cover. In a
@@ -189,17 +190,20 @@ either mode, base each change on a rule.
    "we compute".
 9. Describe behavior in the present tense: "returns", not "will return".
    Function briefs, commit subjects, PR titles, the opening sentences of a PR
-   description, and changelog entries use the imperative. After "Removed:" in a
-   changelog entry, name the removed items instead of repeating the verb, and
-   give any instruction to the user in the imperative: "Removed:
+   description, and changelog entries use the imperative. A `Fixed:` entry is
+   the exception: it states the corrected behavior and the effect a user saw,
+   as in "X now ..." or "X no longer ...". After "Removed:" in a changelog
+   entry, name the removed items instead of repeating the verb, and give any
+   instruction to the user in the imperative: "Removed:
    IBTK::FMG_CYCLE and IBTK::FACPreconditioner::FMGCycle(). Use F_CYCLE."
 10. Omit "Note that", "simply", "just", "basically", and "of course".
 11. Do not begin a sentence with a bare "This" or "It" that refers to the
     previous sentence. Write "This fill" or name the thing.
 12. A comment, message, or document may state, say, or describe.
-13. Use "where" for place and "when" or "while" for time: "the cells where the
-    fine level covers the coarse level", "when the solver converges". For a
-    condition, write "if".
+13. Use "where" for place and "when", "while", or "whenever" for time: "the
+    cells where the fine level covers the coarse level", "when the solver
+    converges". Write "if" for a condition, "whereas" for a contrast, and "in
+    which" for other relations, as in "the case in which the solver diverges".
 14. Use "problem" for a recognized class of mathematical problems. For a
     specific mathematical object, write "system", "operator", or "equations";
     for a simple numerical experiment, "test"; for a fuller experiment tied to
@@ -207,6 +211,8 @@ either mode, base each change on a rule.
 15. Punctuate a displayed formula as part of the sentence that contains it.
 16. In PR descriptions and changelog entries, limit claims of accuracy,
     stability, or scalability to the cases tested.
+17. Use "due to" only as an adjective meaning "caused by", as in "errors due to
+    round-off". If the phrase modifies a verb or a clause, write "because of".
 
 | Avoid | Write |
 | --- | --- |
@@ -254,7 +260,7 @@ Formulas in Doxygen comments distinguish quantities by typeface:
 
 1. The rules apply to every quantity, whether it is a function, a field, or a
    constant: a fixed normal `\vect{n}` is a vector and the identity `\tensI` is a
-   tensor, while the identity matrix is `\mat{I}`.
+   tensor, whereas the identity matrix is `\mat{I}`.
 2. Write formulas in Doxygen comments with the macros, so that the typefaces can
    be changed in one place. `doc/doxygen/scripts/make_formula_macros.py`
    generates their definitions in `doc/doxygen/formula-macros.tex`; change the

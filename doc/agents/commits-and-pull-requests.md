@@ -41,7 +41,7 @@ limitations in the PR when they affect evaluating or using the change.
 ## Commit messages and attribution
 
 Use a short imperative subject. A simple fix normally needs only the subject;
-add a brief body when the rationale or constraints need explanation. Preserve
+add a brief body if the rationale or constraints need explanation. Preserve
 human authorship and genuine human co-author information. Do not add automated
 `Co-Authored-By` trailers or `Generated with ...` footers. Configure optional tool
 defaults to follow this rule. Follow [CONTRIBUTING.md](../../CONTRIBUTING.md),
@@ -53,12 +53,12 @@ to add a trailer.
 
 - Check copyright starting years only for files created in the branch. Brand-new
   files use the current year; files copied and modified from an existing file
-  use that file's starting year. For example, a new 2026 file uses `2026`, while
-  a modified copy of a file starting in 2018 uses `2018 - 2026`. Do not investigate
-  history or repair starting years in existing files. End years are updated
-  automatically when tagging a release; updating them on files actually modified
-  by the branch is also appropriate. Leave unrelated files unchanged; do not do
-  calendar-only, tree-wide cleanup.
+  use that file's starting year. For example, a new 2026 file uses `2026`,
+  whereas a modified copy of a file starting in 2018 uses `2018 - 2026`. Do not
+  investigate history or repair starting years in existing files. End years are
+  updated automatically when tagging a release; updating them on files actually
+  modified by the branch is also appropriate. Leave unrelated files unchanged;
+  do not do calendar-only, tree-wide cleanup.
 
 Do not copy a duplicated year range such as `2026 - 2026` from a neighboring
 file. Follow the repository's source-header form for new source files; do not
@@ -105,18 +105,17 @@ checklist and briefly state why it does not apply.
 
 | Item | When to check it |
 | --- | --- |
-| Test suite | CI has passed on the commit anticipated to be the final PR version. Focused or local full-suite runs alone do not satisfy this policy. A new revision needs CI evidence for that revision. |
+| Test suite | Never. Leave it unchecked: reviewers check it once CI passes on the final revision. |
 | Formatting | The required repository formatting has run and its changes have been reviewed. |
 | Issues | Relevant issues have been cited, or there are no relevant issues. Use `Fixes #...` only when the PR actually resolves the issue. |
 | Changelog | An appropriate entry is present, or review confirms the conditional requirement does not apply. |
 | Restart | Required restart handling/versioning is correct, or review confirms the conditional requirement does not apply. Transient scratch state alone does not require a version increment. |
-| Tests for changes | Appropriate regression/feature coverage is present, or review confirms the conditional requirement does not apply. Follow the deferred Release policy for runtime qualification. |
+| Tests for changes | Appropriate regression-test or feature coverage is present, or review confirms the conditional requirement does not apply. Follow the deferred Release policy for runtime qualification. |
 | Labels | Relevant existing labels have been applied within the authorized PR work, or the account lacks permission. |
 
 A principal developer may explicitly dismiss an item. Do not infer evidence or a
 dismissal. After an authorized push, inspect CI for the exact pushed commit and
-report pending or failed checks accurately. Leave the test-suite box unchecked
-until the final-version CI condition above is met.
+report pending or failed checks accurately.
 
 When authorized to open or update the PR, apply relevant existing labels: for
 example, `Bug` for a bug fix, `Tests` for test changes, and `C++`, `Fortran`,
@@ -127,12 +126,13 @@ account access.
 ## Draft and ready for review
 
 Ready for review means that the work is done. Mark a PR
-ready only when all of the following hold; otherwise open it, or keep it, as a
+ready only if all of the following hold; otherwise open it, or keep it, as a
 draft:
 
 - No more revisions to the code, tests, title, or description are planned.
-- Local checks pass: the change builds with the applicable CI warning settings
-  and the affected tests pass.
+- Local checks pass: the change builds with the applicable CI warning settings,
+  and the tests that [build-and-verification.md](build-and-verification.md) says
+  to run locally pass.
 - No test is known to fail, locally or in CI on the current revision.
 - Every PR below it in its stack is ready.
 - It is not waiting on something that will not merge first, such as a change
@@ -158,12 +158,13 @@ Choose a filename that the target branch does not already use, and check again
 after a rebase, since another merged PR may use it.
 Use the actual human contributor names, not an agent name or invented identity.
 Use an established prefix such as `Fixed:`, `Improved:`, or `New:`; for example,
-`Fixed: Preserve command-line PETSc option precedence.` Keep the entry very short,
-name the relevant qualified symbol when useful, and omit implementation detail.
+`Fixed: IBAMR::EnthalpyHierarchyIntegrator can now be restarted.` Keep the entry
+very short, name the relevant qualified symbol if useful, and omit
+implementation detail.
 
 Describe the net user-visible change, not development history. Do not add separate
 entries for problems introduced and corrected within the same PR or unmerged
-stack. Update the feature's existing entry when needed; a fix to pre-existing
+stack. Update the feature's existing entry if needed. A fix to pre-existing
 IBAMR behavior may warrant its own entry. An approved incompatible public-API
 change needs an `incompatibilities/` entry and a concise explanation in the PR.
 Check serialization and restart versioning whenever persistent state changes.
