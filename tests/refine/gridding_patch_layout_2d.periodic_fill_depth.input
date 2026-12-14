@@ -1,0 +1,49 @@
+// A domain periodic in x with level 0 patches 4 cells wide and tags at the periodic boundary x = 0. With a refine
+// stencil width of 4, the fill of level 1 reaches 6 cells past that boundary on level 0, so the level 0 patches 4 to 7
+// cells from it must get the periodic shift across it.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (31,15)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 1, 0
+}
+
+test {
+   ghost_width          = 4
+   refine_stencil_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   ratio_to_coarser {
+      level_1 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 4, 4
+      level_1 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+   efficiency_tolerance = 0.85
+   combine_efficiency   = 0.85
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         boxes_0 = [(0,6), (5,9)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
