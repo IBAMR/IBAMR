@@ -28,10 +28,20 @@ namespace IBTK
 /////////////////////////////// STATIC ///////////////////////////////////////
 bool IBTKInit::s_initialized = false;
 
+namespace
+{
+// A null communicator, e.g., PETSC_COMM_WORLD before PETSc is initialized, stands for MPI_COMM_WORLD.
+MPI_Comm
+replace_null_communicator(const MPI_Comm communicator)
+{
+    return communicator == MPI_COMM_NULL ? MPI_COMM_WORLD : communicator;
+}
+} // namespace
+
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 IBTKInit::IBTKInit(int argc, char** argv, MPI_Comm communicator, char* petsc_file, char* petsc_help)
 #ifdef IBTK_HAVE_LIBMESH
-    : d_libmesh_init(argc, argv, communicator)
+    : d_libmesh_init(argc, argv, replace_null_communicator(communicator))
 #endif
 {
     if (s_initialized) TBOX_ERROR("IBAMR has already been initialized.\n");
@@ -43,11 +53,14 @@ IBTKInit::IBTKInit(int argc, char** argv, MPI_Comm communicator, char* petsc_fil
     // We need to initialize PETSc.
     PetscInitialize(&argc, &argv, petsc_file, petsc_help);
 #endif
+    const MPI_Comm world_communicator = replace_null_communicator(communicator);
     SAMRAIManager::setMaxNumberPatchDataEntries(2048);
-    SAMRAI_MPI::setCommunicator(communicator);
+    // SAMRAIManager::startup() replaces the communicator by MPI_COMM_WORLD unless SAMRAI_MPI is already initialized.
+    SAMRAI_MPI::initialize();
+    SAMRAI_MPI::setCommunicator(world_communicator);
     SAMRAI_MPI::setCallAbortInSerialInsteadOfExit();
     SAMRAIManager::startup();
-    IBTK_MPI::setCommunicator(communicator);
+    IBTK_MPI::setCommunicator(world_communicator);
     s_initialized = true;
 }
 

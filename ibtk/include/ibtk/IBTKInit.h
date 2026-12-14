@@ -44,8 +44,9 @@ class IBTKInit
 {
 public:
     /**
-     * Constructor for IBTKInit. Initializes libraries and sets the SAMRAI world communicator. Attempts to create a
-     * second IBTKInit object will result in a run time error.
+     * Constructor for IBTKInit. Initializes libraries and sets the SAMRAI world communicator. A null @p communicator,
+     * e.g., PETSC_COMM_WORLD before PETSc is initialized, stands for MPI_COMM_WORLD. Attempts to create a second
+     * IBTKInit object result in a run time error.
      */
     IBTKInit(int argc,
              char** argv,
