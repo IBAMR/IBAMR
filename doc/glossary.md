@@ -1,8 +1,9 @@
 # Glossary
 
 This page defines the terms used in IBAMR's documentation, comments, error
-messages, changelog entries, and pull requests. Each term has one meaning, and
-each concept has one name.
+messages, changelog entries, and pull requests. Each concept has one preferred
+name, and the synonyms an entry lists are also correct. If a word has more than
+one sense, state which one is meant wherever the context leaves it open.
 
 - Use the terms on this page. If a SAMRAI, PETSc, or deal.II class defines
   a term, the entry names that class, and its documentation is the reference.
@@ -20,6 +21,9 @@ each concept has one name.
   correct if the text refers to that library's object, even if the Words to
   avoid table lists a word in the name. An IBAMR name for such an object may use
   the same word, as in `IBTK_MPI::minMaxLocReduction()`.
+- Quoted text is not changed. A name on master that this page would reject is
+  not renamed in a PR of its own. It is renamed when a PR that fits the rename
+  already changes that file. Names that a third-party library defines stay.
 
 ## Grids and patches
 
@@ -193,11 +197,14 @@ each concept has one name.
   periodic shift.
 
 - **coarse-fine interface**: The cell faces between a fine level and the coarser
-  cells next to it: the part of the boundary of a fine level that is neither a
-  physical boundary nor shared with another patch of the same level. In prose,
+  cells next to it: the part of the boundary of a fine level that is not shared
+  with another patch of the same level or a periodic image of one, and does not
+  lie on a nonperiodic part of the physical boundary. It can lie on a periodic
+  part of the physical boundary. Level 0 has no coarse-fine interface. In prose,
   write "coarse-fine". Existing identifiers abbreviate it as CF, as in
   `IBTK::CartCellDoubleQuadraticCFInterpolation`, `cf_bdry`, and the
-  `cf_interface` directory, and new identifiers may use the same abbreviation.
+  `cf_interface` directory. New identifiers spell out `CoarseFine`, because the
+  complex-fluid classes also use the prefix CF.
 
 - **coarse-fine boundary** (`SAMRAI::hier::CoarseFineBoundary`): The boundary
   boxes of a fine level along its coarse-fine interface: the ghost cells just
@@ -254,19 +261,13 @@ each concept has one name.
   that sets ghost values at physical boundaries, such as
   `IBTK::CartSideRobinPhysBdryOp` and `IBTK::CartExtrapPhysBdryOp`. Class names
   abbreviate it as `PhysBdryOp`. Name a particular operator by its class or by
-  what it imposes, as in "the divergence-free physical boundary operator"
-  (`IBAMR::INSStaggeredDivergenceFreePhysBdryOp`).
+  what it imposes.
 
 - **extension** (of data beyond a physical boundary): Values set outside the
   physical domain so that a stencil can be applied next to the boundary, as in
   "the extension of the coarse data beyond the physical boundary" before
   coarse-fine interpolation. Extrapolation is one way to compute an extension.
   Say what is extended and beyond which boundary.
-
-- **boundary treatment** (`IBAMR::BoundaryTreatment`): The discretization of the
-  velocity and pressure at physical boundaries: the interpolation type of the
-  ghost values (`IBTK::BdryInterpType`) and the extrapolation type of coarse
-  data beyond the boundary.
 
 ## Time stepping
 
@@ -339,7 +340,8 @@ each concept has one name.
   quantity is, and for a force density, per unit of what. In the continuum
   formulation, the Lagrangian force is a force density. `IBAMR::IBMethod`
   computes nodal forces. `IBAMR::IBFEMethod` computes force densities, per unit
-  volume for a volumetric structure and per unit area for a surface. The
+  reference volume for a volumetric structure and per unit reference area for a
+  surface. The
   Eulerian force density \f$ \vect{f} \f$ is per unit volume in the current
   configuration.
 
@@ -357,7 +359,10 @@ each concept has one name.
   and interpolation.
 
 - **stencil width**: The number of grid points in each direction on which a
-  kernel is nonzero. `IBTK::LEInteractor::getStencilSize()` returns it. A
+  kernel is nonzero. `IBTK::LEInteractor::getStencilSize()` returns it. SAMRAI
+  uses "stencil width" for the ghost cells of source data that an operator
+  reads, and for the ghost width within which a fill pattern sets values. State
+  which sense is meant if both could apply. A
   kernel's support is the closure of the set on which it is nonzero. The support
   of the IB_3 kernel extends 1.5 cells on each side of the point.
 
@@ -419,7 +424,8 @@ in IBAMR's prose, and the synonyms listed are also correct.
 
 - **deformation gradient** or **deformation gradient tensor**: The tensor
   \f$ \tensF = \partial \vect{\chi} / \partial \vect{X} \f$, written `FF` in
-  code.
+  code. Its symbol differs from that of the Lagrangian force density
+  \f$ \vect{F} \f$ only in typeface, so name the quantity if both appear.
 
 - **Jacobian determinant** or **volume ratio**: \f$ J = \det \tensF \f$, the
   ratio of a volume element in the current configuration to the corresponding
@@ -520,7 +526,6 @@ in other senses. Rules about verbs and agency, such as data that "hold",
 | rim (of a ghost box) | ghost region, or the outermost layer of the ghost region |
 | row (of cells) | layer, for cells parallel to a boundary; line, for cells along one axis, as in a lexicographic sweep |
 | orientation, oriented (as a synonym for axis, for side, face, or edge data) | axis; one array per axis |
-| `n_arrays` (for the arrays of staggered data) | the number of axes, as in `n_axes` |
 | hold every face normal, hold only some face normals (for side data) | have an array for every axis, have arrays for only some axes |
 | face data, face-centered (for `SAMRAI::pdat::SideData`); side data, side-centered (for `SAMRAI::pdat::FaceData`) | the centering's own name; "cell faces" and "cell sides" stay for the geometry |
 | data kind | the centering and depth of the data |
@@ -543,7 +548,7 @@ in other senses. Rules about verbs and agency, such as data that "hold",
 | baseline (for a test's expected output) | expected output |
 | mark (for a test value) | value |
 | regression (alone) | regression test |
-| check (if the code only asserts) | asserts, in Debug builds |
+| check (if the code only asserts) | asserts; add "in Debug builds" only if the assertion is wrapped in `DEBUG_CHECK_ASSERTIONS` or `#ifndef NDEBUG`, because an unwrapped `TBOX_ASSERT` is active in every build |
 | purity, important, and other words for an unnamed property | the property, such as "the input vector is unchanged" |
 | legacy | deprecated, or name the API |
 | parity, live, pin, probe (as working vocabulary from developing a change, such as "pin the value" or "parity between two code paths") | the precise relation or action; "pin" stays for a pinned version and a lease pinned to a SHA |
