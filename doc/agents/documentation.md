@@ -251,24 +251,35 @@ Formulas in Doxygen comments distinguish quantities by typeface:
 
 | Quantity | Typeface | Letters | Macro | Example |
 | --- | --- | --- | --- | --- |
-| Scalar | italic serif | any | none | `p`, `\mu` |
-| Vector | bold italic serif | any | `\vect{}` | `\vect{u}`, `\vect{\chi}` |
-| Second-order tensor | bold italic sans-serif | any | `\tens<letter>` | `\tensF`, `\tenssigma` |
+| Scalar | italic serif | by the case rule | none | `p`, `\mu` |
+| Vector | bold italic serif | by the case rule | `\vect{}` | `\vect{u}`, `\vect{X}` |
+| Second-order tensor | bold italic sans-serif | Latin and Greek, by the case rule | `\tens<letter>` | `\tensF`, `\tenssigma` |
 | Fourth-order tensor | blackboard bold | uppercase Latin | `\ftens{}` | `\ftens{C}` |
 | Matrix | bold upright sans-serif | uppercase Latin | `\mat{}` | `\mat{A}` |
 | Discrete vector | bold upright sans-serif | lowercase Latin | `\dvec{}` | `\dvec{x}` |
 
+Continuum quantities follow one case rule: Lagrangian quantities are uppercase
+and Eulerian quantities lowercase, in Greek as well as Latin letters. Use the
+standard notation of the relevant field, and do not invent notation: if that
+notation does not follow the case rule, keep it for every object of the same
+kind. The deformation map is written `\vect{x} = \vect{\chi}(\vect{X}, t)`, with
+a lowercase chi, and a second deformation map, such as `\vect{\phi}`, is also
+lowercase. MathJax draws blackboard bold only for uppercase Latin letters, so a
+fourth-order tensor takes an uppercase Latin letter that no other quantity in
+the same document uses.
+
 1. The rules apply to every quantity, whether it is a function, a field, or a
    constant: a fixed normal `\vect{n}` is a vector and the identity `\tensI` is a
    tensor, whereas the identity matrix is `\mat{I}`.
-2. Write formulas in Doxygen comments with the macros, so that the typefaces can
-   be changed in one place. `doc/doxygen/scripts/make_formula_macros.py`
-   generates their definitions in `doc/doxygen/formula-macros.tex`; change the
-   script, not the generated file.
+2. Write formulas in Doxygen comments with the macros, never with `\mathbb`,
+   `\mathbf`, or `\boldsymbol` directly, so that the typefaces can be changed in
+   one place. `doc/doxygen/scripts/make_formula_macros.py` generates their
+   definitions in `doc/doxygen/formula-macros.tex`. Change the script, not the
+   generated file.
 3. Markdown files that Doxygen does not read, such as `README.md` and the files
    in `doc/agents`, cannot use the macros. Write plain TeX there:
-   `\boldsymbol{}` for vectors, `\boldsymbol{\mathsf{}}` for matrices and discrete
-   vectors, and the Unicode character for a second-order tensor.
+   `\boldsymbol{}` for vectors, `\boldsymbol{\mathsf{}}` for matrices and
+   discrete vectors, and the Unicode character for a second-order tensor.
 4. Components of vectors and tensors are scalars: write `F_{iJ}` and
    `\sigma_{ij}`.
 5. Labels in subscripts and superscripts are upright text, written with
