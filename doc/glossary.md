@@ -5,20 +5,22 @@ messages, changelog entries, and pull requests. Each concept has one preferred
 name, and the synonyms an entry lists are also correct. If a word has more than
 one sense, state which one is meant wherever the context leaves it open.
 
-- Use the terms on this page. If a SAMRAI, PETSc, or deal.II class defines
+- Use the terms on this page. If a SAMRAI, PETSc, or libMesh class defines
   a term, the entry names that class, and its documentation is the reference.
 - SAMRAI terms are defined in the [SAMRAI
   glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) (proposed in
   IBAMR/IBSAMRAI2\#157), including its Words to avoid table. Each section below
   names the SAMRAI terms it relies on, and adds only what is specific to IBAMR.
 - For a concept the glossary does not list, use the term from SAMRAI, PETSc,
-  deal.II, or the numerical-methods literature, defined where it is first used.
-- A PR may introduce a new term only if all three hold: (1) no glossary,
-  SAMRAI, PETSc, deal.II, or literature term names the concept; (2) the
-  concept recurs, across files, in an API, or in the documentation, so the
-  name saves more words than it costs; (3) the term is defined once where
-  readers first meet it, and the same PR adds it to the glossary. Names of
-  internal structs and classes are terms too.
+  libMesh, or the numerical-methods literature, defined where it is first used.
+- A PR may introduce a new term only if all three hold: (1) no glossary, SAMRAI,
+  PETSc, libMesh, or literature term names the concept; (2) the concept recurs,
+  across files, in an API, or in the documentation, so the name saves more words
+  than it costs; (3) the term is defined once where readers first meet it, and
+  the same PR adds it to the glossary. The names of new classes, structs, and
+  input keys follow the same rule: a name built from terms that condition (1)
+  lists needs no entry, and a name that adds a word of its own must meet all
+  three conditions.
 - The Words to avoid table at the end of this page lists words that reviewers
   have questioned, along with their replacements.
 - A name that a third-party library defines, such as MPI's `MPI_MINLOC`, is
@@ -49,29 +51,20 @@ width. The entries below add terms and rules specific to IBAMR.
   [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) describes how the
   load balancer uses them.
 
-- **notch**: A region outside the physical domain that boxes of the domain bound
-  on two or more sides, such as the region next to the reentrant corner of an
-  L-shaped domain.
-
-- **seam**: The faces where two boxes of the physical domain meet. A seam lies
-  inside the domain; it is not part of the physical boundary.
-
 - **secondary hierarchy** (`IBTK::SecondaryHierarchy`): A patch hierarchy with
   the same index space as another hierarchy but a different parallel
   partitioning. `IBAMR::IBFEMethod` calls its secondary hierarchy the scratch
-  hierarchy (input key `use_scratch_hierarchy`); keep that name for IBFEMethod's
-  object, and write "secondary hierarchy" or `IBTK::SecondaryHierarchy` for the
-  class.
+  hierarchy in its documentation, its input key `use_scratch_hierarchy`, and
+  `getScratchHierarchy()`; keep that name there, and write "secondary
+  hierarchy" or `IBTK::SecondaryHierarchy` for the class.
 
 - **owner**: The MPI process that a patch is assigned to, as the [SAMRAI
   glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) defines it. In IBAMR,
-  matrix rows and Lagrangian nodes have owners in the same sense.
-
-- **junction**: A point or edge where three or more patches meet.
+  matrix rows and Lagrangian nodes have owners in the same sense: the owner of a
+  row is the process whose PETSc ownership range contains it.
 
 - **layer**: A set of cells parallel to a boundary, one or more cells thick, as
-  in "the two layers of ghost cells", "a ghost layer two cells wide", and
-  `num_inward_layers`.
+  in "the two layers of ghost cells" and "a ghost layer two cells wide".
 
 ## Patch data
 
@@ -80,10 +73,16 @@ centering, cell data, node data, staggered data, side data, face data, edge
 data, axis, depth, index class, variable, variable context, and patch data
 index. IBAMR's staggered-grid discretizations store the velocity as side data.
 
-- **vector** (`SAMRAI::solv::SAMRAIVectorReal`): One or more patch data indices
-  on a range of levels, treated by a solver as a single vector. Each patch data
-  index in it is a component of the vector. A variable is not a vector, and
-  neither is a patch data index.
+- **solver vector** (`SAMRAI::solv::SAMRAIVectorReal`): A SAMRAI vector, as the
+  [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157) defines it: one
+  or more patch data indices on a range of levels, treated by a solver as a
+  single vector. Each patch data index in it is a component of the solver
+  vector. A variable is not a solver vector, and neither is a patch data index.
+  Write "vector field" for a quantity such as the velocity.
+
+- **component**: Name the sense: a patch data index of a solver vector, one of
+  the depth values at an index location, or one coordinate of a vector field,
+  as in "the velocity component in direction `d`".
 
 - **copy** and **reference**: Used as in C++. A copy is a separate value or
   object with the same contents, so changing it leaves the original unchanged,
@@ -132,11 +131,13 @@ the names of structs that describe one.
   coarse-fine interfaces, and applying physical boundary conditions. SAMRAI
   performs the copies and refinement with `SAMRAI::xfer::RefineSchedule`.
 
-- **physical boundary operator** (`IBTK::RobinPhysBdryPatchStrategy`): An object
-  that sets ghost values at physical boundaries, such as
-  `IBTK::CartSideRobinPhysBdryOp` and `IBTK::CartExtrapPhysBdryOp`. Class names
-  abbreviate it as `PhysBdryOp`. Name a particular operator by its class or by
-  what it imposes.
+- **physical boundary operator**: An object that sets ghost values at physical
+  boundaries through
+  `SAMRAI::xfer::RefinePatchStrategy::setPhysicalBoundaryConditions()`, such as
+  `IBTK::CartSideRobinPhysBdryOp`, which is a
+  `IBTK::RobinPhysBdryPatchStrategy`, and `IBTK::CartExtrapPhysBdryOp`. Class
+  names abbreviate it as `PhysBdryOp`. Name a particular operator by its class
+  or by what it imposes.
 
 - **extension** (of data beyond a physical boundary): Values set outside the
   physical domain so that a stencil can be applied next to the boundary, as in
@@ -155,8 +156,9 @@ the names of structs that describe one.
 
 - **hierarchy integrator** (`IBTK::HierarchyIntegrator`): An object that
   advances the data on a patch hierarchy through time steps and regrids the
-  hierarchy every `regrid_interval` steps. It may own child integrators, such
-  as the fluid solver of an IB integrator.
+  hierarchy, for example every `regrid_interval` steps. It may own child
+  integrators, as `IBAMR::IBHierarchyIntegrator` owns an
+  `IBAMR::INSHierarchyIntegrator` for the fluid.
 
 - **cycle**: One pass of a hierarchy integrator over a time step. A time step
   takes `num_cycles` cycles, as in a predictor-corrector scheme.
@@ -169,7 +171,9 @@ the names of structs that describe one.
 
 - **Krylov solver** (`IBTK::PETScKrylovLinearSolver`, PETSc's `KSP`): An
   iterative solver for a linear system, such as GMRES or CG. Name the method
-  if it matters, by its PETSc name (`ksp_type`).
+  if it matters, by its PETSc name (`ksp_type`). A `KSP` may also only apply
+  its preconditioner (`preonly`) or run Richardson iteration, which are not
+  Krylov methods.
 
 - **preconditioner** (PETSc's `PC`): An approximate inverse that a Krylov solver
   applies to speed up convergence, such as an FAC preconditioner. Name it by
@@ -192,7 +196,8 @@ the names of structs that describe one.
   `abs_residual_tol`): The convergence tolerances of an iterative solver, which
   PETSc calls `rtol` and `atol`.
 
-- **shell matrix** (PETSc's `MatShell`): A PETSc matrix defined only by the
+- **shell matrix** (PETSc's `MATSHELL`, created with `MatCreateShell()`): A
+  PETSc matrix defined only by the
   function that applies it. IBTK wraps linear operators as shell matrices.
 
 - **null space**: Name its basis vectors, as in "the null space contains the
@@ -211,7 +216,9 @@ the names of structs that describe one.
   implicit viscous term (1/2 for the trapezoidal rule)". Use "viscosity" only
   for \f$ \mu \f$ itself.
 
-- **geometric multigrid**: Multigrid on the levels of a grid. Write "geometric
+- **geometric multigrid**: Multigrid whose coarse problems come from coarser
+  grids: the levels of a patch hierarchy, as in an FAC preconditioner, or grids
+  coarsened within one level, as in hypre's PFMG. Write "geometric
   multigrid", not "multigrid" alone, wherever algebraic multigrid could also be
   meant.
 
@@ -245,7 +252,25 @@ the names of structs that describe one.
   structure. The structure may be volumetric, so do not call it "the boundary".
   The immersed boundary literature also calls IB points "marker points".
   `IBTK::LDataManager` and `IBAMR::IBMethod` and related classes also say
-  "curvilinear mesh"; it is a synonym there.
+  "curvilinear mesh" and "Lagrangian nodes"; they are synonyms there. In
+  `IBAMR::IBFEMethod` and the other IB classes that use libMesh, the IB points
+  are the quadrature points, and "node" means a libMesh node.
+
+- **node**: Name the sense: an IB point of `IBTK::LDataManager`, a libMesh node
+  of a finite element mesh, or the node centering of SAMRAI patch data. The
+  SAMRAI glossary lists SAMRAI's other senses.
+
+- **IB method** (`IBAMR::IBStrategy`): The object that couples a structure to
+  the fluid in an `IBAMR::IBHierarchyIntegrator`, such as `IBAMR::IBMethod` or
+  `IBAMR::IBFEMethod`.
+
+- **part**: One of the meshes that a class derived from `IBAMR::FEMechanicsBase`
+  manages, numbered from zero, as in the argument `part` of
+  `IBAMR::FEMechanicsBase` functions.
+
+- **quadrature point**: A point of the quadrature rule on an element of a finite
+  element mesh. `IBAMR::IBFEMethod` and the other IB classes that use libMesh
+  evaluate forces and do spreading and interpolation at quadrature points.
 
 - **Lagrangian index** (`IBTK::LNodeIndex::getLagrangianIndex()`): The number
   that identifies an IB point for the whole simulation. It does not change when
@@ -253,16 +278,27 @@ the names of structs that describe one.
   "Lagrangian index", "PETSc index", "patch data index", or "cell index".
 
 - **PETSc index**: The position of an IB point's values in the PETSc vectors of
-  `IBTK::LData`. It changes when points are redistributed. The local PETSc
+  `IBTK::LData`. It changes in a redistribution. The local PETSc
   index (`getLocalPETScIndex()`) counts from zero on each process, and the
   global PETSc index (`getGlobalPETScIndex()`) counts over all processes.
   `IBTK::LDataManager` maps Lagrangian indices to PETSc indices with a PETSc
   application ordering (`AO`).
 
+- **redistribution**: Moving IB points and their data to the MPI processes that
+  own the patches containing them, as
+  `IBTK::LDataManager::beginDataRedistribution()` and
+  `endDataRedistribution()` do.
+
 - **local nodes** and **ghost nodes**: The IB points whose owner is this MPI
-  process, and copies of points owned by other processes that this process also
-  needs (`IBTK::LDataManager::getNumberOfLocalNodes()` and
-  `getNumberOfGhostNodes()`). Ghost nodes are unrelated to ghost cells.
+  process, and copies of the points that lie in the ghost cells of its local
+  patches but have another owner (`IBTK::LDataManager::getNumberOfLocalNodes()`
+  and `getNumberOfGhostNodes()`). A ghost node is not a ghost cell.
+
+- **target point** (`IBAMR::IBTargetPointForceSpec`): An IB point tied by a
+  penalty spring to a target position, which approximately imposes its
+  position.
+
+- **anchor point** (`IBAMR::IBAnchorPointSpec`): An IB point held in place.
 
 - **force**, **force density**, and **nodal force**: State which of the three a
   quantity is, and for a force density, per unit of what. In the continuum
@@ -279,28 +315,36 @@ the names of structs that describe one.
   \f$ \Phi(\vect{x}) = \prod_{i} \phi(x_i) \f$. Name a kernel by its IBAMR
   name, such as `IB_4`, `IB_6`, `BSPLINE_3`, or `COMPOSITE_BSPLINE_32`. Write
   "one-dimensional kernel" if the distinction matters. "Kernel" also names
-  Fortran compute routines; write "kernel function" if both could apply.
+  Fortran compute routines; write "kernel function" if both could apply. The
+  input keys `IB_delta_fcn`, `spread_delta_fcn`, and `interp_delta_fcn` take
+  kernel names; the keys stay as they are.
 
 - **regularized delta function**: The kernel rescaled to the grid,
   \f$ \delta_h(\vect{x}) = \prod_{i} h_i^{-1} \phi(x_i / h_i) \f$, with
   \f$ h_i \f$ the grid spacing in direction \f$ i \f$. It is used for spreading
   and interpolation.
 
-- **stencil width**: The number of grid points in each direction on which a
-  kernel is nonzero. `IBTK::LEInteractor::getStencilSize()` returns it. SAMRAI
-  uses "stencil width" for the ghost cells of source data that an operator
-  reads, and for the ghost width within which a fill pattern sets values (see
-  the [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157)). State
-  which sense is meant if both could apply. A
-  kernel's support is the closure of the set on which it is nonzero. The support
-  of the IB_3 kernel extends 1.5 cells on each side of the point.
+- **stencil width**: For a kernel, the number of grid points in each direction
+  of the stencil that spreading and interpolation use
+  (`IBTK::LEInteractor::getStencilSize()`). For a kernel whose support is an odd
+  number of cells wide, such as `IB_3`, the stencil is one point wider than the
+  support. The IB classes call this number the stencil size; existing names
+  stay. SAMRAI uses "stencil width" for the ghost cells of source data that an
+  operator reads, and for the ghost width within which a fill pattern sets
+  values (see the [SAMRAI glossary](https://github.com/IBAMR/IBSAMRAI2/pull/157)).
+  State which sense is meant if both could apply. A kernel's support is the
+  closure of the set on which it is nonzero. The support of the IB_3 kernel
+  extends 1.5 cells on each side of the point.
 
-- **spreading**: The map from Lagrangian force densities to Eulerian force
-  densities with a regularized delta function. The continuum coupling through
-  the Dirac delta distribution is not spreading.
+- **spreading**: The map from a Lagrangian quantity, such as nodal forces or a
+  force density, to an Eulerian density with a regularized delta function.
+  `IBTK::LDataManager::spread()` spreads densities if it is given the
+  curvilinear volume element, and values otherwise. The continuum coupling
+  through the Dirac delta distribution is not spreading.
 
-- **interpolation**: In immersed boundary coupling, the map from Eulerian
-  velocities to Lagrangian velocities with a regularized delta function. Because
+- **interpolation**: In immersed boundary coupling, the map from an Eulerian
+  quantity, such as the velocity, to a Lagrangian quantity with a regularized
+  delta function (`IBTK::LDataManager::interp()`). Because
   refine operators also interpolate, state which interpolation is meant if
   both could apply.
 
@@ -374,9 +418,9 @@ in IBAMR's prose, and the synonyms listed are also correct.
 - **first Piola-Kirchhoff stress tensor**, **first Piola-Kirchhoff stress**,
   or **PK1 stress**: The tensor \f$ \tensP = J \tenssigma \tensF^{\invtran} \f$,
   which gives the force per unit area in the reference configuration. Prefer
-  "stress tensor"; "stress" alone is also correct. Users of the FE-based IB
-  classes supply it through `IBAMR::FEMechanicsBase::PK1StressFcnPtr`
-  functions.
+  "stress tensor"; "stress" alone is also correct. Users of the classes derived
+  from `IBAMR::FEMechanicsBase` supply it through
+  `IBAMR::FEMechanicsBase::PK1StressFcnPtr` functions.
 
 - **Cauchy stress tensor** or **Cauchy stress**: The tensor
   \f$ \tenssigma \f$, which gives the force per unit area in the current
@@ -420,7 +464,9 @@ database, restart database, and object name.
 - **regression test**: A test whose expected output records the current results
   so that later changes are detected. Write "regression test", not "regression".
 
-- **changelog entry**: A file in `doc/news/changes/` that describes a
+- **changelog entry**: A file in `doc/news/changes/major/`,
+  `doc/news/changes/minor/`, or `doc/news/changes/incompatibilities/` that
+  describes a
   user-visible change. Describe the behavior users see, in the terms on this
   page. Do not describe internal data structures.
 
@@ -437,33 +483,21 @@ in other senses. Rules about verbs and agency, such as data that "hold",
 
 | Avoid | Write instead |
 | --- | --- |
-| rim (of a ghost box) | ghost region, or the outermost layer of the ghost region |
 | row (of cells) | layer, for cells parallel to a boundary; line, for cells along one axis, as in a lexicographic sweep |
-| orientation, oriented (as a synonym for axis, for side, face, or edge data) | axis; one array per axis |
-| hold every face normal, hold only some face normals (for side data) | have an array for every axis, have arrays for only some axes |
-| face data, face-centered (for `SAMRAI::pdat::SideData`); side data, side-centered (for `SAMRAI::pdat::FaceData`) | the centering's own name; "cell faces" and "cell sides" stay for the geometry |
-| data kind | the centering and depth of the data |
-| copy (for a reference or pointer) | reference, or pointer |
-| wall (for a physical boundary) | physical boundary; "wall" stays for a solid boundary in the physics, such as a channel wall |
-| geometry (for the boxes and transactions of a fill) | name its contents; "grid geometry", "patch geometry", and "box geometry" stay for SAMRAI's objects |
-| receiver (for a destination patch) | destination patch, as in `dst_patch` |
-| slot (for values received from another patch) | buffer |
-| shape, kind (of a fill pattern) | the fill pattern's class; equivalent fill patterns |
-| heads (a class) | is the representative of the equivalence class |
-| set-up (of a fill's boundary conditions) | the quantity that changed, such as the extrapolation type |
+| set-up (of a fill's boundary conditions, as in "the set-up changed") | the setting that changed, as in "the extrapolation type changed" |
 | coarse extension (alone) | the extension of the coarse data beyond the physical boundary |
-| the traction term | the viscous part of the `TRACTION` (and `PSEUDO_TRACTION`) conditions |
-| tape, slot, replay (for a linear map) | matrix rows, apply, apply the transpose |
+| the traction term (for the viscous term of a traction boundary condition) | the viscous part of the `TRACTION` or `PSEUDO_TRACTION` condition, naming which |
+| tape, slot, replay (terms from automatic differentiation, for a linear map) | matrix rows, apply, apply the transpose |
 | nullspace | null space, or `MatNullSpace` for the PETSc object |
 | geometrical multigrid | geometric multigrid |
-| placement (of a stencil) | the lower stencil index |
-| padding, natural number of stencil points | stencil width |
+| placement (of a kernel stencil) | the lower stencil index, as in `stencil_lower` |
+| padding, natural number of stencil points (for the stencil of a kernel) | stencil width |
 | reach (of a kernel) | support |
 | baseline (for a test's expected output) | expected output |
-| mark (for a test value) | value |
+| mark (for a value that a test checks, as in "the mark") | value, as in "the expected value" |
 | regression (alone) | regression test |
-| check (if the code only asserts) | asserts; add "in Debug builds" only if the assertion is wrapped in `DEBUG_CHECK_ASSERTIONS` or `#ifndef NDEBUG`, because an unwrapped `TBOX_ASSERT` is active in every build |
+| check (if the code only asserts) | asserts; add "in Debug builds" only if the assertion is wrapped in `DEBUG_CHECK_ASSERTIONS` or `#ifndef NDEBUG`, because, in IBSAMRAI2, an unwrapped `TBOX_ASSERT` is active in every build |
 | purity, important, and other words for an unnamed property | the property, such as "the input vector is unchanged" |
 | legacy | deprecated, or name the API |
-| parity, live, pin, probe (as working vocabulary from developing a change, such as "pin the value" or "parity between two code paths") | the precise relation or action; "pin" stays for a pinned version and a lease pinned to a SHA |
+| parity, live, pin, probe (as working vocabulary from developing a change, such as "pin the value" or "parity between two code paths") | the precise relation or action; "pin" stays for a pinned version |
 | `loc` (alone or in a name, such as `touches_wall_loc_idx`) | `location`, as in `location_index`; another complete word, such as `position`; or nothing, if the name is clear without it |
