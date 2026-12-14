@@ -138,7 +138,7 @@ private:
      */
     EdgeSynchCopyFillPattern& operator=(const EdgeSynchCopyFillPattern& that) = delete;
 
-    SAMRAI::hier::IntVector<NDIM> d_stencil_width = 1;
+    SAMRAI::hier::IntVector<NDIM> d_stencil_width = 0;
     const unsigned int d_axis;
 };
 } // namespace IBTK
