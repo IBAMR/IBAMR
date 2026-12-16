@@ -1,0 +1,3 @@
+Fixed: Remove the null space from the solutions of IBTK::PETScKrylovLinearSolver and IBTK::PETScLevelSolver, so that right-preconditioned solves of singular systems do not accumulate it and normalize_pressure gives a pressure with mean zero.
+<br>
+(Boyce Griffith, 2026/12/01)
