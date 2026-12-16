@@ -1,0 +1,35 @@
+== fill 1: physical boundary filled
+cell: 144 set, 0 STALE, 256 NOT_SET
+cell wide: 320 set, 0 STALE, 256 NOT_SET
+side: 432 set, 0 STALE, 448 NOT_SET
+side 2: 432 set, 0 STALE, 448 NOT_SET
+node: 288 set, 0 STALE, 196 NOT_SET
+== fill 2: new values, physical boundary filled
+cell: 144 set, 0 STALE, 256 NOT_SET
+cell wide: 320 set, 0 STALE, 256 NOT_SET
+side: 432 set, 0 STALE, 448 NOT_SET
+side 2: 432 set, 0 STALE, 448 NOT_SET
+node: 288 set, 0 STALE, 196 NOT_SET
+== fill 3: physical boundary not filled
+cell: 86 set, 0 STALE, 314 NOT_SET
+cell wide: 184 set, 0 STALE, 392 NOT_SET
+side: 262 set, 0 STALE, 618 NOT_SET
+side 2: 262 set, 0 STALE, 618 NOT_SET
+node: 180 set, 0 STALE, 304 NOT_SET
+== fill 4: after a reset, physical boundary filled
+cell: 144 set, 0 STALE, 256 NOT_SET
+cell wide: 320 set, 0 STALE, 256 NOT_SET
+side: 432 set, 0 STALE, 448 NOT_SET
+side 2: 432 set, 0 STALE, 448 NOT_SET
+node: 288 set, 0 STALE, 196 NOT_SET
+== fill 5: no patch strategy
+cell: 86 set, 0 STALE, 314 NOT_SET
+cell wide: 184 set, 0 STALE, 392 NOT_SET
+side: 262 set, 0 STALE, 618 NOT_SET
+side 2: 262 set, 0 STALE, 618 NOT_SET
+node: 180 set, 0 STALE, 304 NOT_SET
+== fill 6: boundary fill boxes empty, physical boundary filled
+side coarse: 0 set, 0 STALE, 576 NOT_SET
+== fill 7: outerface and outerside destinations
+outerface: 80 set, 0 STALE, 48 NOT_SET
+outerside: 80 set, 0 STALE, 48 NOT_SET
