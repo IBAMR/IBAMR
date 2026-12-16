@@ -695,12 +695,13 @@ IBExplicitHierarchyIntegrator::fillMarkerVelocityGhostCells(const bool include_h
             u_phys_bdry_op ? std::vector<RobinBcCoefStrategy<NDIM>*>(NDIM, nullptr) :
                              d_ins_hier_integrator->getVelocityBoundaryConditions();
         // The refine operator alone fills the coarse-fine ghost cells, so that marker velocities are independent of
-        // the patch layout.
+        // the patch layout. Markers are flow tracers that can cross coarse-fine interfaces, so the velocity is refined
+        // linearly without a limiter.
         std::vector<ITC> ghostfills;
         for (const int idx : indices)
         {
             ghostfills.emplace_back(idx,
-                                    "CONSERVATIVE_LINEAR_REFINE",
+                                    "LINEAR_REFINE",
                                     /*use_cf_bdry_interpolation*/ false,
                                     "CONSERVATIVE_COARSEN",
                                     "LINEAR",

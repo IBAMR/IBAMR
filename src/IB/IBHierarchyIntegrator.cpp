@@ -22,6 +22,7 @@
 #include <ibtk/CartExtrapPhysBdryOp.h>
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/CartGridFunctionSet.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/HierarchyIntegrator.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
@@ -355,6 +356,9 @@ IBHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarchy<NDIM
     // and synchronizing data on the patch hierarchy.
     Pointer<Geometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
 
+    // The marker and instrumentation velocity fills use LINEAR_REFINE, which SAMRAI does not provide for side data.
+    grid_geom->addSpatialRefineOperator(new CartSideDoubleLinearRefine());
+
     const int u_new_idx = var_db->mapVariableAndContextToIndex(d_u_var, getNewContext());
     const int u_scratch_idx = var_db->mapVariableAndContextToIndex(d_u_var, getScratchContext());
     const int p_new_idx = var_db->mapVariableAndContextToIndex(d_p_var, getNewContext());
@@ -429,7 +433,9 @@ IBHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarchy<NDIM
 
     Pointer<RefineAlgorithm<NDIM>> refine_alg = new RefineAlgorithm<NDIM>();
     Pointer<RefineOperator<NDIM>> refine_op;
-    refine_op = grid_geom->lookupRefineOperator(d_u_var, "CONSERVATIVE_LINEAR_REFINE");
+    // Instrument panel web points are not IB points and can lie next to a coarse-fine interface, so the velocity is
+    // refined linearly without a limiter.
+    refine_op = grid_geom->lookupRefineOperator(d_u_var, "LINEAR_REFINE");
     refine_alg->registerRefine(u_scratch_idx, u_new_idx, u_scratch_idx, refine_op);
     refine_op = grid_geom->lookupRefineOperator(d_p_var, "LINEAR_REFINE");
     refine_alg->registerRefine(p_scratch_idx, p_new_idx, p_scratch_idx, refine_op);
