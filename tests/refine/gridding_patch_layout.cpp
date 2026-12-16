@@ -40,6 +40,7 @@
 #include <PatchLevel.h>
 #include <RefineAlgorithm.h>
 #include <RefineOperator.h>
+#include <RefinePatchStrategy.h>
 #include <RefineSchedule.h>
 #include <StandardTagAndInitStrategy.h>
 #include <StandardTagAndInitialize.h>
@@ -55,6 +56,43 @@
 
 namespace
 {
+// Reports a refine stencil width, so that fills from coarser levels reach as far as an operator of that width needs.
+class StencilWidthStrategy : public RefinePatchStrategy<NDIM>
+{
+public:
+    explicit StencilWidthStrategy(const IntVector<NDIM>& width) : d_width(width)
+    {
+    }
+
+    IntVector<NDIM> getRefineOpStencilWidth() const override
+    {
+        return d_width;
+    }
+
+    void setPhysicalBoundaryConditions(Patch<NDIM>& /*patch*/,
+                                       double /*fill_time*/,
+                                       const IntVector<NDIM>& /*ghost_width_to_fill*/) override
+    {
+    }
+
+    void preprocessRefine(Patch<NDIM>& /*fine*/,
+                          const Patch<NDIM>& /*coarse*/,
+                          const Box<NDIM>& /*fine_box*/,
+                          const IntVector<NDIM>& /*ratio*/) override
+    {
+    }
+
+    void postprocessRefine(Patch<NDIM>& /*fine*/,
+                           const Patch<NDIM>& /*coarse*/,
+                           const Box<NDIM>& /*fine_box*/,
+                           const IntVector<NDIM>& /*ratio*/) override
+    {
+    }
+
+private:
+    IntVector<NDIM> d_width;
+};
+
 bool
 in_domain(const hier::Index<NDIM>& cell, const BoxArray<NDIM>& domain)
 {
@@ -152,6 +190,7 @@ main(int argc, char** argv)
     Pointer<Database> test_db = input_db->getDatabase("test");
     const IntVector<NDIM> ghosts(test_db->getInteger("ghost_width"));
     const bool check_ghost_fill = test_db->getBoolWithDefault("check_ghost_fill", true);
+    StencilWidthStrategy stencil_width(IntVector<NDIM>(test_db->getIntegerWithDefault("refine_stencil_width", 0)));
     Pointer<CellVariable<NDIM, double>> var = new CellVariable<NDIM, double>("q");
     const int src_idx = var_db->registerVariableAndContext(var, var_db->getContext("src"), IntVector<NDIM>(0));
     const int dst_idx = var_db->registerVariableAndContext(var, var_db->getContext("dst"), ghosts);
@@ -320,7 +359,7 @@ main(int argc, char** argv)
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
             RefineAlgorithm<NDIM> refine_alg;
             refine_alg.registerRefine(dst_idx, src_idx, dst_idx, ln > 0 ? refine_op : Pointer<RefineOperator<NDIM>>());
-            refine_alg.createSchedule(level, level, ln - 1, hierarchy)->fillData(0.0);
+            refine_alg.createSchedule(level, level, ln - 1, hierarchy, &stencil_width)->fillData(0.0);
 
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
