@@ -1630,6 +1630,8 @@ INSCollocatedHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
 
     if (d_Q_fcn)
     {
+        // Q enters a centered gradient through the first coarse-fine ghost layer, so it uses the coarse-fine fix-up
+        // with refine type NONE.
         InterpolationTransactionComponent Q_bc_component(d_Q_scratch_idx,
                                                          DATA_REFINE_TYPE,
                                                          USE_CF_INTERPOLATION,
