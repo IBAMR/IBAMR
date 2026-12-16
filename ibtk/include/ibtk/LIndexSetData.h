@@ -77,6 +77,8 @@ public:
      * locates the points of the entries.
      *
      * The physical domain must be a single rectangular box.
+     *
+     * \note This function shifts each node in a ghost cell by the periodic offset stored in the node's index set.
      */
     void cacheLocalIndices(SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                            SAMRAI::tbox::Pointer<SAMRAI::geom::CartesianGridGeometry<NDIM>> grid_geom,

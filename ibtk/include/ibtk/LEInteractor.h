@@ -71,6 +71,9 @@ namespace IBTK
  * to interpolate data from Eulerian grid patches onto Lagrangian meshes and to
  * spread values (\em not densities) from Lagrangian meshes to Eulerian grid
  * patches.
+ *
+ * The functions with an LIndexSetData parameter shift each node in a ghost
+ * cell by the periodic offset stored in the node's index set.
  */
 class LEInteractor
 {
