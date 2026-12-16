@@ -98,6 +98,14 @@ CIBStrategy::setInterpolatedVelocityVector(Vec /*V*/, const double /*data_time*/
     return;
 } // setInterpolatedVelocityVector
 
+void
+CIBStrategy::fillVelocityPhysBdryGhostValues(int /*u_data_idx*/, bool /*homogeneous_bc*/, double /*fill_time*/)
+{
+    TBOX_ERROR("CIBStrategy::fillVelocityPhysBdryGhostValues():\n"
+               << "  this class does not override the function\n");
+    return;
+} // fillVelocityPhysBdryGhostValues
+
 unsigned int
 CIBStrategy::getNumberOfRigidStructures() const
 {

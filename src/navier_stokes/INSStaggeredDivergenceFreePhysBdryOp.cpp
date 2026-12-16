@@ -1095,7 +1095,16 @@ INSStaggeredDivergenceFreePhysBdryOp::Extension::evaluateDataPoints(
         // getExtension() checks that the fill width is at most the ghost width of the viscosity data.
         TBOX_ASSERT(mu_array.getBox().contains(point.mu_index));
 #endif
-        return mu_array(point.mu_index, 0);
+        const double value = mu_array(point.mu_index, 0);
+        if (!(value > 0.0))
+        {
+            TBOX_ERROR(
+                "INSStaggeredDivergenceFreePhysBdryOp::Extension::evaluateDataPoints():\n"
+                << "  the viscosity " << value << " at index " << point.mu_index << " of patch "
+                << patch.getPatchNumber() << " of level " << patch.getPatchLevelNumber() << " is not positive\n"
+                << "  register initial conditions for the viscosity if only reset functions set it at the new time\n");
+        }
+        return value;
     };
     for (const auto& batch : batches)
     {

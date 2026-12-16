@@ -135,6 +135,18 @@ public:
     virtual void setInterpolatedVelocityVector(Vec V, const double data_time);
 
     /*!
+     * \brief Set the velocity ghost values outside the physical boundaries with the operator whose transpose force
+     * spreading applies. The ghost values inside the domain must already be filled.
+     *
+     * \param u_data_idx Velocity patch data index, with the ghost width of IBStrategy::getMinimumGhostCellWidth().
+     * \param homogeneous_bc Whether to use homogeneous boundary conditions.
+     * \param fill_time Time at which the boundary conditions are evaluated.
+     *
+     * \note The default implementation stops with an error.
+     */
+    virtual void fillVelocityPhysBdryGhostValues(int u_data_idx, bool homogeneous_bc, double fill_time);
+
+    /*!
      * \brief Get the interpolated velocity from the Eulerian grid at the specified time.
      *
      * \param V Vector that should contain the interpolated velocity.
