@@ -539,6 +539,10 @@ StaggeredStokesIBLevelRelaxationFACOperator::initializeOperatorStateSpecialized(
         }
     }
 
+    // Setup the level control volumes of the finer levels.
+    allocateLevelControlVolumes(
+        *d_solution, std::max(d_coarsest_ln + 1, coarsest_reset_ln), std::min(d_finest_ln, finest_reset_ln));
+
     d_level_solvers.resize(d_finest_ln + 1);
     d_galerkin_stokesib_mat.resize(d_finest_ln + 1, nullptr);
     for (int ln = std::min(d_finest_ln, finest_reset_ln); ln >= std::max(d_coarsest_ln + 1, coarsest_reset_ln); --ln)
