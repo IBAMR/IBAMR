@@ -1,0 +1,10 @@
+one level, default: face ghosts set 1024 of 1024, corner ghosts set 100 of 100
+one level, derived from default, sets nothing: face ghosts set 0 of 1024, corner ghosts set 0 of 100
+one level, no corners: face ghosts set 1024 of 1024, corner ghosts set 0 of 100
+one level, derived from no corners, sets nothing: face ghosts set 0 of 1024, corner ghosts set 0 of 100
+one level, default registered first, default: face ghosts set 1024 of 1024, corner ghosts set 100 of 100
+one level, default registered first, no corners: face ghosts set 1024 of 1024, corner ghosts set 0 of 100
+one level, no corners registered first, default: face ghosts set 1024 of 1024, corner ghosts set 100 of 100
+one level, no corners registered first, no corners: face ghosts set 1024 of 1024, corner ghosts set 0 of 100
+one level, no corners, stencil width 1: face ghosts set 1024 of 2048, corner ghosts set 0 of 416
+one level, no corners, stencil width 2: face ghosts set 2048 of 2048, corner ghosts set 0 of 416
