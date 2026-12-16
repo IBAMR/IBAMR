@@ -128,6 +128,7 @@ SET(CXX_SRC
   refine_ops/CartSideDoubleRT0Refine.cpp
 
   # solvers
+  solvers/remove_null_space_from_solution.cpp
   solvers/solver_utilities.cpp
   solvers/interfaces/FACPreconditionerStrategy.cpp
   solvers/interfaces/LinearOperator.cpp

@@ -75,6 +75,9 @@ namespace IBTK
  * If pc_type is empty, the preconditioner is ILU on one process and block Jacobi with ILU blocks on several
  * processes.
  *
+ * PETSc removes the transpose null space from the right-hand side.  This class also removes the null space set by
+ * setNullSpace() from a nonzero initial guess and from the solution, for either preconditioning side.
+ *
  * PETSc is developed at the Argonne National Laboratory Mathematics and
  * Computer Science Division.  For more information about \em PETSc, see <A
  * HREF="http://www.mcs.anl.gov/petsc">http://www.mcs.anl.gov/petsc</A>.
