@@ -15,8 +15,10 @@
 
 #include <ibamr/IIMethod.h>
 #include <ibamr/INSHierarchyIntegrator.h>
+#include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/ibamr_utilities.h>
 
+#include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/FEDataInterpolation.h>
 #include <ibtk/FEDataManager.h>
 #include <ibtk/IBTK_CHKERRQ.h>
@@ -225,6 +227,7 @@ IIMethod::IIMethod(const std::string& object_name,
 IIMethod::~IIMethod()
 {
     d_p_ghost_fill_schedule.setNull();
+    d_p_phys_bdry_op.reset();
     d_p_scratch_cached_idx.reset();
     d_ghost_data_accumulator.reset();
     for (unsigned int part = 0; part < d_num_parts; ++part)
@@ -2479,12 +2482,17 @@ IIMethod::calculateInterfacialFluidForces(const int p_data_idx, double data_time
         d_p_scratch_cached_idx.emplace(d_eulerian_data_cache->getCachedPatchDataIndex(d_p_scratch_idx));
     }
     const int p_scratch_data_idx = *d_p_scratch_cached_idx;
+    INSHierarchyIntegrator* const ins_integrator = getINSHierarchyIntegrator();
     if (!d_p_ghost_fill_schedule)
     {
         const int finest_ln = d_hierarchy->getFinestLevelNumber();
+        auto p_phys_bdry_op = std::make_unique<CartCellRobinPhysBdryOp>(
+            p_scratch_data_idx, ins_integrator->getPressureBoundaryConditions(), /*homogeneous_bc*/ false);
         RefineAlgorithm<NDIM> ghost_fill_alg_p;
         ghost_fill_alg_p.registerRefine(p_scratch_data_idx, p_data_idx, p_scratch_data_idx, nullptr);
-        d_p_ghost_fill_schedule = ghost_fill_alg_p.createSchedule(d_hierarchy->getPatchLevel(finest_ln));
+        d_p_ghost_fill_schedule =
+            ghost_fill_alg_p.createSchedule(d_hierarchy->getPatchLevel(finest_ln), p_phys_bdry_op.get());
+        d_p_phys_bdry_op = std::move(p_phys_bdry_op);
         d_p_ghost_fill_source_idx = p_data_idx;
     }
     else if (*d_p_ghost_fill_source_idx != p_data_idx)
@@ -2495,7 +2503,17 @@ IIMethod::calculateInterfacialFluidForces(const int p_data_idx, double data_time
                                  << "  Pass the same patch data index on every call between regrids\n");
     }
 
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int u_new_idx =
+        var_db->mapVariableAndContextToIndex(ins_integrator->getVelocityVariable(), ins_integrator->getNewContext());
+    StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(ins_integrator->getVelocityBoundaryConditions(),
+                                                              ins_integrator->getPressureBoundaryConditions(),
+                                                              u_new_idx,
+                                                              p_scratch_data_idx,
+                                                              /*homogeneous_bc*/ false);
     d_p_ghost_fill_schedule->fillData(data_time);
+    StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(ins_integrator->getVelocityBoundaryConditions(),
+                                                              ins_integrator->getPressureBoundaryConditions());
     for (unsigned part = 0; part < d_num_parts; ++part)
     {
         extrapolatePressureForTraction(p_scratch_data_idx, data_time, part);
@@ -3533,6 +3551,7 @@ IIMethod::beginDataRedistribution(Pointer<PatchHierarchy<NDIM>> /*hierarchy*/,
     d_ghost_data_accumulator.reset();
     d_p_ghost_fill_schedule.setNull();
     d_p_ghost_fill_source_idx.reset();
+    d_p_phys_bdry_op.reset();
     d_p_scratch_cached_idx.reset();
     IBAMR_TIMER_STOP(t_begin_data_redistribution);
     return;
