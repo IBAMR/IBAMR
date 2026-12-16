@@ -366,6 +366,9 @@ public:
     /*!
      * \brief Fill coarse-fine boundary and physical boundary ghost cells on all
      * levels of the patch hierarchy.
+     *
+     * An out-of-place fill requires the source data to contain the Dirichlet
+     * boundary values; the fill sets them only in the destination.
      */
     void fillData(double fill_time);
 
