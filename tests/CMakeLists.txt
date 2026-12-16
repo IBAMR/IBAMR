@@ -225,6 +225,8 @@ SETUP_2D(refine variable_fill_pattern.cpp)
 SETUP_3D(refine variable_fill_pattern.cpp)
 SETUP_2D(refine fill_string_copy.cpp)
 SETUP_3D(refine fill_string_copy.cpp)
+SETUP_2D(refine tag_buffer_layout.cpp)
+SETUP_3D(refine tag_buffer_layout.cpp)
 
 # spread:
 IF(${IBAMR_HAVE_LIBMESH})
