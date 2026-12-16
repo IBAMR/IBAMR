@@ -205,8 +205,9 @@ either mode, base each change on a rule.
     for a simple numerical experiment, "test"; for a fuller experiment tied to
     published results, "benchmark"; for a formulation, "model".
 15. Punctuate a displayed formula as part of the sentence that contains it.
-16. In PR descriptions and changelog entries, limit claims of accuracy,
-    stability, or scalability to the cases tested.
+16. In PR descriptions and changelog entries, write "indicates" for an
+    empirical result and "proves" only for an analytical one. Limit claims of
+    accuracy, stability, or scalability to the cases tested.
 
 | Avoid | Write |
 | --- | --- |
