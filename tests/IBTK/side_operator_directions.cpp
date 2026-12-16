@@ -30,6 +30,7 @@
 #include <ibtk/AppInitializer.h>
 #include <ibtk/CartSideDoubleCubicCoarsen.h>
 #include <ibtk/CartSideDoubleDivPreservingRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/CartSideDoubleRT0Coarsen.h>
 #include <ibtk/CartSideDoubleRT0Refine.h>
 #include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
@@ -50,6 +51,16 @@ report(const std::string& op_name, const std::string& var_label, const bool acce
 {
     plog << op_name << ' ' << var_label << ": " << (accepted ? "accepted" : "rejected") << '\n';
 }
+
+// Print warnings without file names or line numbers.
+class WarningAppender : public Logger::Appender
+{
+public:
+    void logMessage(const std::string& message, const std::string&, const int) override
+    {
+        plog << "Warning: " << message.c_str();
+    }
+};
 } // namespace
 
 int
@@ -58,9 +69,11 @@ main(int argc, char* argv[])
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
 
-    // Do not print file names or line numbers to the output file.
+    // Do not print file names or line numbers of errors or warnings to the output file.
     Pointer<Logger::Appender> abort_append(new TestAppender());
     Logger::getInstance()->setAbortAppender(abort_append);
+    Pointer<Logger::Appender> warning_append(new WarningAppender());
+    Logger::getInstance()->setWarningAppender(warning_append);
 
     { // cleanup dynamically allocated objects prior to shutdown
 
@@ -72,11 +85,12 @@ main(int argc, char* argv[])
         Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
             "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
 
-        // A variable that holds every face normal and one that holds only the normal to axis 0.
+        // A SideVariable that has an array for every axis and one that has an array only for axis 0.
         Pointer<SideVariable<NDIM, double>> full_var = new SideVariable<NDIM, double>("full");
         Pointer<SideVariable<NDIM, double>> masked_var = new SideVariable<NDIM, double>("masked", 1, true, 0);
 
         const CartSideDoubleRT0Refine rt0_refine;
+        const CartSideDoubleLinearRefine linear_refine;
         // Remains tested while registered; remove with CartSideDoubleSpecializedLinearRefine.
         IBTK_DISABLE_EXTRA_WARNINGS
         const CartSideDoubleSpecializedLinearRefine specialized_linear_refine;
@@ -84,8 +98,8 @@ main(int argc, char* argv[])
         const CartSideDoubleRT0Coarsen rt0_coarsen;
         const CartSideDoubleCubicCoarsen cubic_coarsen;
 
-        for (const RefineOperator<NDIM>* op :
-             std::initializer_list<const RefineOperator<NDIM>*>{ &rt0_refine, &specialized_linear_refine })
+        for (const RefineOperator<NDIM>* op : std::initializer_list<const RefineOperator<NDIM>*>{
+                 &rt0_refine, &linear_refine, &specialized_linear_refine })
         {
             const std::string& name = op->getOperatorName();
             report(name, "full", op->findRefineOperator(full_var, name));

@@ -1,5 +1,8 @@
 RT0_REFINE full: accepted
 RT0_REFINE direction 0: rejected
+LINEAR_REFINE full: accepted
+LINEAR_REFINE direction 0: rejected
+Warning: SPECIALIZED_LINEAR_REFINE is deprecated. Use LINEAR_REFINE instead.
 SPECIALIZED_LINEAR_REFINE full: accepted
 SPECIALIZED_LINEAR_REFINE direction 0: rejected
 RT0_COARSEN full: accepted

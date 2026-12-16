@@ -16,6 +16,7 @@
 #include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
 
 #include <tbox/Pointer.h>
+#include <tbox/Utilities.h>
 
 #include <Box.h>
 #include <SideVariable.h>
@@ -120,7 +121,14 @@ CartSideDoubleSpecializedLinearRefine::findRefineOperator(const Pointer<Variable
 {
     // The operator reads every axis of the data.
     const Pointer<SideVariable<NDIM, double>> sc_var = var;
-    return sc_var && sc_var->getDirectionVector() == IntVector<NDIM>(1) && op_name == s_op_name;
+    const bool found = sc_var && sc_var->getDirectionVector() == IntVector<NDIM>(1) && op_name == s_op_name;
+    static bool warned = false;
+    if (found && !warned)
+    {
+        TBOX_WARNING(s_op_name << " is deprecated. Use LINEAR_REFINE instead.\n");
+        warned = true;
+    }
+    return found;
 } // findRefineOperator
 
 const std::string&

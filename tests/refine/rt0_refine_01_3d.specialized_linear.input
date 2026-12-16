@@ -1,6 +1,1 @@
-test_specialized_linear_refine = TRUE
-
-Main {
-   log_file_name = "output"
-   log_all_nodes = FALSE
-}
+rt0_refine_01_2d.specialized_linear.input
