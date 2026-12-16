@@ -1,0 +1,3 @@
+Changed: IBAMR::INSHierarchyIntegrator and its subclasses, IBAMR::AdvDiffHierarchyIntegrator and its subclasses, IBAMR::PhaseChangeHierarchyIntegrator and its subclasses, IBAMR::CIBSaddlePointSolver, IBAMR::KrylovMobilitySolver, and IBAMR::ConstraintIBMethod now stop with an error if an input gives a solver or preconditioner database without its type key, instead of ignoring that database and using the default settings.
+<br>
+(Boyce Griffith, 2026/12/16)

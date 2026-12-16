@@ -31,6 +31,7 @@
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/CartCellDoubleBoundsPreservingConservativeLinearRefine.h>
@@ -534,6 +535,13 @@ INSStaggeredHierarchyIntegrator::INSStaggeredHierarchyIntegrator(const std::stri
         d_convective_op_type = input_db->getString("default_convective_op_type");
     else if (input_db->keyExists("default_convective_operator_type"))
         d_convective_op_type = input_db->getString("default_convective_operator_type");
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "stokes_solver", "stokes_precond", "stokes_sub_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::INSStaggeredHierarchyIntegrator()");
+    }
 
     // Setup Stokes solver options.
     if (input_db->keyExists("stokes_solver_type"))

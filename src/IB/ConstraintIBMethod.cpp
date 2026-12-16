@@ -21,6 +21,7 @@
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/private/ib_velocity_ghost_fill.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -777,6 +778,14 @@ ConstraintIBMethod::getFromInput(Pointer<Database> input_db, const bool from_res
 {
     // Read in control parameters from input database.
     d_needs_div_free_projection = input_db->getBoolWithDefault("needs_divfree_projection", d_needs_div_free_projection);
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "projection_solver", "projection_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::getFromInput()");
+    }
+
     if (input_db->keyExists("projection_solver_type"))
     {
         d_velcorrection_projection_solver_type = input_db->getString("projection_solver_type");

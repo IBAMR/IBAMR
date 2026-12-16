@@ -1,0 +1,5 @@
+Program abort called with error message
+
+    INSVCStaggeredNonConservativeHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator():
+  stokes_precond_db is given without stokes_precond_type
+
