@@ -38,6 +38,8 @@
 #include <NodeIterator.h>
 #include <NodeVariable.h>
 #include <Patch.h>
+#include <PatchDataFactory.h>
+#include <PatchDescriptor.h>
 #include <PatchGeometry.h>
 #include <SideData.h>
 #include <SideIndex.h>
@@ -46,6 +48,7 @@
 #include <Variable.h>
 #include <VariableDatabase.h>
 
+#include <algorithm>
 #include <array>
 #include <ostream>
 #include <set>
@@ -64,8 +67,6 @@ namespace IBTK
 
 namespace
 {
-static const int REFINE_OP_STENCIL_WIDTH = 0;
-
 template <typename D, typename I>
 inline double
 compute_linear_extrap(D& patch_data, const I& i, const I& i_intr, const IntVector<NDIM>& i_shft, const int depth)
@@ -183,16 +184,32 @@ CartExtrapPhysBdryOp::setPatchDataIndices(const ComponentSelector& patch_data_in
     return;
 } // setPatchDataIndices
 
+int
+CartExtrapPhysBdryOp::getStencilWidth(const std::string& extrap_type)
+{
+    if (extrap_type == "CONSTANT")
+    {
+        return 0;
+    }
+    if (extrap_type == "LINEAR")
+    {
+        return 1;
+    }
+    if (extrap_type == "QUADRATIC")
+    {
+        return 2;
+    }
+    TBOX_ERROR("CartExtrapPhysBdryOp::getStencilWidth():\n"
+               << "  unknown extrapolation type: " << extrap_type << "\n"
+               << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC\n");
+    return 0;
+} // getStencilWidth
+
 void
 CartExtrapPhysBdryOp::setExtrapolationType(const std::string& extrap_type)
 {
     // Ensure that the extrapolation type is supported by this class.
-    if (extrap_type != "CONSTANT" && extrap_type != "LINEAR" && extrap_type != "QUADRATIC")
-    {
-        TBOX_ERROR("CartExtrapPhysBdryOp::setExtrapolationType():\n"
-                   << "  unknown extrapolation type: " << extrap_type << "\n"
-                   << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC" << std::endl);
-    }
+    d_stencil_width = getStencilWidth(extrap_type);
     d_extrap_type = extrap_type;
     return;
 } // setExtrapolationType
@@ -203,6 +220,10 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
                                                     const IntVector<NDIM>& ghost_width_to_fill)
 {
     if (ghost_width_to_fill == IntVector<NDIM>(0)) return;
+
+    // On a temporary patch of a refine schedule, SAMRAI sets only getRefineOpStencilWidth() cells beyond the patch,
+    // which can be fewer than the extrapolation type uses. Extrapolate there with the order that the width supports.
+    const int stencil_width = patch.inHierarchy() ? d_stencil_width : getRefineOpStencilWidth().min();
 
     Pointer<PatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
     const Box<NDIM>& patch_box = patch.getBox();
@@ -219,6 +240,20 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
         const Box<NDIM> bdry_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, ghost_width_to_fill);
         const unsigned int location_index = bdry_box.getLocationIndex();
         const int codim = 1;
+        const unsigned int axis = location_index / 2;
+        // The cells used must lie in the patch or in the ghost cells set before this operator runs. On temporary
+        // patches, SAMRAI sets them through the stencil width, except where the patch touches the opposite boundary.
+        const int num_inward_layers = stencil_width + 1;
+        if (patch_box.numberCells(axis) < num_inward_layers &&
+            PhysicalBoundaryUtilities::touchesOppositeBoundary(physical_codim1_boxes, location_index))
+        {
+            TBOX_ERROR("CartExtrapPhysBdryOp::setPhysicalBoundaryConditions():\n"
+                       << "  the extrapolation along axis " << axis << " uses " << num_inward_layers
+                       << " cells inward from the boundary, more than the patch width (" << patch_box.numberCells(axis)
+                       << ") between the two boundaries\n"
+                       << "  the domain must be at least " << num_inward_layers << " cells wide along axis " << axis
+                       << "\n");
+        }
         bdry_fill_boxes.push_back(std::make_pair(bdry_fill_box, std::make_pair(location_index, codim)));
     }
 #if (NDIM > 1)
@@ -249,18 +284,27 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
 #endif
 
     // Set the boundary values.
-    setPhysicalBoundaryConditions_cell(patch, bdry_fill_boxes);
-    setPhysicalBoundaryConditions_edge(patch, bdry_fill_boxes);
-    setPhysicalBoundaryConditions_face(patch, bdry_fill_boxes);
-    setPhysicalBoundaryConditions_node(patch, bdry_fill_boxes);
-    setPhysicalBoundaryConditions_side(patch, bdry_fill_boxes);
+    setPhysicalBoundaryConditions_cell(patch, bdry_fill_boxes, stencil_width);
+    setPhysicalBoundaryConditions_edge(patch, bdry_fill_boxes, stencil_width);
+    setPhysicalBoundaryConditions_face(patch, bdry_fill_boxes, stencil_width);
+    setPhysicalBoundaryConditions_node(patch, bdry_fill_boxes, stencil_width);
+    setPhysicalBoundaryConditions_side(patch, bdry_fill_boxes, stencil_width);
     return;
 } // setPhysicalBoundaryConditions
 
 IntVector<NDIM>
 CartExtrapPhysBdryOp::getRefineOpStencilWidth() const
 {
-    return REFINE_OP_STENCIL_WIDTH;
+    // The number of cells beyond the first that the extrapolation uses, at most the smallest ghost width of the data.
+    // SAMRAI sets this many ghost cells on a temporary patch.
+    const PatchDescriptor<NDIM>& patch_descriptor = *VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor();
+    int stencil_width = d_stencil_width;
+    for (const int patch_data_idx : d_patch_data_indices)
+    {
+        stencil_width =
+            std::min(stencil_width, patch_descriptor.getPatchDataFactory(patch_data_idx)->getGhostCellWidth().min());
+    }
+    return IntVector<NDIM>(stencil_width);
 } // getRefineOpStencilWidth
 
 void
@@ -290,20 +334,12 @@ CartExtrapPhysBdryOp::postprocessRefine(Patch<NDIM>& /*fine*/,
 void
 CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_cell(
     Patch<NDIM>& patch,
-    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes)
+    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+    const int stencil_width)
 {
     const Box<NDIM>& patch_box = patch.getBox();
     const hier::Index<NDIM>& patch_lower = patch_box.lower();
     const hier::Index<NDIM>& patch_upper = patch_box.upper();
-
-    const int extrap_type =
-        (d_extrap_type == "CONSTANT" ? 0 : (d_extrap_type == "LINEAR" ? 1 : (d_extrap_type == "QUADRATIC" ? 2 : -1)));
-    if (extrap_type != 0 && extrap_type != 1 && extrap_type != 2)
-    {
-        TBOX_ERROR("CartExtrapPhysBdryOp::setPhysicalBoundaryConditions():\n"
-                   << "  unknown extrapolation type: " << d_extrap_type << "\n"
-                   << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC" << std::endl);
-    }
 
     // Set the physical boundary conditions for the specified patch data
     // indices.
@@ -366,7 +402,7 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_cell(
                     }
 
                     // Perform constant, linear, or quadratic extrapolation.
-                    switch (extrap_type)
+                    switch (stencil_width)
                     {
                     case 0:
                         (*patch_data)(i, depth) = (*patch_data)(i_intr, depth);
@@ -388,20 +424,12 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_cell(
 void
 CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_edge(
     Patch<NDIM>& patch,
-    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes)
+    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+    const int stencil_width)
 {
     const Box<NDIM>& patch_box = patch.getBox();
     const hier::Index<NDIM>& patch_lower = patch_box.lower();
     const hier::Index<NDIM>& patch_upper = patch_box.upper();
-
-    const int extrap_type =
-        (d_extrap_type == "CONSTANT" ? 0 : (d_extrap_type == "LINEAR" ? 1 : (d_extrap_type == "QUADRATIC" ? 2 : -1)));
-    if (extrap_type != 0 && extrap_type != 1 && extrap_type != 2)
-    {
-        TBOX_ERROR("CartExtrapPhysBdryOp::setPhysicalBoundaryConditions():\n"
-                   << "  unknown extrapolation type: " << d_extrap_type << "\n"
-                   << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC" << std::endl);
-    }
 
     // Set the physical boundary conditions for the specified patch data
     // indices.
@@ -475,7 +503,7 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_edge(
                         }
 
                         // Perform constant, linear, or quadratic extrapolation.
-                        switch (extrap_type)
+                        switch (stencil_width)
                         {
                         case 0:
                             (*patch_data)(i, depth) = (*patch_data)(i_bdry, depth);
@@ -498,20 +526,12 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_edge(
 void
 CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_face(
     Patch<NDIM>& patch,
-    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes)
+    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+    const int stencil_width)
 {
     const Box<NDIM>& patch_box = patch.getBox();
     const hier::Index<NDIM>& patch_lower = patch_box.lower();
     const hier::Index<NDIM>& patch_upper = patch_box.upper();
-
-    const int extrap_type =
-        (d_extrap_type == "CONSTANT" ? 0 : (d_extrap_type == "LINEAR" ? 1 : (d_extrap_type == "QUADRATIC" ? 2 : -1)));
-    if (extrap_type != 0 && extrap_type != 1 && extrap_type != 2)
-    {
-        TBOX_ERROR("CartExtrapPhysBdryOp::setPhysicalBoundaryConditions():\n"
-                   << "  unknown extrapolation type: " << d_extrap_type << "\n"
-                   << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC" << std::endl);
-    }
 
     // Set the physical boundary conditions for the specified patch data
     // indices.
@@ -580,7 +600,7 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_face(
                         }
 
                         // Perform constant, linear, or quadratic extrapolation.
-                        switch (extrap_type)
+                        switch (stencil_width)
                         {
                         case 0:
                             (*patch_data)(i, depth) = (*patch_data)(i_bdry, depth);
@@ -603,20 +623,12 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_face(
 void
 CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_node(
     Patch<NDIM>& patch,
-    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes)
+    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+    const int stencil_width)
 {
     const Box<NDIM>& patch_box = patch.getBox();
     const hier::Index<NDIM>& patch_lower = patch_box.lower();
     const hier::Index<NDIM>& patch_upper = patch_box.upper();
-
-    const int extrap_type =
-        (d_extrap_type == "CONSTANT" ? 0 : (d_extrap_type == "LINEAR" ? 1 : (d_extrap_type == "QUADRATIC" ? 2 : -1)));
-    if (extrap_type != 0 && extrap_type != 1 && extrap_type != 2)
-    {
-        TBOX_ERROR("CartExtrapPhysBdryOp::setPhysicalBoundaryConditions():\n"
-                   << "  unknown extrapolation type: " << d_extrap_type << "\n"
-                   << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC" << std::endl);
-    }
 
     // Set the physical boundary conditions for the specified patch data
     // indices.
@@ -678,7 +690,7 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_node(
                     }
 
                     // Perform constant, linear, or quadratic extrapolation.
-                    switch (extrap_type)
+                    switch (stencil_width)
                     {
                     case 0:
                         (*patch_data)(i, depth) = (*patch_data)(i_bdry, depth);
@@ -700,20 +712,12 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_node(
 void
 CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_side(
     Patch<NDIM>& patch,
-    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes)
+    const std::vector<std::pair<Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+    const int stencil_width)
 {
     const Box<NDIM>& patch_box = patch.getBox();
     const hier::Index<NDIM>& patch_lower = patch_box.lower();
     const hier::Index<NDIM>& patch_upper = patch_box.upper();
-
-    const int extrap_type =
-        (d_extrap_type == "CONSTANT" ? 0 : (d_extrap_type == "LINEAR" ? 1 : (d_extrap_type == "QUADRATIC" ? 2 : -1)));
-    if (extrap_type != 0 && extrap_type != 1 && extrap_type != 2)
-    {
-        TBOX_ERROR("CartExtrapPhysBdryOp::setPhysicalBoundaryConditions():\n"
-                   << "  unknown extrapolation type: " << d_extrap_type << "\n"
-                   << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC" << std::endl);
-    }
 
     // Set the physical boundary conditions for the specified patch data
     // indices.
@@ -782,7 +786,7 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions_side(
                         }
 
                         // Perform constant, linear, or quadratic extrapolation.
-                        switch (extrap_type)
+                        switch (stencil_width)
                         {
                         case 0:
                             (*patch_data)(i, depth) = (*patch_data)(i_bdry, depth);
