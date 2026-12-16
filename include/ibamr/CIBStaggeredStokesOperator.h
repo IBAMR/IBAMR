@@ -80,6 +80,8 @@ public:
     /*!
      * \brief Compute hierarchy dependent data required for computing y=Ax, including the ghost cell fill of the
      * velocity for interpolation.
+     *
+     * \note The coarsest level of the vectors must be level 0.
      */
     void initializeOperatorState(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& in,
                                  const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& out) override;

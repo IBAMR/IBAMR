@@ -176,6 +176,8 @@ public:
      * - number, type and alignment of vector component data
      * - ghost cell widths of data in the input and output vectors
      *
+     * \note The coarsest level of the vectors must be level 0.
+     *
      * \note It is generally necessary to reinitialize the operator state when
      * the hierarchy configuration changes.
      *

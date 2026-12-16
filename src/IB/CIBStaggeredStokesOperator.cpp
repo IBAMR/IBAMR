@@ -98,13 +98,22 @@ void
 CIBStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, double>& in,
                                                     const SAMRAIVectorReal<NDIM, double>& out)
 {
+    if (in.getCoarsestLevelNumber() > 0)
+    {
+        TBOX_ERROR(d_object_name + "::initializeOperatorState()\n"
+                   << "  class IBAMR::CIBStaggeredStokesOperator requires vectors whose coarsest level is 0, but the "
+                      "coarsest level is "
+                   << in.getCoarsestLevelNumber() << "\n");
+    }
     StaggeredStokesOperator::initializeOperatorState(in, out);
     d_U_interp_fill = new HierarchyGhostCellInterpolation();
     d_U_interp_comp = getVelocityInterpComponent(in.getComponentDescriptorIndex(0));
-    d_U_interp_fill->initializeOperatorState(d_U_interp_comp, in.getPatchHierarchy());
+    d_U_interp_fill->initializeOperatorState(
+        d_U_interp_comp, in.getPatchHierarchy(), in.getCoarsestLevelNumber(), in.getFinestLevelNumber());
     d_U_rhs_interp_fill = new HierarchyGhostCellInterpolation();
     d_U_rhs_interp_comp = getVelocityRhsInterpComponent(in.getComponentDescriptorIndex(0));
-    d_U_rhs_interp_fill->initializeOperatorState(d_U_rhs_interp_comp, in.getPatchHierarchy());
+    d_U_rhs_interp_fill->initializeOperatorState(
+        d_U_rhs_interp_comp, in.getPatchHierarchy(), in.getCoarsestLevelNumber(), in.getFinestLevelNumber());
     return;
 } // initializeOperatorState
 
@@ -174,7 +183,8 @@ CIBStaggeredStokesOperator::apply(Vec x, Vec y)
     }
     if (d_bc_helper)
     {
-        d_bc_helper->copyDataAtDirichletBoundaries(A_U_idx, U_idx);
+        d_bc_helper->copyDataAtDirichletBoundaries(
+            A_U_idx, U_idx, u_p.getCoarsestLevelNumber(), u_p.getFinestLevelNumber());
     }
 
     // Fill the same-level and physical-boundary ghost cells of u for interpolation.
@@ -249,8 +259,13 @@ CIBStaggeredStokesOperator::modifyRhsForBcs(Vec y)
             d_U_bc_coefs, d_P_bc_coef, U_idx, P_idx, d_homogeneous_bc);
         if (d_bc_helper)
         {
-            d_bc_helper->enforceNormalVelocityBoundaryConditions(
-                U_idx, P_idx, d_U_bc_coefs, d_new_time, d_homogeneous_bc);
+            d_bc_helper->enforceNormalVelocityBoundaryConditions(U_idx,
+                                                                 P_idx,
+                                                                 d_U_bc_coefs,
+                                                                 d_new_time,
+                                                                 d_homogeneous_bc,
+                                                                 x->getCoarsestLevelNumber(),
+                                                                 x->getFinestLevelNumber());
         }
         StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_U_bc_coefs, d_P_bc_coef);
 

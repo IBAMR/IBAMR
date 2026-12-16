@@ -184,7 +184,8 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                          /*cf_bdry_synch*/ true);
     if (d_bc_helper)
     {
-        d_bc_helper->copyDataAtDirichletBoundaries(A_U_idx, U_idx);
+        d_bc_helper->copyDataAtDirichletBoundaries(
+            A_U_idx, U_idx, x.getCoarsestLevelNumber(), x.getFinestLevelNumber());
     }
 
     IBAMR_TIMER_STOP(t_apply);

@@ -413,6 +413,14 @@ VCStaggeredStokesProjectionPreconditioner::initializeSolverState(const SAMRAIVec
 {
     IBAMR_TIMER_START(t_initialize_solver_state);
 
+    if (x.getCoarsestLevelNumber() > 0)
+    {
+        TBOX_ERROR(d_object_name + "::initializeSolverState()\n"
+                   << "  class IBAMR::VCStaggeredStokesProjectionPreconditioner requires vectors whose coarsest level "
+                      "is 0, but the coarsest level is "
+                   << x.getCoarsestLevelNumber() << "\n");
+    }
+
     if (d_is_initialized) deallocateSolverState();
 
     // Skipping the velocity solve divides by C, which is zero in a steady Stokes problem.
@@ -440,7 +448,7 @@ VCStaggeredStokesProjectionPreconditioner::initializeSolverState(const SAMRAIVec
                                                           fill_pattern);
     d_Phi_bdry_fill_op = new HierarchyGhostCellInterpolation();
     d_Phi_bdry_fill_op->setHomogeneousBc(true);
-    d_Phi_bdry_fill_op->initializeOperatorState(P_scratch_component, d_hierarchy);
+    d_Phi_bdry_fill_op->initializeOperatorState(P_scratch_component, d_hierarchy, d_coarsest_ln, d_finest_ln);
 
     d_is_initialized = true;
 
