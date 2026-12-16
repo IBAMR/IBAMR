@@ -39,6 +39,7 @@
 
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SAMRAI
@@ -72,6 +73,9 @@ namespace IBAMR
  *
  * If the level has physical boundaries, setPhysicalBoundaryHelper() must be called before initialization with a
  * helper that has cached boundary data for the hierarchy.
+ *
+ * The solver makes an inconsistent right-hand side consistent by changing only its pressure rows, so prescribed
+ * normal velocities are returned unchanged.
  *
  * \see INSStaggeredHierarchyIntegrator
  */
@@ -146,6 +150,12 @@ protected:
                       SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
                       SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;
 
+    /*!
+     * \brief Set up the null space, and a transpose null space that makes the right-hand side consistent by changing
+     * only the rows of the null vectors.
+     */
+    void setupNullSpace() override;
+
 private:
     /*!
      * \brief Default constructor.
@@ -190,6 +200,9 @@ private:
     // The pressure null space vector that this class last set, if any.
     SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>> d_p_nullspace_vec;
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_data_synch_sched, d_ghost_fill_sched;
+
+    // Pairs (w_k, n_k) of a left null vector and an orthonormal null vector, with (w_j, n_k) = delta_jk.
+    std::vector<std::pair<Vec, Vec>> d_transpose_null_space_vecs;
 
     //\}
 };
