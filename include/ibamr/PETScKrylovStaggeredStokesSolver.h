@@ -27,9 +27,15 @@
 #include <tbox/Pointer.h>
 
 #include <string>
+#include <vector>
 
 namespace SAMRAI
 {
+namespace solv
+{
+template <int DIM, class TYPE>
+class SAMRAIVectorReal;
+} // namespace solv
 namespace tbox
 {
 class Database;
@@ -44,6 +50,11 @@ namespace IBAMR
  * \brief Class PETScKrylovStaggeredStokesSolver is an extension of class
  * PETScKrylovLinearSolver that provides an implementation of the
  * StaggeredStokesSolver interface.
+ *
+ * If setComponentsHaveNullSpace() declares a pressure null space and no velocity null space, and every null vector is
+ * a constant pressure with zero velocity, the null space is also attached as the transpose null space, with which PETSc
+ * projects the right-hand side. The check is redone only for different vector objects, so pass new vectors if their
+ * values change. Other null spaces are not attached as transpose null spaces.
  */
 class PETScKrylovStaggeredStokesSolver : public IBTK::PETScKrylovLinearSolver,
                                          public KrylovLinearSolverStaggeredStokesSolverInterface
@@ -62,6 +73,12 @@ public:
     ~PETScKrylovStaggeredStokesSolver() = default;
 
 protected:
+    /*!
+     * \brief Return true if the null space is a pressure null space of constant pressures with zero velocity, which
+     * are left null vectors of the staggered Stokes operator in the control-volume-weighted inner product.
+     */
+    bool nullSpaceIsLeftNullSpace() const override;
+
 private:
     /*!
      * \brief Default constructor.
@@ -89,6 +106,18 @@ private:
      * \return A reference to this object.
      */
     PETScKrylovStaggeredStokesSolver& operator=(const PETScKrylovStaggeredStokesSolver& that) = delete;
+
+    /*!
+     * The arguments of the last check of the null space, and its result.
+     */
+    //\{
+
+    mutable bool d_checked_contains_constant_vec = false;
+    mutable std::vector<SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>>
+        d_checked_nullspace_basis_vecs;
+    mutable bool d_null_space_is_left_null_space = false;
+
+    //\}
 };
 } // namespace IBAMR
 

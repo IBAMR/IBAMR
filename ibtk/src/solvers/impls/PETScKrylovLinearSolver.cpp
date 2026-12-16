@@ -454,6 +454,14 @@ PETScKrylovLinearSolver::deallocateSolverState()
     return;
 } // deallocateSolverState
 
+/////////////////////////////// PROTECTED ////////////////////////////////////
+
+bool
+PETScKrylovLinearSolver::nullSpaceIsLeftNullSpace() const
+{
+    return false;
+} // nullSpaceIsLeftNullSpace
+
 /////////////////////////////// PRIVATE //////////////////////////////////////
 
 void
@@ -821,6 +829,11 @@ PETScKrylovLinearSolver::resetMatNullSpace()
         IBTK_CHKERRQ(ierr);
         ierr = MatSetNullSpace(d_petsc_mat, d_petsc_nullsp);
         IBTK_CHKERRQ(ierr);
+        if (nullSpaceIsLeftNullSpace())
+        {
+            ierr = MatSetTransposeNullSpace(d_petsc_mat, d_petsc_nullsp);
+            IBTK_CHKERRQ(ierr);
+        }
         d_solver_has_attached_nullspace = true;
     }
     else if (d_solver_has_attached_nullspace)
@@ -846,6 +859,8 @@ PETScKrylovLinearSolver::deallocateNullSpaceData()
         if (d_petsc_mat)
         {
             ierr = MatSetNullSpace(d_petsc_mat, nullptr);
+            IBTK_CHKERRQ(ierr);
+            ierr = MatSetTransposeNullSpace(d_petsc_mat, nullptr);
             IBTK_CHKERRQ(ierr);
         }
     }
