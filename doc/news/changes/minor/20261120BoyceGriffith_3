@@ -1,0 +1,3 @@
+Fixed: The IBTK::LEInteractor::spread() overload for edge-centered data that takes only positions now spreads each component to the correct locations.
+<br>
+(Boyce Griffith, 2026/11/20)
