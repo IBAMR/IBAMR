@@ -17,6 +17,7 @@
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PETScLevelSolver.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/remove_null_space_from_solution.h>
 
 #include <tbox/Database.h>
 #include <tbox/PIO.h>
@@ -329,6 +330,10 @@ PETScLevelSolver::initializeSolverState(const SAMRAIVectorReal<NDIM, double>& x,
     // Setup PETSc objects.
     int ierr;
     ierr = KSPCreate(PETSC_COMM_WORLD, &d_petsc_ksp);
+    IBTK_CHKERRQ(ierr);
+    ierr = KSPSetPreSolve(d_petsc_ksp, detail::remove_null_space_from_initial_guess, nullptr);
+    IBTK_CHKERRQ(ierr);
+    ierr = KSPSetPostSolve(d_petsc_ksp, detail::remove_null_space_from_solution, nullptr);
     IBTK_CHKERRQ(ierr);
     ierr = KSPSetOperators(d_petsc_ksp, d_petsc_mat, d_petsc_pc);
     IBTK_CHKERRQ(ierr);
@@ -819,6 +824,8 @@ PETScLevelSolver::setupNullSpace()
                               &d_petsc_nullsp);
     IBTK_CHKERRQ(ierr);
     ierr = MatSetNullSpace(d_petsc_mat, d_petsc_nullsp);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatSetTransposeNullSpace(d_petsc_mat, d_petsc_nullsp);
     IBTK_CHKERRQ(ierr);
     for (unsigned k = 0; k < d_nullspace_basis_vecs.size(); ++k)
     {

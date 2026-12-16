@@ -24,6 +24,7 @@
 #include <ibtk/PETScSAMRAIVectorReal.h>
 #include <ibtk/SAMRAIScopedVectorDuplicate.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/remove_null_space_from_solution.h>
 #include <ibtk/solver_utilities.h>
 
 #include <tbox/Database.h>
@@ -335,6 +336,10 @@ PETScKrylovLinearSolver::initializeSolverState(const SAMRAIVectorReal<NDIM, doub
     if (d_managing_petsc_ksp)
     {
         ierr = KSPCreate(d_petsc_comm, &d_petsc_ksp);
+        IBTK_CHKERRQ(ierr);
+        ierr = KSPSetPreSolve(d_petsc_ksp, detail::remove_null_space_from_initial_guess, nullptr);
+        IBTK_CHKERRQ(ierr);
+        ierr = KSPSetPostSolve(d_petsc_ksp, detail::remove_null_space_from_solution, nullptr);
         IBTK_CHKERRQ(ierr);
         resetKSPOptions();
     }
@@ -818,6 +823,8 @@ PETScKrylovLinearSolver::resetMatNullSpace()
         IBTK_CHKERRQ(ierr);
         ierr = MatSetNullSpace(d_petsc_mat, d_petsc_nullsp);
         IBTK_CHKERRQ(ierr);
+        ierr = MatSetTransposeNullSpace(d_petsc_mat, d_petsc_nullsp);
+        IBTK_CHKERRQ(ierr);
         d_solver_has_attached_nullspace = true;
     }
     else if (d_solver_has_attached_nullspace)
@@ -826,6 +833,8 @@ PETScKrylovLinearSolver::resetMatNullSpace()
         ierr = MatNullSpaceCreate(d_petsc_comm, has_cnst, 0, nullptr, &d_petsc_nullsp);
         IBTK_CHKERRQ(ierr);
         ierr = MatSetNullSpace(d_petsc_mat, d_petsc_nullsp);
+        IBTK_CHKERRQ(ierr);
+        ierr = MatSetTransposeNullSpace(d_petsc_mat, d_petsc_nullsp);
         IBTK_CHKERRQ(ierr);
     }
     return;
@@ -843,6 +852,8 @@ PETScKrylovLinearSolver::deallocateNullSpaceData()
         if (d_petsc_mat)
         {
             ierr = MatSetNullSpace(d_petsc_mat, nullptr);
+            IBTK_CHKERRQ(ierr);
+            ierr = MatSetTransposeNullSpace(d_petsc_mat, nullptr);
             IBTK_CHKERRQ(ierr);
         }
     }

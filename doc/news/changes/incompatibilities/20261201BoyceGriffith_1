@@ -1,0 +1,3 @@
+Changed: IBTK::PETScKrylovLinearSolver and IBTK::PETScLevelSolver now also set the null space given to setNullSpace() as the transpose null space, with which PETSc projects the right-hand side. That null space must therefore also be a left null space of the operator, in the control-volume-weighted inner product for IBTK::PETScKrylovLinearSolver and in the l2 inner product for IBTK::PETScLevelSolver. IBAMR::StaggeredStokesPETScLevelSolver sets its own transpose null space. Unit velocities are not a left null space of a side-centered velocity or Stokes operator with C = 0 on a locally refined grid.
+<br>
+(Boyce Griffith, 2026/12/01)

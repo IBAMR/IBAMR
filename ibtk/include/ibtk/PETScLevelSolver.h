@@ -75,6 +75,11 @@ namespace IBTK
  * If pc_type is empty, the preconditioner is ILU on one process and block Jacobi with ILU blocks on several
  * processes.
  *
+ * The null space set by setNullSpace() is also attached as the transpose null space, so PETSc removes it from the
+ * right-hand side.  It must therefore be the left null space of the operator in the l2 inner product of the PETSc
+ * vectors.  This class also removes the null space from a nonzero initial guess and from the solution, for either
+ * preconditioning side.
+ *
  * PETSc is developed at the Argonne National Laboratory Mathematics and
  * Computer Science Division.  For more information about \em PETSc, see <A
  * HREF="http://www.mcs.anl.gov/petsc">http://www.mcs.anl.gov/petsc</A>.

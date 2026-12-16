@@ -91,6 +91,12 @@ namespace IBTK
  * not set, a Richardson solve limited to one iteration uses KSP_NORM_NONE (no
  * convergence test).  Any other solve uses the PETSc default norm type.
  *
+ * The null space set by setNullSpace() is also attached as the transpose null space, so PETSc removes it from the
+ * right-hand side.  It must therefore be a left null space of the operator in the control-volume-weighted inner
+ * product.  If this class creates its own KSP object, it also removes the null space from a nonzero initial guess and
+ * from the solution.  It sets no hooks on a KSP object that it wraps.  PETScNewtonKrylovSolver wraps the KSP object of
+ * its SNES object, whose operator PETSc sets to the Jacobian, so a null space set on the wrapper does not reach it.
+ *
  * Sample parameters for initialization from database (and their default
  * values): \verbatim
 
