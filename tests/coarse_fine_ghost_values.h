@@ -12,15 +12,26 @@
 // ---------------------------------------------------------------------
 
 // Set-up and checks of the ghost values on the finest level of a hierarchy, shared by the cf_interface,
-// interface_face_ghost_copy, fac_coarse_fine_ghost_values, and stokes_fac_restriction tests.
+// interface_face_ghost_copy, fac_coarse_fine_ghost_values, fac_sweep_ghost_values, stokes_fac_restriction, and
+// stokes_fac_sweep_ghost_values tests.
 
 #ifndef included_ibamr_coarse_fine_ghost_values_h
 #define included_ibamr_coarse_fine_ghost_values_h
 
 #include <ibtk/AppInitializer.h>
+#include <ibtk/CCPoissonBoxRelaxationFACOperator.h>
+#include <ibtk/CCPoissonLevelRelaxationFACOperator.h>
+#include <ibtk/CCPoissonPointRelaxationFACOperator.h>
+#include <ibtk/CellNoCornersFillPattern.h>
+#include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTK_MPI.h>
+#include <ibtk/PoissonFACPreconditionerStrategy.h>
+#include <ibtk/SCPoissonPointRelaxationFACOperator.h>
+#include <ibtk/SideNoCornersFillPattern.h>
+#include <ibtk/VCSCViscousOpPointRelaxationFACOperator.h>
 #include <ibtk/ibtk_utilities.h>
 
+#include <tbox/MemoryDatabase.h>
 #include <tbox/Pointer.h>
 #include <tbox/Utilities.h>
 
@@ -33,6 +44,7 @@
 #include <CellData.h>
 #include <CellIndex.h>
 #include <CellIterator.h>
+#include <CellVariable.h>
 #include <GriddingAlgorithm.h>
 #include <IntVector.h>
 #include <LoadBalancer.h>
@@ -43,6 +55,7 @@
 #include <SideData.h>
 #include <SideIndex.h>
 #include <SideIterator.h>
+#include <SideVariable.h>
 #include <StandardTagAndInitialize.h>
 
 #include <algorithm>
@@ -264,6 +277,20 @@ key_string(const GhostValue& v)
         s += (d ? "," : "") + std::to_string(v.idx[d]);
     }
     return s + ")";
+}
+
+// Describe a difference at entry i of the given depth of a patch: "index (i) depth d of patch p has u and w".
+inline std::string
+difference_string(const hier::Index<NDIM>& i, const int depth, const int patch_num, const double u, const double w)
+{
+    std::ostringstream os;
+    os << std::setprecision(17) << "index (" << i(0);
+    for (int d = 1; d < NDIM; ++d)
+    {
+        os << "," << i(d);
+    }
+    os << ") depth " << depth << " of patch " << patch_num << " has " << u << " and " << w;
+    return os.str();
 }
 
 // Whether the patch data are cell-centered (otherwise side-centered).
@@ -889,22 +916,178 @@ compare_coarse_fine_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
             ++count;
             if (!same_bits(u, w))
             {
-                std::ostringstream os;
-                os << std::setprecision(17) << "index (" << i(0);
-                for (int d = 1; d < NDIM; ++d)
-                {
-                    os << "," << i(d);
-                }
-                os << ") depth " << depth << " of patch " << patch_number << " has " << u << " and " << w;
                 TBOX_ERROR("compare_coarse_fine_ghost_values():\n"
                            << "  " << name << ": coarse-fine ghost value of "
                            << (axis < 0 ? std::string("cell data") : "side data of axis " + std::to_string(axis))
-                           << " differs at " << os.str() << "\n");
+                           << " differs at " << difference_string(i, depth, patch_number, u, w) << "\n");
             }
         },
         near_boundary);
     return IBTK_MPI::sumReduction(count);
 } // compare_coarse_fine_ghost_values
+
+// Compare bit for bit the data u_idx and w_idx on the ghost cells (faces) of the patches of level ln outside the
+// physical domain or, for side data, on its boundary. Return the number of entries compared on all processes. Stop
+// with an error at the first difference.
+inline int
+compare_physical_boundary_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
+                                       const int ln,
+                                       const int u_idx,
+                                       const int w_idx,
+                                       const std::string& name)
+{
+    Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+    const FineLevel fine = make_fine_level(hierarchy, hierarchy->getGridGeometry(), ln);
+
+    int count = 0;
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        const bool is_cell = is_cell_data(patch, u_idx);
+        const int depth_count = data_depth(patch, u_idx);
+        for (const int axis : data_axes(is_cell))
+        {
+            const Box<NDIM> interior = index_box(patch->getBox(), axis);
+            for_each_index(ghost_index_box(patch, u_idx, axis),
+                           axis,
+                           [&](const int ax, const hier::Index<NDIM>& i)
+                           {
+                               if (interior.contains(i))
+                               {
+                                   return;
+                               }
+                               // A cell is physical if it lies outside of the domain; a face, if one of the two cells
+                               // that it separates does.
+                               bool physical = !in_boxes(fine.domain, -1, i);
+                               if (ax >= 0)
+                               {
+                                   hier::Index<NDIM> j = i;
+                                   j(ax) -= 1;
+                                   physical = physical || !in_boxes(fine.domain, -1, j);
+                               }
+                               if (!physical)
+                               {
+                                   return;
+                               }
+                               for (int depth = 0; depth < depth_count; ++depth)
+                               {
+                                   const double u = get_value(patch, u_idx, ax, i, depth);
+                                   const double w = get_value(patch, w_idx, ax, i, depth);
+                                   ++count;
+                                   if (!same_bits(u, w))
+                                   {
+                                       TBOX_ERROR("compare_physical_boundary_ghost_values():\n"
+                                                  << "  " << name << ": physical boundary ghost value of "
+                                                  << (is_cell ? std::string("cell data") :
+                                                                "side data of axis " + std::to_string(ax))
+                                                  << " differs at " << difference_string(i, depth, p(), u, w) << "\n");
+                                   }
+                               }
+                           });
+        }
+    }
+    return IBTK_MPI::sumReduction(count);
+} // compare_physical_boundary_ghost_values
+
+// The patch hierarchy of the FAC smoother tests: level 0 covers the domain, and level 1 has the boxes fine_boxes of
+// test_db, spread over the processes, at the refinement ratio ref_ratio, one integer for all axes or one for each
+// axis. Register the variables first, to set the maximum ghost width.
+inline Pointer<PatchHierarchy<NDIM>>
+make_fac_test_hierarchy(Pointer<AppInitializer> app_initializer, Pointer<Database> test_db)
+{
+    Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
+        "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
+    Pointer<PatchHierarchy<NDIM>> hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
+    Pointer<StandardTagAndInitialize<NDIM>> error_detector = new StandardTagAndInitialize<NDIM>(
+        "StandardTagAndInitialize", nullptr, app_initializer->getComponentDatabase("StandardTagAndInitialize"));
+    Pointer<BergerRigoutsos<NDIM>> box_generator = new BergerRigoutsos<NDIM>();
+    Pointer<LoadBalancer<NDIM>> load_balancer =
+        new LoadBalancer<NDIM>("LoadBalancer", app_initializer->getComponentDatabase("LoadBalancer"));
+    Pointer<GriddingAlgorithm<NDIM>> gridding_algorithm =
+        new GriddingAlgorithm<NDIM>("GriddingAlgorithm",
+                                    app_initializer->getComponentDatabase("GriddingAlgorithm"),
+                                    error_detector,
+                                    box_generator,
+                                    load_balancer);
+    gridding_algorithm->makeCoarsestLevel(hierarchy, 0.0);
+    const tbox::Array<tbox::DatabaseBox> db_boxes = test_db->getDatabaseBoxArray("fine_boxes");
+    const tbox::Array<int> ratio_values = test_db->getIntegerArray("ref_ratio");
+    IntVector<NDIM> ratio;
+    for (int d = 0; d < NDIM; ++d)
+    {
+        ratio(d) = ratio_values[ratio_values.size() == 1 ? 0 : d];
+    }
+    BoxArray<NDIM> fine_boxes(db_boxes.size());
+    ProcessorMapping mapping(db_boxes.size());
+    for (int k = 0; k < db_boxes.size(); ++k)
+    {
+        fine_boxes[k] = Box<NDIM>(db_boxes[k]);
+        mapping.setProcessorAssignment(k, k % IBTK_MPI::getNodes());
+    }
+    hierarchy->makeNewPatchLevel(1, ratio, fine_boxes, mapping);
+    return hierarchy;
+} // make_fac_test_hierarchy
+
+// A cell-centered variable if is_cell is true, otherwise a side-centered one, with the given name and depth.
+inline Pointer<Variable<NDIM>>
+make_fac_test_variable(const bool is_cell, const std::string& name, const int depth)
+{
+    if (is_cell)
+    {
+        return new CellVariable<NDIM, double>(name, depth);
+    }
+    return new SideVariable<NDIM, double>(name, depth);
+} // make_fac_test_variable
+
+// The Poisson FAC preconditioner strategies with their names: the point, box, and level relaxations for cell-centered
+// data, or for side-centered data the point relaxation, of the variable-viscosity viscous operator if
+// variable_viscosity is true.
+inline std::vector<std::pair<std::string, Pointer<PoissonFACPreconditionerStrategy>>>
+make_poisson_fac_operators(const bool is_cell, const bool variable_viscosity = false)
+{
+    Pointer<Database> op_db = new MemoryDatabase("op_db");
+    op_db->putString("coarse_solver_type", "PATCH_GAUSS_SEIDEL");
+    Pointer<Database> level_op_db = new MemoryDatabase("level_op_db");
+    std::vector<std::pair<std::string, Pointer<PoissonFACPreconditionerStrategy>>> operators;
+    if (is_cell)
+    {
+        operators.emplace_back("point relaxation",
+                               new CCPoissonPointRelaxationFACOperator("cc_point", op_db, "cc_point_"));
+        operators.emplace_back("box relaxation", new CCPoissonBoxRelaxationFACOperator("cc_box", op_db, "cc_box_"));
+        operators.emplace_back("level relaxation",
+                               new CCPoissonLevelRelaxationFACOperator("cc_level", level_op_db, "cc_level_"));
+    }
+    else if (variable_viscosity)
+    {
+        operators.emplace_back("variable-viscosity point relaxation",
+                               new VCSCViscousOpPointRelaxationFACOperator("vcsc_point", op_db, "vcsc_point_"));
+    }
+    else
+    {
+        operators.emplace_back("point relaxation",
+                               new SCPoissonPointRelaxationFACOperator("sc_point", op_db, "sc_point_"));
+    }
+    return operators;
+} // make_poisson_fac_operators
+
+// The component of w_idx of the ghost cell fill of the residual of these operators, without coarsening.
+inline HierarchyGhostCellInterpolation::InterpolationTransactionComponent
+make_poisson_residual_fill_component(const int w_idx,
+                                     const bool is_cell,
+                                     const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs)
+{
+    Pointer<VariableFillPattern<NDIM>> fill_pattern;
+    if (is_cell)
+    {
+        fill_pattern = new CellNoCornersFillPattern(1, /*overwrite_interior*/ false);
+    }
+    else
+    {
+        fill_pattern = new SideNoCornersFillPattern(1, /*overwrite_interior*/ false);
+    }
+    return HierarchyGhostCellInterpolation::InterpolationTransactionComponent(
+        w_idx, "NONE", /*use_cf_bdry_interpolation*/ true, "NONE", "LINEAR", false, bc_coefs, fill_pattern);
+} // make_poisson_residual_fill_component
 } // namespace coarse_fine_ghost_values
 
 #endif // included_ibamr_coarse_fine_ghost_values_h
