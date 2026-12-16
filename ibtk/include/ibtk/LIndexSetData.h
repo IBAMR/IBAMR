@@ -21,6 +21,7 @@
 #include <ibtk/config.h>
 
 #include <ibtk/LSetData.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
 
@@ -68,9 +69,21 @@ public:
 
     /*!
      * \brief Update the cached indexing data.
+     *
+     * \note This function shifts each node in a ghost cell by the periodic
+     * offset stored in the node's index set.
      */
+    void cacheLocalIndices(SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch);
+
+    /*!
+     * \deprecated Use cacheLocalIndices(patch), since this function ignores \a periodic_shift.
+     */
+    IBTK_DEPRECATED("Use cacheLocalIndices(patch) instead.")
     void cacheLocalIndices(SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
-                           const SAMRAI::hier::IntVector<NDIM>& periodic_shift);
+                           const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/)
+    {
+        cacheLocalIndices(patch);
+    }
 
     /*!
      * \return A constant reference to the set of Lagrangian data indices that
