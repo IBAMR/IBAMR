@@ -1,0 +1,3 @@
+Fixed: IBAMR::VCStaggeredStokesOperator and IBAMR::CIBStaggeredStokesOperator no longer dereference a null pointer when no physical boundary helper is set.
+<br>
+(Boyce Griffith, 2026/10/30)

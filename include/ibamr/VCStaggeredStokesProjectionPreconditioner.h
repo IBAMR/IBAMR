@@ -54,7 +54,17 @@ namespace IBAMR
  * Cai et al, <A HREF="https://arxiv.org/pdf/1308.4605.pdf">Efficient Variable-Coefficient
  * Finite-Volume Stokes Solvers</A>
  *
+ * Sample parameters for initialization from database (and their default
+ * values): \verbatim
+
+ skip_velocity_solve = FALSE  // set whether to treat the viscosity explicitly in the preconditioner by skipping
+                              // the velocity solve
+ \endverbatim
  *
+ * Skipping the velocity solve divides by the coefficient C of the velocity equations, so initializeSolverState()
+ * reports an error if skip_velocity_solve is TRUE and C is zero. The check does not detect C patch data that is
+ * zero at some cells, such as a variable density that is zero somewhere. The division gives infinite or NaN
+ * values there.
  *
  * \see INSStaggeredHierarchyIntegrator
  */
@@ -190,6 +200,15 @@ private:
     // Scratch data.
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_Phi_var, d_F_Phi_var;
     int d_Phi_scratch_idx, d_F_Phi_idx, d_velocity_D_cc_idx;
+
+    // Types of refining and coarsening to perform prior to setting coarse-fine boundary and physical boundary ghost
+    // cell values.
+    std::string d_Phi_data_refine_type = "NONE";
+    bool d_Phi_use_cf_interpolation = true;
+    std::string d_Phi_data_coarsen_type = "CUBIC_COARSEN";
+
+    // Type of extrapolation to use at physical boundaries.
+    std::string d_Phi_bdry_extrap_type = "LINEAR";
 };
 } // namespace IBAMR
 
