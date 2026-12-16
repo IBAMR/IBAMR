@@ -823,6 +823,8 @@ PETScKrylovLinearSolver::resetMatNullSpace()
         IBTK_CHKERRQ(ierr);
         ierr = MatSetNullSpace(d_petsc_mat, d_petsc_nullsp);
         IBTK_CHKERRQ(ierr);
+        ierr = MatSetTransposeNullSpace(d_petsc_mat, d_petsc_nullsp);
+        IBTK_CHKERRQ(ierr);
         d_solver_has_attached_nullspace = true;
     }
     else if (d_solver_has_attached_nullspace)
@@ -831,6 +833,8 @@ PETScKrylovLinearSolver::resetMatNullSpace()
         ierr = MatNullSpaceCreate(d_petsc_comm, has_cnst, 0, nullptr, &d_petsc_nullsp);
         IBTK_CHKERRQ(ierr);
         ierr = MatSetNullSpace(d_petsc_mat, d_petsc_nullsp);
+        IBTK_CHKERRQ(ierr);
+        ierr = MatSetTransposeNullSpace(d_petsc_mat, d_petsc_nullsp);
         IBTK_CHKERRQ(ierr);
     }
     return;
@@ -848,6 +852,8 @@ PETScKrylovLinearSolver::deallocateNullSpaceData()
         if (d_petsc_mat)
         {
             ierr = MatSetNullSpace(d_petsc_mat, nullptr);
+            IBTK_CHKERRQ(ierr);
+            ierr = MatSetTransposeNullSpace(d_petsc_mat, nullptr);
             IBTK_CHKERRQ(ierr);
         }
     }
