@@ -1,0 +1,4 @@
+point relaxation: affine field: 776 coarse-fine ghost values, largest difference 4.0e-15
+  first: index (6,6,5) axis 0 depth 0: computed 1.445, affine 1.445
+  middle: index (14,9,7) axis 1 depth 0: computed 2.05, affine 2.05
+  last: index (13,13,11) axis 2 depth 0: computed 2.545, affine 2.545

@@ -1,0 +1,12 @@
+point relaxation: affine field: 64 coarse-fine ghost values, largest difference 4.4e-16
+  first: index (8,7) axis -1 depth 0: computed 1.196875, affine 1.196875
+  middle: index (24,8) axis -1 depth 0: computed 1.3625, affine 1.3625
+  last: index (23,24) axis -1 depth 0: computed 1.603125, affine 1.603125
+box relaxation: affine field: 64 coarse-fine ghost values, largest difference 4.4e-16
+  first: index (8,7) axis -1 depth 0: computed 1.196875, affine 1.196875
+  middle: index (24,8) axis -1 depth 0: computed 1.3625, affine 1.3625
+  last: index (23,24) axis -1 depth 0: computed 1.603125, affine 1.603125
+level relaxation: affine field: 64 coarse-fine ghost values, largest difference 4.4e-16
+  first: index (8,7) axis -1 depth 0: computed 1.196875, affine 1.196875
+  middle: index (24,8) axis -1 depth 0: computed 1.3625, affine 1.3625
+  last: index (23,24) axis -1 depth 0: computed 1.603125, affine 1.603125
