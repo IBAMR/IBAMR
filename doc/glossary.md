@@ -317,13 +317,6 @@ the names of structs that describe one.
   another owner (`IBTK::LDataManager::getNumberOfLocalNodes()` and
   `getNumberOfGhostNodes()`). A ghost node is not a ghost cell.
 
-- <a name="target-point"></a>**target point** (`IBAMR::IBTargetPointForceSpec`):
-  An IB point tied by a penalty spring to a target position, which approximately
-  imposes its position.
-
-- <a name="anchor-point"></a>**anchor point** (`IBAMR::IBAnchorPointSpec`): An
-  IB point held in place.
-
 - <a name="force"></a> <a name="force-density"></a>
   <a name="nodal-force"></a>**force**, **force density**, and **nodal force**:
   State which of the three a quantity is, and for a force density, per unit of
