@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    SAMRAIGhostDataAccumulator::SAMRAIGhostDataAccumulator():
+  the ghost value at index (14,8) of side axis 0 of the patch [(4,8),(11,13)] on level 1 belongs to a patch of the level, but the numbering does not reach it, so its value would be dropped
+  the patch layout is not supported, for example patches one ghost width apart
+

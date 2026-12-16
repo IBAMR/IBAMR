@@ -111,6 +111,7 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <map>
 #include <memory>
 #include <ostream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -3122,6 +3123,7 @@ IIMethod::spreadForce(const int f_data_idx,
     // ignores ghost cells that do not correspond to degrees of freedom.
     if (f_phys_bdry_op)
     {
+        const std::set<int> f_phys_bdry_op_indices = f_phys_bdry_op->getPatchDataIndices();
         f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
         for (int ln = 0; ln <= finest_ln; ++ln)
         {
@@ -3133,7 +3135,7 @@ IIMethod::spreadForce(const int f_data_idx,
                 f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
             }
         }
-        f_phys_bdry_op->setPatchDataIndex(f_data_idx);
+        f_phys_bdry_op->setPatchDataIndices(f_phys_bdry_op_indices);
     }
 
     // Sum the forces spread into patch ghost regions into the owning patches.

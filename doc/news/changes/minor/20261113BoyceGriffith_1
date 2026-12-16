@@ -1,0 +1,3 @@
+Fixed: The spreading functions of IBAMR::IBFEMethod, IBAMR::IBFESurfaceMethod, IBAMR::IIMethod, IBAMR::IMPMethod, IBTK::FEDataManager, and IBTK::LDataManager now leave the patch data indices of the physical boundary operator as the caller set them. IBTK::SAMRAIGhostDataAccumulator now stops with an error, instead of silently dropping the value, if a ghost value belongs to a patch of the level but its numbering does not reach it, as for patches one ghost width apart. Near a periodic boundary, this check relies on the periodic images that IBAMR/IBSAMRAI2#113 gives to patches within the ghost width of the boundary; IBAMR 0.20 requires it.
+<br>
+(Boyce Griffith, 2026/11/13)

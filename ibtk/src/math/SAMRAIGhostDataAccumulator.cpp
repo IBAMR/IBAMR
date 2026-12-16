@@ -30,6 +30,7 @@
 #include <ArrayData.h>
 #include <BasePatchHierarchy.h>
 #include <Box.h>
+#include <BoxArray.h>
 #include <CellData.h>
 #include <CellDataFactory.h>
 #include <CellVariable.h>
@@ -40,6 +41,7 @@
 #include <PatchLevel.h>
 #include <SideData.h>
 #include <SideDataFactory.h>
+#include <SideGeometry.h>
 #include <SideVariable.h>
 #include <Variable.h>
 #include <VariableContext.h>
@@ -129,6 +131,89 @@ add_or_get(Pointer<PatchLevel<NDIM>>& level,
     }
     IBTK_TIMER_STOP(t_add_or_get);
 }
+
+// Stop with an error if a ghost value of a local patch of level ln lies in the physical domain, or in a periodic image
+// of it, and in the data box of a patch of the level, but the numbering in dof_idx has given it no degree of freedom
+// (-1), so that the accumulation would drop it. The numbering fills the ghost degrees of freedom with one ghost fill of
+// the level, which does not reach, for example, a side on the outermost ghost layer whose only owner has no cell in the
+// ghost cell box, or, with IBSAMRAI2 releases before IBAMR/IBSAMRAI2#113, a periodic image across a boundary that the
+// patch is near but does not touch.
+void
+check_ghost_dofs(const Pointer<PatchLevel<NDIM>>& level, const int ln, const int dof_idx, const bool cc_data)
+{
+    const BoxArray<NDIM>& patch_boxes = level->getBoxes();
+    const BoxArray<NDIM>& physical_domain = level->getPhysicalDomain();
+    std::vector<Box<NDIM>> domain_boxes;
+    for (int b = 0; b < physical_domain.getNumberOfBoxes(); ++b) domain_boxes.push_back(physical_domain[b]);
+    const Box<NDIM> domain_bounding_box = physical_domain.getBoundingBox();
+    const IntVector<NDIM> periodic_shift = level->getGridGeometry()->getPeriodicShift(level->getRatio());
+    std::vector<Box<NDIM>> all_boxes;
+    for (int b = 0; b < patch_boxes.getNumberOfBoxes(); ++b) all_boxes.push_back(patch_boxes[b]);
+    const int num_components = cc_data ? 1 : NDIM;
+    const auto data_box = [&](const Box<NDIM>& cell_box, const int component)
+    { return cc_data ? cell_box : SideGeometry<NDIM>::toSideBox(cell_box, component); };
+    const auto contains = [&](const std::vector<Box<NDIM>>& boxes, const int component, const hier::Index<NDIM>& i)
+    {
+        return std::any_of(
+            boxes.begin(), boxes.end(), [&](const Box<NDIM>& box) { return data_box(box, component).contains(i); });
+    };
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        const Box<NDIM>& patch_box = patch->getBox();
+        Pointer<PatchData<NDIM>> dof_data = patch->getPatchData(dof_idx);
+        // The patches of the level that can own a ghost value of this patch.
+        std::vector<Box<NDIM>> nearby_boxes;
+        const Box<NDIM> grown_box = Box<NDIM>::grow(dof_data->getGhostBox(), 1);
+        for (int b = 0; b < patch_boxes.getNumberOfBoxes(); ++b)
+        {
+            if (patch_boxes[b].intersects(grown_box)) nearby_boxes.push_back(patch_boxes[b]);
+        }
+        for (int component = 0; component < num_components; ++component)
+        {
+            const ArrayData<NDIM, int>& dofs = cc_data ?
+                                                   Pointer<CellData<NDIM, int>>(dof_data)->getArrayData() :
+                                                   Pointer<SideData<NDIM, int>>(dof_data)->getArrayData(component);
+            const Box<NDIM> interior_box = data_box(patch_box, component);
+            for (Box<NDIM>::Iterator it(dofs.getBox()); it; it++)
+            {
+                const hier::Index<NDIM>& i = it();
+                if (interior_box.contains(i)) continue;
+                // Along a periodic direction, use the image of i in the domain.
+                hier::Index<NDIM> j = i;
+                for (int d = 0; d < NDIM; ++d)
+                {
+                    const int period = periodic_shift(d);
+                    if (period == 0) continue;
+                    const int lower = domain_bounding_box.lower(d);
+                    j(d) = lower + ((j(d) - lower) % period + period) % period;
+                }
+                const bool is_image = j != i;
+                if (!contains(domain_boxes, component, j)) continue;
+                if (!contains(is_image ? all_boxes : nearby_boxes, component, j)) continue;
+                for (int depth = 0; depth < dofs.getDepth(); ++depth)
+                {
+                    if (dofs(i, depth) < 0)
+                    {
+                        TBOX_ERROR("SAMRAIGhostDataAccumulator::SAMRAIGhostDataAccumulator():\n"
+                                   << "  the ghost value at index " << i << (cc_data ? "" : " of side axis ")
+                                   << (cc_data ? std::string() : std::to_string(component)) << " of the patch "
+                                   << patch_box << " on level " << ln
+                                   << " belongs to a patch of the level, but the numbering does not reach it, so its "
+                                      "value would be dropped\n"
+                                   << "  the patch layout is not supported, for example patches one ghost width "
+                                      "apart\n"
+                                   << (is_image ? "  the value is a periodic image: IBSAMRAI2 releases before "
+                                                  "IBAMR/IBSAMRAI2#113, which IBAMR 0.20 requires, give no periodic "
+                                                  "images to a patch within the ghost width of a periodic boundary "
+                                                  "that does not touch it\n" :
+                                                  ""));
+                    }
+                }
+            }
+        }
+    }
+} // check_ghost_dofs
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -192,6 +277,7 @@ SAMRAIGhostDataAccumulator::SAMRAIGhostDataAccumulator(Pointer<BasePatchHierarch
 
         std::vector<int> num_dofs_per_proc;
         PETScVecUtilities::constructPatchLevelDOFIndices(num_dofs_per_proc, d_global_dof_idx, level);
+        check_ghost_dofs(level, ln, d_global_dof_idx, d_cc_data);
         const int mpi_rank = IBTK_MPI::getRank();
 
         // half-open range of DoFs on the current processor
