@@ -826,6 +826,27 @@ INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const d
 } // setLinearOperatorMu
 
 void
+INSVCStaggeredHierarchyIntegrator::fillVelocityGhostValues(const double fill_time)
+{
+    if (d_mu_is_const)
+    {
+        d_U_bdry_bc_fill_op->fillData(fill_time);
+        return;
+    }
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        d_hierarchy->getPatchLevel(ln)->allocatePatchData(d_mu_interp_coarse_fill_idx, fill_time);
+    }
+    d_U_mu_bdry_bc_fill_op->fillData(fill_time);
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        d_hierarchy->getPatchLevel(ln)->deallocatePatchData(d_mu_interp_coarse_fill_idx);
+    }
+    return;
+} // fillVelocityGhostValues
+
+void
 INSVCStaggeredHierarchyIntegrator::initializeLinearOperatorMu(const double time)
 {
     if (d_mu_is_const)
@@ -1393,6 +1414,11 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     const IntVector<NDIM> mu_interp_ghosts = IntVector<NDIM>::max(IntVector<NDIM>(1), d_divergence_free_fill_width);
     d_mu_interp_linear_op_idx = var_db->registerVariableAndContext(
         d_mu_interp_var, var_db->getContext(d_object_name + "::mu_interp_linear_op"), mu_interp_ghosts);
+    if (!d_mu_is_const)
+    {
+        d_mu_interp_coarse_fill_idx = var_db->registerVariableAndContext(
+            d_mu_interp_var, var_db->getContext(d_object_name + "::mu_interp_coarse_fill"), mu_interp_ghosts);
+    }
 
     // Indicate that the integrator has been initialized.
     d_integrator_is_initialized = true;
@@ -2019,6 +2045,23 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      d_U_bc_coefs);
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
+    if (!d_mu_is_const)
+    {
+        // The boundary conditions of the velocity use the viscosity, also on the temporary coarse patches of the fill.
+        // The second component copies the interpolated viscosity of the linear operator to those patches. Nothing reads
+        // its values on the patches of the hierarchy. Values outside the domain are constant extrapolations, which are
+        // positive.
+        InterpolationTransactionComponent mu_coarse_fill_component(d_mu_interp_coarse_fill_idx,
+                                                                   d_mu_interp_linear_op_idx,
+                                                                   NDIM == 2 ? "LINEAR_REFINE" : "CONSTANT_REFINE",
+                                                                   false,
+                                                                   "NONE",
+                                                                   "CONSTANT",
+                                                                   false,
+                                                                   nullptr);
+        d_U_mu_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
+        d_U_mu_bdry_bc_fill_op->initializeOperatorState({ U_bc_component, mu_coarse_fill_component }, d_hierarchy);
+    }
 
     InterpolationTransactionComponent P_bc_component(d_P_scratch_idx,
                                                      DATA_REFINE_TYPE,

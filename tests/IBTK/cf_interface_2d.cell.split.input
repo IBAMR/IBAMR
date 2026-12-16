@@ -3,7 +3,11 @@
 MAX_LEVELS = 2
 N = 8
 REF_RATIO = 2
-CENTERING = "CELL"
+
+test {
+   GHOST_WIDTH = 2
+   CENTERING = "CELL"
+}
 
 Main {
 // log file parameters

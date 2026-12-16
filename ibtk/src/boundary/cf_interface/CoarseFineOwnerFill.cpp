@@ -93,7 +93,18 @@ extern "C"
                                              const int& loc_index,
                                              const int* ratio_to_coarser,
                                              const int* blower,
-                                             const int* bupper);
+                                             const int* bupper,
+                                             const int* offsets,
+                                             const int& olower0,
+                                             const int& oupper0,
+                                             const int& olower1,
+                                             const int& oupper1
+#if (NDIM == 3)
+                                             ,
+                                             const int& olower2,
+                                             const int& oupper2
+#endif
+    );
 
     void CC_QUAD_NORMAL_INTERPOLATION_FC(double* U,
                                          const int& U_gcw,
@@ -147,7 +158,18 @@ extern "C"
                                              const int& loc_index,
                                              const int* ratio_to_coarser,
                                              const int* blower,
-                                             const int* bupper);
+                                             const int* bupper,
+                                             const int* offsets,
+                                             const int& olower0,
+                                             const int& oupper0,
+                                             const int& olower1,
+                                             const int& oupper1
+#if (NDIM == 3)
+                                             ,
+                                             const int& olower2,
+                                             const int& oupper2
+#endif
+    );
 
     void SC_QUAD_NORMAL_INTERPOLATION_FC(double* U0,
                                          double* U1,
@@ -193,6 +215,130 @@ namespace
 {
 // The kernels support at most this many layers.
 constexpr int MAX_DEPTH = 8;
+
+bool
+contains(const BoxList<NDIM>& list, const hier::Index<NDIM>& i)
+{
+    for (typename BoxList<NDIM>::Iterator it(list); it; it++)
+    {
+        if (it().contains(i)) return true;
+    }
+    return false;
+} // contains
+
+// The position of the offset of the tangential stencil along axis t at the coarse cell g in the offsets of a task,
+// which the kernels index as offsets(0:NDIM-1, offset_box).
+std::size_t
+offset_position(const Box<NDIM>& offset_box, const hier::Index<NDIM>& g, const int t)
+{
+    std::size_t pos = 0;
+    for (int a = NDIM - 1; a >= 0; --a)
+    {
+        pos = pos * offset_box.numberCells(a) + (g(a) - offset_box.lower(a));
+    }
+    return pos * NDIM + t;
+} // offset_position
+
+// The offsets of the tangential stencils of a task along (d, s) of the patch patch_box whose kernels fill the box
+// kernel: for each coarse cell g of offset_box, the coarsened kernel box, and each axis t, the shift of the center of
+// the stencil along t: +1 (-1) where the stencil is one-sided at a lower (upper) physical boundary, otherwise 0. The
+// stencil at g is one-sided along a nonperiodic tangential axis t toward the interior, on the side side, if
+//  1. the next coarse cell g + side e_t is outside the domain;
+//  2. the inward coarse cells in1 = g - side e_t and in2 = g - 2 side e_t are in the domain;
+//  3. no fine cell of the first ghost layer of the patch in in1, next to g, is in the fine level, in any periodic
+//  image;
+//  4. in2 and its neighbors along the other tangential axis, except those beyond a physical boundary, are in the
+//     coarser level.
+// At an edge, where the stencil is one-sided along both tangential axes, the coarse cell two cells inward along both
+// must also be in the coarser level; otherwise both stencils stay centered.
+//
+// Conditions 1 to 3 make the first ghost layer of the patch in in1 unfilled ghost cells of the patch, so the temporary
+// coarse patch of the patch contains in1 and touches the boundary. The schedule fills that patch grown by the stencil
+// width, at least 1, which includes in2. Condition 4 makes the values there copies of the coarser level, not
+// interpolations from the level below it. The choice depends only on the domain and on the boxes of the fine and
+// coarser levels, so it is the same in every partition.
+void
+set_stencil_offsets(const Box<NDIM>& kernel,
+                    const int d,
+                    const int s,
+                    const Box<NDIM>& patch_box,
+                    const IntVector<NDIM>& ratio,
+                    const BoxList<NDIM>& coarse_domain,
+                    const IntVector<NDIM>& periodic_shift,
+                    detail::LevelBoxIndex& fine_index,
+                    detail::LevelBoxIndex& coarser_index,
+                    Box<NDIM>& offset_box,
+                    std::vector<int>& offsets)
+{
+    offset_box = Box<NDIM>::coarsen(kernel, ratio);
+    offsets.assign(NDIM * offset_box.size(), 0);
+    // Where the ghost layers span coarse cells (ghost width > ratio), the stencils stay centered.
+    if (offset_box.lower(d) != offset_box.upper(d)) return;
+    const auto in_domain = [&](const hier::Index<NDIM>& i) { return contains(coarse_domain, i); };
+    const auto overlaps = [](detail::LevelBoxIndex& index, const Box<NDIM>& box)
+    {
+        tbox::Array<int> indices;
+        index.findOverlapIndices(indices, box);
+        return indices.size() > 0;
+    };
+    const int layer = s > 0 ? patch_box.lower(d) - 1 : patch_box.upper(d) + 1;
+    for (int t = 0; t < NDIM; ++t)
+    {
+        if (t == d || periodic_shift(t) != 0) continue;
+        for (const int side : { -1, +1 })
+        {
+            Box<NDIM> end = offset_box;
+            end.lower(t) = end.upper(t) = side < 0 ? offset_box.lower(t) : offset_box.upper(t);
+            for (BoxIterator<NDIM> it(end); it; it++)
+            {
+                const hier::Index<NDIM>& g = it();
+                hier::Index<NDIM> outside = g, in1 = g, in2 = g;
+                outside(t) += side;
+                in1(t) -= side;
+                in2(t) -= 2 * side;
+                if (in_domain(outside) || !in_domain(in1) || !in_domain(in2)) continue;
+                Box<NDIM> f = Box<NDIM>::refine(Box<NDIM>(in1, in1), ratio);
+                f.lower(d) = f.upper(d) = layer;
+                f.lower(t) = f.upper(t) = side < 0 ? f.lower(t) : f.upper(t);
+                if (overlaps(fine_index, f)) continue;
+                // A neighbor outside the domain is beyond a physical boundary unless the other axis is periodic.
+                Box<NDIM> neighbors(in2, in2);
+                bool other_is_periodic = false;
+                for (int a = 0; a < NDIM; ++a)
+                {
+                    if (a == d || a == t) continue;
+                    neighbors.grow(a, 1);
+                    other_is_periodic = periodic_shift(a) != 0;
+                }
+                bool copied = true;
+                for (BoxIterator<NDIM> n(neighbors); n; n++)
+                {
+                    const bool beyond_physical_boundary = !in_domain(n()) && !other_is_periodic;
+                    copied = copied && (beyond_physical_boundary || overlaps(coarser_index, Box<NDIM>(n(), n())));
+                }
+                if (!copied) continue;
+                offsets[offset_position(offset_box, g, t)] = -side;
+            }
+        }
+    }
+#if (NDIM == 3)
+    for (BoxIterator<NDIM> it(offset_box); it; it++)
+    {
+        const hier::Index<NDIM>& g = it();
+        const int t1 = (d + 1) % NDIM, t2 = (d + 2) % NDIM;
+        int& o1 = offsets[offset_position(offset_box, g, t1)];
+        int& o2 = offsets[offset_position(offset_box, g, t2)];
+        if (o1 == 0 || o2 == 0) continue;
+        hier::Index<NDIM> corner = g;
+        corner(t1) += 2 * o1;
+        corner(t2) += 2 * o2;
+        if (!overlaps(coarser_index, Box<NDIM>(corner, corner)))
+        {
+            o1 = o2 = 0;
+        }
+    }
+#endif
+} // set_stencil_offsets
 
 // The cells (comp = -1) or the faces normal to axis comp that belong to a box of cells.
 Box<NDIM>
@@ -533,14 +679,16 @@ CoarseFineOwnerFill::CoarseFineOwnerFill(Pointer<PatchHierarchy<NDIM>> hierarchy
                                          const int dst_data_idx,
                                          const int src_data_idx,
                                          Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> fill_pattern,
-                                         const bool has_refine_op)
+                                         const bool has_refine_op,
+                                         const bool one_sided_at_physical_boundaries)
     : d_hierarchy(hierarchy),
       d_coarsest_ln(coarsest_ln),
       d_finest_ln(finest_ln),
       d_dst_idx(dst_data_idx),
       d_src_idx(src_data_idx),
       d_fill_pattern(fill_pattern),
-      d_has_refine_op(has_refine_op)
+      d_has_refine_op(has_refine_op),
+      d_one_sided_at_physical_boundaries(one_sided_at_physical_boundaries)
 {
     d_is_cell = get_centering_and_depth(d_src_idx).centering == DataCentering::CELL;
     d_depth = get_centering_and_depth(d_dst_idx).depth;
@@ -971,6 +1119,15 @@ CoarseFineOwnerFill::setUpLevel(const int ln)
 
     // The tasks that the local patches compute.
     L.patches.clear();
+    BoxList<NDIM> coarse_domain(L.level->getPhysicalDomain());
+    coarse_domain.coarsen(ratio);
+    const IntVector<NDIM> periodic_shift = d_hierarchy->getGridGeometry()->getPeriodicShift(IntVector<NDIM>(1));
+    std::unique_ptr<detail::LevelBoxIndex> coarser_index;
+    if (d_one_sided_at_physical_boundaries)
+    {
+        Pointer<PatchLevel<NDIM>> coarser_level = d_hierarchy->getPatchLevel(ln - 1);
+        coarser_index = std::make_unique<detail::LevelBoxIndex>(*coarser_level);
+    }
     for (PatchLevel<NDIM>::Iterator p(L.level); p; p++)
     {
         const std::vector<TaskLayout>& patch_tasks = tasks_of(p());
@@ -986,7 +1143,27 @@ CoarseFineOwnerFill::setUpLevel(const int ln)
             const Box<NDIM> kernel = kernel_box(t.index_box, comp, d, s, boxes[p()]);
             auto owned = std::make_unique<ArrayData<NDIM, double>>(index_box(kernel, comp), d_depth);
             owned->fillAll(0.0);
-            pw.tasks.push_back({ comp, d, s, t.index_box, kernel, std::move(owned) });
+            Task task{ comp, d, s, t.index_box, kernel, std::move(owned), Box<NDIM>(), std::vector<int>() };
+            if (d_one_sided_at_physical_boundaries)
+            {
+                set_stencil_offsets(kernel,
+                                    d,
+                                    s,
+                                    boxes[p()],
+                                    ratio,
+                                    coarse_domain,
+                                    periodic_shift,
+                                    index,
+                                    *coarser_index,
+                                    task.offset_box,
+                                    task.offsets);
+            }
+            else
+            {
+                task.offset_box = Box<NDIM>::coarsen(kernel, ratio);
+                task.offsets.assign(NDIM * task.offset_box.size(), 0);
+            }
+            pw.tasks.push_back(std::move(task));
         }
     }
 
@@ -1157,6 +1334,27 @@ CoarseFineOwnerFill::computeTangential(PatchTasks& pw,
         const int location_index = get_location_index(task.d, task.s);
         Pointer<PatchData<NDIM>> T = pw.tangential[location_index];
         const Box<NDIM>& fbox = T->getBox();
+#if !defined(NDEBUG)
+        // The temporary coarse patch contains the first inward coarse cell of every one-sided stencil that this call
+        // reaches, so the schedule filled the second, which is within the stencil width of the patch.
+        const Box<NDIM> reached = Box<NDIM>::coarsen(kernel, ratio) * task.offset_box;
+        for (BoxIterator<NDIM> it(reached); it; it++)
+        {
+            for (int t = 0; t < NDIM; ++t)
+            {
+                const int o = task.offsets[offset_position(task.offset_box, it(), t)];
+                if (o == 0) continue;
+                hier::Index<NDIM> in1 = it();
+                in1(t) += o;
+                if (!cbox.contains(in1))
+                {
+                    TBOX_ERROR("CoarseFineOwnerFill::computeTangential(): the one-sided stencil at "
+                               << it() << " along axis " << t << " reads beyond the temporary coarse patch " << cbox
+                               << "\n");
+                }
+            }
+        }
+#endif
         for (int depth = 0; depth < d_depth; ++depth)
         {
             if (d_is_cell)
@@ -1184,7 +1382,18 @@ CoarseFineOwnerFill::computeTangential(PatchTasks& pw,
                                                     location_index,
                                                     ratio,
                                                     kernel.lower(),
-                                                    kernel.upper());
+                                                    kernel.upper(),
+                                                    task.offsets.data(),
+                                                    task.offset_box.lower(0),
+                                                    task.offset_box.upper(0),
+                                                    task.offset_box.lower(1),
+                                                    task.offset_box.upper(1)
+#if (NDIM == 3)
+                                                        ,
+                                                    task.offset_box.lower(2),
+                                                    task.offset_box.upper(2)
+#endif
+                );
             }
             else
             {
@@ -1226,7 +1435,18 @@ CoarseFineOwnerFill::computeTangential(PatchTasks& pw,
                                                     location_index,
                                                     ratio,
                                                     kernel.lower(),
-                                                    kernel.upper());
+                                                    kernel.upper(),
+                                                    task.offsets.data(),
+                                                    task.offset_box.lower(0),
+                                                    task.offset_box.upper(0),
+                                                    task.offset_box.lower(1),
+                                                    task.offset_box.upper(1)
+#if (NDIM == 3)
+                                                        ,
+                                                    task.offset_box.lower(2),
+                                                    task.offset_box.upper(2)
+#endif
+                );
             }
         }
     }

@@ -280,6 +280,12 @@ INSVCStaggeredVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef
         TBOX_ASSERT(mu_idx >= 0);
 #endif
         mu_data = patch.getPatchData(mu_idx);
+        // A temporary coarse patch of the velocity ghost fill of the integrator has the viscosity at another index.
+        if (!mu_data && !patch.inHierarchy())
+        {
+            const int coarse_fill_mu_idx = d_fluid_solver->getCoarseFillMuPatchDataIndex();
+            if (coarse_fill_mu_idx != IBTK::invalid_index) mu_data = patch.getPatchData(coarse_fill_mu_idx);
+        }
     }
     // The viscosity at the face i of the tangential velocity component, with g the traction datum.
     const auto get_mu = [&](const hier::Index<NDIM>& i, const double g) -> double

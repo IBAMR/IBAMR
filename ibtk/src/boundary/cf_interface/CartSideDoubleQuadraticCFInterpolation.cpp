@@ -93,7 +93,18 @@ extern "C"
                                              const int& loc_index,
                                              const int* ratio_to_coarser,
                                              const int* blower,
-                                             const int* bupper);
+                                             const int* bupper,
+                                             const int* offsets,
+                                             const int& olower0,
+                                             const int& oupper0,
+                                             const int& olower1,
+                                             const int& oupper1
+#if (NDIM == 3)
+                                             ,
+                                             const int& olower2,
+                                             const int& oupper2
+#endif
+    );
 
     void SC_QUAD_NORMAL_INTERPOLATION_FC(double* U0,
                                          double* U1,
@@ -259,6 +270,9 @@ CartSideDoubleQuadraticCFInterpolation::postprocessRefine(Patch<NDIM>& fine,
             const BoundaryBox<NDIM>& bdry_box = cf_bdry_codim1_boxes[k];
             const Box<NDIM> bc_fill_box = pgeom_fine->getBoundaryFillBox(bdry_box, patch_box_fine, ghost_width_to_fill);
             const unsigned int location_index = bdry_box.getLocationIndex();
+            // The kernel uses centered stencils at every coarse cell.
+            const Box<NDIM> offset_box = Box<NDIM>::coarsen(bc_fill_box, ratio);
+            const std::vector<int> offsets(NDIM * offset_box.size(), 0);
             const int* const indicator0 = indicator_data->getPointer(0);
             const int* const indicator1 = indicator_data->getPointer(1);
 #if (NDIM == 3)
@@ -313,7 +327,18 @@ CartSideDoubleQuadraticCFInterpolation::postprocessRefine(Patch<NDIM>& fine,
                                                     location_index,
                                                     ratio,
                                                     bc_fill_box.lower(),
-                                                    bc_fill_box.upper());
+                                                    bc_fill_box.upper(),
+                                                    offsets.data(),
+                                                    offset_box.lower(0),
+                                                    offset_box.upper(0),
+                                                    offset_box.lower(1),
+                                                    offset_box.upper(1)
+#if (NDIM == 3)
+                                                        ,
+                                                    offset_box.lower(2),
+                                                    offset_box.upper(2)
+#endif
+                );
             }
         }
     }
