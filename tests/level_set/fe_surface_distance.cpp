@@ -272,18 +272,12 @@ main(int argc, char* argv[])
                        << "currently this routine supports only TRI3 or EDGE2 at the boundaries");
         }
 
-        // Translate the mesh to a new location.
-        // This can also be achieved by libMesh's canned routine MeshTools::Modification::translate().
-        for (MeshBase::node_iterator it = solid_mesh.nodes_begin(); it != solid_mesh.nodes_end(); ++it)
-        {
-            Node* n = *it;
-            libMesh::Point& x = *n;
-            x(0) += shift_x;
-            x(1) += shift_y;
-#if (NDIM == 3)
-            x(2) += shift_z;
+#if (NDIM == 2)
+        MeshTools::Modification::translate(solid_mesh, shift_x, shift_y);
 #endif
-        }
+#if (NDIM == 3)
+        MeshTools::Modification::translate(solid_mesh, shift_x, shift_y, shift_z);
+#endif
         solid_mesh.prepare_for_use();
 
         // Create boundary mesh
