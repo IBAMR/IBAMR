@@ -24,6 +24,7 @@
 #include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StaggeredStokesSolverManager.h>
 #include <ibamr/StokesSpecifications.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -155,6 +156,18 @@ CIBSaddlePointSolver::CIBSaddlePointSolver(std::string object_name,
     Pointer<Database> LInv_db = input_db->getDatabase("PCStokesSolver");
     if (LInv_db->keyExists("normalize_pressure")) d_normalize_pressure = LInv_db->getBool("normalize_pressure");
     if (LInv_db->keyExists("normalize_velocity")) d_normalize_velocity = LInv_db->getBool("normalize_velocity");
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "stokes_solver",
+                                      "stokes_precond",
+                                      "velocity_solver",
+                                      "velocity_precond",
+                                      "pressure_solver",
+                                      "pressure_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *LInv_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::CIBSaddlePointSolver()");
+    }
 
     std::string stokes_solver_type = StaggeredStokesSolverManager::PETSC_KRYLOV_SOLVER;
     Pointer<Database> stokes_solver_db = nullptr;

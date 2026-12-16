@@ -32,6 +32,7 @@
 #include <ibamr/VCStaggeredStokesOperator.h>
 #include <ibamr/VCStaggeredStokesProjectionPreconditioner.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/CartGridFunction.h>
@@ -457,6 +458,13 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
                                  << enum_to_string<TimeSteppingType>(d_viscous_time_stepping_type) << " \n"
                                  << "  valid choices are: BACKWARD_EULER, FORWARD_EULER, "
                                     "TRAPEZOIDAL_RULE\n");
+    }
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "stokes_solver", "stokes_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::INSVCStaggeredHierarchyIntegrator()");
     }
 
     // Setup Stokes solver options.
