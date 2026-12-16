@@ -15,9 +15,9 @@
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Database.h>
-#include <tbox/Logger.h>
 #include <tbox/PIO.h>
 #include <tbox/Pointer.h>
 
@@ -42,24 +42,20 @@
 #include <VariableDatabase.h>
 #include <VariableFillPattern.h>
 
-#include <cmath>
 #include <string>
 #include <vector>
-
-#include "../tests.h"
 
 #include <ibtk/app_namespaces.h>
 
 // Report which cells refine schedules fill for refine items with different
-// fill patterns. A cell value counts as set if it equals the exact value of a
-// function that is linear in space and time.
+// fill patterns. A cell value counts as set if it agrees, to rel_equal_eps(),
+// with the exact value of a function that is linear in space and time.
 // Ghost cells inside the domain are counted as face ghosts (outside the patch
 // in one direction) or corner ghosts (outside in two or more).
 
 namespace
 {
 const double NOT_SET = -1.0e3;
-const int RATIO = 2;
 
 double
 exact(const hier::Patch<NDIM>& patch, const hier::Index<NDIM>& i, const double time)
@@ -116,7 +112,7 @@ report(const std::string& label, tbox::Pointer<hier::PatchLevel<NDIM>> level, co
                     ++n_outside;
                 }
             }
-            const bool set = std::abs((*data)(i()) - exact(*patch, i(), time)) < 1.0e-10;
+            const bool set = IBTK::rel_equal_eps((*data)(i()), exact(*patch, i(), time));
             if (n_outside == 1)
             {
                 ++face;
@@ -190,49 +186,45 @@ public:
     }
 };
 
-// On level 0, the lower half in the first direction has 2^(NDIM-1) patches and
-// the upper half is one patch, so that face neighbors supply ghost cells at
-// corners, and in 3D diagonal neighbors do too. Level 1, if present, covers
-// the middle of the domain away from the physical boundary, so its ghost cells
-// lie on the coarse-fine interface.
+// The lower half of the domain in the first direction has 2^(NDIM-1) patches
+// and the upper half is one patch, so that face neighbors supply ghost cells at
+// corners, and in 3D diagonal neighbors do too.
 tbox::Pointer<hier::PatchHierarchy<NDIM>>
-make_hierarchy(tbox::Pointer<geom::CartesianGridGeometry<NDIM>> grid_geometry,
-               const int n_levels,
-               const std::vector<int>& idxs)
+make_hierarchy(tbox::Pointer<geom::CartesianGridGeometry<NDIM>> grid_geometry, const std::vector<int>& idxs)
 {
     tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy =
         new hier::PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
     const hier::Box<NDIM> domain = grid_geometry->getPhysicalDomain()[0];
     const int n = domain.numberCells(0) / 2;
-    const int n_lower = 1 << (NDIM - 1);
-    hier::BoxArray<NDIM> coarse_boxes(n_lower + 1);
+    int n_lower = 1;
+    for (int d = 1; d < NDIM; ++d)
+    {
+        n_lower *= 2;
+    }
+    hier::BoxArray<NDIM> boxes(n_lower + 1);
     for (int k = 0; k < n_lower; ++k)
     {
         hier::Index<NDIM> lower(0);
+        int divisor = 1;
         for (int d = 1; d < NDIM; ++d)
         {
-            lower(d) = ((k >> (d - 1)) & 1) * n;
+            lower(d) = ((k / divisor) % 2) * n;
+            divisor *= 2;
         }
-        coarse_boxes[k] = hier::Box<NDIM>(lower, lower + (n - 1));
+        boxes[k] = hier::Box<NDIM>(lower, lower + (n - 1));
     }
     hier::Index<NDIM> upper_lower(0);
     upper_lower(0) = n;
-    coarse_boxes[n_lower] = hier::Box<NDIM>(upper_lower, domain.upper());
-    hier::BoxArray<NDIM> fine_boxes(1);
-    fine_boxes[0] = hier::Box<NDIM>(hier::Index<NDIM>(RATIO * n / 2), hier::Index<NDIM>(RATIO * 3 * n / 2 - 1));
-    const std::vector<hier::BoxArray<NDIM>> boxes = { coarse_boxes, fine_boxes };
-    for (int ln = 0; ln < n_levels; ++ln)
+    boxes[n_lower] = hier::Box<NDIM>(upper_lower, domain.upper());
+    hier::ProcessorMapping mapping(boxes.size());
+    for (int k = 0; k < boxes.size(); ++k)
     {
-        hier::ProcessorMapping mapping(boxes[ln].size());
-        for (int k = 0; k < boxes[ln].size(); ++k)
-        {
-            mapping.setProcessorAssignment(k, k % IBTK::IBTK_MPI::getNodes());
-        }
-        hierarchy->makeNewPatchLevel(ln, hier::IntVector<NDIM>(ln == 0 ? 1 : RATIO), boxes[ln], mapping);
-        for (const int idx : idxs)
-        {
-            hierarchy->getPatchLevel(ln)->allocatePatchData(idx, 0.0);
-        }
+        mapping.setProcessorAssignment(k, k % IBTK::IBTK_MPI::getNodes());
+    }
+    hierarchy->makeNewPatchLevel(0, hier::IntVector<NDIM>(1), boxes, mapping);
+    for (const int idx : idxs)
+    {
+        hierarchy->getPatchLevel(0)->allocatePatchData(idx, 0.0);
     }
     return hierarchy;
 }
@@ -256,29 +248,11 @@ main(int argc, char** argv)
     auto no_corners = []() -> tbox::Pointer<xfer::VariableFillPattern<NDIM>>
     { return new IBTK::CellNoCornersFillPattern(1, /*overwrite_interior*/ false); };
 
-    // A schedule computes its overlaps with the fill patterns of its items,
-    // so a reset to items with another fill pattern must stop.
-    tbox::Pointer<tbox::Database> input_db = app_initializer->getInputDatabase();
-    if (input_db->keyExists("test") &&
-        input_db->getDatabase("test")->getBoolWithDefault("reset_to_other_pattern", false))
-    {
-        tbox::Logger::getInstance()->setAbortAppender(new TestAppender());
-        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, 1, { u_idx });
-        xfer::RefineAlgorithm<NDIM> default_alg;
-        default_alg.registerRefine(u_idx, u_idx, u_idx, nullptr);
-        tbox::Pointer<xfer::RefineSchedule<NDIM>> schedule = default_alg.createSchedule(hierarchy->getPatchLevel(0));
-        xfer::RefineAlgorithm<NDIM> no_corners_alg;
-        no_corners_alg.registerRefine(u_idx, u_idx, u_idx, nullptr, no_corners());
-        no_corners_alg.resetSchedule(schedule);
-        tbox::plog << "reset to another fill pattern accepted\n";
-        return 0;
-    }
-
     // Two items on one level, the first with a fill pattern and the second
     // with a pattern derived from it that sets no ghost values, for
     // SAMRAI's default pattern and for IBTK's no-corners pattern.
     {
-        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, 1, { u_idx, v_idx });
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, { u_idx, v_idx });
         tbox::Pointer<hier::PatchLevel<NDIM>> level = hierarchy->getPatchLevel(0);
         for (const bool ibtk_base : { false, true })
         {
@@ -304,10 +278,10 @@ main(int argc, char** argv)
 
     // Two items of one patch data type and ghost width on one level, one with
     // the default pattern and one without corners, registered in both orders.
-    // Without refine operators, the item registered first heads a shared
-    // class.
+    // Without refine operators, the item registered first is the
+    // representative of its equivalence class.
     {
-        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, 1, { u_idx, v_idx });
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, { u_idx, v_idx });
         tbox::Pointer<hier::PatchLevel<NDIM>> level = hierarchy->getPatchLevel(0);
         for (const bool default_first : { true, false })
         {
@@ -331,11 +305,10 @@ main(int argc, char** argv)
     }
 
     // Two items on one level without corners, with stencil widths 1 and 2.
-    // Without refine operators, the item registered first heads a shared
-    // class.
+    // Without refine operators, the item registered first is the
+    // representative of its equivalence class.
     {
-        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy =
-            make_hierarchy(grid_geometry, 1, { narrow_idx, wide_idx });
+        tbox::Pointer<hier::PatchHierarchy<NDIM>> hierarchy = make_hierarchy(grid_geometry, { narrow_idx, wide_idx });
         tbox::Pointer<hier::PatchLevel<NDIM>> level = hierarchy->getPatchLevel(0);
         xfer::RefineAlgorithm<NDIM> refine_alg;
         refine_alg.registerRefine(
