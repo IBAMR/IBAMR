@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSStaggeredUpwindConvectiveOperator now fills its coarse-fine ghost velocities by conservative linear refinement, as the other staggered convective operators do, instead of constant refinement, which gave O(1) errors in the convective term at coarse-fine interfaces.
+<br>
+(Boyce Griffith, 2026/11/08)
