@@ -412,6 +412,13 @@ public:
 
 protected:
     /*!
+     * \brief Set d_mu_linear_op_idx and d_mu_interp_linear_op_idx from the viscosity with patch data index mu_idx.
+     *
+     * d_mu_scratch_idx and d_mu_interp_idx must be allocated.
+     */
+    void setLinearOperatorMu(int mu_idx, double time);
+
+    /*!
      * L1 norm of the discrete divergence of the fluid velocity before regridding.
      */
     double d_div_U_norm_1_pre = 0.0;
@@ -747,6 +754,14 @@ private:
      */
     std::vector<INSVCStaggeredVelocityBcCoef*> d_vc_velocity_bc_coefs;
     INSVCStaggeredPressureBcCoef* d_vc_pressure_bc_coef = nullptr;
+
+    /*!
+     * \brief Limit each ghost value of d_mu_scratch_idx outside the physical boundaries to at least half the positive
+     * Dirichlet value at its boundary or, elsewhere, half the mean value in the nearest cells of the domain. Call after
+     * d_mu_bdry_bc_fill_op has filled d_mu_scratch_idx at fill_time. The limit is independent of the patch layout only
+     * on a domain of one box.
+     */
+    void limitMuGhostCells(double fill_time);
 
     /*!
      * \brief Default constructor.
