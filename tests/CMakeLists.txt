@@ -132,6 +132,7 @@ SETUP(external message_stream_01.cpp IBAMR2d)
 SETUP(external bin_pack_01.cpp IBAMR2d)
 SETUP(external patch_data_types.cpp IBAMR2d)
 SETUP(external parallel_buffer_01.cpp IBAMR2d)
+SETUP(external binary_tree_01.cpp IBAMR2d)
 
 # fe_mechanics:
 IF(${IBAMR_HAVE_LIBMESH})
