@@ -46,7 +46,9 @@ using namespace coarse_fine_ghost_values;
 // Restrict fine velocity data whose ghost cells contain arbitrary values with the restriction of the Stokes FAC
 // preconditioner on a two-level hierarchy. With check_coarse_fine_ghost_values, compare instead the coarse-fine ghost
 // values that the smoother sets with the values that the ghost cell fill of the residual sets, after a prolongation and
-// a post-smoothing sweep and after a pre-smoothing sweep from zero followed by a post-smoothing sweep.
+// a post-smoothing sweep and after a pre-smoothing sweep from zero followed by a post-smoothing sweep. With
+// compare_near_physical_boundaries, also compare the values next to the physical boundaries, including the faces on a
+// physical boundary normal to it, which are in the stencil of the box smoother.
 int
 main(int argc, char* argv[])
 {
@@ -114,6 +116,9 @@ main(int argc, char* argv[])
     Pointer<Database> fac_db = input_db->getDatabase("FACPreconditioner");
     Pointer<Database> test_db = input_db->getDatabase("test");
     const bool check_coarse_fine_ghost_values = test_db->getBoolWithDefault("check_coarse_fine_ghost_values", false);
+    const NearPhysicalBoundary near_boundary = test_db->getBoolWithDefault("compare_near_physical_boundaries", false) ?
+                                                   NearPhysicalBoundary::ALL :
+                                                   NearPhysicalBoundary::NONE;
     Pointer<StaggeredStokesFACPreconditionerStrategy> fac_op;
     if (test_db->getStringWithDefault("operator_type", "LEVEL") == "BOX")
     {
@@ -150,8 +155,14 @@ main(int argc, char* argv[])
         }
         HierarchySideDataOpsReal<NDIM, double> side_ops(hierarchy, 0, 1);
         HierarchyCellDataOpsReal<NDIM, double> cell_ops(hierarchy, 0, 1);
+        LocationIndexRobinBcCoefs<NDIM> p_bc_coef("p_bc_coef", nullptr);
+        for (int location = 0; location < 2 * NDIM; ++location)
+        {
+            p_bc_coef.setBoundarySlope(location, 0.0);
+        }
 
-        // The ghost cell fill of the residual, without coarsening.
+        // The ghost cell fill of the residual, without coarsening. As in StaggeredStokesOperator, extend the coarse
+        // pressure linearly beyond the physical boundary.
         Pointer<VariableFillPattern<NDIM>> sc_fill_pattern =
             new SideNoCornersFillPattern(1, /*overwrite_interior*/ false);
         Pointer<VariableFillPattern<NDIM>> cc_fill_pattern =
@@ -160,8 +171,16 @@ main(int argc, char* argv[])
         std::vector<InterpolationTransactionComponent> w_comps(2);
         w_comps[0] = InterpolationTransactionComponent(
             w_u_idx, "NONE", /*use_cf_bdry_interpolation*/ true, "NONE", "LINEAR", false, u_bc_coefs, sc_fill_pattern);
-        w_comps[1] = InterpolationTransactionComponent(
-            w_p_idx, "NONE", /*use_cf_bdry_interpolation*/ true, "NONE", "LINEAR", false, nullptr, cc_fill_pattern);
+        w_comps[1] = InterpolationTransactionComponent(w_p_idx,
+                                                       "NONE",
+                                                       /*use_cf_bdry_interpolation*/ true,
+                                                       "NONE",
+                                                       "LINEAR",
+                                                       false,
+                                                       &p_bc_coef,
+                                                       cc_fill_pattern,
+                                                       "LINEAR",
+                                                       /*extend_coarse_data_linearly*/ true);
         HierarchyGhostCellInterpolation w_fill;
         w_fill.initializeOperatorState(w_comps, hierarchy, 0, 1);
         w_fill.setHomogeneousBc(true);
@@ -179,9 +198,9 @@ main(int argc, char* argv[])
         {
             w_fill.fillData(0.0);
             plog << name << ": compares "
-                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_u_idx, name + " velocity")
+                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_u_idx, name + " velocity", near_boundary)
                  << " velocity and "
-                 << compare_coarse_fine_ghost_values(hierarchy, 1, p_idx, w_p_idx, name + " pressure")
+                 << compare_coarse_fine_ghost_values(hierarchy, 1, p_idx, w_p_idx, name + " pressure", near_boundary)
                  << " pressure coarse-fine ghost values\n";
         };
 

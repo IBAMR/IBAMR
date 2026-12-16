@@ -289,6 +289,12 @@ main(int argc, char* argv[])
         }
         // Whether to check the coarse-fine ghost values of an affine field instead of those of the test function.
         const bool affine_field = test_db->getBoolWithDefault("affine_field", false);
+        // Whether to compare the coarse-fine ghost values next to physical boundaries too, except on the faces on a
+        // physical boundary normal to it, which the side-centered smoothers mask as Dirichlet rows.
+        const NearPhysicalBoundary near_boundary =
+            test_db->getBoolWithDefault("compare_near_physical_boundaries", false) ?
+                NearPhysicalBoundary::EXCEPT_NORMAL_FACES :
+                NearPhysicalBoundary::NONE;
 
         VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
         Pointer<VariableContext> ctx = var_db->getContext("CTX");
@@ -462,7 +468,8 @@ main(int argc, char* argv[])
             op->smoothError(u_vec, f_vec, 1, 1, /*performing_pre_sweeps*/ false, /*performing_post_sweeps*/ true);
             w_fill.fillData(0.0);
             plog << name << ": post-smoothing compares "
-                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_idx, name + " post-smoothing")
+                 << compare_coarse_fine_ghost_values(
+                        hierarchy, 1, u_idx, w_idx, name + " post-smoothing", near_boundary)
                  << " coarse-fine ghost values\n";
 
             // Pre-smoothing from zero, then a post-smoothing sweep; the coarse correction is zero.
@@ -473,7 +480,8 @@ main(int argc, char* argv[])
             op->smoothError(u_vec, f_vec, 1, 1, /*performing_pre_sweeps*/ false, /*performing_post_sweeps*/ true);
             w_fill.fillData(0.0);
             plog << name << ": zero-start smoothing compares "
-                 << compare_coarse_fine_ghost_values(hierarchy, 1, u_idx, w_idx, name + " zero-start smoothing")
+                 << compare_coarse_fine_ghost_values(
+                        hierarchy, 1, u_idx, w_idx, name + " zero-start smoothing", near_boundary)
                  << " coarse-fine ghost values\n";
 
             w_fill.deallocateOperatorState();
