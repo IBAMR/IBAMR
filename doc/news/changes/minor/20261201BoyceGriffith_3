@@ -1,0 +1,3 @@
+New: The function IBTK::get_bdry_interp_type() reads the interpolation type at physical boundaries, "LINEAR" or "QUADRATIC", from a string entry of a database and stops with an error for any other value.
+<br>
+(Boyce Griffith, 2026/12/01)
