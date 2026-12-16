@@ -51,6 +51,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -229,6 +230,91 @@ do_interpolation(const int data_idx,
     }
 #endif
 }
+
+// Return true if the position is in no box of the physical domain: outside the bounding box of the domain, or in a
+// notch, inside the bounding box but in no box of the domain.
+bool
+is_outside_domain(const IBTK::Point& position, const Pointer<CartesianGridGeometry<NDIM>>& grid_geom)
+{
+    const double* const x_lower = grid_geom->getXLower();
+    const double* const x_upper = grid_geom->getXUpper();
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        if (position[d] < x_lower[d] || x_upper[d] <= position[d])
+        {
+            return true;
+        }
+    }
+    const BoxArray<NDIM>& domain = grid_geom->getPhysicalDomain();
+    const Box<NDIM> bounding_box = domain.getBoundingBox();
+    const hier::Index<NDIM> index = IndexUtilities::getCellIndex(
+        position.data(), x_lower, x_upper, grid_geom->getDx(), bounding_box.lower(), bounding_box.upper());
+    for (int b = 0; b < domain.getNumberOfBoxes(); ++b)
+    {
+        if (domain[b].contains(index))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Return the point of the physical domain nearest to the position X, moved inside the faces of its box by sqrt(eps)
+// times the box length along each direction that is not periodic, so that its level 0 cell is in that box. The box is
+// the box of the domain that contains the level 0 cell of X or, if none does, the box nearest in the maximum norm of
+// the distance in cells (the lowest numbered box among equals). Measure in cells, not lengths, so that the chosen box
+// is at most one cell from the marker's patch if dx differs by direction.
+IBTK::Point
+nearest_domain_point(const IBTK::Point& X, const Pointer<CartesianGridGeometry<NDIM>>& grid_geom)
+{
+    const BoxArray<NDIM>& domain = grid_geom->getPhysicalDomain();
+    const Box<NDIM> bounding_box = domain.getBoundingBox();
+    const double* const x_lower = grid_geom->getXLower();
+    const double* const dx = grid_geom->getDx();
+    const IntVector<NDIM> periodic_shift = grid_geom->getPeriodicShift();
+    auto face = [&](const int b, const unsigned int d, const bool upper)
+    {
+        const int i = upper ? domain[b].upper(d) + 1 : domain[b].lower(d);
+        return x_lower[d] + (i - bounding_box.lower(d)) * dx[d];
+    };
+    const hier::Index<NDIM> index = IndexUtilities::getCellIndex(
+        X.data(), x_lower, grid_geom->getXUpper(), dx, bounding_box.lower(), bounding_box.upper());
+    int nearest_box = -1;
+    for (int b = 0; b < domain.getNumberOfBoxes() && nearest_box < 0; ++b)
+    {
+        if (domain[b].contains(index)) nearest_box = b;
+    }
+    if (nearest_box < 0)
+    {
+        double nearest_distance = std::numeric_limits<double>::max();
+        for (int b = 0; b < domain.getNumberOfBoxes(); ++b)
+        {
+            double distance = 0.0;
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                distance =
+                    std::max({ distance, (face(b, d, false) - X[d]) / dx[d], (X[d] - face(b, d, true)) / dx[d] });
+            }
+            if (distance < nearest_distance)
+            {
+                nearest_box = b;
+                nearest_distance = distance;
+            }
+        }
+    }
+    IBTK::Point point = X;
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        if (periodic_shift(d)) continue;
+        const double lower = face(nearest_box, d, false);
+        const double upper = face(nearest_box, d, true);
+        const double offset = std::sqrt(std::numeric_limits<double>::epsilon()) * (upper - lower);
+        const double x_min = std::max(lower + offset, std::nextafter(lower, upper));
+        const double x_max = std::min(upper - offset, std::nextafter(upper, lower));
+        point[d] = std::max(x_min, std::min(X[d], x_max));
+    }
+    return point;
+}
 } // namespace
 
 MarkerPatch::MarkerPatch(const Box<NDIM>& patch_box,
@@ -241,7 +327,7 @@ MarkerPatch::MarkerPatch(const Box<NDIM>& patch_box,
     {
         TBOX_ASSERT(patch_box.contains(box));
     }
-    d_domain_box = Box<NDIM>::refine(grid_geom->getPhysicalDomain()[0], ratio);
+    d_domain_box = Box<NDIM>::refine(grid_geom->getPhysicalDomain().getBoundingBox(), ratio);
     for (unsigned int d = 0; d < NDIM; ++d)
     {
         d_x_lo[d] = grid_geom->getXLower()[d];
@@ -459,23 +545,14 @@ MarkerPatchHierarchy::reinit(const std::vector<IBTK::Point>& positions, const st
         d_markers_outside_domain.d_positions.resize(0);
         d_markers_outside_domain.d_velocities.resize(0);
 
-        const Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
-        const double* const domain_x_lower = grid_geom->getXLower();
-        const double* const domain_x_upper = grid_geom->getXUpper();
         for (unsigned int k = 0; k < positions.size(); ++k)
         {
-            const auto& position = positions[k];
-            bool point_outside_domain = false;
-            for (unsigned int d = 0; d < NDIM; ++d)
-                point_outside_domain =
-                    point_outside_domain || ((position[d] < domain_x_lower[d]) || (domain_x_upper[d] <= position[d]));
-
-            if (point_outside_domain)
+            if (is_outside_domain(positions[k], grid_geom))
             {
                 marker_emplaced[k] = true;
                 IBTK::Vector v;
                 v.fill(0);
-                d_markers_outside_domain.insert(k, position, v);
+                d_markers_outside_domain.insert(k, positions[k], v);
                 ++num_emplaced_markers;
             }
         }
@@ -892,8 +969,8 @@ MarkerPatchHierarchy::interpolateInCurrentPatches(
         return;
     }
 
-    // Send the markers that have left their patches to all processes. Beyond a physical boundary, interpolate with the
-    // patch whose box contains the adjacent cell, from its ghost values outside the domain.
+    // Send the markers that have left their patches to all processes. Outside the domain, interpolate with the patch
+    // that contains the nearest point of the domain, from its ghost values outside the domain.
     std::vector<double> all_positions, all_velocities;
     std::vector<int> all_indices;
     std::tie(all_positions, all_velocities, all_indices) =
@@ -908,18 +985,6 @@ MarkerPatchHierarchy::interpolateInCurrentPatches(
             {
                 double& X = all_positions[k * NDIM + d];
                 X = wrap_into_periodic_interval(X, grid_geom->getXLower()[d], grid_geom->getXUpper()[d]);
-            }
-        }
-    }
-    std::vector<double> clamped_positions(all_positions);
-    for (unsigned int k = 0; k < all_indices.size(); ++k)
-    {
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            if (!periodic_shift[d])
-            {
-                double& X = clamped_positions[k * NDIM + d];
-                X = IndexUtilities::clampToDomain(X, grid_geom->getXLower()[d], grid_geom->getXUpper()[d]);
             }
         }
     }
@@ -946,7 +1011,7 @@ MarkerPatchHierarchy::interpolateInCurrentPatches(
     for (LevelPatches& level : levels)
     {
         const IntVector<NDIM>& ratio = local_marker_patches[level.patches[0]].second->getPatchGeometry()->getRatio();
-        level.domain_box = Box<NDIM>::refine(grid_geom->getPhysicalDomain()[0], ratio);
+        level.domain_box = Box<NDIM>::refine(grid_geom->getPhysicalDomain().getBoundingBox(), ratio);
         for (unsigned int d = 0; d < NDIM; ++d)
         {
             level.dx[d] = grid_geom->getDx()[d] / ratio(d);
@@ -962,7 +1027,7 @@ MarkerPatchHierarchy::interpolateInCurrentPatches(
     std::vector<int> num_owners(all_indices.size(), 0);
     for (unsigned int k = 0; k < all_indices.size(); ++k)
     {
-        const IBTK::Point position(&clamped_positions[NDIM * k]);
+        const IBTK::Point position = nearest_domain_point(IBTK::Point(&all_positions[NDIM * k]), grid_geom);
         bool found = false;
         for (const LevelPatches& level : levels)
         {
@@ -1267,12 +1332,7 @@ MarkerPatchHierarchy::pruneAndRedistribute()
                 // Set external velocities to zero
                 IBTK::Vector velocity;
                 velocity.fill(0.0);
-                bool point_outside_domain = false;
-                for (unsigned int d = 0; d < NDIM; ++d)
-                    point_outside_domain = point_outside_domain ||
-                                           ((position[d] < domain_x_lower[d]) || (domain_x_upper[d] <= position[d]));
-
-                if (point_outside_domain)
+                if (is_outside_domain(position, grid_geom))
                 {
                     marker_emplaced[k] = true;
                     d_markers_outside_domain.insert(new_indices[k], position, velocity);
