@@ -102,7 +102,7 @@ public:
     const std::string& getPatternName() const override;
 
     /*!
-     * Return true if other has the same dynamic type as this pattern; otherwise, return false.
+     * Return whether other has the same dynamic type as this pattern.
      */
     bool isSamePatternAs(const SAMRAI::xfer::VariableFillPattern<NDIM>& other) const override;
 
