@@ -1,0 +1,7 @@
+points = 677, of which outside the domain = 65
+Program abort called with error message
+
+    wrap_into_periodic_interval():
+  cannot wrap the position inf into the periodic interval [0.1, 1.1)
+  the position must be finite and the period must change it
+
