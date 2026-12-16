@@ -33,11 +33,11 @@ Simulation time is 0.0075
 Computing error norms.
 
 Error in u at time 0.0075:
-  L1-norm:  0.004197774312
-  L2-norm:  0.004972907431
-  max-norm: 0.03158746855
+  L1-norm:  0.00420891531
+  L2-norm:  0.004978036746
+  max-norm: 0.03157971211
 Error in p at time 0.006357581408:
-  L1-norm:  0.00837976142
-  L2-norm:  0.01146351094
-  max-norm: 0.1368015416
+  L1-norm:  0.00887443435
+  L2-norm:  0.01198803424
+  max-norm: 0.1361574091
 +++++++++++++++++++++++++++++++++++++++++++++++++++
