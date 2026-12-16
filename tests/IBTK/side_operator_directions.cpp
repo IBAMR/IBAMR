@@ -30,6 +30,7 @@
 #include <ibtk/AppInitializer.h>
 #include <ibtk/CartSideDoubleCubicCoarsen.h>
 #include <ibtk/CartSideDoubleDivPreservingRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/CartSideDoubleRT0Coarsen.h>
 #include <ibtk/CartSideDoubleRT0Refine.h>
 #include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
@@ -77,6 +78,7 @@ main(int argc, char* argv[])
         Pointer<SideVariable<NDIM, double>> masked_var = new SideVariable<NDIM, double>("masked", 1, true, 0);
 
         const CartSideDoubleRT0Refine rt0_refine;
+        const CartSideDoubleLinearRefine linear_refine;
         // Remains tested while registered; remove with CartSideDoubleSpecializedLinearRefine.
         IBTK_DISABLE_EXTRA_WARNINGS
         const CartSideDoubleSpecializedLinearRefine specialized_linear_refine;
@@ -84,8 +86,8 @@ main(int argc, char* argv[])
         const CartSideDoubleRT0Coarsen rt0_coarsen;
         const CartSideDoubleCubicCoarsen cubic_coarsen;
 
-        for (const RefineOperator<NDIM>* op :
-             std::initializer_list<const RefineOperator<NDIM>*>{ &rt0_refine, &specialized_linear_refine })
+        for (const RefineOperator<NDIM>* op : std::initializer_list<const RefineOperator<NDIM>*>{
+                 &rt0_refine, &linear_refine, &specialized_linear_refine })
         {
             const std::string& name = op->getOperatorName();
             report(name, "full", op->findRefineOperator(full_var, name));

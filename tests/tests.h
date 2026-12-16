@@ -19,7 +19,7 @@
 #include <ibamr/config.h>
 
 #include <ibtk/AppInitializer.h>
-#include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTK_MPI.h>
@@ -292,8 +292,7 @@ setup_hierarchy(SAMRAI::tbox::Pointer<IBTK::AppInitializer> app_initializer,
 
     // More questionable SAMRAI design decisions - we have to register refine
     // operations associated with different variables with the grid geometry class
-    grid_geometry->addSpatialRefineOperator(new geom::CartesianCellDoubleLinearRefine<spacedim>());
-    grid_geometry->addSpatialRefineOperator(new IBTK::CartSideDoubleSpecializedLinearRefine());
+    grid_geometry->addSpatialRefineOperator(new IBTK::CartSideDoubleLinearRefine());
 
     tbox::Pointer<hier::PatchHierarchy<spacedim>> patch_hierarchy =
         new hier::PatchHierarchy<spacedim>("PatchHierarchy", grid_geometry);
