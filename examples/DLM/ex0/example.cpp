@@ -268,7 +268,8 @@ main(int argc, char* argv[])
             MeshTools::Generation::build_sphere(
                 block_mesh, BLOCK_RADIUS, r, Utility::string_to_enum<ElemType>(block_elem_type));
         }
-        for (MeshBase::node_iterator n_it = block_mesh.nodes_begin(); n_it != block_mesh.nodes_end(); ++n_it)
+        const auto node_end = block_mesh.nodes_end();
+        for (MeshBase::node_iterator n_it = block_mesh.nodes_begin(); n_it != node_end; ++n_it)
         {
             **n_it += BLOCK_X_CENTER;
         }
