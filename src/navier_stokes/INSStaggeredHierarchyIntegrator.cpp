@@ -2028,18 +2028,6 @@ INSStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
 
-    InterpolationTransactionComponent P_bc_component(d_P_scratch_idx,
-                                                     DATA_REFINE_TYPE,
-                                                     USE_CF_INTERPOLATION,
-                                                     DATA_COARSEN_TYPE,
-                                                     d_bdry_extrap_type, // TODO: update variable name
-                                                     CONSISTENT_TYPE_2_BDRY,
-                                                     d_P_bc_coef,
-                                                     nullptr,
-                                                     IBTK::enum_to_string(d_bdry_interp_type));
-    d_P_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
-    d_P_bdry_bc_fill_op->initializeOperatorState(P_bc_component, d_hierarchy);
-
     if (d_Q_fcn)
     {
         // Q enters a gradient and a face average through the first coarse-fine ghost layer, so it uses the
