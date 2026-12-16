@@ -16,6 +16,8 @@
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/StaggeredStokesSolver.h>
 
+#include <ibtk/ibtk_enums.h>
+
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
 
@@ -122,6 +124,12 @@ StaggeredStokesSolver::setPhysicalBoundaryHelper(Pointer<StaggeredStokesPhysical
     d_bc_helper = bc_helper;
     return;
 } // setPhysicalBoundaryHelper
+
+IBTK::BdryInterpType
+StaggeredStokesSolver::getBoundaryInterpType() const
+{
+    return d_bdry_interp_type;
+} // getBoundaryInterpType
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
 

@@ -23,6 +23,7 @@
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 
 #include <ibtk/GeneralSolver.h>
+#include <ibtk/ibtk_enums.h>
 
 #include <tbox/Pointer.h>
 
@@ -97,6 +98,12 @@ public:
      */
     virtual void setPhysicalBoundaryHelper(SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> bc_helper);
 
+    /*!
+     * \brief Return the interpolation type of the velocity and pressure ghost values at physical boundaries that the
+     * solver applies.
+     */
+    IBTK::BdryInterpType getBoundaryInterpType() const;
+
 protected:
     // Problem specification.
     SAMRAI::solv::PoissonSpecifications d_U_problem_coefs;
@@ -107,6 +114,9 @@ protected:
 
     // Boundary condition helper object.
     SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> d_bc_helper;
+
+    // Interpolation type of the velocity and pressure ghost values at physical boundaries.
+    IBTK::BdryInterpType d_bdry_interp_type = IBTK::BdryInterpType::LINEAR;
 
     // Null space info
     bool d_has_velocity_nullspace = false, d_has_pressure_nullspace = false;

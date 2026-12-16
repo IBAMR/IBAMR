@@ -18,6 +18,7 @@
 #include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 #include <ibamr/INSProjectionBcCoef.h>
+#include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
 
@@ -27,7 +28,9 @@
 #include <ibtk/HierarchyIntegrator.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PoissonSolver.h>
+#include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/solver_utilities.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -931,6 +934,39 @@ INSHierarchyIntegrator::updateNullSpaceVectors(const double current_time,
     }
     return;
 } // updateNullSpaceVectors
+
+void
+INSHierarchyIntegrator::getBoundaryInterpTypeFromInput(Pointer<Database> input_db, Pointer<Database> stokes_solver_db)
+{
+    if (input_db->keyExists("bdry_interp_type"))
+    {
+        d_bdry_interp_type = IBTK::get_bdry_interp_type(
+            input_db, "bdry_interp_type", d_object_name + "::getBoundaryInterpTypeFromInput()");
+    }
+
+    // The Stokes operator of the Krylov Stokes solver reads stokes_solver_db.
+    if (!stokes_solver_db->keyExists("bdry_interp_type"))
+    {
+        stokes_solver_db->putString("bdry_interp_type", IBTK::enum_to_string(d_bdry_interp_type));
+    }
+    return;
+} // getBoundaryInterpTypeFromInput
+
+void
+INSHierarchyIntegrator::checkStokesSolverBoundaryInterpType(const StaggeredStokesSolver& stokes_solver) const
+{
+    if (stokes_solver.getBoundaryInterpType() != d_bdry_interp_type)
+    {
+        TBOX_ERROR(d_object_name << "::checkStokesSolverBoundaryInterpType():\n"
+                                 << "  the Stokes solver applies bdry_interp_type = "
+                                 << IBTK::enum_to_string(stokes_solver.getBoundaryInterpType())
+                                 << ", but the integrator uses bdry_interp_type = "
+                                 << IBTK::enum_to_string(d_bdry_interp_type) << "\n"
+                                 << "  set the integrator's value in stokes_solver_db, or use a Stokes solver that "
+                                    "applies it\n");
+    }
+    return;
+} // checkStokesSolverBoundaryInterpType
 
 double
 INSHierarchyIntegrator::getMaximumTimeStepSizeSpecialized()
