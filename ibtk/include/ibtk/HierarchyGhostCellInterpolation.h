@@ -374,6 +374,9 @@ public:
      * interpolation, an equivalent fill pattern, and the same in-place refine fill as the corresponding component given
      * to initializeOperatorState(). If that component had equal source and destination, the new component must too.
      * Otherwise call initializeOperatorState().
+     *
+     * A new component also may not add or remove physical boundary extrapolation, or non-null Robin coefficients that
+     * the fill uses; call initializeOperatorState() for such a change.
      */
     void resetTransactionComponents(const std::vector<InterpolationTransactionComponent>& transaction_comps);
 
