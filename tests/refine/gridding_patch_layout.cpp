@@ -48,7 +48,9 @@
 
 #include <ibtk/app_namespaces.h>
 
-// Generate patches from tagged cells, regrid once, and check the patch layout and a ghost fill.
+// Generate patches from tagged cells, regrid once, and check the patch layout and a ghost fill. The layout checks use
+// boxes only. The ghost fill allocates data on every patch, so inputs whose patches have millions of cells turn it off
+// with check_ghost_fill = FALSE.
 
 namespace
 {
@@ -146,7 +148,9 @@ main(int argc, char** argv)
     Pointer<PatchHierarchy<NDIM>> hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
 
     auto* var_db = VariableDatabase<NDIM>::getDatabase();
-    const IntVector<NDIM> ghosts(input_db->getDatabase("test")->getInteger("ghost_width"));
+    Pointer<Database> test_db = input_db->getDatabase("test");
+    const IntVector<NDIM> ghosts(test_db->getInteger("ghost_width"));
+    const bool check_ghost_fill = test_db->getBoolWithDefault("check_ghost_fill", true);
     Pointer<CellVariable<NDIM, double>> var = new CellVariable<NDIM, double>("q");
     const int src_idx = var_db->registerVariableAndContext(var, var_db->getContext("src"), IntVector<NDIM>(0));
     const int dst_idx = var_db->registerVariableAndContext(var, var_db->getContext("dst"), ghosts);
@@ -177,7 +181,6 @@ main(int argc, char** argv)
     auto check_layout = [&](const char* stage)
     {
         plog << stage << ":\n";
-        const double src_value = 1.0, not_set = -1.0e3;
         int too_narrow = 0, outside = 0, uncovered = 0, overlapping_pairs = 0;
         for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
         {
@@ -229,17 +232,6 @@ main(int argc, char** argv)
                 }
                 uncovered += exterior.getTotalSizeOfBoxes();
             }
-
-            level->allocatePatchData(src_idx);
-            level->allocatePatchData(dst_idx);
-            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-            {
-                Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                Pointer<CellData<NDIM, double>> src_data = patch->getPatchData(src_idx);
-                Pointer<CellData<NDIM, double>> dst_data = patch->getPatchData(dst_idx);
-                src_data->fillAll(src_value);
-                dst_data->fillAll(not_set);
-            }
         }
         plog << "patches narrower than the ghost width, by direction: " << too_narrow << '\n';
         plog << "patch cells outside the domain: " << outside << '\n';
@@ -269,7 +261,28 @@ main(int argc, char** argv)
              << '\n';
         plog << "ghost cells outside the domain that no boundary fill box covers: " << IBTK_MPI::sumReduction(uncovered)
              << '\n';
+        if (!check_ghost_fill)
+        {
+            return;
+        }
 
+        // Fill the ghost cells of each level from the level and the next coarser level, and count the ghost cells in
+        // the domain that the fill did not set.
+        const double src_value = 1.0, not_set = -1.0e3;
+        for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+            level->allocatePatchData(src_idx);
+            level->allocatePatchData(dst_idx);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<CellData<NDIM, double>> src_data = patch->getPatchData(src_idx);
+                Pointer<CellData<NDIM, double>> dst_data = patch->getPatchData(dst_idx);
+                src_data->fillAll(src_value);
+                dst_data->fillAll(not_set);
+            }
+        }
         Pointer<RefineOperator<NDIM>> refine_op = grid_geometry->lookupRefineOperator(var, "CONSTANT_REFINE");
         int cells_not_set = 0;
         for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)

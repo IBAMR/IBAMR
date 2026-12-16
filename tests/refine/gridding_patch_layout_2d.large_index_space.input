@@ -14,6 +14,9 @@ CartesianGeometry {
 
 test {
    ghost_width = 2
+   // The patches of level 1 have more than eight million cells after the regrid, so check the layout from its
+   // boxes and allocate no data.
+   check_ghost_fill = FALSE
 }
 
 GriddingAlgorithm {

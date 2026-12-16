@@ -8,7 +8,6 @@ overlapping patch pairs: 0
 patch cells, coarsened, that the next coarser level does not cover: 0
 proper nesting buffer cells that the next coarser level does not cover: 0
 ghost cells outside the domain that no boundary fill box covers: 0
-cells in the domain the fill did not set: 0
 after one regrid:
 level 0: [(0,0),(63,63)]
 level 1: [(0,0),(2047,2047)] [(63488,63488),(65535,65535)]
@@ -19,4 +18,3 @@ overlapping patch pairs: 0
 patch cells, coarsened, that the next coarser level does not cover: 0
 proper nesting buffer cells that the next coarser level does not cover: 0
 ghost cells outside the domain that no boundary fill box covers: 0
-cells in the domain the fill did not set: 0
