@@ -1,0 +1,3 @@
+Fixed: Refine items whose fill patterns differ in type, or for IBTK's fill patterns in stencil width, overwrite_interior, or axis, are no longer filled as if they had the same pattern. IBAMR now requires an IBSAMRAI2 release with VariableFillPattern::isSamePatternAs().
+<br>
+(Boyce Griffith, 2026/12/08)

@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
 
@@ -49,9 +50,30 @@ ExtendedRobinBcCoefStrategy::setHomogeneousBc(bool homogeneous_bc)
     return;
 } // setHomogeneousBc
 
+bool
+ExtendedRobinBcCoefStrategy::dependsOnTargetPatchData(const Patch<NDIM>& /*patch*/,
+                                                      const BoundaryBox<NDIM>& /*bdry_box*/,
+                                                      const double /*fill_time*/) const
+{
+    return false;
+} // dependsOnTargetPatchData
+
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+namespace detail
+{
+bool
+depends_on_target_patch_data(const RobinBcCoefStrategy<NDIM>* const bc_coef,
+                             const Patch<NDIM>& patch,
+                             const BoundaryBox<NDIM>& bdry_box,
+                             const double fill_time)
+{
+    const auto p_extended_bc_coef = dynamic_cast<const ExtendedRobinBcCoefStrategy*>(bc_coef);
+    return p_extended_bc_coef && p_extended_bc_coef->dependsOnTargetPatchData(patch, bdry_box, fill_time);
+} // depends_on_target_patch_data
+} // namespace detail
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 

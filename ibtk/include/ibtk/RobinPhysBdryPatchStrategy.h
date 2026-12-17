@@ -83,12 +83,17 @@ public:
     void setPatchDataIndices(const SAMRAI::hier::ComponentSelector& patch_data_indices);
 
     /*!
+     * \brief Return the patch data indices operated upon by this class.
+     */
+    const std::set<int>& getPatchDataIndices() const;
+
+    /*!
      * \brief Reset the Robin boundary condition specification object employed
      * by this class to set physical boundary conditions.
      *
      * \note \a bc_coef cannot be nullptr.
      */
-    void setPhysicalBcCoef(SAMRAI::solv::RobinBcCoefStrategy<NDIM>* bc_coef);
+    virtual void setPhysicalBcCoef(SAMRAI::solv::RobinBcCoefStrategy<NDIM>* bc_coef);
 
     /*!
      * \brief Reset the Robin boundary condition specification object employed
@@ -96,7 +101,7 @@ public:
      *
      * \note None of the elements of \a bc_coefs can be nullptr.
      */
-    void setPhysicalBcCoefs(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs);
+    virtual void setPhysicalBcCoefs(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs);
 
     /*!
      * \brief Set whether boundary filling should employ homogeneous boundary

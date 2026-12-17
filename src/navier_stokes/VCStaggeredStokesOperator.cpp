@@ -16,6 +16,7 @@
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/VCStaggeredStokesOperator.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/staggered_pressure_extension.h>
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -100,19 +101,20 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                                                              d_use_cf_interpolation,
                                                              d_coarsen_type,
                                                              d_bdry_extrap_type,
-                                                             d_consistent_type_2_bdry,
+                                                             /*consistent_type_2_bdry*/ false,
                                                              d_U_bc_coefs,
                                                              d_U_fill_pattern,
-                                                             d_bdry_interp_type);
+                                                             IBTK::enum_to_string(d_bdry_interp_type));
     transaction_comps[1] = InterpolationTransactionComponent(P_idx,
                                                              d_refine_type,
                                                              d_use_cf_interpolation,
                                                              d_coarsen_type,
                                                              d_bdry_extrap_type,
-                                                             d_consistent_type_2_bdry,
+                                                             /*consistent_type_2_bdry*/ false,
                                                              d_P_bc_coef,
                                                              d_P_fill_pattern,
-                                                             d_bdry_interp_type);
+                                                             IBTK::enum_to_string(d_bdry_interp_type),
+                                                             detail::EXTEND_P_COARSE_DATA_LINEARLY);
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(d_homogeneous_bc);
     StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
@@ -120,7 +122,6 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
     d_hier_bdry_fill->fillData(d_solution_time);
     StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_U_bc_coefs, d_P_bc_coef);
     d_hier_bdry_fill->resetTransactionComponents(d_transaction_comps);
-    d_bc_helper->enforceDivergenceFreeConditionAtBoundary(U_idx);
 
     // Compute the action of the operator:
     //
@@ -133,6 +134,19 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                           P_cc_var,
                           d_no_fill,
                           d_new_time);
+    // Add the viscous part of the TRACTION and PSEUDO_TRACTION conditions before vc_laplace() synchronizes the
+    // coarse-fine interface, so that the fine values it restricts to the coarse level include it.
+    if (d_bc_helper)
+    {
+        d_bc_helper->addNormalTractionViscousTerm(A_U_idx,
+                                                  U_idx,
+                                                  d_U_problem_coefs.getDPatchDataId(),
+                                                  d_D_interp_type,
+                                                  d_U_bc_coefs,
+                                                  d_bdry_interp_type,
+                                                  x.getCoarsestLevelNumber(),
+                                                  x.getFinestLevelNumber());
+    }
     // A_U += (C*I*L(D))*U
     double alpha = 1.0;
     double beta = 1.0;
@@ -168,11 +182,33 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                          d_no_fill,
                          d_new_time,
                          /*cf_bdry_synch*/ true);
-    d_bc_helper->copyDataAtDirichletBoundaries(A_U_idx, U_idx);
+    if (d_bc_helper)
+    {
+        d_bc_helper->copyDataAtDirichletBoundaries(
+            A_U_idx, U_idx, x.getCoarsestLevelNumber(), x.getFinestLevelNumber());
+    }
 
     IBAMR_TIMER_STOP(t_apply);
     return;
 } // apply
+
+void
+VCStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, double>& in,
+                                                   const SAMRAIVectorReal<NDIM, double>& out)
+{
+    StaggeredStokesOperator::initializeOperatorState(in, out);
+    if (d_bc_helper)
+    {
+        // A variable D coefficient counts as nonzero.
+        d_bc_helper->checkNormalTractionBdryInterpType(d_U_bc_coefs,
+                                                       d_bdry_interp_type,
+                                                       /*viscous_coef_nonzero*/ true,
+                                                       d_new_time,
+                                                       in.getPatchHierarchy(),
+                                                       /*include_pseudo_traction*/ true);
+    }
+    return;
+} // initializeOperatorState
 
 void
 VCStaggeredStokesOperator::setDPatchDataInterpolationType(const IBTK::VCInterpType D_interp_type)

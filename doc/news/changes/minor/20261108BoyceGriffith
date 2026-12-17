@@ -1,0 +1,3 @@
+Fixed: The single-level overloads of IBTK::LDataManager::interp() and spread() no longer crash if another level contains markers. The overloads that take prolongation or synchronization schedules are deprecated; use the overloads without them. The interp() overload runs its synchronization schedules, as in IBAMR 0.19, and the spread() overload stops with an error if given a prolongation schedule for a finer level.
+<br>
+(Boyce Griffith, 2026/11/08)

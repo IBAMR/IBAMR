@@ -1,0 +1,5 @@
+Program abort called with error message
+
+    CartSideDoubleLinearRefine::refine():
+  the fine data must have uniform ghost cell widths.
+

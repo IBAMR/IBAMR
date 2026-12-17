@@ -18,8 +18,11 @@
 #include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 #include <ibamr/INSProjectionBcCoef.h>
+#include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/solver_input_utilities.h>
+#include <ibamr/private/stokes_null_space_vectors.h>
 
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/CartGridFunctionSet.h>
@@ -27,7 +30,9 @@
 #include <ibtk/HierarchyIntegrator.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PoissonSolver.h>
+#include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/solver_utilities.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -72,44 +77,6 @@ namespace
 {
 // Version of INSHierarchyIntegrator restart file data.
 static const int INS_HIERARCHY_INTEGRATOR_VERSION = 4;
-
-// Set the velocity stored in component 0 of vec to the unit vector in direction k.
-void
-set_unit_velocity(const Pointer<PatchHierarchy<NDIM>>& hierarchy,
-                  const Pointer<SAMRAIVectorReal<NDIM, double>>& vec,
-                  const unsigned int k)
-{
-    for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
-    {
-        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-        {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-            Pointer<PatchData<NDIM>> data = patch->getPatchData(vec->getComponentDescriptorIndex(0));
-            Pointer<SideData<NDIM, double>> sc_data = data;
-            Pointer<CellData<NDIM, double>> cc_data = data;
-            if (sc_data)
-            {
-                for (unsigned int d = 0; d < NDIM; ++d)
-                {
-                    sc_data->getArrayData(d).fillAll(d == k ? 1.0 : 0.0);
-                }
-            }
-            else if (cc_data)
-            {
-                for (unsigned int d = 0; d < NDIM; ++d)
-                {
-                    cc_data->fill(d == k ? 1.0 : 0.0, d);
-                }
-            }
-            else
-            {
-                TBOX_ERROR("set_unit_velocity():\n"
-                           << "  the velocity must be side-centered or cell-centered\n");
-            }
-        }
-    }
-}
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -137,6 +104,12 @@ INSHierarchyIntegrator::getViscousTimeSteppingType() const
 {
     return d_viscous_time_stepping_type;
 } // getViscousTimeSteppingType
+
+double
+INSHierarchyIntegrator::getPressureTime(const double current_time, const double new_time) const
+{
+    return current_time + 0.5 * (new_time - current_time);
+} // getPressureTime
 
 TimeSteppingType
 INSHierarchyIntegrator::getConvectiveTimeSteppingType() const
@@ -184,6 +157,34 @@ INSHierarchyIntegrator::getStokesSpecifications() const
     return &d_problem_coefs;
 } // getStokesSpecifications
 
+bool
+INSHierarchyIntegrator::muIsConstant() const
+{
+    return true;
+} // muIsConstant
+
+int
+INSHierarchyIntegrator::getInterpolatedLinearOperatorMuPatchDataIndex() const
+{
+    TBOX_ERROR(d_object_name << "::getInterpolatedLinearOperatorMuPatchDataIndex():\n"
+                             << "  the viscosity is constant and is not stored in patch data\n"
+                             << "  call this function only if muIsConstant() returns false\n");
+    return invalid_index;
+} // getInterpolatedLinearOperatorMuPatchDataIndex
+
+void
+INSHierarchyIntegrator::requestDivergenceFreeFillWidth(const IntVector<NDIM>& fill_width)
+{
+    if (d_integrator_is_initialized)
+    {
+        TBOX_ERROR(d_object_name << "::requestDivergenceFreeFillWidth():\n"
+                                 << "  the integrator has already been initialized\n"
+                                 << "  call this function before initializing the integrator\n");
+    }
+    d_divergence_free_fill_width = IntVector<NDIM>::max(d_divergence_free_fill_width, fill_width);
+    return;
+} // requestDivergenceFreeFillWidth
+
 void
 INSHierarchyIntegrator::registerPhysicalBoundaryConditions(const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs)
 {
@@ -201,6 +202,24 @@ INSHierarchyIntegrator::getVelocityBoundaryConditions() const
 {
     return d_U_bc_coefs;
 } // getVelocityBoundaryConditions
+
+const std::vector<RobinBcCoefStrategy<NDIM>*>&
+INSHierarchyIntegrator::getPhysicalBoundaryConditions() const
+{
+    return d_bc_coefs;
+} // getPhysicalBoundaryConditions
+
+TractionBcType
+INSHierarchyIntegrator::getTractionBcType() const
+{
+    return d_traction_bc_type;
+} // getTractionBcType
+
+IBTK::RobinPhysBdryPatchStrategy*
+INSHierarchyIntegrator::getDivergenceFreeVelocityPhysBdryOp()
+{
+    return nullptr;
+} // getDivergenceFreeVelocityPhysBdryOp
 
 RobinBcCoefStrategy<NDIM>*
 INSHierarchyIntegrator::getPressureBoundaryConditions() const
@@ -293,6 +312,12 @@ INSHierarchyIntegrator::registerVelocityDivergenceFunction(Pointer<CartGridFunct
     }
     return;
 } // registerVelocityDivergenceFunction
+
+bool
+INSHierarchyIntegrator::hasVelocityDivergenceFunction() const
+{
+    return static_cast<bool>(d_Q_fcn);
+} // hasVelocityDivergenceFunction
 
 Pointer<Variable<NDIM>>
 INSHierarchyIntegrator::getVelocityVariable() const
@@ -781,10 +806,7 @@ INSHierarchyIntegrator::updateNullSpaceVectors(const double current_time,
                                                const Pointer<SAMRAIVectorReal<NDIM, double>>& U_vec,
                                                const Pointer<SAMRAIVectorReal<NDIM, double>>& sol_vec)
 {
-    const int coarsest_ln = 0;
-    const int finest_ln = d_hierarchy->getFinestLevelNumber();
     const bool has_stokes_vec = !sol_vec.isNull();
-    const int n_nul_vecs = has_stokes_vec ? (has_pressure_nullspace ? 1 : 0) + (has_velocity_nullspace ? NDIM : 0) : 0;
 
     if (d_nul_vecs_need_init)
     {
@@ -792,62 +814,19 @@ INSHierarchyIntegrator::updateNullSpaceVectors(const double current_time,
         {
             if (nul_vec) free_vector_components(*nul_vec);
         }
-        d_nul_vecs.resize(n_nul_vecs);
+        d_nul_vecs.clear();
+        if (has_stokes_vec)
+        {
+            d_nul_vecs = detail::construct_stokes_null_space_vectors(
+                *sol_vec, d_object_name + "::nul_vec_", current_time, has_velocity_nullspace, has_pressure_nullspace);
+        }
 
         for (const auto& U_nul_vec : d_U_nul_vecs)
         {
             if (U_nul_vec) free_vector_components(*U_nul_vec);
         }
-        const int n_U_nul_vecs = (has_velocity_nullspace ? NDIM : 0);
-        d_U_nul_vecs.resize(n_U_nul_vecs);
-
-        if (has_velocity_nullspace)
-        {
-            for (unsigned int k = 0; k < NDIM; ++k)
-            {
-                if (has_stokes_vec)
-                {
-                    d_nul_vecs[k] = sol_vec->cloneVector(d_object_name + "::nul_vec_U_" + std::to_string(k));
-                    d_nul_vecs[k]->allocateVectorData(current_time);
-                    d_nul_vecs[k]->setToScalar(0.0);
-                    set_unit_velocity(d_hierarchy, d_nul_vecs[k], k);
-                }
-                d_U_nul_vecs[k] = U_vec->cloneVector(d_object_name + "::U_nul_vec_U_" + std::to_string(k));
-                d_U_nul_vecs[k]->allocateVectorData(current_time);
-                set_unit_velocity(d_hierarchy, d_U_nul_vecs[k], k);
-            }
-        }
-
-        if (has_stokes_vec && has_pressure_nullspace)
-        {
-            d_nul_vecs.back() = sol_vec->cloneVector(d_object_name + "::nul_vec_p");
-            d_nul_vecs.back()->allocateVectorData(current_time);
-            d_nul_vecs.back()->setToScalar(0.0);
-            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-            {
-                Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-                {
-                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                    Pointer<CellData<NDIM, double>> P_nul_data =
-                        patch->getPatchData(d_nul_vecs.back()->getComponentDescriptorIndex(1));
-                    P_nul_data->fill(1.0, patch->getBox());
-                }
-            }
-        }
-
-        // Normalize the basis vectors for the nullspace.
-        for (const auto& nul_vec : d_nul_vecs)
-        {
-            const double nul_L2_norm = sqrt(nul_vec->dot(nul_vec));
-            nul_vec->scale(1.0 / nul_L2_norm, nul_vec);
-        }
-
-        for (const auto& nul_vec : d_U_nul_vecs)
-        {
-            const double nul_L2_norm = sqrt(nul_vec->dot(nul_vec));
-            nul_vec->scale(1.0 / nul_L2_norm, nul_vec);
-        }
+        d_U_nul_vecs = detail::construct_stokes_null_space_vectors(
+            *U_vec, d_object_name + "::U_nul_vec_", current_time, has_velocity_nullspace, false);
 
 #if !defined(NDEBUG)
         for (unsigned int j = 0; j < d_nul_vecs.size(); ++j)
@@ -873,6 +852,39 @@ INSHierarchyIntegrator::updateNullSpaceVectors(const double current_time,
     }
     return;
 } // updateNullSpaceVectors
+
+void
+INSHierarchyIntegrator::getBoundaryInterpTypeFromInput(Pointer<Database> input_db, Pointer<Database> stokes_solver_db)
+{
+    if (input_db->keyExists("bdry_interp_type"))
+    {
+        d_bdry_interp_type = IBTK::get_bdry_interp_type(
+            input_db, "bdry_interp_type", d_object_name + "::getBoundaryInterpTypeFromInput()");
+    }
+
+    // The Stokes operator of the Krylov Stokes solver reads stokes_solver_db.
+    if (!stokes_solver_db->keyExists("bdry_interp_type"))
+    {
+        stokes_solver_db->putString("bdry_interp_type", IBTK::enum_to_string(d_bdry_interp_type));
+    }
+    return;
+} // getBoundaryInterpTypeFromInput
+
+void
+INSHierarchyIntegrator::checkStokesSolverBoundaryInterpType(const StaggeredStokesSolver& stokes_solver) const
+{
+    if (stokes_solver.getBoundaryInterpType() != d_bdry_interp_type)
+    {
+        TBOX_ERROR(d_object_name << "::checkStokesSolverBoundaryInterpType():\n"
+                                 << "  the Stokes solver applies bdry_interp_type = "
+                                 << IBTK::enum_to_string(stokes_solver.getBoundaryInterpType())
+                                 << ", but the integrator uses bdry_interp_type = "
+                                 << IBTK::enum_to_string(d_bdry_interp_type) << "\n"
+                                 << "  set the integrator's value in stokes_solver_db, or use a Stokes solver that "
+                                    "applies it\n");
+    }
+    return;
+} // checkStokesSolverBoundaryInterpType
 
 double
 INSHierarchyIntegrator::getMaximumTimeStepSizeSpecialized()
@@ -1045,6 +1057,8 @@ INSHierarchyIntegrator::getFromInput(Pointer<Database> db, const bool is_from_re
         d_convective_op_input_db = db->getDatabase("convective_op_db");
     else if (db->keyExists("default_convective_op_db"))
         d_convective_op_input_db = db->getDatabase("default_convective_op_db");
+    if (!d_convective_op_input_db->keyExists("bdry_extrap_type"))
+        d_convective_op_input_db->putString("bdry_extrap_type", d_bdry_extrap_type);
     if (db->keyExists("creeping_flow")) d_creeping_flow = db->getBool("creeping_flow");
     if (db->keyExists("regrid_max_div_growth_factor"))
         d_regrid_max_div_growth_factor = db->getDouble("regrid_max_div_growth_factor");
@@ -1065,6 +1079,21 @@ INSHierarchyIntegrator::getFromInput(Pointer<Database> db, const bool is_from_re
     if (db->keyExists("traction_bc_type"))
         d_traction_bc_type = string_to_enum<TractionBcType>(db->getString("traction_bc_type"));
     if (db->keyExists("use_div_sink_drag_term")) d_use_div_sink_drag_term = db->getBool("use_div_sink_drag_term");
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "velocity_solver",
+                                      "velocity_precond",
+                                      "velocity_sub_precond",
+                                      "pressure_solver",
+                                      "pressure_precond",
+                                      "pressure_sub_precond",
+                                      "regrid_projection_solver",
+                                      "regrid_projection_precond",
+                                      "regrid_projection_sub_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *db, prefix + "_db", { prefix + "_type" }, d_object_name + "::getFromInput()");
+    }
 
     if (db->keyExists("velocity_solver_type"))
     {

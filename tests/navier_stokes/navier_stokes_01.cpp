@@ -35,6 +35,8 @@
 #include <ibtk/muParserCartGridFunction.h>
 #include <ibtk/muParserRobinBcCoefs.h>
 
+#include "../tests.h"
+
 // Set up application namespace declarations
 #include <ibamr/app_namespaces.h>
 
@@ -61,6 +63,9 @@ main(int argc, char* argv[])
 {
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+
+    // Print the message of an error without file names or line numbers.
+    Logger::getInstance()->setAbortAppender(Pointer<Logger::Appender>(new TestAppender()));
 
     { // cleanup dynamically allocated objects prior to shutdown
         // prevent a warning about timer initializations
@@ -280,13 +285,13 @@ main(int argc, char* argv[])
 
         VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
 
-        const Pointer<Variable<NDIM>> u_var = time_integrator->getVelocityVariable();
+        const Pointer<hier::Variable<NDIM>> u_var = time_integrator->getVelocityVariable();
         const Pointer<VariableContext> u_ctx = time_integrator->getCurrentContext();
 
         const int u_idx = var_db->mapVariableAndContextToIndex(u_var, u_ctx);
         const int u_cloned_idx = var_db->registerClonedPatchDataIndex(u_var, u_idx);
 
-        const Pointer<Variable<NDIM>> p_var = time_integrator->getPressureVariable();
+        const Pointer<hier::Variable<NDIM>> p_var = time_integrator->getPressureVariable();
         const Pointer<VariableContext> p_ctx = time_integrator->getCurrentContext();
 
         const int p_idx = var_db->mapVariableAndContextToIndex(p_var, p_ctx);
@@ -300,8 +305,10 @@ main(int argc, char* argv[])
             patch_hierarchy->getPatchLevel(ln)->allocatePatchData(p_cloned_idx, loop_time);
         }
 
+        const double p_time = time_integrator->getPressureTime(loop_time - dt, loop_time);
+
         u_init->setDataOnPatchHierarchy(u_cloned_idx, u_var, patch_hierarchy, loop_time);
-        p_init->setDataOnPatchHierarchy(p_cloned_idx, p_var, patch_hierarchy, loop_time - 0.5 * dt);
+        p_init->setDataOnPatchHierarchy(p_cloned_idx, p_var, patch_hierarchy, p_time);
 
         HierarchyMathOps hier_math_ops("HierarchyMathOps", patch_hierarchy);
         hier_math_ops.setPatchHierarchy(patch_hierarchy);
@@ -333,8 +340,13 @@ main(int argc, char* argv[])
         }
 
         HierarchyCellDataOpsReal<NDIM, double> hier_cc_data_ops(patch_hierarchy, coarsest_ln, finest_ln);
+        if (input_db->getBoolWithDefault("PRINT_PRESSURE_MEAN", false))
+        {
+            pout << "Mean of p at time " << loop_time - 0.5 * dt << ": " << std::setprecision(10)
+                 << hier_cc_data_ops.integral(p_idx, wgt_cc_idx) / hier_math_ops.getVolumeOfPhysicalDomain() << "\n";
+        }
         hier_cc_data_ops.subtract(p_idx, p_idx, p_cloned_idx);
-        pout << "Error in p at time " << loop_time - 0.5 * dt << ":\n"
+        pout << "Error in p at time " << p_time << ":\n"
              << "  L1-norm:  " << hier_cc_data_ops.L1Norm(p_idx, wgt_cc_idx) << "\n"
              << "  L2-norm:  " << hier_cc_data_ops.L2Norm(p_idx, wgt_cc_idx) << "\n"
              << "  max-norm: " << hier_cc_data_ops.maxNorm(p_idx, wgt_cc_idx) << "\n"

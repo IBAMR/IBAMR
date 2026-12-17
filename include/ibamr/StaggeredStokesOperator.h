@@ -24,6 +24,7 @@
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/LinearOperator.h>
+#include <ibtk/ibtk_enums.h>
 
 #include <tbox/Pointer.h>
 
@@ -75,13 +76,13 @@ public:
      * which physical boundary conditions are not present, default "LINEAR"
      *
      * <code>bdry_interp_type<\code>: String that specifies how to fill ghost cells at physical boundaries at which
-     * physical boundary conditions are present, default "LINEAR"
+     * physical boundary conditions are present, default "LINEAR".  The value must be "LINEAR" if TRACTION conditions
+     * are imposed on the normal velocity.
      *
      * <code>use_cf_interpolation<\code>: Bool that specifies whether to use interpolation involving both coarse and
      * fine components, default TRUE
      *
-     * <code>consistent_type_2_bdry<\code>: Bool that specifies whether the "type 2" boundary should be consistently
-     * filled, default FALSE
+     * <code>consistent_type_2_bdry<\code>: Removed option with no effect; TRUE stops with an error, default FALSE
      */
     StaggeredStokesOperator(const std::string& object_name,
                             bool homogeneous_bc = true,
@@ -125,7 +126,8 @@ public:
                                     SAMRAI::solv::RobinBcCoefStrategy<NDIM>* P_bc_coef);
 
     /*!
-     * \brief Set the physical boundary condition helper object.
+     * \brief Set the physical boundary condition helper object.  This class requires it if the velocity boundary
+     * conditions are TRACTION conditions and the domain is not periodic in every direction.
      */
     virtual void setPhysicalBoundaryHelper(SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> bc_helper);
 
@@ -173,6 +175,8 @@ public:
      * - hierarchy configuration (hierarchy pointer and level range)
      * - number, type and alignment of vector component data
      * - ghost cell widths of data in the input and output vectors
+     *
+     * \note The coarsest level of the vectors must be level 0.
      *
      * \note It is generally necessary to reinitialize the operator state when
      * the hierarchy configuration changes.
@@ -239,8 +243,7 @@ protected:
     std::string d_refine_type = "NONE";
     std::string d_coarsen_type = "CUBIC_COARSEN";
     std::string d_bdry_extrap_type = "LINEAR";
-    std::string d_bdry_interp_type = "LINEAR";
-    bool d_consistent_type_2_bdry = false;
+    IBTK::BdryInterpType d_bdry_interp_type = IBTK::BdryInterpType::LINEAR;
     bool d_use_cf_interpolation = true;
 
 private:

@@ -1,0 +1,3 @@
+Changed: IBAMR::IBHierarchyIntegrator fills the staggered velocity ghost values outside physical boundaries with the divergence-free velocity boundary operator of the fluid solver and spreads forces with its transpose, so the interpolated velocity is discretely divergence free and spreading is the adjoint of interpolation. IB results change within the kernel support of physical boundaries. IBAMR::CIBMethod and IBAMR::ConstraintIBMethod use this operator unless setVelocityPhysBdryOp() is called.
+<br>
+(Boyce Griffith, 2026/10/01)

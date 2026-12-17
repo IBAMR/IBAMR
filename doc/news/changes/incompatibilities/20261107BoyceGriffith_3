@@ -1,0 +1,3 @@
+Changed: The staggered convective operators and the conservative variable-coefficient mass and momentum integrators stop with an error unless the physical domain is a single box, and the domain and every patch that touches a physical boundary are at least as wide as the velocity ghost cell width normal to that boundary.
+<br>
+(Boyce Griffith, 2026/11/07)

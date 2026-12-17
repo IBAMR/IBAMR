@@ -1,0 +1,54 @@
+// An L-shaped domain. At the regrid, a small level 1 box near the inner corner has no free cells to grow into and
+// grows into a neighbor. Trimming the smaller box of the pair would leave a narrow piece, so overlap removal trims the
+// larger one.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0), (31,17)], [(0,18), (17,31)]
+   x_lo         = 0, 0
+   x_up         = 1, 1
+   periodic_dimension = 0, 0
+}
+test {
+   ghost_width = 6
+}
+
+GriddingAlgorithm {
+   max_levels = 3
+   ratio_to_coarser {
+      level_1 = 2, 2
+      level_2 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+   efficiency_tolerance = 0.95
+   combine_efficiency   = 0.95
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         times   = 0.0, 0.5
+         boxes_0 = [(13,19), (17,20)], [(7,18), (10,20)], [(1,3), (6,6)], [(16,1), (17,2)], [(16,12), (18,14)]
+         boxes_1 = [(13,19), (17,20)], [(7,18), (10,20)], [(1,3), (6,6)], [(16,1), (17,2)], [(16,12), (18,14)]
+      }
+      level_1 {
+         times   = 0.0, 0.5
+         boxes_0 = [(25,10), (28,11)], [(24,22), (27,27)]
+         boxes_1 = [(25,10), (28,11)], [(24,22), (27,27)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}

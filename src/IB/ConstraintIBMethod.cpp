@@ -20,6 +20,8 @@
 #include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/StokesSpecifications.h>
+#include <ibamr/private/ib_velocity_ghost_fill.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -121,7 +123,7 @@ static const int CELLG = 1;
 // Type of coarsening to perform prior to setting coarse-fine boundary and
 // physical boundary ghost cell values.
 static const std::string DATA_REFINE_TYPE = "NONE";
-static const bool USE_CF_INTERPOLATION = true;
+static const bool USE_CF_INTERPOLATION = false;
 static const std::string SIDE_DATA_COARSEN_TYPE = "CUBIC_COARSEN";
 
 // Type of extrapolation to use at physical boundaries.
@@ -765,11 +767,25 @@ ConstraintIBMethod::postprocessIntegrateData(double current_time, double new_tim
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
 
+IBTK::RobinPhysBdryPatchStrategy*
+ConstraintIBMethod::getVelocityPhysBdryOp() const
+{
+    return d_u_phys_bdry_op ? d_u_phys_bdry_op : d_ib_solver->getVelocityPhysBdryOp();
+} // getVelocityPhysBdryOp
+
 void
 ConstraintIBMethod::getFromInput(Pointer<Database> input_db, const bool from_restart)
 {
     // Read in control parameters from input database.
     d_needs_div_free_projection = input_db->getBoolWithDefault("needs_divfree_projection", d_needs_div_free_projection);
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "projection_solver", "projection_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::getFromInput()");
+    }
+
     if (input_db->keyExists("projection_solver_type"))
     {
         d_velcorrection_projection_solver_type = input_db->getString("projection_solver_type");
@@ -911,11 +927,6 @@ ConstraintIBMethod::calculateCOMandMOIOfStructures()
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     const double* const domain_x_lower = grid_geom->getXLower();
     const double* const domain_x_upper = grid_geom->getXUpper();
-    double domain_length[NDIM];
-    for (int d = 0; d < NDIM; ++d)
-    {
-        domain_length[d] = domain_x_upper[d] - domain_x_lower[d];
-    }
     const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift();
 
     // Zero out the COM vector.
@@ -1024,23 +1035,10 @@ ConstraintIBMethod::calculateCOMandMOIOfStructures()
         {
             if (periodic_shift[i])
             {
-                while (d_center_of_mass_current[struct_no][i] < domain_x_lower[i])
-                {
-                    d_center_of_mass_current[struct_no][i] += domain_length[i];
-                }
-                while (d_center_of_mass_current[struct_no][i] >= domain_x_upper[i])
-                {
-                    d_center_of_mass_current[struct_no][i] -= domain_length[i];
-                }
-
-                while (d_center_of_mass_new[struct_no][i] < domain_x_lower[i])
-                {
-                    d_center_of_mass_new[struct_no][i] += domain_length[i];
-                }
-                while (d_center_of_mass_new[struct_no][i] >= domain_x_upper[i])
-                {
-                    d_center_of_mass_new[struct_no][i] -= domain_length[i];
-                }
+                d_center_of_mass_current[struct_no][i] = wrap_into_periodic_interval(
+                    d_center_of_mass_current[struct_no][i], domain_x_lower[i], domain_x_upper[i]);
+                d_center_of_mass_new[struct_no][i] = wrap_into_periodic_interval(
+                    d_center_of_mass_new[struct_no][i], domain_x_lower[i], domain_x_upper[i]);
             }
         }
     }
@@ -2389,23 +2387,11 @@ ConstraintIBMethod::copyFluidVariable(int copy_from_idx, int copy_to_idx)
     hier_bdry_fill->fillData(0.0);
 
     // Set the ghost values at the physical boundaries with the velocity boundary conditions.
-    if (d_u_phys_bdry_op)
+    IBTK::RobinPhysBdryPatchStrategy* const u_phys_bdry_op = getVelocityPhysBdryOp();
+    if (u_phys_bdry_op)
     {
-        d_u_phys_bdry_op->setPatchDataIndex(copy_to_idx);
-        d_u_phys_bdry_op->setHomogeneousBc(false);
-        for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-        {
-            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-            {
-                Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                if (patch->getPatchGeometry()->getTouchesRegularBoundary())
-                {
-                    d_u_phys_bdry_op->setPhysicalBoundaryConditions(
-                        *patch, d_FuRMoRP_new_time, patch->getPatchData(copy_to_idx)->getGhostCellWidth());
-                }
-            }
-        }
+        detail::fill_velocity_phys_bdry_ghost_values(
+            *u_phys_bdry_op, copy_to_idx, d_hierarchy, /*homogeneous_bc*/ false, d_FuRMoRP_new_time);
     }
 
     return;
@@ -2478,7 +2464,7 @@ ConstraintIBMethod::spreadCorrectedLagrangianVelocity()
     u_ins.addComponent(d_u_fluidSolve_var, d_u_fluidSolve_idx, d_wgt_sc_idx);
 
     u_cib.setToScalar(0.0);
-    d_l_data_manager->spread(d_u_fluidSolve_cib_idx, F_data, X_data, d_u_phys_bdry_op);
+    d_l_data_manager->spread(d_u_fluidSolve_cib_idx, F_data, X_data, getVelocityPhysBdryOp());
 
     u_ins.add(Pointer<SAMRAIVectorReal<NDIM, double>>(&u_ins, false),
               Pointer<SAMRAIVectorReal<NDIM, double>>(&u_cib, false));

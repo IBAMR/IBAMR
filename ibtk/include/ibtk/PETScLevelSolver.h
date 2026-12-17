@@ -75,6 +75,11 @@ namespace IBTK
  * If pc_type is empty, the preconditioner is ILU on one process and block Jacobi with ILU blocks on several
  * processes.
  *
+ * The null space set by setNullSpace() is also attached as the transpose null space, so PETSc removes it from the
+ * right-hand side.  It must therefore be the left null space of the operator in the l2 inner product of the PETSc
+ * vectors.  This class also removes the null space from a nonzero initial guess and from the solution, for either
+ * preconditioning side.
+ *
  * PETSc is developed at the Argonne National Laboratory Mathematics and
  * Computer Science Division.  For more information about \em PETSc, see <A
  * HREF="http://www.mcs.anl.gov/petsc">http://www.mcs.anl.gov/petsc</A>.
@@ -128,6 +133,8 @@ public:
 
     /*!
      * \brief Set the nullspace of the linear system.
+     *
+     * \note The null space takes effect at the next initializeSolverState() or solveSystem().
      */
     void setNullSpace(
         bool contains_constant_vec,
@@ -322,6 +329,7 @@ protected:
     KSP d_petsc_ksp = nullptr;
     Mat d_petsc_mat = nullptr, d_petsc_pc = nullptr;
     MatNullSpace d_petsc_nullsp = nullptr;
+    bool d_nullspace_out_of_date = false;
     Vec d_petsc_x = nullptr, d_petsc_b = nullptr;
     //\}
 
@@ -335,7 +343,7 @@ protected:
     std::vector<IS> d_overlap_is, d_nonoverlap_is, d_local_overlap_is, d_local_nonoverlap_is;
     std::vector<VecScatter> d_restriction, d_prolongation;
     std::vector<KSP> d_sub_ksp;
-    Mat *d_sub_mat, *d_sub_bc_mat;
+    Mat *d_sub_mat = nullptr, *d_sub_bc_mat = nullptr;
     std::vector<Vec> d_sub_x, d_sub_y;
     //\}
 

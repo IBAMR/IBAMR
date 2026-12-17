@@ -46,18 +46,23 @@
 #include <RefineAlgorithm.h>
 #include <RefineSchedule.h>
 #include <StandardTagAndInitStrategy.h>
+#include <Variable.h>
 #include <VariableContext.h>
 #include <VisItDataWriter.h>
 
+#include <array>
 #include <map>
+#include <memory>
 #include <ostream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 namespace IBTK
 {
 class LData;
+class SAMRAIGhostDataAccumulator;
 class LMesh;
 class LNode;
 class RobinPhysBdryPatchStrategy;
@@ -288,6 +293,15 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * For cell- and side-centered data, each point is spread once, from the patch whose box contains it, the transpose
+     * of the physical boundary fill of \a f_phys_bdry_op is applied on that patch, and the ghost values are summed into
+     * their owners, after which they are unspecified. The ghost cell width must be at least the minimum ghost width of
+     * the kernel, and the patches must meet the requirements of SAMRAIGhostDataAccumulator, or the function stops with
+     * an error. Points must move at most one cell width between redistributions. Edge- and node-centered data are
+     * spread from all points in the ghost region of the Lagrangian index data, without summing ghost values.
+     *
+     * The function spreads on level \a level_num only.
      */
     void spread(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
@@ -295,8 +309,25 @@ public:
                 SAMRAI::tbox::Pointer<LData> ds_data,
                 RobinPhysBdryPatchStrategy* f_phys_bdry_op,
                 int level_num,
-                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_prolongation_scheds =
-                    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>(),
+                double fill_data_time = 0.0,
+                bool F_data_ghost_node_update = true,
+                bool X_data_ghost_node_update = true,
+                bool ds_data_ghost_node_update = true);
+
+    /*!
+     * \brief Spread a quantity on level \a level_num.
+     *
+     * @deprecated The function stops with an error if \a f_prolongation_scheds has a non-null entry for a level
+     * finer than \a level_num. Use the overload without it.
+     */
+    IBTK_DEPRECATED("Use the overload without f_prolongation_scheds instead.")
+    void spread(int f_data_idx,
+                SAMRAI::tbox::Pointer<LData> F_data,
+                SAMRAI::tbox::Pointer<LData> X_data,
+                SAMRAI::tbox::Pointer<LData> ds_data,
+                RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                int level_num,
+                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_prolongation_scheds,
                 double fill_data_time = 0.0,
                 bool F_data_ghost_node_update = true,
                 bool X_data_ghost_node_update = true,
@@ -314,6 +345,10 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * Data are spread as described for the first overload of spread().
+     *
+     * The function spreads on level \a level_num only.
      */
     void spread(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
@@ -322,8 +357,26 @@ public:
                 const std::string& spread_kernel_fcn,
                 RobinPhysBdryPatchStrategy* f_phys_bdry_op,
                 int level_num,
-                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_prolongation_scheds =
-                    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>(),
+                double fill_data_time = 0.0,
+                bool F_data_ghost_node_update = true,
+                bool X_data_ghost_node_update = true,
+                bool ds_data_ghost_node_update = true);
+
+    /*!
+     * \brief Spread a quantity on level \a level_num.
+     *
+     * @deprecated The function stops with an error if \a f_prolongation_scheds has a non-null entry for a level
+     * finer than \a level_num. Use the overload without it.
+     */
+    IBTK_DEPRECATED("Use the overload without f_prolongation_scheds instead.")
+    void spread(int f_data_idx,
+                SAMRAI::tbox::Pointer<LData> F_data,
+                SAMRAI::tbox::Pointer<LData> X_data,
+                SAMRAI::tbox::Pointer<LData> ds_data,
+                const std::string& spread_kernel_fcn,
+                RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                int level_num,
+                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_prolongation_scheds,
                 double fill_data_time = 0.0,
                 bool F_data_ghost_node_update = true,
                 bool X_data_ghost_node_update = true,
@@ -341,6 +394,8 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -368,6 +423,8 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -396,14 +453,33 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Data are spread as described for the first overload of spread().
+     *
+     * The function spreads on level \a level_num only.
      */
     void spread(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
                 SAMRAI::tbox::Pointer<LData> X_data,
                 RobinPhysBdryPatchStrategy* f_phys_bdry_op,
                 int level_num,
-                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_prolongation_scheds =
-                    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>(),
+                double fill_data_time = 0.0,
+                bool F_data_ghost_node_update = true,
+                bool X_data_ghost_node_update = true);
+
+    /*!
+     * \brief Spread a quantity on level \a level_num.
+     *
+     * @deprecated The function stops with an error if \a f_prolongation_scheds has a non-null entry for a level
+     * finer than \a level_num. Use the overload without it.
+     */
+    IBTK_DEPRECATED("Use the overload without f_prolongation_scheds instead.")
+    void spread(int f_data_idx,
+                SAMRAI::tbox::Pointer<LData> F_data,
+                SAMRAI::tbox::Pointer<LData> X_data,
+                RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                int level_num,
+                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_prolongation_scheds,
                 double fill_data_time = 0.0,
                 bool F_data_ghost_node_update = true,
                 bool X_data_ghost_node_update = true);
@@ -420,6 +496,10 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Data are spread as described for the first overload of spread().
+     *
+     * The function spreads on level \a level_num only.
      */
     void spread(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
@@ -427,8 +507,24 @@ public:
                 const std::string& spread_kernel_fcn,
                 RobinPhysBdryPatchStrategy* f_phys_bdry_op,
                 int level_num,
-                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_prolongation_scheds =
-                    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>(),
+                double fill_data_time = 0.0,
+                bool F_data_ghost_node_update = true,
+                bool X_data_ghost_node_update = true);
+
+    /*!
+     * \brief Spread a quantity on level \a level_num.
+     *
+     * @deprecated The function stops with an error if \a f_prolongation_scheds has a non-null entry for a level
+     * finer than \a level_num. Use the overload without it.
+     */
+    IBTK_DEPRECATED("Use the overload without f_prolongation_scheds instead.")
+    void spread(int f_data_idx,
+                SAMRAI::tbox::Pointer<LData> F_data,
+                SAMRAI::tbox::Pointer<LData> X_data,
+                const std::string& spread_kernel_fcn,
+                RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                int level_num,
+                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_prolongation_scheds,
                 double fill_data_time = 0.0,
                 bool F_data_ghost_node_update = true,
                 bool X_data_ghost_node_update = true);
@@ -445,6 +541,8 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -470,6 +568,8 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Data are spread as described for the first overload of spread().
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -485,37 +585,46 @@ public:
                 int finest_ln = invalid_level_number);
 
     /*!
-     * \brief Interpolate a quantity from the Eulerian grid to the Lagrangian
-     * mesh using the default interpolation kernel function.
+     * \brief Interpolate a quantity from the Eulerian grid to the Lagrangian mesh using the default interpolation
+     * kernel function.
+     *
+     * Each point is interpolated on the patch whose patch box contains its current position. A point must move at most
+     * one cell width between redistributions. The ghost positions of X_data are updated first if
+     * X_data_ghost_node_update is true. The ghost values of F_data are invalid afterward.
+     *
+     * The function interpolates on level \a level_num only and uses only f_ghost_fill_scheds[level_num].
      */
     void interp(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
                 SAMRAI::tbox::Pointer<LData> X_data,
                 int level_num,
-                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>>& f_synch_scheds =
-                    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>>(),
                 const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_ghost_fill_scheds =
                     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>(),
-                double fill_data_time = 0.0);
+                double fill_data_time = 0.0,
+                bool X_data_ghost_node_update = true);
 
     /*!
-     * \brief Interpolate a quantity from the Eulerian grid to the Lagrangian
-     * mesh using the specified interpolation kernel function.
+     * \brief Interpolate a quantity on level \a level_num.
+     *
+     * @deprecated The function runs the synchronization schedules of \a f_synch_scheds, as IBAMR 0.19 did, and then
+     * interpolates on level \a level_num. Use the overload without it.
      */
+    IBTK_DEPRECATED("Use the overload without f_synch_scheds instead.")
     void interp(int f_data_idx,
                 SAMRAI::tbox::Pointer<LData> F_data,
                 SAMRAI::tbox::Pointer<LData> X_data,
-                const std::string& interp_kernel_fcn,
                 int level_num,
-                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>>& f_synch_scheds =
-                    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>>(),
+                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>>& f_synch_scheds,
                 const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_ghost_fill_scheds =
                     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>(),
-                double fill_data_time = 0.0);
+                double fill_data_time = 0.0,
+                bool X_data_ghost_node_update = true);
 
     /*!
      * \brief Interpolate a quantity from the Eulerian grid to the Lagrangian
      * mesh using the default interpolation kernel function.
+     *
+     * Points are interpolated as described for the first overload of interp().
      */
     void interp(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -526,23 +635,27 @@ public:
                     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>(),
                 double fill_data_time = 0.0,
                 int coarsest_ln = invalid_level_number,
-                int finest_ln = invalid_level_number);
+                int finest_ln = invalid_level_number,
+                bool X_data_ghost_node_update = true);
 
     /*!
-     * \brief Interpolate a quantity from the Eulerian grid to the Lagrangian
-     * mesh using the specified interpolation kernel function.
+     * \brief Emit an error unless each point of the level is processed on exactly one patch, as in interp() and
+     * spread().
+     *
+     * This function is collective. The arrays of X_data must not be in use.
      */
-    void interp(int f_data_idx,
-                std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
-                std::vector<SAMRAI::tbox::Pointer<LData>>& X_data,
-                const std::string& interp_kernel_fcn,
-                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>>& f_synch_scheds =
-                    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>>(),
-                const std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>& f_ghost_fill_scheds =
-                    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>(),
-                double fill_data_time = 0.0,
-                int coarsest_ln = invalid_level_number,
-                int finest_ln = invalid_level_number);
+    void checkEachPointProcessedOnce(int level_number, SAMRAI::tbox::Pointer<LData> X_data) const;
+
+    /*!
+     * \brief Return the accumulator that sums spread ghost values into their owners for the given variable, ghost cell
+     * width, and levels, creating it if none exists.
+     *
+     * The accumulators are discarded when the patches change.
+     */
+    SAMRAIGhostDataAccumulator& getGhostDataAccumulator(const SAMRAI::tbox::Pointer<SAMRAI::hier::Variable<NDIM>>& var,
+                                                        const SAMRAI::hier::IntVector<NDIM>& gcw,
+                                                        int coarsest_ln,
+                                                        int finest_ln);
 
     /*!
      * Register a concrete strategy object with the integrator that specifies
@@ -1159,6 +1272,15 @@ private:
     SAMRAIDataCache d_cached_eulerian_data;
 
     /*
+     * Objects that sum ghost values into their owners in spread(), by variable name, ghost cell width, and range of
+     * levels. The accumulators are destroyed when
+     * the patches change. The width is a std::array because IBSAMRAI2's IntVector operator< is
+     * componentwise, not a strict weak order.
+     */
+    std::map<std::tuple<std::string, std::array<int, NDIM>, int, int>, std::unique_ptr<SAMRAIGhostDataAccumulator>>
+        d_ghost_data_accumulators;
+
+    /*
      * We cache a pointer to the visualization data writers to register plot
      * variables.
      */
@@ -1281,6 +1403,12 @@ private:
      * Indicates whether the LData is in synch with the LNodeData.
      */
     std::vector<bool> d_needs_synch;
+
+    /*!
+     * Whether a level initialized at the initial time has no index data entries in the ghost regions of its patches
+     * yet. resetHierarchyConfiguration() redistributes such a level.
+     */
+    std::vector<bool> d_index_ghosts_pending;
 
     /*!
      * PETSc AO objects provide mappings between the fixed global Lagrangian

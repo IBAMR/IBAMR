@@ -1,0 +1,3 @@
+Fixed: Ghost-cell fills and side-centered synchronizations now work on a second grid geometry in the same process.
+<br>
+(Boyce Griffith, 2026/11/12)

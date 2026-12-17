@@ -14,6 +14,8 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/PhysicalBoundaryUtilities.h>
+#include <ibtk/private/fill_physical_boundary_values.h>
+#include <ibtk/private/periodic_image_offsets.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -21,8 +23,15 @@
 
 #include <BoundaryBox.h>
 #include <Box.h>
+#include <BoxArray.h>
+#include <BoxList.h>
+#include <GridGeometry.h>
+#include <Index.h>
+#include <IntVector.h>
 #include <Patch.h>
 #include <PatchGeometry.h>
+#include <PatchLevel.h>
+#include <RefinePatchStrategy.h>
 
 #include <algorithm>
 
@@ -180,6 +189,22 @@ PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(const Patch<NDIM>& pat
     return patch.getPatchGeometry()->getCodimensionBoundaries(1);
 } // getPhysicalBoundaryCodim1Boxes
 
+bool
+PhysicalBoundaryUtilities::touchesOppositeBoundary(const Array<BoundaryBox<NDIM>>& physical_codim1_boxes,
+                                                   const unsigned int location_index)
+{
+    // The boundaries of an axis have the location indices 2 * axis and 2 * axis + 1.
+    const int opposite_index = location_index % 2 == 0 ? location_index + 1 : location_index - 1;
+    for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+    {
+        if (physical_codim1_boxes[n].getLocationIndex() == opposite_index)
+        {
+            return true;
+        }
+    }
+    return false;
+} // touchesOppositeBoundary
+
 const Array<BoundaryBox<NDIM>>&
 PhysicalBoundaryUtilities::getPhysicalBoundaryCodim2Boxes(const Patch<NDIM>& patch)
 {
@@ -236,11 +261,68 @@ PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(const BoundaryBox<NDIM>& bd
     return side_bdry_box;
 } // makeSideBoundaryCodim1Box
 
+BoxArray<NDIM>
+PhysicalBoundaryUtilities::getPeriodicPhysicalDomain(const Pointer<GridGeometry<NDIM>>& grid_geom,
+                                                     const IntVector<NDIM>& ratio)
+{
+    BoxArray<NDIM> domain = grid_geom->getPhysicalDomain();
+    domain.refine(ratio);
+    BoxList<NDIM> domain_list(domain);
+    for (const IntVector<NDIM>& image_shift : IBTK::detail::periodic_image_offsets(grid_geom->getPeriodicShift(ratio)))
+    {
+        if (image_shift == IntVector<NDIM>(0))
+        {
+            continue;
+        }
+        BoxArray<NDIM> image_domain = domain;
+        for (int b = 0; b < image_domain.size(); ++b)
+        {
+            image_domain[b].shift(image_shift);
+        }
+        domain_list.unionBoxes(BoxList<NDIM>(image_domain));
+    }
+    return BoxArray<NDIM>(domain_list);
+} // getPeriodicPhysicalDomain
+
+bool
+PhysicalBoundaryUtilities::isBoundaryFace(hier::Index<NDIM> i_face,
+                                          const unsigned int bdry_normal_axis,
+                                          const bool bdry_is_lower,
+                                          const BoxArray<NDIM>& domain)
+{
+    if (!bdry_is_lower)
+    {
+        i_face(bdry_normal_axis) -= 1;
+    }
+    return domain.contains(i_face);
+} // isBoundaryFace
+
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
+
+namespace detail
+{
+void
+fill_physical_boundary_values(PatchLevel<NDIM>& level,
+                              RefinePatchStrategy<NDIM>& strategy,
+                              const double fill_time,
+                              const IntVector<NDIM>& ghost_width)
+{
+    level.setBoundaryBoxes();
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level.getPatch(p());
+        if (patch->getPatchGeometry()->intersectsPhysicalBoundary())
+        {
+            strategy.setPhysicalBoundaryConditions(*patch, fill_time, ghost_width);
+        }
+    }
+    return;
+} // fill_physical_boundary_values
+} // namespace detail
 
 } // namespace IBTK
 

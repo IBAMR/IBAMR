@@ -25,12 +25,12 @@
 
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
+#include <tbox/Schedule.h>
 
 #include <CoarsenAlgorithm.h>
 #include <CoarsenOperator.h>
@@ -44,6 +44,7 @@
 #include <VariableContext.h>
 #include <VariableFillPattern.h>
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,6 +57,11 @@ namespace IBTK
 {
 class HierarchyGhostCellInterpolation;
 class HierarchyMathOps;
+namespace detail
+{
+class CoarseFineOwnerFill;
+class CoarseBoundaryDataExtension;
+} // namespace detail
 } // namespace IBTK
 namespace SAMRAI
 {
@@ -302,6 +308,9 @@ public:
     /*!
      * \brief Compute the composite-grid residual on the specified range of
      * levels of the patch hierarchy.
+     *
+     * With TRACTION conditions, the momentum residual at the faces on the physical boundary is that of
+     * StaggeredStokesOperator.
      */
     void computeResidual(SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& residual,
                          SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& solution,
@@ -392,6 +401,33 @@ protected:
 
     //\}
 
+    /*!
+     * \brief Prepare the coarse-fine ghost values of level \a level_num for the sweeps of smoothError() on the error
+     * with patch data indices \a U_error_idx and \a P_error_idx, which pre-smoothing starts from zero.
+     */
+    void prepareCoarseFineValues(int U_error_idx,
+                                 int P_error_idx,
+                                 int level_num,
+                                 bool performing_pre_sweeps,
+                                 bool performing_post_sweeps);
+
+    /*!
+     * \brief Set the coarse-fine ghost values of the error on level \a level_num from its current interior values.
+     */
+    void fillCoarseFineValues(int level_num);
+
+    /*!
+     * \brief Reset the coarse-fine fill to its persistent patch data index after the last sweep of smoothError().
+     */
+    void finishCoarseFineValues();
+
+    /*!
+     * \brief Fill the ghost values of the error with velocity and pressure patch data indices \a error_idxs on level
+     * \a level_num before a sweep of smoothError(), in the order of HierarchyGhostCellInterpolation::fillData(). If
+     * \a first_sweep is true, the values from the neighboring patches must already be set.
+     */
+    void fillSmootherGhostValues(const std::pair<int, int>& error_idxs, int level_num, bool first_sweep);
+
     /*
      * Problem specification.
      */
@@ -405,6 +441,12 @@ protected:
      * Boundary condition helper object.
      */
     SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> d_bc_helper;
+
+    /*
+     * Whether any of the velocity boundary condition objects imposes TRACTION conditions, for which the operator adds a
+     * normal stress term.
+     */
+    bool d_has_normal_stress_term = false;
 
     /*
      * Ghost cell width.
@@ -517,12 +559,31 @@ protected:
     SAMRAI::tbox::Pointer<IBTK::CartCellRobinPhysBdryOp> d_P_bc_op;
 
     /*
-     * Coarse-fine interface interpolation objects.
+     * Coarse-fine ghost values, which the prolongation computes and the smoother completes. The fills without suffix
+     * act on data with the ghost cell widths of the scratch data; the wide fills, if set, act on data with the ghost
+     * cell widths of the solution vector. A fill refers to its own persistent data when it is not in use.
      */
-    SAMRAI::tbox::Pointer<IBTK::CoarseFineBoundaryRefinePatchStrategy> d_U_cf_bdry_op, d_P_cf_bdry_op;
+    std::unique_ptr<IBTK::detail::CoarseFineOwnerFill> d_U_coarse_fine_fill;
+    std::unique_ptr<IBTK::detail::CoarseFineOwnerFill> d_P_coarse_fine_fill;
+    std::unique_ptr<IBTK::detail::CoarseFineOwnerFill> d_U_coarse_fine_fill_wide;
+    std::unique_ptr<IBTK::detail::CoarseFineOwnerFill> d_P_coarse_fine_fill_wide;
+    IBTK::detail::CoarseFineOwnerFill* d_smoother_U_coarse_fine_fill = nullptr;
+    IBTK::detail::CoarseFineOwnerFill* d_smoother_P_coarse_fine_fill = nullptr;
 
     /*
-     * Variable fill pattern object.
+     * The extensions of the temporary coarse velocity (quadratic Robin) and pressure (linear) data of the prolongation
+     * beyond physical boundaries, as the residual's ghost fill makes them, ahead of the coarse-fine fills.
+     */
+    std::unique_ptr<IBTK::detail::CoarseBoundaryDataExtension> d_U_coarse_extension, d_P_coarse_extension;
+
+    /*
+     * For each level, the schedule of the coarse-fine ghost values of U and P of the smoother.
+     */
+    std::vector<std::unique_ptr<SAMRAI::tbox::Schedule>> d_coarse_fine_scheds;
+
+    /*
+     * Variable fill pattern objects. The residual fills its ghost values with the operator stencil patterns, which
+     * also set the width of the coarse-fine ghost values.
      */
     SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> d_U_op_stencil_fill_pattern,
         d_P_op_stencil_fill_pattern, d_U_synch_fill_pattern;
@@ -557,6 +618,30 @@ private:
      */
     StaggeredStokesFACPreconditionerStrategy& operator=(const StaggeredStokesFACPreconditionerStrategy& that) = delete;
 
+    /*!
+     * \brief With TRACTION conditions, set the momentum residual \a U_res_idx at the faces on the physical boundary to
+     * that of StaggeredStokesOperator, after computeResidual() has evaluated its interior terms.
+     */
+    void setBoundaryMomentumResidual(int U_res_idx, int U_sol_idx, int U_rhs_idx, int coarsest_ln, int finest_ln);
+
+    /*!
+     * \brief Set up the physical boundary operators for the homogeneous fill of the velocity and pressure patch data
+     * indices \a dst_idxs.
+     */
+    void setupBcOps(const std::pair<int, int>& dst_idxs);
+
+    /*!
+     * \brief Return true if the fill of the ghost values of a level from that level only uses the scratch algorithm
+     * and schedules for the velocity patch data index \a U_dst_idx.
+     */
+    bool ghostFillNoCoarseUsesScratch(int U_dst_idx) const;
+
+    /*!
+     * \brief Return the schedule that fills the ghost values of level \a dst_ln from that level only, for the velocity
+     * patch data index \a U_dst_idx, built on first use.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>& getGhostFillNoCoarseSchedule(int U_dst_idx, int dst_ln);
+
     /*
      * Combined U & P physical boundary operator.
      */
@@ -575,7 +660,8 @@ private:
      */
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineOperator<NDIM>> d_U_prolongation_refine_operator,
         d_P_prolongation_refine_operator;
-    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_prolongation_refine_patch_strategy;
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_prolongation_refine_patch_strategy,
+        d_prolongation_wide_refine_patch_strategy;
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> d_prolongation_refine_algorithm,
         d_prolongation_wide_refine_algorithm;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_prolongation_refine_schedules,

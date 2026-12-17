@@ -21,6 +21,7 @@
 #include <ibtk/config.h>
 
 #include <ibtk/FACPreconditioner.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/ConstPointer.h>
 #include <tbox/DescribedClass.h>
@@ -32,6 +33,11 @@
 
 namespace SAMRAI
 {
+namespace hier
+{
+template <int DIM>
+class PatchHierarchy;
+} // namespace hier
 namespace solv
 {
 template <int DIM, class TYPE>
@@ -162,7 +168,11 @@ public:
      * \brief Smooth the error by the specified number of sweeps on the
      * specified level of the patch hierarchy.
      *
-     * Ghost values of \a residual may be overwritten.
+     * Ghost values of \a residual may be overwritten. The ghost values of \a error on the specified level from the
+     * neighboring patches must be current. If \a performing_pre_sweeps is true, \a error is zero on the specified level
+     * and on every coarser level, including ghost values. On a level above the coarsest level of the solve,
+     * \a performing_pre_sweeps or \a performing_post_sweeps must be true: post-smoothing follows a prolongation to the
+     * level.
      */
     virtual void smoothError(SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& error,
                              SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& residual,
@@ -234,8 +244,27 @@ public:
 
 protected:
     /*!
+     * \brief Allocate and compute the cell and side volumes of the given
+     * levels, including cells covered by finer levels, for the weighted
+     * components of \a vec.
+     *
+     * \note This function must be called before getLevelSAMRAIVectorReal().
+     */
+    void allocateLevelControlVolumes(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& vec,
+                                     int coarsest_ln,
+                                     int finest_ln);
+
+    /*!
+     * \brief Deallocate the level control volumes of the given levels.
+     */
+    void deallocateLevelControlVolumes(SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
+                                       int coarsest_ln,
+                                       int finest_ln);
+
+    /*!
      * \brief Return a SAMRAIVectorReal object that corresponds to the given
-     * object but restricted to a single level of the patch hierarchy.
+     * object but restricted to a single level of the patch hierarchy, with
+     * the level control volumes as its weights.
      */
     virtual SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>
     getLevelSAMRAIVectorReal(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& vec, int level_num) const;
@@ -249,6 +278,9 @@ protected:
     // Boolean value to indicate whether the preconditioner is presently
     // initialized.
     bool d_is_initialized = false;
+
+    // Patch data indices of the level control volumes.
+    int d_level_cell_control_volume_idx = invalid_index, d_level_side_control_volume_idx = invalid_index;
 
     // Solver configuration.
     double d_solution_time = std::numeric_limits<double>::quiet_NaN(),

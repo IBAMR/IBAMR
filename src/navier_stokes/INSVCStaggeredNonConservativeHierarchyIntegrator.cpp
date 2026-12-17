@@ -284,6 +284,18 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(c
 {
     INSVCStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(current_time, new_time, num_cycles);
 
+    // Only the registered reset functions set a registered density variable at the new time. d_rho_var is null if an
+    // advection-diffusion integrator maintains the density.
+    if (!d_rho_is_const && d_rho_var && d_reset_rho_fcns.empty())
+    {
+        TBOX_ERROR(d_object_name
+                   << "::preprocessIntegrateHierarchy():\n"
+                   << "  rho_is_const == false with a registered mass density variable requires a function that sets "
+                      "the density at the new time\n"
+                   << "  register one with registerResetFluidDensityFcn(), or let an advection-diffusion "
+                      "integrator maintain the density with setTransportedMassDensityVariable()\n");
+    }
+
     // Keep track of the number of cycles to be used for the present integration
     // step.
     if (!d_creeping_flow && (d_current_num_cycles == 1) &&
@@ -340,40 +352,7 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(c
             mu_current_idx = d_mu_current_idx;
         }
 
-        d_hier_cc_data_ops->copyData(d_mu_scratch_idx,
-                                     mu_current_idx,
-                                     /*interior_only*/ true);
-        d_mu_bdry_bc_fill_op->fillData(current_time);
-
-        // Interpolate onto node or edge centers
-        if (d_mu_vc_interp_type == VC_AVERAGE_INTERP)
-        {
-            d_hier_math_ops->interp_ghosted(
-                d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, current_time);
-        }
-        else if (d_mu_vc_interp_type == VC_HARMONIC_INTERP)
-        {
-            d_hier_math_ops->harmonic_interp_ghosted(
-                d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, current_time);
-        }
-        else
-        {
-            TBOX_ERROR("this statement should not be reached");
-        }
-
-        // Store the viscosities for later use
-        d_hier_cc_data_ops->copyData(d_mu_linear_op_idx,
-                                     d_mu_scratch_idx,
-                                     /*interior_only*/ false);
-#if (NDIM == 2)
-        d_hier_nc_data_ops->copyData(d_mu_interp_linear_op_idx,
-                                     d_mu_interp_idx,
-                                     /*interior_only*/ false);
-#elif (NDIM == 3)
-        d_hier_ec_data_ops->copyData(d_mu_interp_linear_op_idx,
-                                     d_mu_interp_idx,
-                                     /*interior_only*/ false);
-#endif
+        setLinearOperatorMu(mu_current_idx, current_time);
     }
 
     // Allocate solver vectors.
@@ -453,11 +432,20 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(c
                                                               d_U_scratch_idx,
                                                               /*P_data_idx*/ -1,
                                                               /*homogeneous_bc*/ false);
-    d_U_bdry_bc_fill_op->fillData(current_time);
+    fillVelocityGhostValues(current_time);
     StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_U_bc_coefs,
                                                               /*P_bc_coef*/ nullptr);
-    d_bc_helper->enforceDivergenceFreeConditionAtBoundary(d_U_scratch_idx);
     // RHS^n = (C_rhs*I + L(D_rhs))*U^n
+    //
+    // Add the viscous part of the TRACTION and PSEUDO_TRACTION conditions before vc_laplace() synchronizes the
+    // coarse-fine interface, so that the fine values it restricts to the coarse level include it.
+    d_hier_sc_data_ops->setToScalar(U_rhs_idx, 0.0, /*interior_only*/ false);
+    d_bc_helper->addNormalTractionViscousTerm(U_rhs_idx,
+                                              d_U_scratch_idx,
+                                              U_rhs_problem_coefs.getDPatchDataId(),
+                                              d_mu_vc_interp_type,
+                                              d_U_bc_coefs,
+                                              d_bdry_interp_type);
     d_hier_math_ops->vc_laplace(U_rhs_idx,
                                 U_rhs_var,
                                 1.0,
@@ -472,7 +460,12 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(c
                                 d_U_var,
                                 d_no_fill_op,
                                 current_time,
-                                d_mu_vc_interp_type);
+                                d_mu_vc_interp_type,
+                                invalid_index,
+                                Pointer<SideVariable<NDIM, double>>(nullptr),
+                                1.0,
+                                U_rhs_idx,
+                                U_rhs_var);
     d_hier_sc_data_ops->copyData(d_U_src_idx,
                                  d_U_scratch_idx,
                                  /*interior_only*/ false);
@@ -685,40 +678,7 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchySpecialized(
         {
             mu_new_idx = d_mu_new_idx;
         }
-        d_hier_cc_data_ops->copyData(d_mu_scratch_idx,
-                                     mu_new_idx,
-                                     /*interior_only*/ true);
-        d_mu_bdry_bc_fill_op->fillData(new_time);
-
-        // Interpolate onto node or edge centers
-        if (d_mu_vc_interp_type == VC_AVERAGE_INTERP)
-        {
-            d_hier_math_ops->interp_ghosted(
-                d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, new_time);
-        }
-        else if (d_mu_vc_interp_type == VC_HARMONIC_INTERP)
-        {
-            d_hier_math_ops->harmonic_interp_ghosted(
-                d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, new_time);
-        }
-        else
-        {
-            TBOX_ERROR("this statement should not be reached");
-        }
-
-        // Store the viscosities for later use
-        d_hier_cc_data_ops->copyData(d_mu_linear_op_idx,
-                                     d_mu_scratch_idx,
-                                     /*interior_only*/ false);
-#if (NDIM == 2)
-        d_hier_nc_data_ops->copyData(d_mu_interp_linear_op_idx,
-                                     d_mu_interp_idx,
-                                     /*interior_only*/ false);
-#elif (NDIM == 3)
-        d_hier_ec_data_ops->copyData(d_mu_interp_linear_op_idx,
-                                     d_mu_interp_idx,
-                                     /*interior_only*/ false);
-#endif
+        setLinearOperatorMu(mu_new_idx, new_time);
     }
 
     // Update the solvers and operators to take into account new state variables

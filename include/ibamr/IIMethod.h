@@ -21,6 +21,7 @@
 #include <ibamr/IBStrategy.h>
 
 #include <ibtk/FEDataManager.h>
+#include <ibtk/SAMRAIDataCache.h>
 #include <ibtk/SAMRAIGhostDataAccumulator.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/libmesh_utilities.h>
@@ -41,6 +42,7 @@
 #include <deque>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -48,7 +50,6 @@
 namespace IBTK
 {
 class RobinPhysBdryPatchStrategy;
-class SAMRAIDataCache;
 } // namespace IBTK
 namespace SAMRAI
 {
@@ -374,6 +375,8 @@ public:
 
     /*!
      * A wrapper to compute the interfacial pressure and fluid traction from the jumps.
+     *
+     * \note Between regrids, every call must pass the same \a p_data_idx.
      */
     void calculateInterfacialFluidForces(int p_data_idx, double data_time);
 
@@ -620,6 +623,16 @@ protected:
      * patches that own those cells.
      */
     std::unique_ptr<IBTK::SAMRAIGhostDataAccumulator> d_ghost_data_accumulator;
+
+    /*
+     * Scratch pressure index, the schedule that fills it, and the physical
+     * boundary operator for the traction, built on first use and released in
+     * beginDataRedistribution().
+     */
+    std::optional<IBTK::SAMRAIDataCache::CachedPatchDataIndex> d_p_scratch_cached_idx;
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_p_ghost_fill_schedule;
+    std::unique_ptr<IBTK::RobinPhysBdryPatchStrategy> d_p_phys_bdry_op;
+    std::optional<int> d_p_ghost_fill_source_idx;
 
     /*
      * The current time step interval.

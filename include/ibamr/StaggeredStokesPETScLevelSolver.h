@@ -39,6 +39,7 @@
 
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace SAMRAI
@@ -64,14 +65,19 @@ namespace IBAMR
  * for a staggered-grid (MAC) discretization of the incompressible Stokes
  * equations.
  *
- * At the start of each solve, the solver sets the velocity ghost values of \a x
- * that lie in other patches of the level, including across periodic boundaries,
- * to the interior values of those patches, because the velocity boundary
- * condition objects read them; they keep these values on return.  The velocity
- * and pressure data of the vectors need a ghost cell width of at least one.
+ * With TRACTION conditions, the matrix and right-hand side include the dependence of the tangential ghost values on the
+ * normal velocity and, where the normal velocity is not prescribed, the viscous normal-stress term. The solution vector
+ * is used only as the initial guess and for coarse-fine ghost values.
+ *
+ * initializeSolverState() stops with an error unless the velocity and pressure data of the vectors have a ghost cell
+ * width of at least one.
  *
  * If the level has physical boundaries, setPhysicalBoundaryHelper() must be called before initialization with a
  * helper that has cached boundary data for the hierarchy.
+ *
+ * A prescribed normal velocity has an identity row of the matrix \f$A\f$, but the divergence rows have entries in its
+ * column, so a null vector \f$n\f$ is not left null.  The transpose null space subtracts \f$(w, b) n\f$ from a
+ * right-hand side \f$b\f$, with the left null vector \f$w = n - A^T n\f$, which changes only the rows of \f$n\f$.
  *
  * \see INSStaggeredHierarchyIntegrator
  */
@@ -146,6 +152,12 @@ protected:
                       SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
                       SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;
 
+    /*!
+     * \brief Set up the null space, and a transpose null space that makes the right-hand side consistent by changing
+     * only the rows of the null vectors.
+     */
+    void setupNullSpace() override;
+
 private:
     /*!
      * \brief Default constructor.
@@ -183,13 +195,18 @@ private:
     std::vector<int> d_num_dofs_per_proc;
     int d_u_dof_index_idx = IBTK::invalid_index, d_p_dof_index_idx = IBTK::invalid_index;
     int d_u_nullspace_idx = IBTK::invalid_index, d_p_nullspace_idx = IBTK::invalid_index;
+    int d_u_bc_target_idx = IBTK::invalid_index;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, int>> d_u_dof_index_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, double>> d_u_nullspace_var;
+    SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, double>> d_u_bc_target_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, int>> d_p_dof_index_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_p_nullspace_var;
     // The pressure null space vector that this class last set, if any.
     SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>> d_p_nullspace_vec;
-    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_data_synch_sched, d_ghost_fill_sched;
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_data_synch_sched;
+
+    // Pairs (w_k, n_k) of a left null vector and an orthonormal null vector, with (w_j, n_k) = delta_jk.
+    std::vector<std::pair<Vec, Vec>> d_transpose_nullspace_vecs;
 
     //\}
 };

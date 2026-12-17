@@ -306,7 +306,8 @@ main(int argc, char* argv[])
             System& X_system = solid_equation_systems->get_system("position");
             const unsigned int X_sys_num = X_system.number();
             NumericVector<double>& X_coords = *X_system.solution;
-            for (MeshBase::node_iterator it = mesh.local_nodes_begin(); it != mesh.local_nodes_end(); ++it)
+            const auto node_end = mesh.local_nodes_end();
+            for (MeshBase::node_iterator it = mesh.local_nodes_begin(); it != node_end; ++it)
             {
                 Node* n = *it;
                 if (n->n_vars(X_sys_num))
@@ -450,7 +451,8 @@ main(int argc, char* argv[])
                 System& U_system = solid_equation_systems->get_system("velocity");
                 const unsigned int U_sys_num = U_system.number();
                 NumericVector<double>& U_coords = *U_system.solution;
-                for (MeshBase::node_iterator it = mesh.local_nodes_begin(); it != mesh.local_nodes_end(); ++it)
+                const auto node_end = mesh.local_nodes_end();
+                for (MeshBase::node_iterator it = mesh.local_nodes_begin(); it != node_end; ++it)
                 {
                     Node* n = *it;
                     if (n->n_vars(X_sys_num))

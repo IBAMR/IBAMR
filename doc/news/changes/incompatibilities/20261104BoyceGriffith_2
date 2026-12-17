@@ -1,0 +1,3 @@
+Changed: IBAMR::INSVCStaggeredHierarchyIntegrator stops with an error at the start of a time step if the viscosity is variable and no function registered with registerResetFluidViscosityFcn() sets it at the new time; before, the Stokes solve returned a zero velocity without a message. IBAMR::INSVCStaggeredNonConservativeHierarchyIntegrator does the same for the density and registerResetFluidDensityFcn(). IBAMR::INSVCStaggeredConservativeHierarchyIntegrator stops with an error for creeping_flow = TRUE; use the nonconservative integrator for creeping flow.
+<br>
+(Boyce Griffith, 2026/11/04)

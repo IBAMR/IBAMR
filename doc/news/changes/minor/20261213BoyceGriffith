@@ -1,0 +1,3 @@
+Fixed: Stop with an error in IBTK::HierarchyGhostCellInterpolation::resetTransactionComponents() if a reset adds or removes physical boundary extrapolation or Robin coefficients. Before, a reset that added Robin coefficients skipped the Robin fill.
+<br>
+(Boyce Griffith, 2026/12/13)

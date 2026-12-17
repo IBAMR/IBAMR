@@ -66,6 +66,14 @@ namespace IBTK
  * \warning Presently, this class only supports pure Dirichlet or pure Neumann
  * boundary conditions for the normal component of the vector field.  Mixed
  * (Robin) boundary conditions are \em not supported in the normal direction.
+ *
+ * A fill to ghost width w sets the first w ghost layers normal to each boundary. The "LINEAR" interpolation uses the w
+ * cells next to the boundary. The "QUADRATIC" interpolation uses w + 1 cells for the tangential components, and for the
+ * normal component two cells where the condition is Dirichlet and w cells elsewhere. These cells must lie in the patch
+ * or in ghost cells set by an earlier fill. The fill at the opposite boundary does not use the faces on a Dirichlet
+ * boundary. The stencil width for "QUADRATIC" interpolation is the ghost width of the data. At corners and edges, the
+ * "QUADRATIC" interpolation is exact for quadratic functions and uses only the ghost values at the adjacent boundaries
+ * and the two cells nearest to the corner along each boundary normal.
  */
 class CartSideRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {
@@ -169,6 +177,8 @@ public:
      * Function to return maximum stencil width needed over user-defined data
      * interpolation operations.  This is needed to determine the correct
      * interpolation data dependencies.
+     *
+     * The width is the largest ghost cell width of the data for "QUADRATIC" interpolation and one otherwise.
      */
     SAMRAI::hier::IntVector<NDIM> getRefineOpStencilWidth() const override;
 
@@ -184,10 +194,19 @@ public:
      * \param fill_time            Double simulation time for boundary filling.
      * \param ghost_width_to_fill  Integer vector describing maximum ghost width to fill over
      * all registered scratch components.
+     *
+     * \note Emits an error if the boundary data of a boundary condition object depend on the patch data (see
+     * ExtendedRobinBcCoefStrategy::dependsOnTargetPatchData()), because the result would not be the adjoint.
      */
     void accumulateFromPhysicalBoundaryData(SAMRAI::hier::Patch<NDIM>& patch,
                                             double fill_time,
                                             const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill) override;
+
+    /*!
+     * \brief Set the boundary faces of \a patch at which the normal component of the registered data has a Dirichlet
+     * condition (b = 0 in a*u + b*du/dn = g) to g/a, or to zero if the boundary conditions are homogeneous.
+     */
+    void setDataAtDirichletBoundaries(SAMRAI::hier::Patch<NDIM>& patch, double fill_time);
 
 protected:
 private:

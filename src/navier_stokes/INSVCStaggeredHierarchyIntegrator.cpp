@@ -20,6 +20,7 @@
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 #include <ibamr/INSProjectionBcCoef.h>
 #include <ibamr/INSStaggeredConvectiveOperatorManager.h>
+#include <ibamr/INSStaggeredDivergenceFreePhysBdryOp.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredPressureBcCoef.h>
 #include <ibamr/INSVCStaggeredVelocityBcCoef.h>
@@ -32,11 +33,13 @@
 #include <ibamr/VCStaggeredStokesOperator.h>
 #include <ibamr/VCStaggeredStokesProjectionPreconditioner.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/CartGridFunctionSet.h>
 #include <ibtk/CartSideDoubleDivPreservingRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/CartSideDoubleRT0Refine.h>
 #include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
@@ -50,6 +53,7 @@
 #include <ibtk/NewtonKrylovSolver.h>
 #include <ibtk/PETScKrylovLinearSolver.h>
 #include <ibtk/PETScKrylovPoissonSolver.h>
+#include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/PoissonFACPreconditioner.h>
 #include <ibtk/PoissonSolver.h>
 #include <ibtk/SCPoissonSolverManager.h>
@@ -279,7 +283,8 @@ allocate_vc_stokes_krylov_solver(const std::string& solver_object_name,
 {
     Pointer<PETScKrylovStaggeredStokesSolver> krylov_solver =
         new PETScKrylovStaggeredStokesSolver(solver_object_name, solver_input_db, solver_default_options_prefix);
-    krylov_solver->setOperator(new VCStaggeredStokesOperator(solver_object_name + "::vc_staggered_stokes_operator"));
+    krylov_solver->setOperator(new VCStaggeredStokesOperator(
+        solver_object_name + "::vc_staggered_stokes_operator", /*homogeneous_bc*/ true, solver_input_db));
     return krylov_solver;
 }
 
@@ -459,6 +464,13 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
                                     "TRAPEZOIDAL_RULE\n");
     }
 
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "stokes_solver", "stokes_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::INSVCStaggeredHierarchyIntegrator()");
+    }
+
     // Setup Stokes solver options.
     if (input_db->keyExists("stokes_solver_type"))
     {
@@ -473,6 +485,7 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
         if (input_db->keyExists("stokes_precond_db")) d_stokes_precond_db = input_db->getDatabase("stokes_precond_db");
     }
     if (!d_stokes_precond_db) d_stokes_precond_db = new MemoryDatabase("stokes_precond_db");
+    getBoundaryInterpTypeFromInput(input_db, d_stokes_solver_db);
 
     // Flag to determine whether we explicitly remove any null space components.
     if (input_db->keyExists("explicitly_remove_nullspace"))
@@ -529,6 +542,9 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
     d_F_div_var = new SideVariable<NDIM, double>(d_object_name + "::F_div");
     d_EE_var = new CellVariable<NDIM, double>(d_object_name + "::EE", NDIM * NDIM);
 
+    d_divergence_free_velocity_phys_bdry_op =
+        std::make_unique<INSStaggeredDivergenceFreePhysBdryOp>(this, /*homogeneous_bc*/ false);
+
     return;
 } // INSVCStaggeredHierarchyIntegrator
 
@@ -566,7 +582,7 @@ INSVCStaggeredHierarchyIntegrator::getConvectiveOperator()
                                                                   d_object_name + "::ConvectiveOperator",
                                                                   d_convective_op_input_db,
                                                                   d_convective_difference_form,
-                                                                  d_U_bc_coefs);
+                                                                  getDivergenceFreeVelocityPhysBdryOp());
         d_convective_op_needs_init = true;
     }
     return d_convective_op;
@@ -614,6 +630,7 @@ INSVCStaggeredHierarchyIntegrator::setStokesSolver(Pointer<StaggeredStokesSolver
 #if !defined(NDEBUG)
     TBOX_ASSERT(!d_stokes_solver);
 #endif
+    checkStokesSolverBoundaryInterpType(*stokes_solver);
     d_stokes_solver = stokes_solver;
     d_stokes_solver_needs_init = true;
     return;
@@ -636,6 +653,266 @@ INSVCStaggeredHierarchyIntegrator::getStokesSolver()
     }
     return d_stokes_solver;
 } // getStokesSolver
+
+IBTK::RobinPhysBdryPatchStrategy*
+INSVCStaggeredHierarchyIntegrator::getDivergenceFreeVelocityPhysBdryOp()
+{
+    return d_divergence_free_velocity_phys_bdry_op.get();
+} // getDivergenceFreeVelocityPhysBdryOp
+
+void
+INSVCStaggeredHierarchyIntegrator::limitMuGhostCells(const double fill_time)
+{
+    if (d_mu_is_const)
+    {
+        return;
+    }
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    Pointer<Variable<NDIM>> mu_var;
+    var_db->mapIndexToVariable(d_mu_scratch_idx, mu_var);
+    for (int ln = 0; ln <= d_hierarchy->getFinestLevelNumber(); ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        BoxArray<NDIM> domain = d_hierarchy->getGridGeometry()->getPhysicalDomain();
+        domain.refine(level->getRatio());
+        const IntVector<NDIM> periodic_shift = d_hierarchy->getGridGeometry()->getPeriodicShift(level->getRatio());
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+            if (!pgeom->getTouchesRegularBoundary())
+            {
+                continue;
+            }
+            Pointer<CellData<NDIM, double>> mu_data = patch->getPatchData(d_mu_scratch_idx);
+            CellData<NDIM, double>& mu = *mu_data;
+            const Box<NDIM>& ghost_box = mu.getGhostBox();
+            std::vector<char> at_dirichlet_bdry(ghost_box.size(), 0);
+
+            // Outside a boundary with a positive Dirichlet value mu_b, limit the filled value 2 mu_b - mu_I, with mu_I
+            // the value in the mirror-image cell, to at least mu_b / 2. The loop below limits the other ghost values.
+            const Array<BoundaryBox<NDIM>>& bdry_boxes = pgeom->getCodimensionBoundaries(1);
+            for (int k = 0; d_mu_bc_coef && k < bdry_boxes.size(); ++k)
+            {
+                const BoundaryBox<NDIM>& bdry_box = bdry_boxes[k];
+                const unsigned int axis = bdry_box.getLocationIndex() / 2;
+                const bool is_upper = bdry_box.getLocationIndex() % 2 == 1;
+                const Box<NDIM> bc_fill_box =
+                    pgeom->getBoundaryFillBox(bdry_box, patch->getBox(), mu.getGhostCellWidth());
+                const BoundaryBox<NDIM> trimmed_bdry_box(
+                    bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), bdry_box.getLocationIndex());
+                const Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+                const auto ghost_cell = [&](const hier::Index<NDIM>& face, const int layer)
+                {
+                    hier::Index<NDIM> i = face;
+                    i(axis) += is_upper ? layer : -1 - layer;
+                    return i;
+                };
+
+                Pointer<ArrayData<NDIM, double>> a_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> b_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> g_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                d_mu_bc_coef->setBcCoefs(a_data, b_data, g_data, mu_var, *patch, trimmed_bdry_box, fill_time);
+                for (Box<NDIM>::Iterator b(bc_coef_box); b; b++)
+                {
+                    const double a = (*a_data)(b(), 0);
+                    const double g = (*g_data)(b(), 0);
+                    if ((*b_data)(b(), 0) != 0.0 || a == 0.0 || !(g / a > 0.0))
+                    {
+                        continue;
+                    }
+                    const double mu_b = g / a;
+                    for (int layer = 0; layer < mu.getGhostCellWidth()(axis); ++layer)
+                    {
+                        const hier::Index<NDIM> i = ghost_cell(b(), layer);
+                        if (!ghost_box.contains(i))
+                        {
+                            continue;
+                        }
+                        double& value = mu(CellIndex<NDIM>(i));
+                        value = std::max(value, 0.5 * mu_b);
+                        at_dirichlet_bdry[ghost_box.offset(i)] = 1;
+                    }
+                }
+            }
+
+            // Limit each other ghost value outside the domain to at least half the mean of its nearest domain cells
+            // (L1 distance, non-periodic axes). On a domain of one box, the bound depends only on the ghost cell.
+            for (int codim = 1; codim <= NDIM; ++codim)
+            {
+                const Array<BoundaryBox<NDIM>>& codim_boxes = pgeom->getCodimensionBoundaries(codim);
+                for (int k = 0; k < codim_boxes.size(); ++k)
+                {
+                    const Box<NDIM> fill_box =
+                        pgeom->getBoundaryFillBox(codim_boxes[k], patch->getBox(), mu.getGhostCellWidth());
+                    for (Box<NDIM>::Iterator b(fill_box * ghost_box); b; b++)
+                    {
+                        const hier::Index<NDIM>& i = b();
+                        if (at_dirichlet_bdry[ghost_box.offset(i)])
+                        {
+                            continue;
+                        }
+                        int min_distance = std::numeric_limits<int>::max();
+                        double nearest_sum = 0.0;
+                        int num_nearest = 0;
+                        for (int n = 0; n < domain.size(); ++n)
+                        {
+                            hier::Index<NDIM> c = i;
+                            int distance = 0;
+                            for (unsigned int d = 0; d < NDIM; ++d)
+                            {
+                                if (periodic_shift(d) == 0)
+                                {
+                                    c(d) = std::max(domain[n].lower(d), std::min(domain[n].upper(d), i(d)));
+                                    distance += std::abs(c(d) - i(d));
+                                }
+                            }
+                            if (!ghost_box.contains(c) || distance > min_distance)
+                            {
+                                continue;
+                            }
+                            if (distance < min_distance)
+                            {
+                                min_distance = distance;
+                                nearest_sum = 0.0;
+                                num_nearest = 0;
+                            }
+                            nearest_sum += mu(CellIndex<NDIM>(c));
+                            ++num_nearest;
+                        }
+                        TBOX_ASSERT(num_nearest > 0);
+                        // Cells of another domain box, which a fill box reaches across a one-cell gap, are unchanged.
+                        if (min_distance == 0)
+                        {
+                            continue;
+                        }
+                        double& value = mu(CellIndex<NDIM>(i));
+                        value = std::max(value, 0.5 * nearest_sum / num_nearest);
+                    }
+                }
+            }
+        }
+    }
+    return;
+} // limitMuGhostCells
+
+void
+INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const double time)
+{
+    d_hier_cc_data_ops->copyData(d_mu_scratch_idx, mu_idx, /*interior_only*/ true);
+    d_mu_bdry_bc_fill_op->fillData(time);
+    limitMuGhostCells(time);
+
+    // Interpolate onto node or edge centers
+    if (d_mu_vc_interp_type == VC_AVERAGE_INTERP)
+    {
+        d_hier_math_ops->interp_ghosted(
+            d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, time);
+    }
+    else if (d_mu_vc_interp_type == VC_HARMONIC_INTERP)
+    {
+        d_hier_math_ops->harmonic_interp_ghosted(
+            d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, time);
+    }
+    else
+    {
+        TBOX_ERROR("this statement should not be reached");
+    }
+
+    // Store the viscosities for later use
+    d_hier_cc_data_ops->copyData(d_mu_linear_op_idx, d_mu_scratch_idx, /*interior_only*/ false);
+#if (NDIM == 2)
+    d_hier_nc_data_ops->copyData(d_mu_interp_linear_op_idx, d_mu_interp_idx, /*interior_only*/ false);
+#elif (NDIM == 3)
+    d_hier_ec_data_ops->copyData(d_mu_interp_linear_op_idx, d_mu_interp_idx, /*interior_only*/ false);
+#endif
+
+    // When a fill width was requested, fill the ghost nodes (2D) or edges (3D) inside the domain by copies and
+    // interpolation from d_mu_interp_idx. The copy above sets the interior and the ghost values outside the domain,
+    // which the fill does not set.
+    if (d_divergence_free_fill_width.max() > 0)
+    {
+        d_mu_interp_ghost_fill_op->fillData(time);
+    }
+    return;
+} // setLinearOperatorMu
+
+void
+INSVCStaggeredHierarchyIntegrator::fillVelocityGhostValues(const double fill_time)
+{
+    if (d_mu_is_const)
+    {
+        d_U_bdry_bc_fill_op->fillData(fill_time);
+        return;
+    }
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        d_hierarchy->getPatchLevel(ln)->allocatePatchData(d_mu_interp_coarse_fill_idx, fill_time);
+    }
+    d_U_mu_bdry_bc_fill_op->fillData(fill_time);
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        d_hierarchy->getPatchLevel(ln)->deallocatePatchData(d_mu_interp_coarse_fill_idx);
+    }
+    return;
+} // fillVelocityGhostValues
+
+void
+INSVCStaggeredHierarchyIntegrator::initializeLinearOperatorMu(const double time)
+{
+    if (d_mu_is_const)
+    {
+        return;
+    }
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int mu_current_idx =
+        (d_adv_diff_hier_integrators.size() > 0 && d_mu_adv_diff_var) ?
+            var_db->mapVariableAndContextToIndex(d_mu_adv_diff_var,
+                                                 d_adv_diff_hier_integrators[d_mu_adv_diff_idx]->getCurrentContext()) :
+            d_mu_current_idx;
+
+    // The scratch data exist only during the time step. The data of the linear operators persist.
+    const int coarsest_ln = 0;
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+    Pointer<PatchLevel<NDIM>> coarsest_level = d_hierarchy->getPatchLevel(coarsest_ln);
+    const bool allocate_scratch = !coarsest_level->checkAllocated(d_mu_scratch_idx);
+    const bool allocate_interp = !coarsest_level->checkAllocated(d_mu_interp_idx);
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        if (allocate_scratch)
+        {
+            level->allocatePatchData(d_mu_scratch_idx, time);
+        }
+        if (allocate_interp)
+        {
+            level->allocatePatchData(d_mu_interp_idx, time);
+        }
+        if (!level->checkAllocated(d_mu_linear_op_idx))
+        {
+            level->allocatePatchData(d_mu_linear_op_idx, time);
+        }
+        if (!level->checkAllocated(d_mu_interp_linear_op_idx))
+        {
+            level->allocatePatchData(d_mu_interp_linear_op_idx, time);
+        }
+    }
+    setLinearOperatorMu(mu_current_idx, time);
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        if (allocate_scratch)
+        {
+            level->deallocatePatchData(d_mu_scratch_idx);
+        }
+        if (allocate_interp)
+        {
+            level->deallocatePatchData(d_mu_interp_idx);
+        }
+    }
+    return;
+} // initializeLinearOperatorMu
 
 void
 INSVCStaggeredHierarchyIntegrator::setStokesSolverNeedsInit()
@@ -767,7 +1044,11 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     // INSVCStaggeredHierarchyIntegrator.
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     grid_geom->addSpatialRefineOperator(new CartSideDoubleRT0Refine());
+    grid_geom->addSpatialRefineOperator(new CartSideDoubleLinearRefine());
+    // Remains registered for input files that name it; remove with CartSideDoubleSpecializedLinearRefine.
+    IBTK_DISABLE_EXTRA_WARNINGS
     grid_geom->addSpatialRefineOperator(new CartSideDoubleSpecializedLinearRefine());
+    IBTK_ENABLE_EXTRA_WARNINGS
 
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     const IntVector<NDIM> cell_ghosts = CELLG;
@@ -1052,10 +1333,6 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
                                        /*depth*/ 1);
     d_mu_linear_op_idx = var_db->registerVariableAndContext(
         mu_cc_linear_op_var, var_db->getContext(d_object_name + "::mu_linear_op"), mu_cell_ghosts);
-    d_mu_interp_linear_op_idx =
-        var_db->registerVariableAndContext(d_mu_interp_var,
-                                           var_db->getContext(d_object_name + "::mu_interp_linear_op"),
-                                           NDIM == 2 ? node_ghosts : edge_ghosts);
     Pointer<SideVariable<NDIM, double>> rho_sc_linear_op_var =
         new SideVariable<NDIM, double>(d_object_name + "_rho_sc_linear_op_var",
                                        /*depth*/ 1);
@@ -1070,6 +1347,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
 
     // Setup the Stokes solver.
     d_stokes_solver = getStokesSolver();
+    checkStokesSolverBoundaryInterpType(*d_stokes_solver);
     Pointer<LinearSolver> p_stokes_linear_solver = d_stokes_solver;
     if (!p_stokes_linear_solver)
     {
@@ -1136,10 +1414,28 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
 
     // Setup the convective operator.
     d_convective_op = getConvectiveOperator();
+    if (d_convective_op)
+    {
+        // The convective operator fills the velocity through the divergence-free operator. Request its fill width
+        // before the interpolated viscosity is registered.
+        requestDivergenceFreeFillWidth(d_convective_op->getVelocityGhostWidth());
+    }
 
     // Setup a boundary op to set velocity boundary conditions on regrid.
     d_fill_after_regrid_phys_bdry_bc_op =
         std::make_unique<CartSideRobinPhysBdryOp>(d_U_scratch_idx, d_U_bc_coefs, false);
+
+    // Register the interpolated viscosity with ghost width 1, or with the fill width requested with
+    // requestDivergenceFreeFillWidth() if that is wider, because INSStaggeredDivergenceFreePhysBdryOp reads the
+    // viscosity over the whole region that it fills.
+    const IntVector<NDIM> mu_interp_ghosts = IntVector<NDIM>::max(IntVector<NDIM>(1), d_divergence_free_fill_width);
+    d_mu_interp_linear_op_idx = var_db->registerVariableAndContext(
+        d_mu_interp_var, var_db->getContext(d_object_name + "::mu_interp_linear_op"), mu_interp_ghosts);
+    if (!d_mu_is_const)
+    {
+        d_mu_interp_coarse_fill_idx = var_db->registerVariableAndContext(
+            d_mu_interp_var, var_db->getContext(d_object_name + "::mu_interp_coarse_fill"), mu_interp_ghosts);
+    }
 
     // Indicate that the integrator has been initialized.
     d_integrator_is_initialized = true;
@@ -1151,6 +1447,15 @@ INSVCStaggeredHierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarc
                                                             Pointer<GriddingAlgorithm<NDIM>> gridding_alg)
 {
     HierarchyIntegrator::initializePatchHierarchy(hierarchy, gridding_alg);
+
+    // The viscous term of the TRACTION and PSEUDO_TRACTION conditions requires the boundary interpolation type LINEAR.
+    // A variable viscosity counts as nonzero.
+    d_bc_helper->checkNormalTractionBdryInterpType(d_U_bc_coefs,
+                                                   d_bdry_interp_type,
+                                                   /*viscous_coef_nonzero*/ true,
+                                                   d_integrator_time,
+                                                   d_hierarchy,
+                                                   /*include_pseudo_traction*/ true);
 
     // When necessary, initialize the value of the advection velocity registered
     // with a coupled advection-diffusion solver.
@@ -1174,6 +1479,21 @@ INSVCStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(const double cur
 {
     INSHierarchyIntegrator::preprocessIntegrateHierarchy(current_time, new_time, num_cycles);
 
+    // Only the registered reset functions set a registered viscosity variable at the new time. d_mu_var is null if an
+    // advection-diffusion integrator maintains the viscosity.
+    if (!d_mu_is_const && d_mu_var && d_reset_mu_fcns.empty())
+    {
+        TBOX_ERROR(d_object_name
+                   << "::preprocessIntegrateHierarchy():\n"
+                   << "  mu_is_const == false with a registered viscosity variable requires a function that sets "
+                      "the viscosity at the new time\n"
+                   << "  register one with registerResetFluidViscosityFcn(), or let an advection-diffusion "
+                      "integrator maintain the viscosity with setTransportedViscosityVariable()\n");
+    }
+
+    // The types of the boundary conditions may change other than with the fill time.
+    d_divergence_free_velocity_phys_bdry_op->checkBoundaryConditionTypes();
+
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 
@@ -1196,8 +1516,10 @@ INSVCStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(const double cur
         level->allocatePatchData(d_N_full_idx, current_time);
         if (d_mu_var.isNull()) level->allocatePatchData(d_mu_scratch_idx, current_time);
         if (!level->checkAllocated(d_mu_linear_op_idx)) level->allocatePatchData(d_mu_linear_op_idx, current_time);
-        if (!level->checkAllocated(d_mu_interp_linear_op_idx))
+        if (!d_mu_is_const && !level->checkAllocated(d_mu_interp_linear_op_idx))
+        {
             level->allocatePatchData(d_mu_interp_linear_op_idx, current_time);
+        }
         if (!level->checkAllocated(d_rho_linear_op_idx)) level->allocatePatchData(d_rho_linear_op_idx, current_time);
     }
 
@@ -1570,9 +1892,13 @@ INSVCStaggeredHierarchyIntegrator::regridHierarchyEndSpecialized()
 } // regridHierarchyEndSpecialized
 
 void
-INSVCStaggeredHierarchyIntegrator::initializeCompositeHierarchyDataSpecialized(const double /*init_data_time*/,
+INSVCStaggeredHierarchyIntegrator::initializeCompositeHierarchyDataSpecialized(const double init_data_time,
                                                                                const bool initial_time)
 {
+    // The velocity ghost fill reads the interpolated viscosity, which is not set before the first time step. Levels
+    // created by regridding have no such data.
+    initializeLinearOperatorMu(init_data_time);
+
     if (initial_time && d_Q_fcn) return;
 
     // Project the interpolated velocity if needed.
@@ -1715,6 +2041,9 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
 #endif
     const int finest_hier_level = hierarchy->getFinestLevelNumber();
 
+    // Discard the cached data of the divergence-free velocity boundary operator.
+    d_divergence_free_velocity_phys_bdry_op->clearCache();
+
     // Reset the hierarchy operations objects for the new hierarchy configuration.
     d_hier_cc_data_ops->setPatchHierarchy(hierarchy);
     d_hier_cc_data_ops->resetLevels(0, finest_hier_level);
@@ -1739,30 +2068,27 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      DATA_COARSEN_TYPE,
                                                      d_bdry_extrap_type, // TODO: update variable name
                                                      CONSISTENT_TYPE_2_BDRY,
-                                                     d_U_bc_coefs);
+                                                     d_U_bc_coefs,
+                                                     nullptr,
+                                                     IBTK::enum_to_string(d_bdry_interp_type));
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
-
-    InterpolationTransactionComponent P_bc_component(d_P_scratch_idx,
-                                                     DATA_REFINE_TYPE,
-                                                     USE_CF_INTERPOLATION,
-                                                     DATA_COARSEN_TYPE,
-                                                     d_bdry_extrap_type, // TODO: update variable name
-                                                     CONSISTENT_TYPE_2_BDRY,
-                                                     d_P_bc_coef);
-    d_P_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
-    d_P_bdry_bc_fill_op->initializeOperatorState(P_bc_component, d_hierarchy);
-
-    if (d_Q_fcn)
+    if (!d_mu_is_const)
     {
-        InterpolationTransactionComponent Q_bc_component(d_Q_scratch_idx,
-                                                         DATA_REFINE_TYPE,
-                                                         USE_CF_INTERPOLATION,
-                                                         DATA_COARSEN_TYPE,
-                                                         d_bdry_extrap_type, // TODO: update variable name
-                                                         CONSISTENT_TYPE_2_BDRY);
-        d_Q_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
-        d_Q_bdry_bc_fill_op->initializeOperatorState(Q_bc_component, d_hierarchy);
+        // The boundary conditions of the velocity use the viscosity, also on the temporary coarse patches of the fill.
+        // The second component copies the interpolated viscosity of the linear operator to those patches. Nothing reads
+        // its values on the patches of the hierarchy. Values outside the domain are constant extrapolations, which are
+        // positive.
+        InterpolationTransactionComponent mu_coarse_fill_component(d_mu_interp_coarse_fill_idx,
+                                                                   d_mu_interp_linear_op_idx,
+                                                                   NDIM == 2 ? "LINEAR_REFINE" : "CONSTANT_REFINE",
+                                                                   false,
+                                                                   "NONE",
+                                                                   "CONSTANT",
+                                                                   false,
+                                                                   nullptr);
+        d_U_mu_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
+        d_U_mu_bdry_bc_fill_op->initializeOperatorState({ U_bc_component, mu_coarse_fill_component }, d_hierarchy);
     }
 
     if (!d_mu_is_const)
@@ -1773,6 +2099,22 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
             d_mu_scratch_idx, d_mu_refine_type, false, d_mu_coarsen_type, d_mu_bdry_extrap_type, false, d_mu_bc_coef);
         d_mu_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
         d_mu_bdry_bc_fill_op->initializeOperatorState(mu_bc_component, d_hierarchy);
+
+        if (d_divergence_free_fill_width.max() > 0)
+        {
+            // Ghost values inside the domain are positive and independent of the patch: each value is a copy of a value
+            // in the domain or a convex combination of coarse values. Values outside the domain are not set.
+            InterpolationTransactionComponent mu_interp_component(d_mu_interp_linear_op_idx,
+                                                                  d_mu_interp_idx,
+                                                                  NDIM == 2 ? "LINEAR_REFINE" : "CONSTANT_REFINE",
+                                                                  false,
+                                                                  "NONE",
+                                                                  "NONE",
+                                                                  false,
+                                                                  nullptr);
+            d_mu_interp_ghost_fill_op = new HierarchyGhostCellInterpolation();
+            d_mu_interp_ghost_fill_op->initializeOperatorState(mu_interp_component, d_hierarchy);
+        }
     }
 
     // Setup the patch boundary synchronization objects.
@@ -2014,9 +2356,8 @@ INSVCStaggeredHierarchyIntegrator::preprocessOperatorsAndSolvers(const double cu
     }
     auto P_bc_coef = dynamic_cast<INSVCStaggeredPressureBcCoef*>(d_P_bc_coef);
     P_bc_coef->setStokesSpecifications(&d_problem_coefs);
-    P_bc_coef->setSolutionTime(new_time);
+    P_bc_coef->setSolutionTime(getPressureTime(current_time, new_time));
     P_bc_coef->setTimeInterval(current_time, new_time);
-    P_bc_coef->setViscosityInterpolationType(d_mu_vc_interp_type);
     for (unsigned int d = 0; d < NDIM; ++d)
     {
         auto U_star_bc_coef = dynamic_cast<INSIntermediateVelocityBcCoef*>(d_U_star_bc_coefs[d]);

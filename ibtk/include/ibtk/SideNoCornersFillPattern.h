@@ -150,9 +150,20 @@ public:
     SAMRAI::hier::IntVector<NDIM>& getStencilWidth() override;
 
     /*!
+     * \brief Whether the pattern includes the interior of the patch on the target level.
+     */
+    bool getOverwriteInterior() const;
+
+    /*!
      * Returns a string name identifier "SIDE_NO_CORNERS_FILL_PATTERN".
      */
     const std::string& getPatternName() const override;
+
+    /*!
+     * Return whether other has the same dynamic type as this pattern and the same
+     * stencil width and overwrite_interior flag.
+     */
+    bool isSamePatternAs(const SAMRAI::xfer::VariableFillPattern<NDIM>& other) const override;
 
 private:
     /*!

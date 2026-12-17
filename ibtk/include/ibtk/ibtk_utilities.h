@@ -27,6 +27,7 @@
 #include <tbox/Pointer.h>
 #include <tbox/Utilities.h>
 
+#include <CartesianGridGeometry.h>
 #include <PatchHierarchy.h>
 #include <SAMRAIVectorReal.h>
 
@@ -41,6 +42,15 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <sstream>
 #include <string>
 #include <utility>
+
+namespace SAMRAI
+{
+namespace xfer
+{
+template <int DIM>
+class Geometry;
+} // namespace xfer
+} // namespace SAMRAI
 
 /////////////////////////////// MACRO DEFINITIONS ////////////////////////////
 
@@ -165,16 +175,20 @@ get_data_or_null(const Container& data) -> decltype(data.data())
 double get_min_patch_dx(const SAMRAI::hier::PatchLevel<NDIM>& patch_level);
 
 /*!
- * \brief Copy patch data from \a src_idx to \a dst_idx in the ghost region of each local patch of \a patch_level,
- * leaving interior values of \a dst_idx unchanged.
- *
- * Values on the patch boundary (e.g., side-centered normal components) are interior.
- *
- * Both indices must refer to allocated data of the same element type. The function stops with an error if the box
- * geometries of the source and destination data compute no overlap, for example for data of different centerings. If
- * the depths differ, only the common components are copied.
+ * Return x mapped into the periodic interval [x_lo, x_up) by adding or subtracting the period x_up - x_lo, so that
+ * x_lo <= result < x_up holds exactly. A position farther than one period from the interval is first reduced by whole
+ * periods, so the cost does not depend on the distance. Stops with an error if x is not finite or the period does not
+ * change x.
  */
-void copy_ghost_region(const SAMRAI::hier::PatchLevel<NDIM>& patch_level, int dst_idx, int src_idx);
+double wrap_into_periodic_interval(double x, double x_lo, double x_up);
+
+/*!
+ * \brief Register the IBTK coarsen and refine operators (cubic cell and side coarsening, RT0 side coarsening, and RT0
+ * side refinement) with \a geometry.
+ *
+ * Further calls on the same geometry do nothing.
+ */
+void register_ibtk_transfer_operators(SAMRAI::geom::CartesianGridGeometry<NDIM>& geometry);
 
 namespace detail
 {

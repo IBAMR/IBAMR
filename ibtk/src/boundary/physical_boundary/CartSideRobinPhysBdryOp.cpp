@@ -17,6 +17,7 @@
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
+#include <ibtk/private/ScopedShiftedPatchGeometry.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -26,6 +27,8 @@
 #include <CartesianPatchGeometry.h>
 #include <ComponentSelector.h>
 #include <Patch.h>
+#include <PatchDataFactory.h>
+#include <PatchDescriptor.h>
 #include <PatchGeometry.h>
 #include <RobinBcCoefStrategy.h>
 #include <SideData.h>
@@ -33,6 +36,7 @@
 #include <Variable.h>
 #include <VariableDatabase.h>
 
+#include <algorithm>
 #include <array>
 #include <ostream>
 #include <set>
@@ -53,6 +57,7 @@
 #define SC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC IBTK_FC_FUNC(scrobinphysbdryquadop1x2d, SCROBINPHYSBDRYQUADOP1X2D)
 #define SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC IBTK_FC_FUNC(scrobinphysbdryquadop1y2d, SCROBINPHYSBDRYQUADOP1Y2D)
 #define SC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(scrobinphysbdryop22d, SCROBINPHYSBDRYOP22D)
+#define SC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(scrobinphysbdryquadop22d, SCROBINPHYSBDRYQUADOP22D)
 #endif // if (NDIM == 2)
 
 #if (NDIM == 3)
@@ -71,12 +76,16 @@
 #define SC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(scrobinphysbdryop23d, SCROBINPHYSBDRYOP22D)
 #define CC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryop23d, CCROBINPHYSBDRYOP23D)
 #define SC_ROBIN_PHYS_BDRY_OP_3_FC IBTK_FC_FUNC(scrobinphysbdryop33d, SCROBINPHYSBDRYOP32D)
+#define SC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(scrobinphysbdryquadop23d, SCROBINPHYSBDRYQUADOP23D)
+#define CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryquadop23d, CCROBINPHYSBDRYQUADOP23D)
+#define SC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC IBTK_FC_FUNC(scrobinphysbdryquadop33d, SCROBINPHYSBDRYQUADOP33D)
 #endif // if (NDIM == 3)
 
 extern "C"
 {
     void CC_ROBIN_PHYS_BDRY_OP_1_X_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -100,6 +109,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -118,10 +128,12 @@ extern "C"
                                            const int& blower2,
                                            const int& bupper2,
 #endif
-                                           const double* dx);
+                                           const double* dx,
+                                           const int& adjoint_op);
 
     void CC_ROBIN_PHYS_BDRY_OP_1_Y_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -145,6 +157,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -163,11 +176,13 @@ extern "C"
                                            const int& blower2,
                                            const int& bupper2,
 #endif
-                                           const double* dx);
+                                           const double* dx,
+                                           const int& adjoint_op);
 
 #if (NDIM == 3)
     void CC_ROBIN_PHYS_BDRY_OP_1_Z_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -187,6 +202,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -201,11 +217,13 @@ extern "C"
                                            const int& bupper0,
                                            const int& blower1,
                                            const int& bupper1,
-                                           const double* dx);
+                                           const double* dx,
+                                           const int& adjoint_op);
 #endif
 
     void SC_ROBIN_PHYS_BDRY_OP_1_X_FC(double* u0,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -229,6 +247,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_OP_1_Y_FC(double* u1,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -253,6 +272,7 @@ extern "C"
 #if (NDIM == 3)
     void SC_ROBIN_PHYS_BDRY_OP_1_Z_FC(double* u2,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -273,6 +293,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(double* u1,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -291,10 +312,12 @@ extern "C"
                                            const int& blower2,
                                            const int& bupper2,
 #endif
-                                           const double* dx);
+                                           const double* dx,
+                                           const int& adjoint_op);
 
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(double* u1,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -313,11 +336,13 @@ extern "C"
                                            const int& blower2,
                                            const int& bupper2,
 #endif
-                                           const double* dx);
+                                           const double* dx,
+                                           const int& adjoint_op);
 
 #if (NDIM == 3)
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(double* u2,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -332,7 +357,8 @@ extern "C"
                                            const int& bupper0,
                                            const int& blower1,
                                            const int& bupper1,
-                                           const double* dx);
+                                           const double* dx,
+                                           const int& adjoint_op);
 #endif
 
     void SC_ROBIN_PHYS_BDRY_OP_2_FC(double* u0,
@@ -360,6 +386,31 @@ extern "C"
 #endif
                                     const int& adjoint_op);
 
+    void SC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(double* u0,
+                                         double* u1,
+#if (NDIM == 3)
+                                         double* u2,
+#endif
+                                         const int& u_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+#if (NDIM == 3)
+                                         const int& ilower2,
+                                         const int& iupper2,
+#endif
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+                                         const int& bupper1,
+#if (NDIM == 3)
+                                         const int& blower2,
+                                         const int& bupper2,
+#endif
+                                         const int& adjoint_op);
+
 #if (NDIM == 3)
     void CC_ROBIN_PHYS_BDRY_OP_2_FC(double* U,
                                     const int& U_gcw,
@@ -377,6 +428,23 @@ extern "C"
                                     const int& blower2,
                                     const int& bupper2,
                                     const int& adjoint_op);
+
+    void CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(double* U,
+                                         const int& U_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+                                         const int& ilower2,
+                                         const int& iupper2,
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+                                         const int& bupper1,
+                                         const int& blower2,
+                                         const int& bupper2,
+                                         const int& adjoint_op);
 
     void SC_ROBIN_PHYS_BDRY_OP_3_FC(double* u0,
                                     double* u1,
@@ -396,6 +464,25 @@ extern "C"
                                     const int& blower2,
                                     const int& bupper2,
                                     const int& adjoint_op);
+
+    void SC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC(double* u0,
+                                         double* u1,
+                                         double* u2,
+                                         const int& u_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+                                         const int& ilower2,
+                                         const int& iupper2,
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+                                         const int& bupper1,
+                                         const int& blower2,
+                                         const int& bupper2,
+                                         const int& adjoint_op);
 #endif
 }
 
@@ -416,6 +503,28 @@ compute_tangential_extension(const Box<NDIM>& box, const int data_axis)
     extended_box.upper()(data_axis) += 1;
     return extended_box;
 } // compute_tangential_extension
+
+// Stop with an error if the patch and its filled ghost cells contain fewer than num_inward_layers cells inward from the
+// boundary along axis. If opposite_face_is_set, the face on the opposite boundary of the patch is not one of them.
+void
+check_inward_layers_available(const Box<NDIM>& patch_box,
+                              const unsigned int axis,
+                              const int num_inward_layers,
+                              const int filled_width,
+                              const bool opposite_face_is_set = false)
+{
+    const int opposite_width = opposite_face_is_set ? 1 : 0;
+    if (patch_box.numberCells(axis) + filled_width - opposite_width < num_inward_layers)
+    {
+        TBOX_ERROR("CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1():\n"
+                   << "  QUADRATIC interpolation along axis " << axis << " uses " << num_inward_layers
+                   << " cells inward from the boundary, more than the patch width (" << patch_box.numberCells(axis)
+                   << ") plus the filled ghost width (" << filled_width << ")"
+                   << (opposite_face_is_set ? ", less the Dirichlet face of the opposite boundary" : "") << "\n"
+                   << "  the domain must be at least " << num_inward_layers + opposite_width
+                   << " cells wide along axis " << axis << "\n");
+    }
+}
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -546,7 +655,18 @@ CartSideRobinPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
 IntVector<NDIM>
 CartSideRobinPhysBdryOp::getRefineOpStencilWidth() const
 {
-    return REFINE_OP_STENCIL_WIDTH;
+    // A full fill with QUADRATIC interpolation uses g + 1 cells inward from the boundary, in which g is the ghost cell
+    // width of the data. A narrower fill uses fewer.
+    int width = REFINE_OP_STENCIL_WIDTH;
+    if (d_type == "QUADRATIC")
+    {
+        Pointer<PatchDescriptor<NDIM>> patch_descriptor = VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor();
+        for (const int patch_data_idx : d_patch_data_indices)
+        {
+            width = std::max(width, patch_descriptor->getPatchDataFactory(patch_data_idx)->getGhostCellWidth().max());
+        }
+    }
+    return IntVector<NDIM>(width);
 } // getRefineOpStencilWidth
 
 void
@@ -555,10 +675,6 @@ CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<NDIM>& patch,
                                                             const IntVector<NDIM>& ghost_width_to_fill)
 {
     if (ghost_width_to_fill == IntVector<NDIM>(0)) return;
-    if (d_type == "QUADRATIC")
-    {
-        TBOX_ERROR("Accumulating from physical boundaries not currently supported for QUADRATIC interpolation.");
-    }
 
     // Ensure the target patch data corresponds to a side centered variable and
     // that the proper number of boundary condition objects have been provided.
@@ -580,6 +696,27 @@ CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<NDIM>& patch,
                        << " boundary condition coefficient objects were provided to the class "
                           "constructor."
                        << std::endl);
+        }
+    }
+
+    // The kernels transpose the fill with boundary data that do not depend on the patch data.
+    const Array<BoundaryBox<NDIM>>& bdry_boxes_to_check =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    for (int n = 0; n < bdry_boxes_to_check.size(); ++n)
+    {
+        for (const auto& bc_coef : d_bc_coefs)
+        {
+            const auto extended_bc_coef = dynamic_cast<const ExtendedRobinBcCoefStrategy*>(bc_coef);
+            if (extended_bc_coef &&
+                extended_bc_coef->dependsOnTargetPatchData(patch, bdry_boxes_to_check[n], fill_time))
+            {
+                TBOX_ERROR("CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData():\n"
+                           << "  the boundary data of a boundary condition object depend on the patch data on the "
+                              "boundary box "
+                           << bdry_boxes_to_check[n].getBox() << " of the patch\n"
+                           << "  ExtendedRobinBcCoefStrategy::dependsOnTargetPatchData() of the object must "
+                              "return false\n");
+            }
         }
     }
 
@@ -616,6 +753,80 @@ CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<NDIM>& patch,
     return;
 } // accumulateFromPhysicalBoundaryData
 
+void
+CartSideRobinPhysBdryOp::setDataAtDirichletBoundaries(Patch<NDIM>& patch, const double fill_time)
+{
+    const Box<NDIM>& patch_box = patch.getBox();
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    for (const int patch_data_idx : d_patch_data_indices)
+    {
+        Pointer<SideData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
+        if (!patch_data)
+        {
+            TBOX_ERROR("CartSideRobinPhysBdryOp::setDataAtDirichletBoundaries():\n"
+                       << "  patch data index " << patch_data_idx
+                       << " does not correspond to a side-centered double precision variable.\n");
+        }
+        if (NDIM * patch_data->getDepth() != static_cast<int>(d_bc_coefs.size()))
+        {
+            TBOX_ERROR("CartSideRobinPhysBdryOp::setDataAtDirichletBoundaries():\n"
+                       << "  data depth for patch data index " << patch_data_idx << " is " << patch_data->getDepth()
+                       << "\n"
+                       << "  but " << d_bc_coefs.size()
+                       << " boundary condition coefficient objects were provided to the class "
+                          "constructor.\n");
+        }
+        Pointer<Variable<NDIM>> var;
+        var_db->mapIndexToVariable(patch_data_idx, var);
+        for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+        {
+            const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
+            const unsigned int location_index = bdry_box.getLocationIndex();
+            const unsigned int bdry_normal_axis = location_index / 2;
+            const Box<NDIM> bc_fill_box =
+                pgeom->getBoundaryFillBox(bdry_box, patch_box, patch_data->getGhostCellWidth());
+            const BoundaryBox<NDIM> trimmed_bdry_box(
+                bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), location_index);
+            const Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+            Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            Pointer<ArrayData<NDIM, double>> gcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            for (int d = 0; d < patch_data->getDepth(); ++d)
+            {
+                RobinBcCoefStrategy<NDIM>* bc_coef = d_bc_coefs[NDIM * d + bdry_normal_axis];
+                auto const extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
+                if (extended_bc_coef)
+                {
+                    extended_bc_coef->setTargetPatchDataIndex(patch_data_idx);
+                    extended_bc_coef->setHomogeneousBc(d_homogeneous_bc);
+                }
+                bc_coef->setBcCoefs(acoef_data, bcoef_data, gcoef_data, var, patch, trimmed_bdry_box, fill_time);
+                if (d_homogeneous_bc && !extended_bc_coef)
+                {
+                    gcoef_data->fillAll(0.0);
+                }
+                if (extended_bc_coef)
+                {
+                    extended_bc_coef->clearTargetPatchDataIndex();
+                }
+                for (Box<NDIM>::Iterator it(bc_coef_box); it; it++)
+                {
+                    const hier::Index<NDIM>& i = it();
+                    if ((*bcoef_data)(i, 0) == 0.0)
+                    {
+                        (*patch_data)(SideIndex<NDIM>(i, bdry_normal_axis, SideIndex<NDIM>::Lower), d) =
+                            (*gcoef_data)(i, 0) / (*acoef_data)(i, 0);
+                    }
+                }
+            }
+        }
+    }
+    return;
+} // setDataAtDirichletBoundaries
+
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
@@ -642,6 +853,58 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
+    // Set the boundary condition coefficients of depth d on a boundary box.
+    auto set_bc_coefs = [&](const BoundaryBox<NDIM>& trimmed_bdry_box,
+                            const int d,
+                            Pointer<ArrayData<NDIM, double>> acoef_data,
+                            Pointer<ArrayData<NDIM, double>> bcoef_data,
+                            Pointer<ArrayData<NDIM, double>> gcoef_data)
+    {
+        RobinBcCoefStrategy<NDIM>* bc_coef = d_bc_coefs[NDIM * d + trimmed_bdry_box.getLocationIndex() / 2];
+        auto const extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
+        if (extended_bc_coef)
+        {
+            extended_bc_coef->setTargetPatchDataIndex(patch_data_idx);
+            extended_bc_coef->setHomogeneousBc(d_homogeneous_bc);
+        }
+        bc_coef->setBcCoefs(acoef_data, bcoef_data, gcoef_data, var, patch, trimmed_bdry_box, fill_time);
+        if (d_homogeneous_bc && !extended_bc_coef)
+        {
+            gcoef_data->fillAll(0.0);
+        }
+        if (extended_bc_coef)
+        {
+            extended_bc_coef->clearTargetPatchDataIndex();
+        }
+    };
+    auto trim_bdry_box = [&](const BoundaryBox<NDIM>& bdry_box)
+    {
+        const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
+        return BoundaryBox<NDIM>(
+            bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), bdry_box.getLocationIndex());
+    };
+    // Return whether the patch touches the boundary with location index opposite_location_index and the boundary
+    // condition of depth d is Dirichlet on one of its faces.
+    auto opposite_has_dirichlet_face = [&](const int opposite_location_index, const int d)
+    {
+        for (int n = 0; n < n_physical_codim1_boxes; ++n)
+        {
+            if (physical_codim1_boxes[n].getLocationIndex() == opposite_location_index)
+            {
+                const BoundaryBox<NDIM> trimmed_bdry_box = trim_bdry_box(physical_codim1_boxes[n]);
+                const Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+                Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> gcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                set_bc_coefs(trimmed_bdry_box, d, acoef_data, bcoef_data, gcoef_data);
+                const double* const b = bcoef_data->getPointer();
+                const double* const b_end = b + bcoef_data->getBox().size();
+                return std::find(b, b_end, 0.0) != b_end;
+            }
+        }
+        return false;
+    };
+
     // Set the boundary condition coefficients and then set the ghost cell
     // values.
     for (int n = 0; n < n_physical_codim1_boxes; ++n)
@@ -649,31 +912,49 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
         const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
         const unsigned int location_index = bdry_box.getLocationIndex();
         const unsigned int bdry_normal_axis = location_index / 2;
-        const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
-        const BoundaryBox<NDIM> trimmed_bdry_box(
-            bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), location_index);
+        const int opposite_location_index = location_index % 2 == 0 ? location_index + 1 : location_index - 1;
+        // The kernels set the n_fill ghost layers normal to the boundary that the caller requests.
+        const int n_fill = gcw_to_fill(bdry_normal_axis);
+        const bool touches_opposite_bdry =
+            PhysicalBoundaryUtilities::touchesOppositeBoundary(physical_codim1_boxes, location_index);
+        const int filled_width = touches_opposite_bdry ? 0 : n_fill;
+        const BoundaryBox<NDIM> trimmed_bdry_box = trim_bdry_box(bdry_box);
         const Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
         Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
         Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
         Pointer<ArrayData<NDIM, double>> gcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
         for (int d = 0; d < patch_data_depth; ++d)
         {
-            RobinBcCoefStrategy<NDIM>* bc_coef = d_bc_coefs[NDIM * d + bdry_normal_axis];
-            auto const extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
-            if (extended_bc_coef)
+            set_bc_coefs(trimmed_bdry_box, d, acoef_data, bcoef_data, gcoef_data);
+            // The check can stop only if the patch and its filled ghost cells have fewer than max(n_fill, 2) cells
+            // inward.
+            if (d_type == "QUADRATIC" &&
+                patch_box.numberCells(bdry_normal_axis) + filled_width - 1 < std::max(n_fill, 2))
             {
-                extended_bc_coef->setTargetPatchDataIndex(patch_data_idx);
-                extended_bc_coef->setHomogeneousBc(d_homogeneous_bc);
+                // A fill of n_fill layers uses the face two faces from the boundary where the Robin coefficient b is
+                // zero (Dirichlet), and otherwise the face n_fill faces from it. On a box whose faces are all
+                // Dirichlet, the fill uses only two faces.
+                const double* const b = bcoef_data->getPointer();
+                const double* const b_end = b + bcoef_data->getBox().size();
+                const bool has_dirichlet = std::find(b, b_end, 0.0) != b_end;
+                const bool has_robin = std::any_of(b, b_end, [](const double b_i) { return b_i != 0.0; });
+
+                // The face on the opposite boundary is not an interior value if the opposite boundary has a
+                // Dirichlet face, because the fill of that boundary sets it.
+                const bool opposite_face_is_set = opposite_has_dirichlet_face(opposite_location_index, d);
+                check_inward_layers_available(patch_box,
+                                              bdry_normal_axis,
+                                              has_robin ? std::max(n_fill, has_dirichlet ? 2 : 0) : 2,
+                                              filled_width,
+                                              opposite_face_is_set);
             }
-            bc_coef->setBcCoefs(acoef_data, bcoef_data, gcoef_data, var, patch, trimmed_bdry_box, fill_time);
-            if (d_homogeneous_bc && !extended_bc_coef) gcoef_data->fillAll(0.0);
-            if (extended_bc_coef) extended_bc_coef->clearTargetPatchDataIndex();
             if (location_index == 0 || location_index == 1)
             {
                 if (d_type == "LINEAR")
                 {
                     SC_ROBIN_PHYS_BDRY_OP_1_X_FC(patch_data->getPointer(bdry_normal_axis, d),
                                                  patch_data_gcw,
+                                                 n_fill,
                                                  acoef_data->getPointer(),
                                                  bcoef_data->getPointer(),
                                                  gcoef_data->getPointer(),
@@ -699,6 +980,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
                 {
                     SC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(patch_data->getPointer(bdry_normal_axis, d),
                                                       patch_data_gcw,
+                                                      n_fill,
                                                       acoef_data->getPointer(),
                                                       bcoef_data->getPointer(),
                                                       gcoef_data->getPointer(),
@@ -717,7 +999,8 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
                                                       bc_coef_box.lower(2),
                                                       bc_coef_box.upper(2),
 #endif
-                                                      dx);
+                                                      dx,
+                                                      adjoint_op ? 1 : 0);
                 }
                 else
                 {
@@ -730,6 +1013,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
                 {
                     SC_ROBIN_PHYS_BDRY_OP_1_Y_FC(patch_data->getPointer(bdry_normal_axis, d),
                                                  patch_data_gcw,
+                                                 n_fill,
                                                  acoef_data->getPointer(),
                                                  bcoef_data->getPointer(),
                                                  gcoef_data->getPointer(),
@@ -755,6 +1039,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
                 {
                     SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(patch_data->getPointer(bdry_normal_axis, d),
                                                       patch_data_gcw,
+                                                      n_fill,
                                                       acoef_data->getPointer(),
                                                       bcoef_data->getPointer(),
                                                       gcoef_data->getPointer(),
@@ -773,7 +1058,8 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
                                                       bc_coef_box.lower(2),
                                                       bc_coef_box.upper(2),
 #endif
-                                                      dx);
+                                                      dx,
+                                                      adjoint_op ? 1 : 0);
                 }
                 else
                 {
@@ -787,6 +1073,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
                 {
                     SC_ROBIN_PHYS_BDRY_OP_1_Z_FC(patch_data->getPointer(bdry_normal_axis, d),
                                                  patch_data_gcw,
+                                                 n_fill,
                                                  acoef_data->getPointer(),
                                                  bcoef_data->getPointer(),
                                                  gcoef_data->getPointer(),
@@ -808,6 +1095,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
                 {
                     SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(patch_data->getPointer(bdry_normal_axis, d),
                                                       patch_data_gcw,
+                                                      n_fill,
                                                       acoef_data->getPointer(),
                                                       bcoef_data->getPointer(),
                                                       gcoef_data->getPointer(),
@@ -822,7 +1110,8 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
                                                       bc_coef_box.upper(0),
                                                       bc_coef_box.lower(1),
                                                       bc_coef_box.upper(1),
-                                                      dx);
+                                                      dx,
+                                                      adjoint_op ? 1 : 0);
                 }
                 else
                 {
@@ -849,8 +1138,6 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
     const Box<NDIM>& patch_box = patch.getBox();
     Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
     const double* const dx = pgeom->getDx();
-    const double* const patch_x_lower = pgeom->getXLower();
-    const double* const patch_x_upper = pgeom->getXUpper();
     Pointer<SideData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
     const int patch_data_depth = patch_data->getDepth();
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
@@ -865,19 +1152,6 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
         side_box[axis] = SideGeometry<NDIM>::toSideBox(patch_box, axis);
     }
 
-    const IntVector<NDIM>& ratio_to_level_zero = pgeom->getRatio();
-    Array<Array<bool>> touches_regular_bdry(NDIM), touches_periodic_bdry(NDIM);
-    for (unsigned int axis = 0; axis < NDIM; ++axis)
-    {
-        touches_regular_bdry[axis].resizeArray(2);
-        touches_periodic_bdry[axis].resizeArray(2);
-        for (int upperlower = 0; upperlower < 2; ++upperlower)
-        {
-            touches_regular_bdry[axis][upperlower] = pgeom->getTouchesRegularBoundary(axis, upperlower);
-            touches_periodic_bdry[axis][upperlower] = pgeom->getTouchesPeriodicBoundary(axis, upperlower);
-        }
-    }
-
     // Set the boundary condition coefficients and then set the ghost cell
     // values.
     for (int n = 0; n < n_physical_codim1_boxes; ++n)
@@ -885,6 +1159,19 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
         const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
         const unsigned int location_index = bdry_box.getLocationIndex();
         const unsigned int bdry_normal_axis = location_index / 2;
+        // The kernels set the n_fill ghost layers normal to the boundary that the caller requests.
+        const int n_fill = gcw_to_fill(bdry_normal_axis);
+        if (d_type == "QUADRATIC")
+        {
+            // A fill of n_fill layers uses n_fill + 1 cells inward.
+            check_inward_layers_available(
+                patch_box,
+                bdry_normal_axis,
+                n_fill + 1,
+                PhysicalBoundaryUtilities::touchesOppositeBoundary(physical_codim1_boxes, location_index) ?
+                    0 :
+                    gcw_to_fill(bdry_normal_axis));
+        }
         const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
         const BoundaryBox<NDIM> trimmed_bdry_box(
             bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), location_index);
@@ -898,42 +1185,34 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                 Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
                 Pointer<ArrayData<NDIM, double>> gcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
 
-                // Temporarily reset the patch geometry object associated with
-                // the patch so that boundary conditions are set at the correct
-                // spatial locations.
-                std::array<double, NDIM> shifted_patch_x_lower, shifted_patch_x_upper;
-                for (unsigned int d = 0; d < NDIM; ++d)
-                {
-                    shifted_patch_x_lower[d] = patch_x_lower[d];
-                    shifted_patch_x_upper[d] = patch_x_upper[d];
-                }
-                shifted_patch_x_lower[axis] -= 0.5 * dx[axis];
-                shifted_patch_x_upper[axis] -= 0.5 * dx[axis];
-                Pointer<CartesianPatchGeometry<NDIM>> shifted_pgeom =
-                    new CartesianPatchGeometry<NDIM>(ratio_to_level_zero,
-                                                     touches_regular_bdry,
-                                                     touches_periodic_bdry,
-                                                     dx,
-                                                     shifted_patch_x_lower.data(),
-                                                     shifted_patch_x_upper.data());
+                // Temporarily shift the patch geometry so that boundary conditions are set at the correct spatial
+                // locations.
+                std::array<double, NDIM> shift{};
+                shift[axis] = -0.5 * dx[axis];
 
                 // Set the boundary condition coefficients.
                 for (int d = 0; d < patch_data_depth; ++d)
                 {
-                    patch.setPatchGeometry(shifted_pgeom);
-                    RobinBcCoefStrategy<NDIM>* bc_coef = d_bc_coefs[NDIM * d + axis];
-                    auto const extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
-                    if (extended_bc_coef)
                     {
-                        extended_bc_coef->setTargetPatchDataIndex(patch_data_idx);
-                        extended_bc_coef->setHomogeneousBc(d_homogeneous_bc);
+                        const IBTK::detail::ScopedShiftedPatchGeometry shifted_geometry(patch, shift);
+                        RobinBcCoefStrategy<NDIM>* bc_coef = d_bc_coefs[NDIM * d + axis];
+                        auto const extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
+                        if (extended_bc_coef)
+                        {
+                            extended_bc_coef->setTargetPatchDataIndex(patch_data_idx);
+                            extended_bc_coef->setHomogeneousBc(d_homogeneous_bc);
+                        }
+                        bc_coef->setBcCoefs(
+                            acoef_data, bcoef_data, gcoef_data, var, patch, trimmed_bdry_box, fill_time);
+                        if (d_homogeneous_bc && !extended_bc_coef)
+                        {
+                            gcoef_data->fillAll(0.0);
+                        }
+                        if (extended_bc_coef)
+                        {
+                            extended_bc_coef->clearTargetPatchDataIndex();
+                        }
                     }
-                    bc_coef->setBcCoefs(acoef_data, bcoef_data, gcoef_data, var, patch, trimmed_bdry_box, fill_time);
-                    if (d_homogeneous_bc && !extended_bc_coef) gcoef_data->fillAll(0.0);
-                    if (extended_bc_coef) extended_bc_coef->clearTargetPatchDataIndex();
-
-                    // Restore the original patch geometry object.
-                    patch.setPatchGeometry(pgeom);
 
                     // Set the boundary values.
                     if (location_index == 0 || location_index == 1)
@@ -942,6 +1221,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                         {
                             CC_ROBIN_PHYS_BDRY_OP_1_X_FC(patch_data->getPointer(axis, d),
                                                          patch_data_gcw,
+                                                         n_fill,
                                                          acoef_data->getPointer(),
                                                          bcoef_data->getPointer(),
                                                          gcoef_data->getPointer(),
@@ -967,6 +1247,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                         {
                             CC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(patch_data->getPointer(axis, d),
                                                               patch_data_gcw,
+                                                              n_fill,
                                                               acoef_data->getPointer(),
                                                               bcoef_data->getPointer(),
                                                               gcoef_data->getPointer(),
@@ -985,7 +1266,8 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                                                               bc_coef_box.lower(2),
                                                               bc_coef_box.upper(2),
 #endif
-                                                              dx);
+                                                              dx,
+                                                              adjoint_op ? 1 : 0);
                         }
                         else
                         {
@@ -998,6 +1280,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                         {
                             CC_ROBIN_PHYS_BDRY_OP_1_Y_FC(patch_data->getPointer(axis, d),
                                                          patch_data_gcw,
+                                                         n_fill,
                                                          acoef_data->getPointer(),
                                                          bcoef_data->getPointer(),
                                                          gcoef_data->getPointer(),
@@ -1023,6 +1306,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                         {
                             CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(patch_data->getPointer(axis, d),
                                                               patch_data_gcw,
+                                                              n_fill,
                                                               acoef_data->getPointer(),
                                                               bcoef_data->getPointer(),
                                                               gcoef_data->getPointer(),
@@ -1041,7 +1325,8 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                                                               bc_coef_box.lower(2),
                                                               bc_coef_box.upper(2),
 #endif
-                                                              dx);
+                                                              dx,
+                                                              adjoint_op ? 1 : 0);
                         }
                         else
                         {
@@ -1055,6 +1340,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                         {
                             CC_ROBIN_PHYS_BDRY_OP_1_Z_FC(patch_data->getPointer(axis, d),
                                                          patch_data_gcw,
+                                                         n_fill,
                                                          acoef_data->getPointer(),
                                                          bcoef_data->getPointer(),
                                                          gcoef_data->getPointer(),
@@ -1076,6 +1362,7 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                         {
                             CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(patch_data->getPointer(axis, d),
                                                               patch_data_gcw,
+                                                              n_fill,
                                                               acoef_data->getPointer(),
                                                               bcoef_data->getPointer(),
                                                               gcoef_data->getPointer(),
@@ -1090,7 +1377,8 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
                                                               bc_coef_box.upper(0),
                                                               bc_coef_box.lower(1),
                                                               bc_coef_box.upper(1),
-                                                              dx);
+                                                              dx,
+                                                              adjoint_op ? 1 : 0);
                         }
                         else
                         {
@@ -1130,6 +1418,11 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim2(const int patch_data_idx,
     }
 #endif
 
+    const auto sc_codim2_kernel = d_type == "QUADRATIC" ? SC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC : SC_ROBIN_PHYS_BDRY_OP_2_FC;
+#if (NDIM == 3)
+    const auto cc_codim2_kernel = d_type == "QUADRATIC" ? CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC : CC_ROBIN_PHYS_BDRY_OP_2_FC;
+#endif
+
     for (int n = 0; n < n_physical_codim2_boxes; ++n)
     {
         const BoundaryBox<NDIM>& bdry_box = physical_codim2_boxes[n];
@@ -1137,93 +1430,93 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim2(const int patch_data_idx,
         const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
         for (int d = 0; d < patch_data_depth; ++d)
         {
-            SC_ROBIN_PHYS_BDRY_OP_2_FC(patch_data->getPointer(0, d),
-                                       patch_data->getPointer(1, d),
+            sc_codim2_kernel(patch_data->getPointer(0, d),
+                             patch_data->getPointer(1, d),
 #if (NDIM == 3)
-                                       patch_data->getPointer(2, d),
+                             patch_data->getPointer(2, d),
 #endif
-                                       patch_data_gcw,
-                                       location_index,
-                                       patch_box.lower(0),
-                                       patch_box.upper(0),
-                                       patch_box.lower(1),
-                                       patch_box.upper(1),
+                             patch_data_gcw,
+                             location_index,
+                             patch_box.lower(0),
+                             patch_box.upper(0),
+                             patch_box.lower(1),
+                             patch_box.upper(1),
 #if (NDIM == 3)
-                                       patch_box.lower(2),
-                                       patch_box.upper(2),
+                             patch_box.lower(2),
+                             patch_box.upper(2),
 #endif
-                                       bc_fill_box.lower(0),
-                                       bc_fill_box.upper(0),
-                                       bc_fill_box.lower(1),
-                                       bc_fill_box.upper(1),
+                             bc_fill_box.lower(0),
+                             bc_fill_box.upper(0),
+                             bc_fill_box.lower(1),
+                             bc_fill_box.upper(1),
 #if (NDIM == 3)
-                                       bc_fill_box.lower(2),
-                                       bc_fill_box.upper(2),
+                             bc_fill_box.lower(2),
+                             bc_fill_box.upper(2),
 #endif
-                                       adjoint_op ? 1 : 0);
+                             adjoint_op ? 1 : 0);
 #if (NDIM == 3)
             if (location_index < 4)
             {
                 static const unsigned int axis = 0;
                 Box<NDIM> side_bc_fill_box = SideGeometry<NDIM>::toSideBox(bc_fill_box, axis);
-                CC_ROBIN_PHYS_BDRY_OP_2_FC(patch_data->getPointer(axis, d),
-                                           patch_data_gcw,
-                                           location_index,
-                                           side_box[axis].lower(0),
-                                           side_box[axis].upper(0),
-                                           side_box[axis].lower(1),
-                                           side_box[axis].upper(1),
-                                           side_box[axis].lower(2),
-                                           side_box[axis].upper(2),
-                                           side_bc_fill_box.lower(0),
-                                           side_bc_fill_box.upper(0),
-                                           side_bc_fill_box.lower(1),
-                                           side_bc_fill_box.upper(1),
-                                           side_bc_fill_box.lower(2),
-                                           side_bc_fill_box.upper(2),
-                                           adjoint_op ? 1 : 0);
+                cc_codim2_kernel(patch_data->getPointer(axis, d),
+                                 patch_data_gcw,
+                                 location_index,
+                                 side_box[axis].lower(0),
+                                 side_box[axis].upper(0),
+                                 side_box[axis].lower(1),
+                                 side_box[axis].upper(1),
+                                 side_box[axis].lower(2),
+                                 side_box[axis].upper(2),
+                                 side_bc_fill_box.lower(0),
+                                 side_bc_fill_box.upper(0),
+                                 side_bc_fill_box.lower(1),
+                                 side_bc_fill_box.upper(1),
+                                 side_bc_fill_box.lower(2),
+                                 side_bc_fill_box.upper(2),
+                                 adjoint_op ? 1 : 0);
             }
             else if (location_index >= 4 && location_index < 8)
             {
                 static const unsigned int axis = 1;
                 Box<NDIM> side_bc_fill_box = SideGeometry<NDIM>::toSideBox(bc_fill_box, axis);
-                CC_ROBIN_PHYS_BDRY_OP_2_FC(patch_data->getPointer(axis, d),
-                                           patch_data_gcw,
-                                           location_index,
-                                           side_box[axis].lower(0),
-                                           side_box[axis].upper(0),
-                                           side_box[axis].lower(1),
-                                           side_box[axis].upper(1),
-                                           side_box[axis].lower(2),
-                                           side_box[axis].upper(2),
-                                           side_bc_fill_box.lower(0),
-                                           side_bc_fill_box.upper(0),
-                                           side_bc_fill_box.lower(1),
-                                           side_bc_fill_box.upper(1),
-                                           side_bc_fill_box.lower(2),
-                                           side_bc_fill_box.upper(2),
-                                           adjoint_op ? 1 : 0);
+                cc_codim2_kernel(patch_data->getPointer(axis, d),
+                                 patch_data_gcw,
+                                 location_index,
+                                 side_box[axis].lower(0),
+                                 side_box[axis].upper(0),
+                                 side_box[axis].lower(1),
+                                 side_box[axis].upper(1),
+                                 side_box[axis].lower(2),
+                                 side_box[axis].upper(2),
+                                 side_bc_fill_box.lower(0),
+                                 side_bc_fill_box.upper(0),
+                                 side_bc_fill_box.lower(1),
+                                 side_bc_fill_box.upper(1),
+                                 side_bc_fill_box.lower(2),
+                                 side_bc_fill_box.upper(2),
+                                 adjoint_op ? 1 : 0);
             }
             else if (location_index >= 8 && location_index < 12)
             {
                 static const unsigned int axis = 2;
                 Box<NDIM> side_bc_fill_box = SideGeometry<NDIM>::toSideBox(bc_fill_box, axis);
-                CC_ROBIN_PHYS_BDRY_OP_2_FC(patch_data->getPointer(axis, d),
-                                           patch_data_gcw,
-                                           location_index,
-                                           side_box[axis].lower(0),
-                                           side_box[axis].upper(0),
-                                           side_box[axis].lower(1),
-                                           side_box[axis].upper(1),
-                                           side_box[axis].lower(2),
-                                           side_box[axis].upper(2),
-                                           side_bc_fill_box.lower(0),
-                                           side_bc_fill_box.upper(0),
-                                           side_bc_fill_box.lower(1),
-                                           side_bc_fill_box.upper(1),
-                                           side_bc_fill_box.lower(2),
-                                           side_bc_fill_box.upper(2),
-                                           adjoint_op ? 1 : 0);
+                cc_codim2_kernel(patch_data->getPointer(axis, d),
+                                 patch_data_gcw,
+                                 location_index,
+                                 side_box[axis].lower(0),
+                                 side_box[axis].upper(0),
+                                 side_box[axis].lower(1),
+                                 side_box[axis].upper(1),
+                                 side_box[axis].lower(2),
+                                 side_box[axis].upper(2),
+                                 side_bc_fill_box.lower(0),
+                                 side_bc_fill_box.upper(0),
+                                 side_bc_fill_box.lower(1),
+                                 side_bc_fill_box.upper(1),
+                                 side_bc_fill_box.lower(2),
+                                 side_bc_fill_box.upper(2),
+                                 adjoint_op ? 1 : 0);
             }
 #endif
         }
@@ -1249,6 +1542,8 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim3(const int patch_data_idx,
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
+    const auto codim3_kernel = d_type == "QUADRATIC" ? SC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC : SC_ROBIN_PHYS_BDRY_OP_3_FC;
+
     for (int n = 0; n < n_physical_codim3_boxes; ++n)
     {
         const BoundaryBox<NDIM>& bdry_box = physical_codim3_boxes[n];
@@ -1256,24 +1551,24 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim3(const int patch_data_idx,
         const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
         for (int d = 0; d < patch_data_depth; ++d)
         {
-            SC_ROBIN_PHYS_BDRY_OP_3_FC(patch_data->getPointer(0, d),
-                                       patch_data->getPointer(1, d),
-                                       patch_data->getPointer(2, d),
-                                       patch_data_gcw,
-                                       location_index,
-                                       patch_box.lower(0),
-                                       patch_box.upper(0),
-                                       patch_box.lower(1),
-                                       patch_box.upper(1),
-                                       patch_box.lower(2),
-                                       patch_box.upper(2),
-                                       bc_fill_box.lower(0),
-                                       bc_fill_box.upper(0),
-                                       bc_fill_box.lower(1),
-                                       bc_fill_box.upper(1),
-                                       bc_fill_box.lower(2),
-                                       bc_fill_box.upper(2),
-                                       adjoint_op ? 1 : 0);
+            codim3_kernel(patch_data->getPointer(0, d),
+                          patch_data->getPointer(1, d),
+                          patch_data->getPointer(2, d),
+                          patch_data_gcw,
+                          location_index,
+                          patch_box.lower(0),
+                          patch_box.upper(0),
+                          patch_box.lower(1),
+                          patch_box.upper(1),
+                          patch_box.lower(2),
+                          patch_box.upper(2),
+                          bc_fill_box.lower(0),
+                          bc_fill_box.upper(0),
+                          bc_fill_box.lower(1),
+                          bc_fill_box.upper(1),
+                          bc_fill_box.lower(2),
+                          bc_fill_box.upper(2),
+                          adjoint_op ? 1 : 0);
         }
     }
     return;

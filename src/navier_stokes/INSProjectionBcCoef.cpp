@@ -14,8 +14,10 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibamr/INSProjectionBcCoef.h>
+#include <ibamr/private/ins_velocity_bc.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 
 #include <tbox/MathUtilities.h>
 #include <tbox/Pointer.h>
@@ -120,6 +122,15 @@ INSProjectionBcCoef::setHomogeneousBc(bool homogeneous_bc)
     return;
 } // setHomogeneousBc
 
+bool
+INSProjectionBcCoef::dependsOnTargetPatchData(const Patch<NDIM>& patch,
+                                              const BoundaryBox<NDIM>& bdry_box,
+                                              const double fill_time) const
+{
+    return IBTK::detail::depends_on_target_patch_data(
+        d_bc_coefs[bdry_box.getLocationIndex() / 2], patch, bdry_box, fill_time);
+} // dependsOnTargetPatchData
+
 void
 INSProjectionBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,
                                 Pointer<ArrayData<NDIM, double>>& bcoef_data,
@@ -159,30 +170,21 @@ INSProjectionBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,
     for (Box<NDIM>::Iterator it(bc_coef_box); it; it++)
     {
         const hier::Index<NDIM>& i = it();
-        double dummy_val;
+        double dummy_val = std::numeric_limits<double>::quiet_NaN();
         double& alpha = acoef_data ? (*acoef_data)(i, 0) : dummy_val;
         double& beta = bcoef_data ? (*bcoef_data)(i, 0) : dummy_val;
         double& gamma = gcoef_data ? (*gcoef_data)(i, 0) : dummy_val;
-        const bool velocity_bc = IBTK::rel_equal_eps(alpha, 1.0);
-        const bool traction_bc = IBTK::rel_equal_eps(beta, 1.0);
-#if !defined(NDEBUG)
-        TBOX_ASSERT((velocity_bc || traction_bc) && !(velocity_bc && traction_bc));
-#endif
-        if (velocity_bc)
+        if (detail::classify_velocity_bc(alpha, beta) == detail::VelocityBcType::VELOCITY)
         {
             alpha = 0.0;
             beta = 1.0;
             gamma = 0.0;
         }
-        else if (traction_bc)
+        else
         {
             alpha = 1.0;
             beta = 0.0;
             gamma = -gamma;
-        }
-        else
-        {
-            TBOX_ERROR("this statement should not be reached!\n");
         }
     }
     return;

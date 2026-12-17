@@ -17,6 +17,7 @@
 #include <ibamr/PhaseChangeHierarchyIntegrator.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCLaplaceOperator.h>
 #include <ibtk/CartGridFunction.h>
@@ -196,6 +197,13 @@ PhaseChangeHierarchyIntegrator::PhaseChangeHierarchyIntegrator(const std::string
         TBOX_ERROR(d_object_name << "::PhaseChangeHierarchyIntegrator():\n"
                                  << " current implementation supports only\n"
                                  << " CUI and PPM convective limiters for energy equation\n");
+    }
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "T_solver", "T_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::PhaseChangeHierarchyIntegrator()");
     }
 
     if (input_db->keyExists("T_solver_type"))
@@ -867,6 +875,8 @@ PhaseChangeHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
 
     // Set up the patch boundary filling objects.
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
+    // The conductivity enters the face coefficients through the first coarse-fine ghost layer, so it uses the
+    // coarse-fine fix-up with refine type NONE.
     InterpolationTransactionComponent k_bc_component(d_T_diffusion_coef_cc_scratch_idx,
                                                      DATA_REFINE_TYPE,
                                                      USE_CF_INTERPOLATION,
@@ -881,6 +891,8 @@ PhaseChangeHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
     {
         // Use the Heaviside function boundary conditions for the liquid fraction.
         std::vector<RobinBcCoefStrategy<NDIM>*> H_bc_coef = getPhysicalBcCoefs(d_H_var);
+        // The liquid fraction enters a centered gradient through the first coarse-fine ghost layer, so it uses the
+        // coarse-fine fix-up with refine type NONE.
         InterpolationTransactionComponent lf_bc_component(d_lf_scratch_idx,
                                                           d_lf_new_idx,
                                                           DATA_REFINE_TYPE,

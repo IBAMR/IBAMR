@@ -97,7 +97,10 @@ SET(CXX_SRC
   navier_stokes/INSCollocatedVelocityBcCoef.cpp
   navier_stokes/INSVCStaggeredConservativeHierarchyIntegrator.cpp
   navier_stokes/StaggeredStokesPhysicalBoundaryHelper.cpp
+  navier_stokes/INSStaggeredDivergenceFreePhysBdryOp.cpp
   navier_stokes/INSStaggeredVelocityBcCoef.cpp
+  navier_stokes/ins_staggered_traction_stencil.cpp
+  navier_stokes/ins_velocity_bc.cpp
   navier_stokes/INSStaggeredCUIConvectiveOperator.cpp
   navier_stokes/INSCollocatedPPMConvectiveOperator.cpp
   navier_stokes/INSStaggeredWavePropConvectiveOperator.cpp
@@ -132,6 +135,7 @@ SET(CXX_SRC
   navier_stokes/StaggeredStokesOperator.cpp
   navier_stokes/INSCollocatedCenteredConvectiveOperator.cpp
   navier_stokes/StaggeredStokesSolver.cpp
+  navier_stokes/stokes_null_space_vectors.cpp
   navier_stokes/INSVCStaggeredHierarchyIntegrator.cpp
 
   # phase_change
@@ -198,6 +202,7 @@ SET(CXX_SRC
   IB/IBBeamForceSpec.cpp
   IB/IBSpringForceSpec.cpp
   IB/CIBMethod.cpp
+  IB/ib_velocity_ghost_fill.cpp
   IB/IBLagrangianSourceStrategy.cpp
   IB/IBStandardSourceGen.cpp
 
@@ -226,6 +231,7 @@ SET(CXX_SRC
   utilities/ConvectiveOperator.cpp
   utilities/STSMassFluxIntegrator.cpp
   utilities/ins_utilities.cpp
+  utilities/solver_input_utilities.cpp
   utilities/vc_ins_utilities.cpp
   )
 

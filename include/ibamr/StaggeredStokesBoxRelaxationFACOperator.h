@@ -23,23 +23,19 @@
 #include <ibamr/StaggeredStokesFACPreconditioner.h>
 #include <ibamr/StaggeredStokesFACPreconditionerStrategy.h>
 
+#include <ibtk/ibtk_utilities.h>
+
 #include <tbox/Pointer.h>
 
 #include <petscksp.h>
 #include <petscmat.h>
 #include <petscvec.h>
 
-#include <array>
 #include <string>
 #include <vector>
 
 namespace SAMRAI
 {
-namespace hier
-{
-template <int DIM>
-class BoxList;
-} // namespace hier
 namespace solv
 {
 template <int DIM, class TYPE>
@@ -62,6 +58,8 @@ namespace IBAMR
  *
  * If the hierarchy has physical boundaries, setPhysicalBoundaryHelper() must be called before initialization with a
  * helper that has cached boundary data for the hierarchy.
+ *
+ * With TRACTION conditions, the exact error is a fixed point of the smoother for the StaggeredStokesOperator residual.
  */
 class StaggeredStokesBoxRelaxationFACOperator : public StaggeredStokesFACPreconditionerStrategy
 {
@@ -171,10 +169,10 @@ private:
     std::vector<KSP> d_box_ksp;
 
     /*
-     * Mappings from patch indices to patch operators.
+     * Scratch patch data of the patches that touch a physical boundary with a normal stress term: the correction of the
+     * right-hand side, which is nonzero only at the faces on the physical boundary.
      */
-    std::vector<std::vector<std::array<SAMRAI::hier::BoxList<NDIM>, NDIM>>> d_patch_side_bc_box_overlap;
-    std::vector<std::vector<SAMRAI::hier::BoxList<NDIM>>> d_patch_cell_bc_box_overlap;
+    int d_boundary_rhs_correction_idx = IBTK::invalid_index;
 };
 } // namespace IBAMR
 

@@ -136,6 +136,10 @@ INSVCStaggeredConservativeHierarchyIntegrator::INSVCStaggeredConservativeHierarc
 
     // Initialize conservative mass and momentum integrator.
     Pointer<Database> mass_momentum_db = input_db->getDatabase("mass_momentum_integrator_db");
+    if (!mass_momentum_db->keyExists("bdry_extrap_type") && !mass_momentum_db->keyExists("velocity_bdry_extrap_type"))
+    {
+        mass_momentum_db->putString("bdry_extrap_type", d_bdry_extrap_type);
+    }
     if (mass_momentum_db->getString("density_time_stepping_type") == "SSPRK3" ||
         mass_momentum_db->getString("density_time_stepping_type") == "SSPRK2")
         d_rho_p_integrator = new INSVCStaggeredConservativeMassMomentumSSPRKIntegrator(
@@ -160,6 +164,22 @@ INSVCStaggeredConservativeHierarchyIntegrator::initializeHierarchyIntegrator(
     Pointer<GriddingAlgorithm<NDIM>> gridding_alg)
 {
     if (d_integrator_is_initialized) return;
+
+    // With creeping flow, the conservative integrator does not run its mass and convective momentum integrator, which
+    // sets the density at the new time. creeping_flow is final once the integrator is initialized.
+    if (d_creeping_flow)
+    {
+        TBOX_ERROR(
+            "INSVCStaggeredConservativeHierarchyIntegrator::"
+            "initializeHierarchyIntegrator():\n"
+            << "  creeping_flow == true is not supported by the conservative integrator\n"
+            << "  use INSVCStaggeredNonConservativeHierarchyIntegrator for creeping flow\n");
+    }
+
+    // The mass and momentum integrator fills the velocity through the divergence-free operator, so request its fill
+    // width before the base class registers the interpolated viscosity.
+    Pointer<INSVCStaggeredConservativeMassMomentumRKIntegrator> rho_p_rk_integrator = d_rho_p_integrator;
+    requestDivergenceFreeFillWidth(rho_p_rk_integrator->getVelocityGhostWidth());
 
     INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(hierarchy, gridding_alg);
 
@@ -204,8 +224,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::initializeHierarchyIntegrator(
     }
 
     // Set various objects with conservative time integrator.
-    Pointer<INSVCStaggeredConservativeMassMomentumRKIntegrator> rho_p_rk_integrator = d_rho_p_integrator;
-    rho_p_rk_integrator->setSideCenteredVelocityBoundaryConditions(d_U_bc_coefs);
+    rho_p_rk_integrator->setSideCenteredVelocityPhysBdryOp(getDivergenceFreeVelocityPhysBdryOp());
     d_rho_p_integrator->setDensityBoundaryConditions(d_rho_sc_bc_coefs);
     if (d_S_fcn) rho_p_rk_integrator->setMassDensitySourceTerm(d_S_fcn);
 
@@ -285,40 +304,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(cons
             mu_current_idx = d_mu_current_idx;
         }
 
-        d_hier_cc_data_ops->copyData(d_mu_scratch_idx,
-                                     mu_current_idx,
-                                     /*interior_only*/ true);
-        d_mu_bdry_bc_fill_op->fillData(current_time);
-
-        // Interpolate onto node or edge centers
-        if (d_mu_vc_interp_type == VC_AVERAGE_INTERP)
-        {
-            d_hier_math_ops->interp_ghosted(
-                d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, current_time);
-        }
-        else if (d_mu_vc_interp_type == VC_HARMONIC_INTERP)
-        {
-            d_hier_math_ops->harmonic_interp_ghosted(
-                d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, current_time);
-        }
-        else
-        {
-            TBOX_ERROR("this statement should not be reached");
-        }
-
-        // Store the viscosities for later use
-        d_hier_cc_data_ops->copyData(d_mu_linear_op_idx,
-                                     d_mu_scratch_idx,
-                                     /*interior_only*/ false);
-#if (NDIM == 2)
-        d_hier_nc_data_ops->copyData(d_mu_interp_linear_op_idx,
-                                     d_mu_interp_idx,
-                                     /*interior_only*/ false);
-#elif (NDIM == 3)
-        d_hier_ec_data_ops->copyData(d_mu_interp_linear_op_idx,
-                                     d_mu_interp_idx,
-                                     /*interior_only*/ false);
-#endif
+        setLinearOperatorMu(mu_current_idx, current_time);
     }
 
     // Allocate solver vectors.
@@ -396,11 +382,20 @@ INSVCStaggeredConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(cons
                                                               d_U_scratch_idx,
                                                               /*P_data_idx*/ -1,
                                                               /*homogeneous_bc*/ false);
-    d_U_bdry_bc_fill_op->fillData(current_time);
+    fillVelocityGhostValues(current_time);
     StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_U_bc_coefs,
                                                               /*P_bc_coef*/ nullptr);
-    d_bc_helper->enforceDivergenceFreeConditionAtBoundary(d_U_scratch_idx);
     // RHS^n = (C_rhs*I + L(D_rhs))*U^n
+    //
+    // Add the viscous part of the TRACTION and PSEUDO_TRACTION conditions before vc_laplace() synchronizes the
+    // coarse-fine interface, so that the fine values it restricts to the coarse level include it.
+    d_hier_sc_data_ops->setToScalar(U_rhs_idx, 0.0, /*interior_only*/ false);
+    d_bc_helper->addNormalTractionViscousTerm(U_rhs_idx,
+                                              d_U_scratch_idx,
+                                              U_rhs_problem_coefs.getDPatchDataId(),
+                                              d_mu_vc_interp_type,
+                                              d_U_bc_coefs,
+                                              d_bdry_interp_type);
     d_hier_math_ops->vc_laplace(U_rhs_idx,
                                 U_rhs_var,
                                 1.0,
@@ -415,7 +410,12 @@ INSVCStaggeredConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(cons
                                 d_U_var,
                                 d_no_fill_op,
                                 current_time,
-                                d_mu_vc_interp_type);
+                                d_mu_vc_interp_type,
+                                invalid_index,
+                                Pointer<SideVariable<NDIM, double>>(nullptr),
+                                1.0,
+                                U_rhs_idx,
+                                U_rhs_var);
 
     // Add the momentum portion of the RHS in the case of conservative
     // discretization form
@@ -568,40 +568,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::integrateHierarchySpecialized(con
         {
             mu_new_idx = d_mu_new_idx;
         }
-        d_hier_cc_data_ops->copyData(d_mu_scratch_idx,
-                                     mu_new_idx,
-                                     /*interior_only*/ true);
-        d_mu_bdry_bc_fill_op->fillData(new_time);
-
-        // Interpolate onto node or edge centers
-        if (d_mu_vc_interp_type == VC_AVERAGE_INTERP)
-        {
-            d_hier_math_ops->interp_ghosted(
-                d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, new_time);
-        }
-        else if (d_mu_vc_interp_type == VC_HARMONIC_INTERP)
-        {
-            d_hier_math_ops->harmonic_interp_ghosted(
-                d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, new_time);
-        }
-        else
-        {
-            TBOX_ERROR("this statement should not be reached");
-        }
-
-        // Store the viscosities for later use
-        d_hier_cc_data_ops->copyData(d_mu_linear_op_idx,
-                                     d_mu_scratch_idx,
-                                     /*interior_only*/ false);
-#if (NDIM == 2)
-        d_hier_nc_data_ops->copyData(d_mu_interp_linear_op_idx,
-                                     d_mu_interp_idx,
-                                     /*interior_only*/ false);
-#elif (NDIM == 3)
-        d_hier_ec_data_ops->copyData(d_mu_interp_linear_op_idx,
-                                     d_mu_interp_idx,
-                                     /*interior_only*/ false);
-#endif
+        setLinearOperatorMu(mu_new_idx, new_time);
     }
 
     // In the special case of a conservative discretization form, the updated

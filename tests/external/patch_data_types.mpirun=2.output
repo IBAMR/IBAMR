@@ -1,0 +1,16 @@
+bool values received from other processes: 10, incorrect: 0
+char values received from other processes: 10, incorrect: 0
+dcomplex values received from other processes: 10, incorrect: 0
+stream size 112, bytes packed 112
+offsets: 0 12 52 56 72 80 92
+double ArrayData: data start at 96, aligned
+ints: 1 2 3
+5 doubles: 0.5 1.5 2.5 3.5 4.5
+chars: abc
+bytes after chars: 88 88
+2 doubles: -1.25 2.75
+bools: 1 0 1 1 0
+int array data: 7 8 9
+double array data: 0.25 0.75
+bool boxes of 1, 3, and 5 cells: stream size 16, bytes packed 16, values correct 9 of 9
+char boxes of 1, 3, and 5 cells: stream size 16, bytes packed 16, values correct 9 of 9

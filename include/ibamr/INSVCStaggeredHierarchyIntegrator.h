@@ -45,6 +45,7 @@
 #include <SAMRAIVectorReal.h>
 #include <SideVariable.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,7 @@ namespace IBAMR
 {
 class BrinkmanPenalizationStrategy;
 class ConvectiveOperator;
+class INSStaggeredDivergenceFreePhysBdryOp;
 class INSVCStaggeredPressureBcCoef;
 class INSVCStaggeredVelocityBcCoef;
 } // namespace IBAMR
@@ -169,6 +171,14 @@ public:
      * used by this solver class.
      */
     SAMRAI::tbox::Pointer<StaggeredStokesSolver> getStokesSolver();
+
+    /*!
+     * Get the divergence-free velocity boundary operator. It sets the velocity ghost values outside the physical
+     * boundaries so that each ghost cell has zero discrete divergence, or the divergence of the adjacent interior cell
+     * if a velocity divergence function is registered. The integrator owns the operator. The caller sets its patch data
+     * index and homogeneous flag before each use.
+     */
+    IBTK::RobinPhysBdryPatchStrategy* getDivergenceFreeVelocityPhysBdryOp() override;
 
     /*!
      * Indicate that the Stokes solver should be (re-)initialized before the
@@ -348,7 +358,7 @@ public:
     /*!
      * \brief Get whether or not viscosity is constant
      */
-    inline bool muIsConstant() const
+    inline bool muIsConstant() const override
     {
         return d_mu_is_const;
     }
@@ -372,9 +382,21 @@ public:
      * \note These patch data will not be deallocated at the end of the time step, so they can be used for various
      * applications
      */
-    inline int getInterpolatedLinearOperatorMuPatchDataIndex() const
+    inline int getInterpolatedLinearOperatorMuPatchDataIndex() const override
     {
         return d_mu_interp_linear_op_idx;
+    }
+
+    /*!
+     * \brief Get the patch data index of the interpolated viscosity on the temporary coarse patches of the velocity
+     * ghost fill of fillVelocityGhostValues(), or IBTK::invalid_index if the viscosity is constant.
+     *
+     * The data exist only during that fill, which copies the interpolated viscosity of the linear operator to the
+     * temporary coarse patches, so that the velocity boundary conditions can use the viscosity there.
+     */
+    inline int getCoarseFillMuPatchDataIndex() const
+    {
+        return d_mu_interp_coarse_fill_idx;
     }
 
     /*!
@@ -411,6 +433,28 @@ public:
     } // getOldVelocityVariable
 
 protected:
+    /*!
+     * \brief Set d_mu_linear_op_idx and d_mu_interp_linear_op_idx from the viscosity with patch data index mu_idx at
+     * time, including the ghost values of the interpolated viscosity inside the domain.
+     *
+     * d_mu_scratch_idx and d_mu_interp_idx must be allocated.
+     */
+    void setLinearOperatorMu(int mu_idx, double time);
+
+    /*!
+     * Allocate the viscosity data of the linear operators on the levels that lack them and set them from the current
+     * viscosity, unless it is constant. The integrator calls this function when the hierarchy is initialized and after
+     * regridding.
+     */
+    void initializeLinearOperatorMu(double time);
+
+    /*!
+     * \brief Fill the ghost values of d_U_scratch_idx at the fill time with d_U_bdry_bc_fill_op. Unless the viscosity
+     * is constant, the fill also copies the interpolated viscosity of the linear operator to its temporary coarse
+     * patches, where the velocity boundary conditions use it, so d_mu_interp_linear_op_idx must be set.
+     */
+    void fillVelocityGhostValues(double fill_time);
+
     /*!
      * L1 norm of the discrete divergence of the fluid velocity before regridding.
      */
@@ -542,7 +586,15 @@ protected:
     SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> d_bc_helper;
     SAMRAI::tbox::Pointer<IBTK::SideDataSynchronization> d_side_synch_op;
 
-    SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_rho_bdry_bc_fill_op, d_mu_bdry_bc_fill_op;
+    SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_rho_bdry_bc_fill_op, d_mu_bdry_bc_fill_op,
+        d_mu_interp_ghost_fill_op;
+
+    /*
+     * The velocity ghost fill of fillVelocityGhostValues() with a variable viscosity, and the interpolated viscosity
+     * that it copies to its temporary coarse patches.
+     */
+    SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_U_mu_bdry_bc_fill_op;
+    int d_mu_interp_coarse_fill_idx = IBTK::invalid_index;
 
     /*!
      * Double precision values are (optional) factors used to rescale the
@@ -747,6 +799,19 @@ private:
      */
     std::vector<INSVCStaggeredVelocityBcCoef*> d_vc_velocity_bc_coefs;
     INSVCStaggeredPressureBcCoef* d_vc_pressure_bc_coef = nullptr;
+
+    /*!
+     * \brief Limit each ghost value of d_mu_scratch_idx outside the physical boundaries to at least half the positive
+     * Dirichlet value at its boundary or, elsewhere, half the mean value in the nearest cells of the domain. Call after
+     * d_mu_bdry_bc_fill_op has filled d_mu_scratch_idx at fill_time. The limit is independent of the patch layout only
+     * on a domain of one box.
+     */
+    void limitMuGhostCells(double fill_time);
+
+    /*!
+     * The divergence-free velocity boundary operator.
+     */
+    std::unique_ptr<INSStaggeredDivergenceFreePhysBdryOp> d_divergence_free_velocity_phys_bdry_op;
 
     /*!
      * \brief Default constructor.

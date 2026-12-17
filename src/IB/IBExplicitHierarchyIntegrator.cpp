@@ -18,6 +18,7 @@
 #include <ibamr/IBStrategy.h>
 #include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/ib_velocity_ghost_fill.h>
 
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/IBTK_MPI.h>
@@ -37,6 +38,7 @@
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
 #include <PatchSideDataOpsReal.h>
+#include <RobinBcCoefStrategy.h>
 #include <Variable.h>
 #include <VariableContext.h>
 #include <VariableDatabase.h>
@@ -45,6 +47,7 @@
 #include <ostream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <ibamr/namespaces.h> // IWYU pragma: keep
 
@@ -398,7 +401,7 @@ IBExplicitHierarchyIntegrator::postprocessIntegrateHierarchy(const double curren
         ops->setToScalar(d_u_idx, std::numeric_limits<double>::quiet_NaN(), false);
 #endif
         ops->copyData(d_u_idx, u_current_idx);
-        fillMarkerVelocityGhostCells(/*include_half_time*/ false, current_time);
+        fillMarkerVelocityGhostCells(d_u_idx, current_time);
         d_markers->setVelocities(d_u_idx, d_marker_kernel);
         d_marker_velocities_set = true;
     }
@@ -432,12 +435,13 @@ IBExplicitHierarchyIntegrator::postprocessIntegrateHierarchy(const double curren
         ops->setToScalar(d_u_idx, std::numeric_limits<double>::quiet_NaN(), false);
 #endif
         ops->copyData(d_u_idx, u_new_idx);
-        const bool use_half_time = d_time_stepping_type == MIDPOINT_RULE;
-        if (use_half_time)
+        fillMarkerVelocityGhostCells(d_u_idx, new_time);
+        if (d_time_stepping_type == MIDPOINT_RULE)
         {
+            const double half_time = current_time + 0.5 * (new_time - current_time);
             d_hier_velocity_data_ops->linearSum(d_u_half_idx, 0.5, u_current_idx, 0.5, u_new_idx);
+            fillMarkerVelocityGhostCells(d_u_half_idx, half_time);
         }
-        fillMarkerVelocityGhostCells(use_half_time, current_time);
 
         const double dt = new_time - current_time;
         switch (d_time_stepping_type)
@@ -674,34 +678,40 @@ IBExplicitHierarchyIntegrator::getFromRestart()
 } // getFromRestart
 
 void
-IBExplicitHierarchyIntegrator::fillMarkerVelocityGhostCells(const bool include_half_time, const double fill_time)
+IBExplicitHierarchyIntegrator::fillMarkerVelocityGhostCells(const int u_idx, const double fill_time)
 {
-    Pointer<HierarchyGhostCellInterpolation>& fill_op = d_marker_u_fill_ops[include_half_time ? 1 : 0];
+#if !defined(NDEBUG)
+    TBOX_ASSERT(u_idx == d_u_idx || u_idx == d_u_half_idx);
+#endif
+    // As in the structure fill, the divergence-free operator sets the staggered velocity ghost values outside the
+    // physical boundaries.
+    RobinPhysBdryPatchStrategy* const u_phys_bdry_op = d_ins_hier_integrator->getDivergenceFreeVelocityPhysBdryOp();
+    Pointer<HierarchyGhostCellInterpolation>& fill_op = d_marker_u_fill_ops[u_idx == d_u_half_idx ? 1 : 0];
     if (!fill_op)
     {
         using ITC = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-        std::vector<int> indices = { d_u_idx };
-        if (include_half_time)
-        {
-            indices.push_back(d_u_half_idx);
-        }
-        // The refine operator alone fills the ghost cells, so that marker velocities are independent of the
-        // patch layout.
-        std::vector<ITC> ghostfills;
-        for (const int idx : indices)
-        {
-            ghostfills.emplace_back(idx,
-                                    "CONSERVATIVE_LINEAR_REFINE",
-                                    /*use_cf_bdry_interpolation*/ false,
-                                    "CONSERVATIVE_COARSEN",
-                                    "LINEAR",
-                                    false,
-                                    d_ins_hier_integrator->getVelocityBoundaryConditions());
-        }
+        const std::vector<RobinBcCoefStrategy<NDIM>*> u_bc_coefs =
+            u_phys_bdry_op ? std::vector<RobinBcCoefStrategy<NDIM>*>(NDIM, nullptr) :
+                             d_ins_hier_integrator->getVelocityBoundaryConditions();
+        // The refine operator alone fills the coarse-fine ghost cells, so that marker velocities are independent of
+        // the patch layout. Markers are flow tracers that can cross coarse-fine interfaces, so the velocity is refined
+        // linearly without a limiter.
+        const ITC ghostfill(u_idx,
+                            "LINEAR_REFINE",
+                            /*use_cf_bdry_interpolation*/ false,
+                            "CONSERVATIVE_COARSEN",
+                            "LINEAR",
+                            false,
+                            u_bc_coefs);
         fill_op = new HierarchyGhostCellInterpolation();
-        fill_op->initializeOperatorState(ghostfills, d_hierarchy);
+        fill_op->initializeOperatorState(ghostfill, d_hierarchy);
     }
     fill_op->fillData(fill_time);
+    if (u_phys_bdry_op)
+    {
+        detail::fill_velocity_phys_bdry_ghost_values(
+            *u_phys_bdry_op, u_idx, d_hierarchy, /*homogeneous_bc*/ false, fill_time);
+    }
     return;
 } // fillMarkerVelocityGhostCells
 

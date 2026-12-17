@@ -18,8 +18,12 @@
 #include <ibamr/StokesBcCoefStrategy.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
+#include <ibamr/private/ins_velocity_bc.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
+#include <ibtk/PhysicalBoundaryUtilities.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 
 #include <tbox/MathUtilities.h>
 #include <tbox/Pointer.h>
@@ -28,15 +32,14 @@
 #include <ArrayData.h>
 #include <BoundaryBox.h>
 #include <Box.h>
-#include <CartesianPatchGeometry.h>
+#include <BoxArray.h>
 #include <Index.h>
 #include <IntVector.h>
 #include <Patch.h>
+#include <PatchHierarchy.h>
 #include <RobinBcCoefStrategy.h>
 #include <SideData.h>
-#include <SideIndex.h>
 
-#include <algorithm>
 #include <limits>
 #include <ostream>
 #include <string>
@@ -57,8 +60,6 @@ class Variable;
 
 namespace IBAMR
 {
-/////////////////////////////// STATIC ///////////////////////////////////////
-
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
 INSStaggeredVelocityBcCoef::INSStaggeredVelocityBcCoef(const unsigned int comp_idx,
@@ -195,6 +196,62 @@ INSStaggeredVelocityBcCoef::setHomogeneousBc(bool homogeneous_bc)
     return;
 } // setHomogeneousBc
 
+bool
+INSStaggeredVelocityBcCoef::dependsOnTargetPatchData(const Patch<NDIM>& patch,
+                                                     const BoundaryBox<NDIM>& bdry_box,
+                                                     const double fill_time) const
+{
+    return IBTK::detail::depends_on_target_patch_data(d_bc_coefs[d_comp_idx], patch, bdry_box, fill_time) ||
+           (d_traction_bc_type == TRACTION &&
+            detail::traction_data_depend_on_velocity(d_bc_coefs[d_comp_idx], d_comp_idx, patch, bdry_box, fill_time));
+} // dependsOnTargetPatchData
+
+std::vector<StokesBcCoefStrategy::SideStencil>
+INSStaggeredVelocityBcCoef::getTractionStencil(const Patch<NDIM>& patch,
+                                               const BoundaryBox<NDIM>& bdry_box,
+                                               const Box<NDIM>& bc_coef_box,
+                                               const Box<NDIM>& ghost_box,
+                                               const IBTK::BdryInterpType bdry_interp_type,
+                                               const double fill_time) const
+{
+    TBOX_ASSERT(bdry_interp_type != IBTK::BdryInterpType::UNKNOWN_BDRY_INTERP_TYPE);
+    std::vector<SideStencil> stencils(bc_coef_box.size());
+    const unsigned int location_index = bdry_box.getLocationIndex();
+    const unsigned int bdry_normal_axis = location_index / 2;
+    if (d_traction_bc_type != TRACTION || d_comp_idx == bdry_normal_axis)
+    {
+        return stencils;
+    }
+    if (bdry_interp_type == IBTK::BdryInterpType::QUADRATIC)
+    {
+        TBOX_ERROR("INSStaggeredVelocityBcCoef::getTractionStencil():\n"
+                   << "  TRACTION conditions for a tangential velocity do not support the boundary interpolation type "
+                      "\"QUADRATIC\"\n"
+                   << "  set the boundary interpolation type to \"LINEAR\"\n");
+    }
+    if (!d_fluid_solver->getPatchHierarchy())
+    {
+        TBOX_ERROR("INSStaggeredVelocityBcCoef::getTractionStencil():\n"
+                   << "  the fluid solver has no patch hierarchy\n"
+                   << "  call initializePatchHierarchy() on the fluid solver before applying these boundary "
+                      "conditions\n");
+    }
+    const BoxArray<NDIM> domain = PhysicalBoundaryUtilities::getPeriodicPhysicalDomain(
+        d_fluid_solver->getPatchHierarchy()->getGridGeometry(), patch.getPatchGeometry()->getRatio());
+    detail::NormalVelocityPatch normal_velocity_patch(patch, bdry_normal_axis, d_comp_idx);
+    for (Box<NDIM>::Iterator it(bc_coef_box); it; it++)
+    {
+        stencils[bc_coef_box.offset(it())] = detail::get_traction_stencil(it(),
+                                                                          location_index % 2 == 0,
+                                                                          d_bc_coefs[bdry_normal_axis],
+                                                                          normal_velocity_patch,
+                                                                          domain,
+                                                                          ghost_box,
+                                                                          fill_time);
+    }
+    return stencils;
+} // getTractionStencil
+
 void
 INSStaggeredVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,
                                        Pointer<ArrayData<NDIM, double>>& bcoef_data,
@@ -253,84 +310,65 @@ INSStaggeredVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_d
     TBOX_ASSERT(bc_coef_box == bcoef_data->getBox());
     TBOX_ASSERT(bc_coef_box == gcoef_data->getBox());
 #endif
-    const Box<NDIM>& ghost_box = u_target_data->getGhostBox();
-    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
-    const double* const dx = pgeom->getDx();
     const double mu = d_problem_coefs->getMu();
+    const auto get_mu = [mu](const hier::Index<NDIM>&, double) { return mu; };
+    // The TRACTION condition on a tangential component uses the normal velocity along the boundary.
+    if (d_comp_idx != bdry_normal_axis && d_traction_bc_type == TRACTION &&
+        detail::has_traction_face(*acoef_data, *bcoef_data))
+    {
+        if (!d_fluid_solver->getPatchHierarchy())
+        {
+            TBOX_ERROR("INSStaggeredVelocityBcCoef::setBcCoefs():\n"
+                       << "  the fluid solver has no patch hierarchy\n"
+                       << "  call initializePatchHierarchy() on the fluid solver before applying these boundary "
+                          "conditions\n");
+        }
+        detail::correct_traction_coefficients(*acoef_data,
+                                              *bcoef_data,
+                                              *gcoef_data,
+                                              *u_target_data,
+                                              patch,
+                                              bdry_normal_axis,
+                                              is_lower,
+                                              d_comp_idx,
+                                              d_bc_coefs[bdry_normal_axis],
+                                              d_homogeneous_bc,
+                                              d_fluid_solver->getPatchHierarchy(),
+                                              get_mu,
+                                              fill_time);
+        return;
+    }
     for (Box<NDIM>::Iterator it(bc_coef_box); it; it++)
     {
         const hier::Index<NDIM>& i = it();
         double& alpha = (*acoef_data)(i, 0);
         double& beta = (*bcoef_data)(i, 0);
         double& gamma = (*gcoef_data)(i, 0);
-        const bool velocity_bc = IBTK::rel_equal_eps(alpha, 1.0);
-        const bool traction_bc = IBTK::rel_equal_eps(beta, 1.0);
-#if !defined(NDEBUG)
-        TBOX_ASSERT((velocity_bc || traction_bc) && !(velocity_bc && traction_bc));
-#endif
-        if (velocity_bc)
-        {
-            alpha = 1.0;
-            beta = 0.0;
-        }
-        else if (traction_bc)
+        if (detail::classify_velocity_bc(alpha, beta) == detail::VelocityBcType::TRACTION)
         {
             if (d_comp_idx == bdry_normal_axis)
             {
                 // Set du/dn = 0.
                 //
-                // NOTE: We would prefer to determine the ghost cell value of
-                // the normal velocity so that div u = 0 in the ghost cell.
-                // This could be done here, but it is more convenient to do so
-                // as a post-processing step after the tangential velocity ghost
-                // cell values have all been set.
+                // NOTE: The Stokes operator uses this reflection. For the IB and convective fills,
+                // INSStaggeredDivergenceFreePhysBdryOp sets the normal velocity ghost value so that div u = 0 in the
+                // ghost cell.
                 alpha = 0.0;
                 beta = 1.0;
                 gamma = 0.0;
             }
+            else if (d_traction_bc_type == PSEUDO_TRACTION) // mu*du_tan/dx_norm = g.
+            {
+                alpha = 0.0;
+                beta = 1.0;
+                gamma = (is_lower ? -1.0 : +1.0) * (gamma / mu);
+            }
             else
             {
-                switch (d_traction_bc_type)
-                {
-                case TRACTION: // mu*(du_tan/dx_norm + du_norm/dx_tan) = g.
-                {
-                    // Compute the tangential derivative of the normal
-                    // component of the velocity at the boundary.
-                    hier::Index<NDIM> i_lower(i), i_upper(i);
-                    i_lower(d_comp_idx) = std::max(ghost_box.lower()(d_comp_idx), i(d_comp_idx) - 1);
-                    i_upper(d_comp_idx) = std::min(ghost_box.upper()(d_comp_idx), i(d_comp_idx));
-                    const SideIndex<NDIM> i_s_lower(i_lower, bdry_normal_axis, SideIndex<NDIM>::Lower);
-                    const SideIndex<NDIM> i_s_upper(i_upper, bdry_normal_axis, SideIndex<NDIM>::Lower);
-                    const double du_norm_dx_tan =
-                        ((*u_target_data)(i_s_upper) - (*u_target_data)(i_s_lower)) / dx[d_comp_idx];
-
-                    // Correct the boundary condition value.
-                    alpha = 0.0;
-                    beta = 1.0;
-                    gamma = (is_lower ? -1.0 : +1.0) * (gamma / mu - du_norm_dx_tan);
-                    break;
-                }
-                case PSEUDO_TRACTION: // mu*du_tan/dx_norm = g.
-                {
-                    alpha = 0.0;
-                    beta = 1.0;
-                    gamma = (is_lower ? -1.0 : +1.0) * (gamma / mu);
-                    break;
-                }
-                default:
-                {
-                    TBOX_ERROR(
-                        "INSStaggeredVelocityBcCoef::setBcCoefs(): unrecognized or "
-                        "unsupported "
-                        "traction boundary condition type: "
-                        << enum_to_string<TractionBcType>(d_traction_bc_type) << "\n");
-                }
-                }
+                TBOX_ERROR("INSStaggeredVelocityBcCoef::setBcCoefs():\n"
+                           << "  unrecognized or unsupported traction boundary condition type: "
+                           << enum_to_string<TractionBcType>(d_traction_bc_type) << "\n");
             }
-        }
-        else
-        {
-            TBOX_ERROR("this statement should not be reached!\n");
         }
     }
     return;

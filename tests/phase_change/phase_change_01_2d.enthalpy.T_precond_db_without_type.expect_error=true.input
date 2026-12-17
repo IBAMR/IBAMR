@@ -1,0 +1,68 @@
+// A T_precond_db block without T_precond_type, which the integrator must reject instead of ignoring the
+// block. The run stops in the EnthalpyHierarchyIntegrator constructor.
+INTEGRATOR_TYPE = "ENTHALPY"
+
+RHO_L   = 2475.0
+RHO_S   = 2475.0
+CP_L    = 1.0424e3
+CP_S    = 0.91e3
+LATENT_HEAT = 3.8384e5
+
+MELT_TEMPERATURE = 933.6
+LIQUIDUS_TEMPERATURE = 938.6
+SOLIDUS_TEMPERATURE = 928.6
+
+START_TIME      = 0.0
+END_TIME        = 6.0e-3
+DT_MAX          = 1.0e-3
+REGRID_INTERVAL = 0
+TAG_BUFFER      = 1
+
+EnthalpyHierarchyIntegrator {
+   start_time                      = START_TIME
+   end_time                        = END_TIME
+   grow_dt                         = 2.0
+   num_cycles                      = 2
+   convective_time_stepping_type   = "MIDPOINT_RULE"
+   convective_op_type              = "CUI"
+   convective_difference_form      = "CONSERVATIVE"
+   T_diffusion_time_stepping_type  = "TRAPEZOIDAL_RULE"
+   T_convective_time_stepping_type = "MIDPOINT_RULE"
+   T_convective_op_type            = "CUI"
+   T_convective_difference_form    = "CONSERVATIVE"
+   cfl                             = 0.5
+   dt_max                          = DT_MAX
+   tag_buffer                      = TAG_BUFFER
+   regrid_interval                 = REGRID_INTERVAL
+   latent_heat                     = LATENT_HEAT
+   rho_liquid                      = RHO_L
+   rho_solid                       = RHO_S
+   specific_heat_liquid            = CP_L
+   specific_heat_solid             = CP_S
+   specific_heat_gas               = CP_L
+   T_melt                          = MELT_TEMPERATURE
+   liquidus_temperature            = LIQUIDUS_TEMPERATURE
+   solidus_temperature             = SOLIDUS_TEMPERATURE
+   solve_mass_conservation         = FALSE
+   k_vc_interpolation_type         = "VC_HARMONIC_INTERP"
+
+   T_solver_type  = "PETSC_KRYLOV_SOLVER"
+   T_solver_db {
+      ksp_type         = "fgmres"
+      rel_residual_tol = 1.0e-12
+      max_iterations   = 1000
+   }
+   T_precond_db {   // no T_precond_type
+      num_post_sweeps = 3
+   }
+}
+
+Main {
+   log_file_name               = "output"
+   log_all_nodes               = FALSE
+
+   restart_dump_interval       = 0
+   restart_dump_dirname        = "restart"
+
+   timer_dump_interval         = 0
+}

@@ -71,6 +71,10 @@ namespace IBAMR
  * conditions are interpreted as prescribed traction (stress) boundary
  * conditions.  These are translated into Neumann and generalized Dirichlet
  * boundary conditions, respectively, for the pressure.
+ *
+ * Where the normal velocity is not prescribed, the pressure boundary value is
+ * \f$ p = -g \f$, in which \f$ g \f$ is the normal traction at the time set by
+ * setSolutionTime().
  */
 class INSStaggeredPressureBcCoef : public StokesBcCoefStrategy
 {
@@ -97,7 +101,7 @@ public:
     void setPhysicalBcCoefs(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs);
 
     /*!
-     * \brief Set the time at which the solution is to be evaluated.
+     * \brief Set the time at which to evaluate the normal traction data.
      */
     void setSolutionTime(double solution_time);
 
@@ -165,6 +169,14 @@ public:
      * boundary conditions.
      */
     void setHomogeneousBc(bool homogeneous_bc) override;
+
+    /*!
+     * \brief Return whether the boundary data on the boundary box \a bdry_box of \a patch depend on the target patch
+     * data: true if the velocity boundary condition object of the component normal to \a bdry_box depends on it.
+     */
+    bool dependsOnTargetPatchData(const SAMRAI::hier::Patch<NDIM>& patch,
+                                  const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box,
+                                  double fill_time) const override;
 
     //\}
 
@@ -261,14 +273,14 @@ private:
     INSStaggeredPressureBcCoef& operator=(const INSStaggeredPressureBcCoef& that) = delete;
 
     /*
-     * The fluid solver.
-     */
-    const INSStaggeredHierarchyIntegrator* d_fluid_solver;
-
-    /*
      * The boundary condition specification objects for the velocity.
      */
     std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_bc_coefs;
+
+    /*
+     * The time at which the normal traction data are evaluated.
+     */
+    double d_solution_time = 0.0;
 };
 } // namespace IBAMR
 

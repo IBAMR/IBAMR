@@ -26,6 +26,7 @@
 #include <SideOverlap.h>
 
 #include <array>
+#include <typeinfo>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
 
@@ -120,11 +121,27 @@ SideNoCornersFillPattern::getStencilWidth()
     return d_stencil_width;
 } // getStencilWidth
 
+bool
+SideNoCornersFillPattern::getOverwriteInterior() const
+{
+    return d_overwrite_interior;
+} // getOverwriteInterior
+
 const std::string&
 SideNoCornersFillPattern::getPatternName() const
 {
     return PATTERN_NAME;
 } // getPatternName
+
+bool
+SideNoCornersFillPattern::isSamePatternAs(const VariableFillPattern<NDIM>& other) const
+{
+    // d_target_level_num is not compared: a refine schedule sets it while it computes overlaps.
+    if (typeid(other) != typeid(*this)) return false;
+    const auto& other_pattern = static_cast<const SideNoCornersFillPattern&>(other);
+    return d_stencil_width == other_pattern.d_stencil_width &&
+           d_overwrite_interior == other_pattern.d_overwrite_interior;
+} // isSamePatternAs
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 

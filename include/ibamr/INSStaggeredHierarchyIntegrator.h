@@ -27,6 +27,7 @@
 #include <ibamr/ibamr_enums.h>
 
 #include <ibtk/SideDataSynchronization.h>
+#include <ibtk/ibtk_enums.h>
 
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
@@ -40,6 +41,7 @@
 #include <SAMRAIVectorReal.h>
 #include <SideVariable.h>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -47,6 +49,7 @@
 namespace IBAMR
 {
 class ConvectiveOperator;
+class INSStaggeredDivergenceFreePhysBdryOp;
 class INSStaggeredPressureBcCoef;
 class INSStaggeredVelocityBcCoef;
 } // namespace IBAMR
@@ -137,6 +140,21 @@ public:
      * used by this solver class.
      */
     SAMRAI::tbox::Pointer<StaggeredStokesSolver> getStokesSolver();
+
+    /*!
+     * Return the time at which the pressure is defined and the body force is
+     * evaluated. This time is the new time for BDF viscous time stepping and
+     * the middle of the time step otherwise.
+     */
+    double getPressureTime(double current_time, double new_time) const override;
+
+    /*!
+     * Get the divergence-free velocity boundary operator. It sets the velocity ghost values outside the physical
+     * boundaries so that each ghost cell has zero discrete divergence, or the divergence of the adjacent interior cell
+     * if a velocity divergence function is registered. The integrator owns the operator. The caller sets its patch data
+     * index and homogeneous flag before each use.
+     */
+    IBTK::RobinPhysBdryPatchStrategy* getDivergenceFreeVelocityPhysBdryOp() override;
 
     /*!
      * Indicate that the Stokes solver should be (re-)initialized before the
@@ -442,6 +460,11 @@ private:
     std::optional<double> d_K1_previous;
 
     /*!
+     * The divergence-free velocity boundary operator.
+     */
+    std::unique_ptr<INSStaggeredDivergenceFreePhysBdryOp> d_divergence_free_velocity_phys_bdry_op;
+
+    /*!
      * Fluid solver variables.
      */
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, double>> d_U_var;
@@ -465,8 +488,6 @@ private:
 
     std::string d_N_coarsen_type = "CONSERVATIVE_COARSEN";
     std::string d_N_refine_type = "CONSERVATIVE_LINEAR_REFINE";
-
-    std::string d_U_P_bdry_interp_type = "LINEAR";
 
     /*!
      * Variables for graphical output.

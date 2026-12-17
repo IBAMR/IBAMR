@@ -188,6 +188,12 @@ HierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarchy<NDIM>> hier
     for (int i = 0; i < d_tag_buffer.size(); ++i) plog << " " << d_tag_buffer[i];
     plog << "\n";
 
+    // The gridding algorithm can buffer tags by more than one cell independently of the patch layout only if it
+    // is given the largest tag buffer before the first level of the hierarchy exists.
+    int max_tag_buffer = 0;
+    for (int i = 0; i < d_tag_buffer.size(); ++i) max_tag_buffer = std::max(max_tag_buffer, d_tag_buffer[i]);
+    d_gridding_alg->resetTagBufferingData(max_tag_buffer);
+
     // Initialize the patch hierarchy.
     const bool from_restart = RestartManager::getManager()->isFromRestart();
     if (from_restart)
@@ -942,7 +948,7 @@ HierarchyIntegrator::resetHierarchyConfiguration(const Pointer<BasePatchHierarch
         {
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
             d_ghostfill_scheds[ghostfill_alg.first][ln] = ghostfill_alg.second->createSchedule(
-                level, ln - 1, hierarchy, d_ghostfill_strategies[ghostfill_alg.first].get());
+                level, ln - 1, hierarchy, d_ghostfill_strategies[ghostfill_alg.first]);
         }
     }
 
@@ -1542,7 +1548,20 @@ HierarchyIntegrator::registerGhostfillRefineAlgorithm(
     TBOX_ASSERT(d_ghostfill_algs.find(name) == d_ghostfill_algs.end());
 #endif
     d_ghostfill_algs[name] = ghostfill_alg;
-    d_ghostfill_strategies[name] = std::move(ghostfill_patch_strategy);
+    d_owned_ghostfill_strategies[name] = std::move(ghostfill_patch_strategy);
+    d_ghostfill_strategies[name] = d_owned_ghostfill_strategies[name].get();
+} // registerGhostfillRefineAlgorithm
+
+void
+HierarchyIntegrator::registerGhostfillRefineAlgorithm(const std::string& name,
+                                                      Pointer<RefineAlgorithm<NDIM>> ghostfill_alg,
+                                                      RefinePatchStrategy<NDIM>* const ghostfill_patch_strategy)
+{
+#if !defined(NDEBUG)
+    TBOX_ASSERT(d_ghostfill_algs.find(name) == d_ghostfill_algs.end());
+#endif
+    d_ghostfill_algs[name] = ghostfill_alg;
+    d_ghostfill_strategies[name] = ghostfill_patch_strategy;
 } // registerGhostfillRefineAlgorithm
 
 void

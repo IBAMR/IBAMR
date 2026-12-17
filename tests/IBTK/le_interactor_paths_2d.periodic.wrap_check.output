@@ -1,0 +1,14 @@
+direction 0, period 1
+   k = 0: wrapped = 0.60000000000000009, difference from the wrapped x0 = 0
+   k = -5: wrapped = 0.59999999999999964, difference from the wrapped x0 = -4.4408920985006262e-16
+   k = -3: wrapped = 0.60000000000000009, difference from the wrapped x0 = 0
+   k = 3: wrapped = 0.60000000000000009, difference from the wrapped x0 = 0
+   k = 5: wrapped = 0.59999999999999964, difference from the wrapped x0 = -4.4408920985006262e-16
+   k = 1000000: wrapped = 0.59999999997671694, difference from the wrapped x0 = -2.3283153183228933e-11
+direction 1, period 1
+   k = 0: wrapped = 0.60000000000000009, difference from the wrapped x0 = 0
+   k = -5: wrapped = 0.59999999999999964, difference from the wrapped x0 = -4.4408920985006262e-16
+   k = -3: wrapped = 0.60000000000000009, difference from the wrapped x0 = 0
+   k = 3: wrapped = 0.60000000000000009, difference from the wrapped x0 = 0
+   k = 5: wrapped = 0.59999999999999964, difference from the wrapped x0 = -4.4408920985006262e-16
+   k = 1000000: wrapped = 0.59999999997671694, difference from the wrapped x0 = -2.3283153183228933e-11

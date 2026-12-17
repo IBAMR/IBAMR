@@ -22,6 +22,7 @@
 #include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StaggeredStokesSolverManager.h>
 #include <ibamr/StokesSpecifications.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -95,10 +96,11 @@ namespace
 // Types of refining and coarsening to perform prior to setting coarse-fine
 // boundary and physical boundary ghost cell values.
 static const std::string DATA_REFINE_TYPE = "NONE";
-static const bool USE_CF_INTERPOLATION = true;
+static const bool USE_CF_INTERPOLATION = false;
 static const std::string DATA_COARSEN_TYPE = "CUBIC_COARSEN";
 
-// Type of extrapolation to use at physical boundaries.
+// Type of extrapolation at physical boundaries. The CIB strategy then sets the velocity ghost values outside the
+// physical boundaries.
 static const std::string BDRY_EXTRAP_TYPE = "LINEAR";
 
 // Whether to enforce consistent interpolated values at Type 2 coarse-fine
@@ -129,6 +131,18 @@ KrylovMobilitySolver::KrylovMobilitySolver(std::string object_name,
 {
     // Get values from the input database.
     if (input_db) getFromInput(input_db);
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "stokes_solver",
+                                      "stokes_precond",
+                                      "velocity_solver",
+                                      "velocity_precond",
+                                      "pressure_solver",
+                                      "pressure_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::KrylovMobilitySolver()");
+    }
 
     // Create the Stokes solver (LInv) for the linear operator.
     // Create databases for setting up LInv solver.
@@ -512,7 +526,7 @@ KrylovMobilitySolver::initializeSolverState(Vec x, Vec b)
                                                 DATA_COARSEN_TYPE,
                                                 BDRY_EXTRAP_TYPE,
                                                 CONSISTENT_TYPE_2_BDRY,
-                                                d_u_bc_coefs,
+                                                static_cast<RobinBcCoefStrategy<NDIM>*>(nullptr),
                                                 d_fill_pattern);
     d_transaction_comps.push_back(component);
 
@@ -916,7 +930,7 @@ KrylovMobilitySolver::MatVecMult_KMInv(Mat A, Vec x, Vec y)
                                                   DATA_COARSEN_TYPE,
                                                   BDRY_EXTRAP_TYPE,
                                                   CONSISTENT_TYPE_2_BDRY,
-                                                  solver->d_u_bc_coefs,
+                                                  static_cast<RobinBcCoefStrategy<NDIM>*>(nullptr),
                                                   solver->d_fill_pattern);
     transaction_comps.push_back(u_component);
     solver->d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
@@ -924,6 +938,7 @@ KrylovMobilitySolver::MatVecMult_KMInv(Mat A, Vec x, Vec y)
     solver->d_hier_bdry_fill->setHomogeneousBc(homogeneous_bc);
     solver->d_hier_bdry_fill->fillData(half_time);
     solver->d_hier_bdry_fill->resetTransactionComponents(solver->d_transaction_comps);
+    solver->d_cib_strategy->fillVelocityPhysBdryGhostValues(u_data_idx, homogeneous_bc, half_time);
 
     // 3b) Interpolate velocity
     solver->d_cib_strategy->setInterpolatedVelocityVector(y, half_time);

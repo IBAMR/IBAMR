@@ -443,7 +443,8 @@ main(int argc, char* argv[])
 
         // Translate the mesh to a new location.
         // This can also be achieved by libMesh's canned routine MeshTools::Modification::translate().
-        for (MeshBase::node_iterator it = solid_mesh.nodes_begin(); it != solid_mesh.nodes_end(); ++it)
+        const auto node_end = solid_mesh.nodes_end();
+        for (MeshBase::node_iterator it = solid_mesh.nodes_begin(); it != node_end; ++it)
         {
             Node* n = *it;
             libMesh::Point& x = *n;

@@ -1,0 +1,4 @@
+checking robin bc handling . . .
+(f, E u)   = -2.4311260339
+(E^T f, u) = -2.4311260339
+boundary data appears to be correct.

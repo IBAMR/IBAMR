@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSStaggeredVelocityBcCoef evaluated tangential TRACTION conditions next to physical boundary corners with a clamped stencil that depended on the patch layout. The ghost values at the tangential ends of the ghost box are now NaN.
+<br>
+(Boyce Griffith, 2026/10/01)

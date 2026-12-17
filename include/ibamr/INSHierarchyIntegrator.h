@@ -29,6 +29,7 @@
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyIntegrator.h>
 #include <ibtk/PoissonSolver.h>
+#include <ibtk/ibtk_enums.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -43,6 +44,10 @@
 #include <string>
 #include <vector>
 
+namespace IBTK
+{
+class RobinPhysBdryPatchStrategy;
+} // namespace IBTK
 namespace SAMRAI
 {
 namespace hier
@@ -62,6 +67,7 @@ namespace IBAMR
 {
 class INSIntermediateVelocityBcCoef;
 class INSProjectionBcCoef;
+class StaggeredStokesSolver;
 } // namespace IBAMR
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
@@ -73,6 +79,11 @@ namespace IBAMR
  * integrator for the incompressible Navier-Stokes equations on an AMR grid
  * hierarchy, along with basic data management for variables defined on that
  * hierarchy.
+ *
+ * The staggered integrators read the input key <code>bdry_interp_type</code>, "LINEAR" (default) or "QUADRATIC", the
+ * interpolation type of the velocity and pressure ghost values at physical boundaries. They write it into
+ * <code>stokes_solver_db</code> if that database does not set it, and stop with an error if their Stokes solver applies
+ * another type.
  */
 class INSHierarchyIntegrator : public IBTK::HierarchyIntegrator
 {
@@ -99,6 +110,13 @@ public:
      * Different implementations may support different time stepping schemes.
      */
     TimeSteppingType getViscousTimeSteppingType() const;
+
+    /*!
+     * Return the time at which the pressure computed in the time step from
+     * \p current_time to \p new_time is defined. The default is the middle of
+     * the time step.
+     */
+    virtual double getPressureTime(double current_time, double new_time) const;
 
     /*!
      * Set the type of convective time integration scheme being employed by the
@@ -156,6 +174,26 @@ public:
     const StokesSpecifications* getStokesSpecifications() const;
 
     /*!
+     * Return whether the viscosity is the constant getStokesSpecifications()->getMu().
+     */
+    virtual bool muIsConstant() const;
+
+    /*!
+     * Return the index of the patch data that contain the viscosity at the nodes (in two spatial dimensions) or edges
+     * (in three spatial dimensions) of the grid, as set up for the most recent linear operator. It is an error to call
+     * this function if the viscosity is constant.
+     */
+    virtual int getInterpolatedLinearOperatorMuPatchDataIndex() const;
+
+    /*!
+     * Request that the interpolated viscosity data have at least the ghost width fill_width. The integrator keeps the
+     * componentwise maximum of all requests.
+     *
+     * \note It is an error to call this function after initializeHierarchyIntegrator().
+     */
+    void requestDivergenceFreeFillWidth(const SAMRAI::hier::IntVector<NDIM>& fill_width);
+
+    /*!
      * Supply a physical boundary conditions specificaion for the velocity
      * field. Boundary conditions take the form of \f$ a\mathbf{u} + b\tau\cdot\mathbf{n} = \mathbf{g}\f$ where \f$\tau
      * = -p\mathbf{I} + \frac{\mu}{2}\left(\nabla\mathbf{u} + \nabla\mathbf{u}^T\right)\f$ is the Newtonian fluid
@@ -181,6 +219,22 @@ public:
      * \note Implementations may return a vector of nullptr pointers.
      */
     virtual const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& getVelocityBoundaryConditions() const;
+
+    /*!
+     * Get the velocity boundary condition specification objects supplied to
+     * registerPhysicalBoundaryConditions(), unchanged.
+     */
+    const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& getPhysicalBoundaryConditions() const;
+
+    /*!
+     * Get the interpretation of traction boundary conditions on the velocity.
+     */
+    TractionBcType getTractionBcType() const;
+
+    /*!
+     * Return the operator that sets the velocity ghost values outside the physical boundaries for IB coupling, or null.
+     */
+    virtual IBTK::RobinPhysBdryPatchStrategy* getDivergenceFreeVelocityPhysBdryOp();
 
     /*!
      * Get a pointer to the pressure boundary condition specification object.
@@ -222,6 +276,11 @@ public:
      * @note If \param Q_fcn is not specified, then \f$ \nabla \cdot \mathbf{u}  = 0 \f$ is imposed.
      */
     void registerVelocityDivergenceFunction(SAMRAI::tbox::Pointer<IBTK::CartGridFunction> Q_fcn);
+
+    /*!
+     * Return whether a function that specifies \f$ \nabla \cdot \vect{u} \f$ has been registered.
+     */
+    bool hasVelocityDivergenceFunction() const;
 
     /*!
      * Return a pointer to the fluid velocity variable.
@@ -521,6 +580,18 @@ protected:
                                 const SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>& sol_vec);
 
     /*!
+     * Read the input key <code>bdry_interp_type</code>, if \a input_db sets it, into d_bdry_interp_type, and write
+     * d_bdry_interp_type into \a stokes_solver_db if that database does not set the key.
+     */
+    void getBoundaryInterpTypeFromInput(SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                                        SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> stokes_solver_db);
+
+    /*!
+     * Stop with an error if \a stokes_solver applies a boundary interpolation type other than d_bdry_interp_type.
+     */
+    void checkStokesSolverBoundaryInterpType(const StaggeredStokesSolver& stokes_solver) const;
+
+    /*!
      * Return the maximum stable time step size.
      */
     double getMaximumTimeStepSizeSpecialized() override;
@@ -544,6 +615,11 @@ protected:
      * Boolean value that indicates whether the integrator has been initialized.
      */
     bool d_integrator_is_initialized = false;
+
+    /*!
+     * The componentwise maximum of the ghost widths passed to requestDivergenceFreeFillWidth().
+     */
+    SAMRAI::hier::IntVector<NDIM> d_divergence_free_fill_width = SAMRAI::hier::IntVector<NDIM>(0);
 
     /*!
      * Enum indicating the time integration employed for the implicit
@@ -710,6 +786,11 @@ protected:
     std::string d_regrid_projection_solver_type, d_regrid_projection_precond_type, d_regrid_projection_sub_precond_type;
     SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> d_regrid_projection_solver_db, d_regrid_projection_precond_db,
         d_regrid_projection_sub_precond_db;
+
+    /*!
+     * The interpolation type of the velocity and pressure ghost values at physical boundaries.
+     */
+    IBTK::BdryInterpType d_bdry_interp_type = IBTK::BdryInterpType::LINEAR;
 
 private:
     /*!

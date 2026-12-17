@@ -1341,10 +1341,6 @@ IBStandardInitializer::readTargetPointFiles(const std::string& extension)
             if (d_use_file_batons && rank != 0) IBTK_MPI::recv(&flag, sz, rank - 1, false, j);
 
             std::set<int> target_point_idxs;
-            TargetSpec default_spec;
-            default_spec.stiffness = 0.0;
-            default_spec.damping = 0.0;
-            d_target_spec_data[ln][j].resize(d_num_vertex[ln][j], default_spec);
 
             const std::string target_point_stiffness_filename = d_base_filename[ln][j] + extension;
             std::ifstream file_stream(target_point_stiffness_filename);
@@ -1419,13 +1415,14 @@ IBStandardInitializer::readTargetPointFiles(const std::string& extension)
                         {
                             target_point_idxs.insert(n);
 
-                            if (!(line_stream >> d_target_spec_data[ln][j][n].stiffness))
+                            TargetSpec spec_data;
+                            if (!(line_stream >> spec_data.stiffness))
                             {
                                 TBOX_ERROR(d_object_name << ":\n  Invalid entry in input file encountered on line "
                                                          << k + 2 << " of file " << target_point_stiffness_filename
                                                          << std::endl);
                             }
-                            else if (d_target_spec_data[ln][j][n].stiffness < 0.0)
+                            else if (spec_data.stiffness < 0.0)
                             {
                                 TBOX_ERROR(d_object_name << ":\n  Invalid entry in input file encountered on line "
                                                          << k + 2 << " of file " << target_point_stiffness_filename
@@ -1433,11 +1430,11 @@ IBStandardInitializer::readTargetPointFiles(const std::string& extension)
                                                          << "  target point spring constant is negative" << std::endl);
                             }
 
-                            if (!(line_stream >> d_target_spec_data[ln][j][n].damping))
+                            if (!(line_stream >> spec_data.damping))
                             {
-                                d_target_spec_data[ln][j][n].damping = 0.0;
+                                spec_data.damping = 0.0;
                             }
-                            else if (d_target_spec_data[ln][j][n].damping < 0.0)
+                            else if (spec_data.damping < 0.0)
                             {
                                 TBOX_ERROR(d_object_name
                                            << ":\n  Invalid entry in input file encountered on line " << k + 2
@@ -1446,8 +1443,7 @@ IBStandardInitializer::readTargetPointFiles(const std::string& extension)
                             }
                             // Check to see if the penalty spring constant is zero and,
                             // if so, emit a warning.
-                            const double kappa = d_target_spec_data[ln][j][n].stiffness;
-                            if (!warned && d_enable_target_points[ln][j] && kappa == 0.0)
+                            if (!warned && d_enable_target_points[ln][j] && spec_data.stiffness == 0.0)
                             {
                                 TBOX_WARNING(d_object_name << ":\n  Target point with zero penalty spring "
                                                               "constant encountered in ASCII input file "
@@ -1455,6 +1451,8 @@ IBStandardInitializer::readTargetPointFiles(const std::string& extension)
                                                            << target_point_stiffness_filename << "." << std::endl);
                                 warned = true;
                             }
+
+                            d_target_spec_data[ln][j][n] = spec_data;
                         }
                     }
                 }
@@ -1479,11 +1477,7 @@ IBStandardInitializer::readTargetPointFiles(const std::string& extension)
             // values are to be employed, for this particular structure.
             if (!d_enable_target_points[ln][j])
             {
-                for (int k = 0; k < d_num_vertex[ln][j]; ++k)
-                {
-                    d_target_spec_data[ln][j][k].stiffness = 0.0;
-                    d_target_spec_data[ln][j][k].damping = 0.0;
-                }
+                d_target_spec_data[ln][j].clear();
             }
             else
             {
@@ -1536,9 +1530,6 @@ IBStandardInitializer::readAnchorPointFiles(const std::string& extension)
             if (d_use_file_batons && rank != 0) IBTK_MPI::recv(&flag, sz, rank - 1, false, j);
 
             std::set<int> anchor_point_idxs;
-            AnchorSpec default_spec;
-            default_spec.is_anchor_point = false;
-            d_anchor_spec_data[ln][j].resize(d_num_vertex[ln][j], default_spec);
 
             const std::string anchor_point_filename = d_base_filename[ln][j] + extension;
             std::ifstream file_stream(anchor_point_filename);
@@ -1612,7 +1603,9 @@ IBStandardInitializer::readAnchorPointFiles(const std::string& extension)
                         else
                         {
                             anchor_point_idxs.insert(n);
-                            d_anchor_spec_data[ln][j][n].is_anchor_point = true;
+                            AnchorSpec spec_data;
+                            spec_data.is_anchor_point = true;
+                            d_anchor_spec_data[ln][j][n] = spec_data;
                         }
                     }
                 }
@@ -2522,20 +2515,21 @@ IBStandardInitializer::initializeNodeData(const std::pair<int, int>& point_index
     // vertex.
     if (d_enable_target_points[level_number][j])
     {
-        const TargetSpec& spec_data = getVertexTargetSpec(point_index, level_number);
-        const double kappa_target = spec_data.stiffness;
-        const double eta_target = spec_data.damping;
-        const Point& X_target = getVertexPosn(point_index, level_number);
-        node_data.push_back(new IBTargetPointForceSpec(mastr_idx, kappa_target, eta_target, X_target));
+        const TargetSpec* spec_data = getVertexTargetSpec(point_index, level_number);
+        if (spec_data)
+        {
+            const Point& X_target = getVertexPosn(point_index, level_number);
+            node_data.push_back(
+                new IBTargetPointForceSpec(mastr_idx, spec_data->stiffness, spec_data->damping, X_target));
+        }
     }
 
     // Initialize any anchor point specifications associated with the present
     // vertex.
     if (d_enable_anchor_points[level_number][j])
     {
-        const AnchorSpec& spec_data = getVertexAnchorSpec(point_index, level_number);
-        const bool is_anchor_point = spec_data.is_anchor_point;
-        if (is_anchor_point)
+        const AnchorSpec* spec_data = getVertexAnchorSpec(point_index, level_number);
+        if (spec_data && spec_data->is_anchor_point)
         {
             node_data.push_back(new IBAnchorPointSpec(mastr_idx));
         }

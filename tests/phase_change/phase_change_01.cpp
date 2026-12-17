@@ -38,6 +38,8 @@
 #include <fstream>
 #include <iomanip>
 
+#include "../tests.h"
+
 #include <ibamr/app_namespaces.h>
 
 namespace
@@ -53,7 +55,7 @@ struct LiquidFractionProperty
 
 void
 set_property_from_liquid_fraction(const int property_idx,
-                                  Pointer<Variable<NDIM>> /*property_var*/,
+                                  Pointer<hier::Variable<NDIM>> /*property_var*/,
                                   Pointer<HierarchyMathOps> hier_math_ops,
                                   const int /*cycle_num*/,
                                   const double time,
@@ -153,6 +155,7 @@ main(int argc, char* argv[])
 {
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+    Logger::getInstance()->setAbortAppender(new TestAppender());
 
     { // cleanup dynamically allocated objects prior to shutdown
 

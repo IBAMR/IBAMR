@@ -19,8 +19,9 @@
 #include <ibamr/config.h>
 
 #include <ibtk/AppInitializer.h>
-#include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
+#include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/muParserCartGridFunction.h>
 
@@ -57,6 +58,23 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <tuple>
 #include <utility>
 #include <vector>
+
+// Set a fluid property, the density or the viscosity, at the requested time with the CartGridFunction passed as ctx.
+// Register it with registerResetFluidDensityFcn() or registerResetFluidViscosityFcn() of the variable-coefficient
+// fluid solver: without an advection-diffusion integrator, nothing else sets a variable property after t = 0.
+inline void
+callSetFluidPropertyCallbackFunction(int property_idx,
+                                     SAMRAI::tbox::Pointer<SAMRAI::hier::Variable<NDIM>> property_var,
+                                     SAMRAI::tbox::Pointer<IBTK::HierarchyMathOps> hier_math_ops,
+                                     const int /*cycle_num*/,
+                                     const double time,
+                                     const double /*current_time*/,
+                                     const double /*new_time*/,
+                                     void* ctx)
+{
+    static_cast<IBTK::CartGridFunction*>(ctx)->setDataOnPatchHierarchy(
+        property_idx, property_var, hier_math_ops->getPatchHierarchy(), time);
+} // callSetFluidPropertyCallbackFunction
 
 // A utility function that prints @p out to plog by sending each string to
 // rank 0.
@@ -274,8 +292,7 @@ setup_hierarchy(SAMRAI::tbox::Pointer<IBTK::AppInitializer> app_initializer,
 
     // More questionable SAMRAI design decisions - we have to register refine
     // operations associated with different variables with the grid geometry class
-    grid_geometry->addSpatialRefineOperator(new geom::CartesianCellDoubleLinearRefine<spacedim>());
-    grid_geometry->addSpatialRefineOperator(new IBTK::CartSideDoubleSpecializedLinearRefine());
+    grid_geometry->addSpatialRefineOperator(new IBTK::CartSideDoubleLinearRefine());
 
     tbox::Pointer<hier::PatchHierarchy<spacedim>> patch_hierarchy =
         new hier::PatchHierarchy<spacedim>("PatchHierarchy", grid_geometry);
@@ -379,21 +396,6 @@ setup_hierarchy(SAMRAI::tbox::Pointer<IBTK::AppInitializer> app_initializer,
     {
         IBTK::muParserCartGridFunction f_fcn("f", f_db, patch_hierarchy->getGridGeometry());
         f_fcn.setDataOnPatchHierarchy(f_idx, f_var, patch_hierarchy, 0.0);
-
-        using ITC = IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-        std::vector<ITC> ghost_cell_components(1);
-        const std::string refine_type = f_data_type == "CELL" ? "LINEAR_REFINE" : "SPECIALIZED_LINEAR_REFINE";
-        ghost_cell_components[0] = ITC(f_idx,
-                                       refine_type,
-                                       true,
-                                       "CONSERVATIVE_COARSEN",
-                                       "LINEAR",
-                                       false,
-                                       {}, // f_bc_coefs
-                                       nullptr);
-        IBTK::HierarchyGhostCellInterpolation ghost_fill_op;
-        ghost_fill_op.initializeOperatorState(ghost_cell_components, patch_hierarchy);
-        ghost_fill_op.fillData(/*time*/ 0.0);
     }
 
     return std::make_tuple(patch_hierarchy, error_detector, box_generator, load_balancer, gridding_algorithm, f_idx);

@@ -437,9 +437,11 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
         use_current_ctx ? var_db->mapVariableAndContextToIndex(d_ls_solid_var, d_adv_diff_solver->getCurrentContext()) :
         use_new_ctx     ? var_db->mapVariableAndContextToIndex(d_ls_solid_var, d_adv_diff_solver->getNewContext()) :
                           IBTK::invalid_index;
+    // The first coarse-fine ghost layer of the level set enters the normal averages of the surface force, so it uses
+    // the coarse-fine fix-up with refine type NONE.
     InterpolationTransactionComponent ls_solid_transaction(d_ls_solid_idx,
                                                            ls_solid_idx,
-                                                           /*DATA_REFINE_TYPE*/ "CONSERVATIVE_LINEAR_REFINE",
+                                                           /*DATA_REFINE_TYPE*/ "NONE",
                                                            /*USE_CF_INTERPOLATION*/ true,
                                                            /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
                                                            /*BDRY_EXTRAP_TYPE*/ "LINEAR",
@@ -457,9 +459,11 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
                           var_db->mapVariableAndContextToIndex(u_var, d_fluid_solver->getCurrentContext()) :
                       use_new_ctx ? var_db->mapVariableAndContextToIndex(u_var, d_fluid_solver->getNewContext()) :
                                     IBTK::invalid_index;
+    // The first coarse-fine ghost layer of u enters the normal differences of the surface force, so it uses the
+    // coarse-fine fix-up with refine type NONE.
     InterpolationTransactionComponent u_transaction(d_u_idx,
                                                     u_idx,
-                                                    /*DATA_REFINE_TYPE*/ "CONSERVATIVE_LINEAR_REFINE",
+                                                    /*DATA_REFINE_TYPE*/ "NONE",
                                                     /*USE_CF_INTERPOLATION*/ true,
                                                     /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
                                                     /*BDRY_EXTRAP_TYPE*/ "LINEAR",
@@ -506,9 +510,11 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
             TBOX_ERROR("This statement should not be reached");
         }
 
+        // The first coarse-fine ghost layer of mu enters the normal averages of the surface force, so it uses the
+        // coarse-fine fix-up with refine type NONE.
         InterpolationTransactionComponent mu_transaction_comp(d_mu_idx,
                                                               mu_idx,
-                                                              /*DATA_REFINE_TYPE*/ "CONSERVATIVE_LINEAR_REFINE",
+                                                              /*DATA_REFINE_TYPE*/ "NONE",
                                                               /*USE_CF_INTERPOLATION*/ true,
                                                               /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
                                                               /*BDRY_EXTRAP_TYPE*/ "LINEAR",
@@ -533,10 +539,11 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
     InterpolationTransactionComponent p_transaction_comp;
     if (p_ins_bc_coef)
     {
-        p_ins_bc_coef->setTargetVelocityPatchDataIndex(d_u_idx);
+        // The first coarse-fine ghost layer of p enters the normal averages of the surface force, so it uses the
+        // coarse-fine fix-up with refine type NONE.
         InterpolationTransactionComponent p_transaction_comp(d_p_idx,
                                                              p_idx,
-                                                             /*DATA_REFINE_TYPE*/ "CONSERVATIVE_LINEAR_REFINE",
+                                                             /*DATA_REFINE_TYPE*/ "NONE",
                                                              /*USE_CF_INTERPOLATION*/ true,
                                                              /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
                                                              /*BDRY_EXTRAP_TYPE*/ "LINEAR",
@@ -550,10 +557,11 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
     }
     else if (p_vc_ins_bc_coef)
     {
-        p_vc_ins_bc_coef->setTargetVelocityPatchDataIndex(d_u_idx);
+        // The first coarse-fine ghost layer of p enters the normal averages of the surface force, so it uses the
+        // coarse-fine fix-up with refine type NONE.
         InterpolationTransactionComponent p_transaction_comp(d_p_idx,
                                                              p_idx,
-                                                             /*DATA_REFINE_TYPE*/ "CONSERVATIVE_LINEAR_REFINE",
+                                                             /*DATA_REFINE_TYPE*/ "NONE",
                                                              /*USE_CF_INTERPOLATION*/ true,
                                                              /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
                                                              /*BDRY_EXTRAP_TYPE*/ "LINEAR",

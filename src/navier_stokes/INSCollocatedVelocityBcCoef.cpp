@@ -18,8 +18,10 @@
 #include <ibamr/StokesBcCoefStrategy.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/ins_velocity_bc.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 
 #include <tbox/MathUtilities.h>
 #include <tbox/Pointer.h>
@@ -200,6 +202,14 @@ INSCollocatedVelocityBcCoef::setHomogeneousBc(bool homogeneous_bc)
     return;
 } // setHomogeneousBc
 
+bool
+INSCollocatedVelocityBcCoef::dependsOnTargetPatchData(const Patch<NDIM>& patch,
+                                                      const BoundaryBox<NDIM>& bdry_box,
+                                                      const double fill_time) const
+{
+    return IBTK::detail::depends_on_target_patch_data(d_bc_coefs[d_comp_idx], patch, bdry_box, fill_time);
+} // dependsOnTargetPatchData
+
 void
 INSCollocatedVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,
                                         Pointer<ArrayData<NDIM, double>>& bcoef_data,
@@ -255,27 +265,11 @@ INSCollocatedVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_
         double& alpha = (*acoef_data)(i, 0);
         double& beta = (*bcoef_data)(i, 0);
         double& gamma = (*gcoef_data)(i, 0);
-        const bool velocity_bc = IBTK::rel_equal_eps(alpha, 1.0);
-        const bool traction_bc = IBTK::rel_equal_eps(beta, 1.0);
-#if !defined(NDEBUG)
-        TBOX_ASSERT((velocity_bc || traction_bc) && !(velocity_bc && traction_bc));
-#endif
-        if (velocity_bc)
-        {
-            alpha = 1.0;
-            beta = 0.0;
-        }
-        else if (traction_bc)
+        if (detail::classify_velocity_bc(alpha, beta) == detail::VelocityBcType::TRACTION)
         {
             if (d_comp_idx == bdry_normal_axis)
             {
                 // Set du/dn = 0.
-                //
-                // NOTE: We would prefer to determine the ghost cell value of
-                // the normal velocity so that div u = 0 in the ghost cell.
-                // This could be done here, but it is more convenient to do so
-                // as a post-processing step after the tangential velocity ghost
-                // cell values have all been set.
                 alpha = 0.0;
                 beta = 1.0;
                 gamma = 0.0;
@@ -301,10 +295,6 @@ INSCollocatedVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_
                 }
                 }
             }
-        }
-        else
-        {
-            TBOX_ERROR("this statement should not be reached!\n");
         }
     }
     return;

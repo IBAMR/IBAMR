@@ -28,6 +28,7 @@
 #include <RefineOperator.h>
 
 #include <set>
+#include <vector>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
 
@@ -69,7 +70,18 @@ extern "C"
                                              const int& loc_index,
                                              const int* ratio_to_coarser,
                                              const int* blower,
-                                             const int* bupper);
+                                             const int* bupper,
+                                             const int* offsets,
+                                             const int& olower0,
+                                             const int& oupper0,
+                                             const int& olower1,
+                                             const int& oupper1
+#if (NDIM == 3)
+                                             ,
+                                             const int& olower2,
+                                             const int& oupper2
+#endif
+    );
 
     void CC_QUAD_NORMAL_INTERPOLATION_FC(double* U,
                                          const int& U_gcw,
@@ -171,9 +183,8 @@ CartCellDoubleQuadraticCFInterpolation::postprocessRefine(Patch<NDIM>& fine,
 } // postprocessRefine
 
 void
-CartCellDoubleQuadraticCFInterpolation::setConsistentInterpolationScheme(const bool consistent_type_2_bdry)
+CartCellDoubleQuadraticCFInterpolation::setConsistentInterpolationScheme(const bool /*consistent_type_2_bdry*/)
 {
-    d_consistent_type_2_bdry = consistent_type_2_bdry;
     return;
 } // setConsistentInterpolationScheme
 
@@ -311,6 +322,9 @@ CartCellDoubleQuadraticCFInterpolation::postprocessRefine_optimized(Patch<NDIM>&
             const BoundaryBox<NDIM>& bdry_box = cf_bdry_codim1_boxes[k];
             const Box<NDIM> bc_fill_box = pgeom_fine->getBoundaryFillBox(bdry_box, patch_box_fine, ghost_width_to_fill);
             const unsigned int location_index = bdry_box.getLocationIndex();
+            // The kernel uses centered stencils at every coarse cell.
+            const Box<NDIM> offset_box = Box<NDIM>::coarsen(bc_fill_box, ratio);
+            const std::vector<int> offsets(NDIM * offset_box.size(), 0);
             for (int depth = 0; depth < data_depth; ++depth)
             {
                 double* const U_fine = fdata->getPointer(depth);
@@ -338,7 +352,18 @@ CartCellDoubleQuadraticCFInterpolation::postprocessRefine_optimized(Patch<NDIM>&
                                                     location_index,
                                                     ratio,
                                                     bc_fill_box.lower(),
-                                                    bc_fill_box.upper());
+                                                    bc_fill_box.upper(),
+                                                    offsets.data(),
+                                                    offset_box.lower(0),
+                                                    offset_box.upper(0),
+                                                    offset_box.lower(1),
+                                                    offset_box.upper(1)
+#if (NDIM == 3)
+                                                        ,
+                                                    offset_box.lower(2),
+                                                    offset_box.upper(2)
+#endif
+                );
             }
         }
     }

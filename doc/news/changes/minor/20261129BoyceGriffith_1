@@ -1,0 +1,3 @@
+Fixed: The FAC point and box smoothers now set the physical boundary ghost values next to a coarse-fine interface from the current coarse-fine values, not those of the previous sweep.
+<br>
+(Boyce Griffith, 2026/11/29)

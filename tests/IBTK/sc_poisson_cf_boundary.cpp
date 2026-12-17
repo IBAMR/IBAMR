@@ -18,10 +18,12 @@
 #include <ibtk/SCPoissonPETScLevelSolver.h>
 
 #include <tbox/Database.h>
+#include <tbox/Logger.h>
 
 #include <CoarseFineBoundary.h>
 #include <LocationIndexRobinBcCoefs.h>
 #include <PoissonSpecifications.h>
+#include <ProcessorMapping.h>
 #include <SAMRAIVectorReal.h>
 #include <SideData.h>
 #include <SideGeometry.h>
@@ -114,6 +116,27 @@ main(int argc, char* argv[])
 
     // The correction of the right-hand side at the coarse-fine boundary, for a right-hand side without ghost cells.
     CoarseFineBoundary<NDIM> cf_boundary(*hierarchy, ln, IntVector<NDIM>(1));
+
+    // Boundary boxes exist only for local patches, so reading those of another process's patch must stop. Only process
+    // 0 reads them, so that it writes the error to the output file before any other process ends the run.
+    Pointer<Database> test_db = input_db->getDatabase("test");
+    if (test_db->getBoolWithDefault("read_remote_patch_boundaries", false) && IBTK_MPI::getRank() == 0)
+    {
+        // Do not print file names or line numbers to the output file.
+        Pointer<Logger::Appender> abort_append(new TestAppender());
+        Logger::getInstance()->setAbortAppender(abort_append);
+        const ProcessorMapping& mapping = level->getProcessorMapping();
+        for (int patch_num = 0; patch_num < level->getNumberOfPatches(); ++patch_num)
+        {
+            if (!mapping.isMappingLocal(patch_num))
+            {
+                const SAMRAI::tbox::Array<BoundaryBox<NDIM>>& remote_bdry = cf_boundary.getBoundaries(patch_num, 1);
+                plog << "patch " << patch_num << " is not local but has " << remote_bdry.getSize()
+                     << " boundary boxes\n";
+            }
+        }
+    }
+
     double correction_l1 = 0.0;
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
     {

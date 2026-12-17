@@ -15,8 +15,10 @@
 
 #include <ibamr/IIMethod.h>
 #include <ibamr/INSHierarchyIntegrator.h>
+#include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/ibamr_utilities.h>
 
+#include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/FEDataInterpolation.h>
 #include <ibtk/FEDataManager.h>
 #include <ibtk/IBTK_CHKERRQ.h>
@@ -111,6 +113,7 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <map>
 #include <memory>
 #include <ostream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -223,6 +226,9 @@ IIMethod::IIMethod(const std::string& object_name,
 
 IIMethod::~IIMethod()
 {
+    d_p_ghost_fill_schedule.setNull();
+    d_p_phys_bdry_op.reset();
+    d_p_scratch_cached_idx.reset();
     d_ghost_data_accumulator.reset();
     for (unsigned int part = 0; part < d_num_parts; ++part)
     {
@@ -2181,9 +2187,6 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
         const double patch_dx_min = *std::min_element(patch_dx, patch_dx + NDIM);
 
         const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-        const double* const x_lower = pgeom->getXLower();
-        const double* const x_upper = pgeom->getXUpper();
-
         const double* const dx = pgeom->getDx();
 
         double diag_dis = 0.0;
@@ -2200,15 +2203,6 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
         const double dh = d_p_calc_width * sqrt(diag_dis);
 
         const int p_ghost_num = static_cast<int>(ceil(2.0 * dh / patch_dx_min));
-
-        std::array<double, NDIM> x_lower_gh, x_upper_gh;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            x_lower_gh[d] = x_lower[d] - (static_cast<double>(p_ghost_num)) * dx[d];
-            x_upper_gh[d] = x_upper[d] + (static_cast<double>(p_ghost_num)) * dx[d];
-        }
-        double* x_upper_ghost = x_upper_gh.data();
-        double* x_lower_ghost = x_lower_gh.data();
 
         // Setup vectors to store the values of U and X at the quadrature
         // points.
@@ -2356,21 +2350,6 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
             const double* const xx = &x_qp[NDIM * k];
             const hier::Index<NDIM> i = IndexUtilities::getCellIndex(xx, patch_geom, interp_box);
             if (interp_box.contains(i)) local_indices.push_back(k);
-
-            const double* const x_i = &x_in_qp[NDIM * k];
-            const hier::Index<NDIM> ip = IndexUtilities::getCellIndex(
-                x_i, x_lower_ghost, x_upper_ghost, patch_geom->getDx(), ghost_box.lower(), ghost_box.upper());
-            if (!ghost_box.contains(ip) && interp_box.contains(i))
-                TBOX_ERROR(d_object_name << "::IIMethod():\n"
-                                         << " the pressure interpolation ghost width hasn't beeen properly set"
-                                         << std::endl);
-            const double* const x_o = &x_out_qp[NDIM * k];
-            const hier::Index<NDIM> op = IndexUtilities::getCellIndex(
-                x_o, x_lower_ghost, x_upper_ghost, patch_geom->getDx(), ghost_box.lower(), ghost_box.upper());
-            if (!ghost_box.contains(op) && interp_box.contains(i))
-                TBOX_ERROR(d_object_name << "::IIMethod():\n"
-                                         << " the pressure interpolation ghost width hasn't beeen properly set"
-                                         << std::endl);
         }
 
         const unsigned int nindices = static_cast<int>(local_indices.size());
@@ -2471,18 +2450,45 @@ IIMethod::calculateInterfacialFluidForces(const int p_data_idx, double data_time
                                  << std::endl);
     }
 
-    const int finest_ln = d_hierarchy->getFinestLevelNumber();
-    const auto p_scratch_data_idx = d_eulerian_data_cache->getCachedPatchDataIndex(d_p_scratch_idx);
-    RefineAlgorithm<NDIM> ghost_fill_alg_p;
-    // TODO: Can we cache this algorithm/schedule?
-    ghost_fill_alg_p.registerRefine(p_scratch_data_idx, p_data_idx, p_scratch_data_idx, nullptr);
-    Pointer<RefineSchedule<NDIM>> ghost_fill_schd_p =
-        ghost_fill_alg_p.createSchedule(d_hierarchy->getPatchLevel(finest_ln));
+    if (!d_p_scratch_cached_idx)
+    {
+        d_p_scratch_cached_idx.emplace(d_eulerian_data_cache->getCachedPatchDataIndex(d_p_scratch_idx));
+    }
+    const int p_scratch_data_idx = *d_p_scratch_cached_idx;
+    INSHierarchyIntegrator* const ins_integrator = getINSHierarchyIntegrator();
+    if (!d_p_ghost_fill_schedule)
+    {
+        const int finest_ln = d_hierarchy->getFinestLevelNumber();
+        auto p_phys_bdry_op = std::make_unique<CartCellRobinPhysBdryOp>(
+            p_scratch_data_idx, ins_integrator->getPressureBoundaryConditions(), /*homogeneous_bc*/ false);
+        RefineAlgorithm<NDIM> ghost_fill_alg_p;
+        ghost_fill_alg_p.registerRefine(p_scratch_data_idx, p_data_idx, p_scratch_data_idx, nullptr);
+        d_p_ghost_fill_schedule =
+            ghost_fill_alg_p.createSchedule(d_hierarchy->getPatchLevel(finest_ln), p_phys_bdry_op.get());
+        d_p_phys_bdry_op = std::move(p_phys_bdry_op);
+        d_p_ghost_fill_source_idx = p_data_idx;
+    }
+    else if (*d_p_ghost_fill_source_idx != p_data_idx)
+    {
+        TBOX_ERROR(d_object_name << "::calculateInterfacialFluidForces():\n"
+                                 << "  p_data_idx changed from " << *d_p_ghost_fill_source_idx << " to " << p_data_idx
+                                 << " without a regrid\n"
+                                 << "  Pass the same patch data index on every call between regrids\n");
+    }
 
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int u_new_idx =
+        var_db->mapVariableAndContextToIndex(ins_integrator->getVelocityVariable(), ins_integrator->getNewContext());
+    StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(ins_integrator->getVelocityBoundaryConditions(),
+                                                              ins_integrator->getPressureBoundaryConditions(),
+                                                              u_new_idx,
+                                                              p_scratch_data_idx,
+                                                              /*homogeneous_bc*/ false);
+    d_p_ghost_fill_schedule->fillData(data_time);
+    StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(ins_integrator->getVelocityBoundaryConditions(),
+                                                              ins_integrator->getPressureBoundaryConditions());
     for (unsigned part = 0; part < d_num_parts; ++part)
     {
-        // TODO: Does this need to be re-filled for each part?
-        ghost_fill_schd_p->fillData(data_time);
         extrapolatePressureForTraction(p_scratch_data_idx, data_time, part);
         computeFluidTraction(data_time, part);
     }
@@ -3122,6 +3128,7 @@ IIMethod::spreadForce(const int f_data_idx,
     // ignores ghost cells that do not correspond to degrees of freedom.
     if (f_phys_bdry_op)
     {
+        const std::set<int> f_phys_bdry_op_indices = f_phys_bdry_op->getPatchDataIndices();
         f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
         for (int ln = 0; ln <= finest_ln; ++ln)
         {
@@ -3133,7 +3140,7 @@ IIMethod::spreadForce(const int f_data_idx,
                 f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
             }
         }
-        f_phys_bdry_op->setPatchDataIndex(f_data_idx);
+        f_phys_bdry_op->setPatchDataIndices(f_phys_bdry_op_indices);
     }
 
     // Sum the forces spread into patch ghost regions into the owning patches.
@@ -3483,6 +3490,46 @@ IIMethod::initializePatchHierarchy(Pointer<PatchHierarchy<NDIM>> hierarchy,
     d_hierarchy = hierarchy;
     d_gridding_alg = gridding_alg;
 
+    if (d_use_u_interp_correction || d_compute_fluid_traction)
+    {
+        // The points x_qp -/+ n dh are at most ceil(dh / dx_min) cells from a quadrature point in the patch, and the
+        // kernel reads getMinimumGhostWidth() - 1 more cells. dh / dx_min depends on the level if a refinement ratio
+        // differs between directions, so take the largest width over all levels.
+        const Pointer<CartesianGridGeometry<NDIM>> grid_geom = hierarchy->getGridGeometry();
+        const double* const dx_coarsest = grid_geom->getDx();
+        std::vector<std::pair<std::string, double>> calc_widths;
+        if (d_use_u_interp_correction) calc_widths.emplace_back("wss_calc_width", d_wss_calc_width);
+        if (d_compute_fluid_traction) calc_widths.emplace_back("p_calc_width", d_p_calc_width);
+        for (const auto& calc_width : calc_widths)
+        {
+            int required_gcw = 0;
+            IntVector<NDIM> ratio(1);
+            for (int ln = 0; ln < gridding_alg->getMaxLevels(); ++ln)
+            {
+                if (ln > 0) ratio *= gridding_alg->getRatioToCoarserLevel(ln);
+                double diag_dis = 0.0;
+                double dx_min = std::numeric_limits<double>::max();
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    const double dx = dx_coarsest[d] / static_cast<double>(ratio(d));
+                    diag_dis += dx * dx;
+                    dx_min = std::min(dx_min, dx);
+                }
+                required_gcw = std::max(required_gcw,
+                                        static_cast<int>(std::ceil(calc_width.second * std::sqrt(diag_dis) / dx_min)) +
+                                            LEInteractor::getMinimumGhostWidth(d_default_interp_spec.kernel_fcn) - 1);
+            }
+            if (d_ghosts.min() < required_gcw)
+            {
+                TBOX_ERROR(d_object_name << "::initializePatchHierarchy():\n"
+                                         << "  the ghost cell width " << d_ghosts.min() << " is less than "
+                                         << required_gcw << ", the width that " << calc_width.first << " = "
+                                         << calc_width.second << " requires\n"
+                                         << "  increase min_ghost_cell_width\n");
+            }
+        }
+    }
+
     // Initialize the FE data manager.
     for (unsigned int part = 0; part < d_num_parts; ++part)
     {
@@ -3515,6 +3562,10 @@ IIMethod::beginDataRedistribution(Pointer<PatchHierarchy<NDIM>> /*hierarchy*/,
     IBAMR_TIMER_START(t_begin_data_redistribution);
     // clear data that is specific to the current patch hierarchy
     d_ghost_data_accumulator.reset();
+    d_p_ghost_fill_schedule.setNull();
+    d_p_ghost_fill_source_idx.reset();
+    d_p_phys_bdry_op.reset();
+    d_p_scratch_cached_idx.reset();
     IBAMR_TIMER_STOP(t_begin_data_redistribution);
     return;
 } // beginDataRedistribution

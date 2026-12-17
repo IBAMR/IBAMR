@@ -14,6 +14,10 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibamr/StaggeredStokesPETScMatUtilities.h>
+#include <ibamr/StokesBcCoefStrategy.h>
+#include <ibamr/ibamr_enums.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
+#include <ibamr/private/ins_velocity_bc.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/IBTK_CHKERRQ.h>
@@ -21,9 +25,12 @@
 #include <ibtk/IndexUtilities.h>
 #include <ibtk/PETScMatUtilities.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
+#include <ibtk/PoissonUtilities.h>
 #include <ibtk/SideSynchCopyFillPattern.h>
 #include <ibtk/compiler_hints.h>
+#include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/ScopedShiftedPatchGeometry.h>
 
 #include <tbox/Array.h>
 #include <tbox/MathUtilities.h>
@@ -64,10 +71,12 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <ostream>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include <ibamr/namespaces.h> // IWYU pragma: keep
@@ -87,6 +96,287 @@ compute_tangential_extension(const Box<NDIM>& box, const int data_axis)
     extended_box.upper()(data_axis) += 1;
     return extended_box;
 } // compute_tangential_extension
+
+// The key of a row of the velocity part of the matrix: the component and the index of the side.
+using RowKey = std::array<int, NDIM + 1>;
+
+RowKey
+get_row_key(const SideIndex<NDIM>& i_s)
+{
+    RowKey key;
+    key[0] = static_cast<int>(i_s.getAxis());
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        key[d + 1] = i_s(d);
+    }
+    return key;
+} // get_row_key
+
+// The couplings of the rows of tangential velocities to the normal velocities on a physical boundary, as pairs of the
+// global DOF index of the column and the coefficient.
+using TractionCouplings = std::map<RowKey, std::vector<std::pair<int, double>>>;
+
+// The couplings of each patch of a level, by patch number.
+using PatchTractionCouplings = std::map<int, TractionCouplings>;
+
+// Add value to the coefficient of column in row, appending the column to the row if the row does not contain it.
+void
+add_to_row(std::vector<std::pair<int, double>>& row, const int column, const double value)
+{
+    const std::vector<std::pair<int, double>>::iterator it =
+        std::find_if(row.begin(), row.end(), [column](const auto& c) { return c.first == column; });
+    if (it == row.end())
+    {
+        row.emplace_back(column, value);
+    }
+    else
+    {
+        it->second += value;
+    }
+} // add_to_row
+
+// Return the couplings of tangential velocity rows next to TRACTION boundaries to the normal velocities on the
+// boundary: D/h times the derivative of gamma in u_G = u_I + h*gamma, with ghost value u_G, interior value u_I, and
+// gamma the inhomogeneous coefficient of the TRACTION condition. Coarse-fine ghost values have no column.
+TractionCouplings
+compute_traction_couplings(Patch<NDIM>& patch,
+                           const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                           const double data_time,
+                           const double D,
+                           const IBTK::BdryInterpType bdry_interp_type,
+                           const SideData<NDIM, int>& u_dof_index_data)
+{
+    TractionCouplings couplings;
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    const double* const dx = pgeom->getDx();
+    const Box<NDIM> ghost_box = Box<NDIM>::grow(patch.getBox(), IntVector<NDIM>(1));
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    for (unsigned int axis = 0; axis < NDIM; ++axis)
+    {
+        auto stokes_bc_coef = dynamic_cast<StokesBcCoefStrategy*>(u_bc_coefs[axis]);
+        if (!stokes_bc_coef || stokes_bc_coef->getTractionBcType() != TRACTION)
+        {
+            continue;
+        }
+        for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+        {
+            const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
+            const unsigned int location_index = bdry_box.getLocationIndex();
+            const unsigned int bdry_normal_axis = location_index / 2;
+            const bool is_lower = location_index % 2 == 0;
+            if (bdry_normal_axis == axis)
+            {
+                continue;
+            }
+            const BoundaryBox<NDIM> trimmed_bdry_box =
+                PhysicalBoundaryUtilities::trimBoundaryCodim1Box(bdry_box, patch);
+            const Box<NDIM> bc_coef_box = compute_tangential_extension(
+                PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box), axis);
+            Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            Pointer<ArrayData<NDIM, double>> gcoef_data;
+            static const bool homogeneous_bc = true;
+            stokes_bc_coef->clearTargetPatchDataIndex();
+            stokes_bc_coef->setHomogeneousBc(homogeneous_bc);
+            detail::set_component_bc_coefs(
+                *stokes_bc_coef, axis, patch, trimmed_bdry_box, acoef_data, bcoef_data, gcoef_data, data_time);
+            const auto is_traction_face = [&](const hier::Index<NDIM>& i) {
+                return detail::classify_velocity_bc((*acoef_data)(i, 0), (*bcoef_data)(i, 0)) ==
+                       detail::VelocityBcType::TRACTION;
+            };
+            if (!detail::has_traction_face(*acoef_data, *bcoef_data))
+            {
+                continue;
+            }
+            const std::vector<StokesBcCoefStrategy::SideStencil> stencils = stokes_bc_coef->getTractionStencil(
+                patch, trimmed_bdry_box, bc_coef_box, ghost_box, bdry_interp_type, data_time);
+            for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
+            {
+                const hier::Index<NDIM>& i = bc();
+                if (!is_traction_face(i))
+                {
+                    continue;
+                }
+                const StokesBcCoefStrategy::SideStencil& stencil = stencils[bc_coef_box.offset(i)];
+                if (stencil.empty())
+                {
+                    continue;
+                }
+                hier::Index<NDIM> i_intr = i;
+                if (!is_lower)
+                {
+                    i_intr(bdry_normal_axis) -= 1;
+                }
+                std::vector<std::pair<int, double>>& row =
+                    couplings[get_row_key(SideIndex<NDIM>(i_intr, axis, SideIndex<NDIM>::Lower))];
+                const double h = dx[bdry_normal_axis];
+                for (const auto& entry : stencil)
+                {
+                    const int column = u_dof_index_data(entry.first);
+                    if (column < 0)
+                    {
+                        continue;
+                    }
+                    add_to_row(row, column, D / h * entry.second);
+                }
+            }
+        }
+    }
+    return couplings;
+} // compute_traction_couplings
+
+// Add D/h^2*(u_I - u_div) (get_normal_stress_stencil()) to the normal-velocity rows at TRACTION
+// boundaries. The matrix omits the velocities that are not DOFs and the boundary data in gamma, the inhomogeneous
+// coefficient of a tangential ghost value. StaggeredStokesPETScLevelSolver adds their terms to the right-hand side.
+void
+add_normal_stress_couplings(TractionCouplings& couplings,
+                            Patch<NDIM>& patch,
+                            const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                            const double data_time,
+                            const double D,
+                            const IBTK::BdryInterpType bdry_interp_type,
+                            const SideData<NDIM, int>& u_dof_index_data)
+{
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    const double* const dx = pgeom->getDx();
+    const Box<NDIM> ghost_box = Box<NDIM>::grow(patch.getBox(), IntVector<NDIM>(1));
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+    {
+        const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
+        const unsigned int location_index = bdry_box.getLocationIndex();
+        const unsigned int bdry_normal_axis = location_index / 2;
+        const bool is_lower = location_index % 2 == 0;
+        const auto normal_bc_coef = dynamic_cast<StokesBcCoefStrategy*>(u_bc_coefs[bdry_normal_axis]);
+        if (!normal_bc_coef || normal_bc_coef->getTractionBcType() != TRACTION)
+        {
+            continue;
+        }
+        const BoundaryBox<NDIM> trimmed_bdry_box = PhysicalBoundaryUtilities::trimBoundaryCodim1Box(bdry_box, patch);
+        const Box<NDIM> normal_bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+
+        Pointer<ArrayData<NDIM, double>> normal_acoef_data = new ArrayData<NDIM, double>(normal_bc_coef_box, 1);
+        Pointer<ArrayData<NDIM, double>> normal_bcoef_data = new ArrayData<NDIM, double>(normal_bc_coef_box, 1);
+        Pointer<ArrayData<NDIM, double>> normal_gcoef_data;
+        normal_bc_coef->clearTargetPatchDataIndex();
+        normal_bc_coef->setHomogeneousBc(true);
+        normal_bc_coef->setBcCoefs(
+            normal_acoef_data, normal_bcoef_data, normal_gcoef_data, nullptr, patch, trimmed_bdry_box, data_time);
+        std::vector<hier::Index<NDIM>> open_faces;
+        for (Box<NDIM>::Iterator it(normal_bc_coef_box); it; it++)
+        {
+            if (detail::classify_velocity_bc((*normal_acoef_data)(it(), 0), (*normal_bcoef_data)(it(), 0)) ==
+                detail::VelocityBcType::TRACTION)
+            {
+                open_faces.push_back(it());
+            }
+        }
+        if (open_faces.empty())
+        {
+            continue;
+        }
+
+        // The boundary conditions of the tangential components at the locations of their ghost values, and the
+        // dependence of the inhomogeneous coefficient on the normal velocities.
+        struct TangentialBc
+        {
+            Pointer<ArrayData<NDIM, double>> acoef_data, bcoef_data;
+            Box<NDIM> bc_coef_box;
+            std::vector<StokesBcCoefStrategy::SideStencil> stencils;
+        };
+        std::array<TangentialBc, NDIM> tangential_bcs;
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            if (axis == bdry_normal_axis)
+            {
+                continue;
+            }
+            const Box<NDIM> bc_coef_box = compute_tangential_extension(normal_bc_coef_box, axis);
+            TangentialBc& bc = tangential_bcs[axis];
+            bc.bc_coef_box = bc_coef_box;
+            bc.acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            bc.bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            Pointer<ArrayData<NDIM, double>> gcoef_data;
+            auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(u_bc_coefs[axis]);
+            if (extended_bc_coef)
+            {
+                extended_bc_coef->clearTargetPatchDataIndex();
+                extended_bc_coef->setHomogeneousBc(true);
+            }
+            detail::set_component_bc_coefs(
+                *u_bc_coefs[axis], axis, patch, trimmed_bdry_box, bc.acoef_data, bc.bcoef_data, gcoef_data, data_time);
+            auto stokes_bc_coef = dynamic_cast<StokesBcCoefStrategy*>(u_bc_coefs[axis]);
+            if (!stokes_bc_coef)
+            {
+                continue;
+            }
+            if (detail::has_traction_face(*bc.acoef_data, *bc.bcoef_data))
+            {
+                bc.stencils = stokes_bc_coef->getTractionStencil(
+                    patch, trimmed_bdry_box, bc_coef_box, ghost_box, bdry_interp_type, data_time);
+            }
+        }
+
+        const double h = dx[bdry_normal_axis];
+        const double coef = D / (h * h);
+        for (const hier::Index<NDIM>& i : open_faces)
+        {
+            std::vector<std::pair<int, double>>& row =
+                couplings[get_row_key(SideIndex<NDIM>(i, bdry_normal_axis, SideIndex<NDIM>::Lower))];
+            const auto add_term = [&row, &u_dof_index_data](const SideIndex<NDIM>& i_s, const double value)
+            {
+                const int column = u_dof_index_data(i_s);
+                if (column >= 0)
+                {
+                    add_to_row(row, column, value);
+                }
+            };
+            for (const auto& entry : detail::get_normal_stress_stencil(i, bdry_normal_axis, is_lower, dx))
+            {
+                const SideIndex<NDIM>& i_s = entry.first;
+                const unsigned int axis = i_s.getAxis();
+                if (axis == bdry_normal_axis)
+                {
+                    add_term(i_s, coef * entry.second);
+                    continue;
+                }
+
+                // The face is a ghost face of the tangential velocity: its ghost value is extrapolated from the
+                // adjacent face inside the domain along the boundary-normal axis.
+                hier::Index<NDIM> i_bc = i_s;
+                SideIndex<NDIM> i_s_inside = i_s;
+                if (is_lower)
+                {
+                    i_bc(bdry_normal_axis) += 1;
+                    i_s_inside(bdry_normal_axis) += 1;
+                }
+                else
+                {
+                    i_s_inside(bdry_normal_axis) -= 1;
+                }
+                const TangentialBc& bc = tangential_bcs[axis];
+                const double a = (*bc.acoef_data)(i_bc, 0);
+                const double b = (*bc.bcoef_data)(i_bc, 0);
+                // The ghost value is f_i*u + f_g*gamma for both kinds of condition. classify_velocity_bc() stops with
+                // an error for any other kind.
+                const detail::VelocityBcType type = detail::classify_velocity_bc(a, b);
+                const PoissonUtilities::GhostValueWeights w =
+                    PoissonUtilities::computeGhostValueWeights(BdryInterpType::LINEAR, a, b, h);
+                add_term(i_s_inside, coef * entry.second * w.f_i);
+                if (type == detail::VelocityBcType::TRACTION && !bc.stencils.empty())
+                {
+                    for (const auto& dgamma : bc.stencils[bc.bc_coef_box.offset(i_bc)])
+                    {
+                        add_term(dgamma.first, coef * entry.second * (h * w.g_num / w.g_den) * dgamma.second);
+                    }
+                }
+            }
+        }
+    }
+    return;
+} // add_normal_stress_couplings
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -100,7 +390,8 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
     const std::vector<int>& num_dofs_per_proc,
     int u_dof_index_idx,
     int p_dof_index_idx,
-    Pointer<PatchLevel<NDIM>> patch_level)
+    Pointer<PatchLevel<NDIM>> patch_level,
+    RobinBcCoefStrategy<NDIM>* p_bc_coef)
 {
     int ierr;
     if (mat)
@@ -149,6 +440,25 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
     const int iupper = ilower + nlocal;
     const int ntotal = std::accumulate(num_dofs_per_proc.begin(), num_dofs_per_proc.end(), 0);
 
+    const double C = (u_problem_coefs.cIsZero() ? 0.0 : u_problem_coefs.getCConstant());
+    const double D = u_problem_coefs.getDConstant();
+    PatchTractionCouplings traction_couplings;
+    for (PatchLevel<NDIM>::Iterator p(patch_level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = patch_level->getPatch(p());
+        if (!patch->getPatchGeometry()->getTouchesRegularBoundary())
+        {
+            continue;
+        }
+        Pointer<SideData<NDIM, int>> u_dof_index_data = patch->getPatchData(u_dof_index_idx);
+        // The level matrix implements the linear boundary interpolation only.
+        const IBTK::BdryInterpType bdry_interp_type = IBTK::BdryInterpType::LINEAR;
+        TractionCouplings couplings =
+            compute_traction_couplings(*patch, u_bc_coefs, data_time, D, bdry_interp_type, *u_dof_index_data);
+        add_normal_stress_couplings(couplings, *patch, u_bc_coefs, data_time, D, bdry_interp_type, *u_dof_index_data);
+        traction_couplings[patch->getPatchNumber()] = std::move(couplings);
+    }
+
     // Determine the non-zero structure of the matrix.
     std::vector<int> d_nnz(nlocal, 0), o_nnz(nlocal, 0);
     for (PatchLevel<NDIM>::Iterator p(patch_level); p; p++)
@@ -157,6 +467,7 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
         const Box<NDIM>& patch_box = patch->getBox();
         Pointer<SideData<NDIM, int>> u_dof_index_data = patch->getPatchData(u_dof_index_idx);
         Pointer<CellData<NDIM, int>> p_dof_index_data = patch->getPatchData(p_dof_index_idx);
+        const PatchTractionCouplings::iterator patch_couplings = traction_couplings.find(patch->getPatchNumber());
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
             for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
@@ -192,6 +503,24 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                     else
                     {
                         o_nnz[u_local_idx] += 1;
+                    }
+                }
+                if (patch_couplings != traction_couplings.end())
+                {
+                    const TractionCouplings::const_iterator row = patch_couplings->second.find(get_row_key(is));
+                    if (row != patch_couplings->second.end())
+                    {
+                        for (const auto& coupling : row->second)
+                        {
+                            if (coupling.first >= ilower && coupling.first < iupper)
+                            {
+                                d_nnz[u_local_idx] += 1;
+                            }
+                            else
+                            {
+                                o_nnz[u_local_idx] += 1;
+                            }
+                        }
                     }
                 }
                 d_nnz[u_local_idx] = std::min(nlocal, d_nnz[u_local_idx]);
@@ -248,11 +577,13 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
 #endif
 
     // Set the matrix coefficients.
-    const double C = (u_problem_coefs.cIsZero() ? 0.0 : u_problem_coefs.getCConstant());
-    const double D = u_problem_coefs.getDConstant();
     for (PatchLevel<NDIM>::Iterator p(patch_level); p; p++)
     {
         Pointer<Patch<NDIM>> patch = patch_level->getPatch(p());
+        TractionCouplings empty_couplings;
+        const PatchTractionCouplings::iterator patch_couplings = traction_couplings.find(patch->getPatchNumber());
+        TractionCouplings& couplings =
+            patch_couplings != traction_couplings.end() ? patch_couplings->second : empty_couplings;
         const Box<NDIM>& patch_box = patch->getBox();
         Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
         const double* const dx = pgeom->getDx();
@@ -301,20 +632,6 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
         const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
             PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
         const int n_physical_codim1_boxes = physical_codim1_boxes.size();
-        const double* const patch_x_lower = pgeom->getXLower();
-        const double* const patch_x_upper = pgeom->getXUpper();
-        const IntVector<NDIM>& ratio_to_level_zero = pgeom->getRatio();
-        Array<Array<bool>> touches_regular_bdry(NDIM), touches_periodic_bdry(NDIM);
-        for (unsigned int axis = 0; axis < NDIM; ++axis)
-        {
-            touches_regular_bdry[axis].resizeArray(2);
-            touches_periodic_bdry[axis].resizeArray(2);
-            for (int upperlower = 0; upperlower < 2; ++upperlower)
-            {
-                touches_regular_bdry[axis][upperlower] = pgeom->getTouchesRegularBoundary(axis, upperlower);
-                touches_periodic_bdry[axis][upperlower] = pgeom->getTouchesPeriodicBoundary(axis, upperlower);
-            }
-        }
 
         // Modify matrix coefficients to account for physical boundary
         // conditions along boundaries which ARE NOT aligned with the data axis.
@@ -345,38 +662,28 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                 Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
                 Pointer<ArrayData<NDIM, double>> gcoef_data;
 
-                // Temporarily reset the patch geometry object associated with
-                // the patch so that boundary conditions are set at the correct
-                // spatial locations.
-                std::array<double, NDIM> shifted_patch_x_lower, shifted_patch_x_upper;
-                for (unsigned int d = 0; d < NDIM; ++d)
-                {
-                    shifted_patch_x_lower[d] = patch_x_lower[d];
-                    shifted_patch_x_upper[d] = patch_x_upper[d];
-                }
-                shifted_patch_x_lower[axis] -= 0.5 * dx[axis];
-                shifted_patch_x_upper[axis] -= 0.5 * dx[axis];
-                patch->setPatchGeometry(new CartesianPatchGeometry<NDIM>(ratio_to_level_zero,
-                                                                         touches_regular_bdry,
-                                                                         touches_periodic_bdry,
-                                                                         dx,
-                                                                         shifted_patch_x_lower.data(),
-                                                                         shifted_patch_x_upper.data()));
+                // Temporarily shift the patch geometry so that boundary conditions are set at the correct spatial
+                // locations.
+                std::array<double, NDIM> shift{};
+                shift[axis] = -0.5 * dx[axis];
 
                 // Set the boundary condition coefficients.
-                static const bool homogeneous_bc = true;
-                auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(u_bc_coefs[axis]);
-                if (extended_bc_coef)
                 {
-                    extended_bc_coef->clearTargetPatchDataIndex();
-                    extended_bc_coef->setHomogeneousBc(homogeneous_bc);
+                    const IBTK::detail::ScopedShiftedPatchGeometry shifted_geometry(*patch, shift);
+                    static const bool homogeneous_bc = true;
+                    auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(u_bc_coefs[axis]);
+                    if (extended_bc_coef)
+                    {
+                        extended_bc_coef->clearTargetPatchDataIndex();
+                        extended_bc_coef->setHomogeneousBc(homogeneous_bc);
+                    }
+                    u_bc_coefs[axis]->setBcCoefs(
+                        acoef_data, bcoef_data, gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
+                    if (gcoef_data && homogeneous_bc && !extended_bc_coef)
+                    {
+                        gcoef_data->fillAll(0.0);
+                    }
                 }
-                u_bc_coefs[axis]->setBcCoefs(
-                    acoef_data, bcoef_data, gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
-                if (gcoef_data && homogeneous_bc && !extended_bc_coef) gcoef_data->fillAll(0.0);
-
-                // Restore the original patch geometry object.
-                patch->setPatchGeometry(pgeom);
 
                 // Modify the matrix coefficients to account for homogeneous
                 // boundary conditions.
@@ -385,11 +692,6 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                     const hier::Index<NDIM>& i = bc();
                     const double& a = (*acoef_data)(i, 0);
                     const double& b = (*bcoef_data)(i, 0);
-                    const bool velocity_bc = (a == 1.0 || IBTK::rel_equal_eps(a, 1.0));
-                    const bool traction_bc = (b == 1.0 || IBTK::rel_equal_eps(b, 1.0));
-#if !defined(NDEBUG)
-                    TBOX_ASSERT((velocity_bc || traction_bc) && !(velocity_bc && traction_bc));
-#endif
                     hier::Index<NDIM> i_intr = i;
                     if (is_lower)
                     {
@@ -401,7 +703,7 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                     }
                     const SideIndex<NDIM> i_s(i_intr, axis, SideIndex<NDIM>::Lower);
 
-                    if (velocity_bc)
+                    if (detail::classify_velocity_bc(a, b) == detail::VelocityBcType::VELOCITY)
                     {
                         if (is_lower)
                         {
@@ -414,7 +716,7 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                             uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
                         }
                     }
-                    else if (traction_bc)
+                    else
                     {
                         // A traction condition prescribes the normal derivative of a tangential velocity
                         // component, so the ghost value is the interior value plus boundary data. Add the ghost
@@ -429,13 +731,6 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                             uu_matrix_coefs(i_s, 0) += uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
                             uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
                         }
-                    }
-                    else
-                    {
-                        TBOX_ERROR(
-                            "StaggeredStokesPETScMatUtilities::"
-                            "constructPatchLevelMACStokesOp(): Unknown BC type for "
-                            "tangential velocity specified.");
                     }
                 }
             }
@@ -481,6 +776,18 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                     acoef_data, bcoef_data, gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
                 if (gcoef_data && homogeneous_bc && !extended_bc_coef) gcoef_data->fillAll(0.0);
 
+                Pointer<ArrayData<NDIM, double>> p_acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> p_bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> p_gcoef_data;
+                auto extended_p_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(p_bc_coef);
+                if (extended_p_bc_coef)
+                {
+                    extended_p_bc_coef->clearTargetPatchDataIndex();
+                    extended_p_bc_coef->setHomogeneousBc(homogeneous_bc);
+                }
+                p_bc_coef->setBcCoefs(
+                    p_acoef_data, p_bcoef_data, p_gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
+
                 // Modify the matrix coefficients to account for homogeneous
                 // boundary conditions.
                 for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
@@ -489,13 +796,10 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                     const SideIndex<NDIM> i_s(i, axis, SideIndex<NDIM>::Lower);
                     const double& a = (*acoef_data)(i, 0);
                     const double& b = (*bcoef_data)(i, 0);
-                    const bool velocity_bc = (a == 1.0 || IBTK::rel_equal_eps(a, 1.0));
-                    const bool traction_bc = (b == 1.0 || IBTK::rel_equal_eps(b, 1.0));
-#if !defined(NDEBUG)
-                    TBOX_ASSERT((velocity_bc || traction_bc) && !(velocity_bc && traction_bc));
-#endif
-                    if (velocity_bc)
+                    if (detail::classify_velocity_bc(a, b) == detail::VelocityBcType::VELOCITY)
                     {
+                        // Drop the couplings of a row at which the velocity is prescribed.
+                        couplings.erase(get_row_key(i_s));
                         uu_matrix_coefs(i_s, 0) = 1.0;
                         for (int k = 1; k < uu_stencil_sz; ++k)
                         {
@@ -506,7 +810,7 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                             up_matrix_coefs(i_s, k) = 0.0;
                         }
                     }
-                    else if (traction_bc)
+                    else
                     {
                         if (is_lower)
                         {
@@ -520,13 +824,18 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                                 uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
                             uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
                         }
-                    }
-                    else
-                    {
-                        TBOX_ERROR(
-                            "StaggeredStokesPETScMatUtilities::"
-                            "constructPatchLevelMACStokesOp(): Unknown BC type for "
-                            "normal velocity specified.");
+
+                        // Replace the ghost pressure p_G by f_i*p_I, with interior pressure p_I. The level solver moves
+                        // the remaining term of p_G, which comes from the boundary data, to the right-hand side.
+                        const double h = dx[bdry_normal_axis];
+                        const double p_a = (*p_acoef_data)(i, 0);
+                        const double p_b = (*p_bcoef_data)(i, 0);
+                        const double f_i =
+                            PoissonUtilities::computeGhostValueWeights(BdryInterpType::LINEAR, p_a, p_b, h).f_i;
+                        const int ghost_index = is_lower ? 0 : 1;
+                        const int interior_index = is_lower ? 1 : 0;
+                        up_matrix_coefs(i_s, interior_index) += f_i * up_matrix_coefs(i_s, ghost_index);
+                        up_matrix_coefs(i_s, ghost_index) = 0.0;
                     }
                 }
             }
@@ -563,9 +872,31 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                     u_mat_vals[uu_stencil_sz + side] = up_matrix_coefs(is, up_stencil_index);
                     u_mat_cols[uu_stencil_sz + side] = (*p_dof_index_data)(ic + up_stencil[axis][up_stencil_index]);
                 }
+                const TractionCouplings::const_iterator row_couplings = couplings.find(get_row_key(is));
+                if (row_couplings != couplings.end())
+                {
+                    // Add each coupling to its column in the stencil, or append the column if the stencil lacks it.
+                    const int num_stencil_cols = static_cast<int>(u_mat_cols.size());
+                    for (const auto& coupling : row_couplings->second)
+                    {
+                        const std::vector<int>::iterator stencil_end = u_mat_cols.begin() + num_stencil_cols;
+                        const std::vector<int>::iterator column =
+                            std::find(u_mat_cols.begin(), stencil_end, coupling.first);
+                        if (column == stencil_end)
+                        {
+                            u_mat_cols.push_back(coupling.first);
+                            u_mat_vals.push_back(coupling.second);
+                        }
+                        else
+                        {
+                            u_mat_vals[column - u_mat_cols.begin()] += coupling.second;
+                        }
+                    }
+                }
 
-                ierr = MatSetValues(
-                    mat, 1, &u_dof_index, u_stencil_sz, u_mat_cols.data(), u_mat_vals.data(), INSERT_VALUES);
+                const int u_num_vals = static_cast<int>(u_mat_vals.size());
+                ierr =
+                    MatSetValues(mat, 1, &u_dof_index, u_num_vals, u_mat_cols.data(), u_mat_vals.data(), INSERT_VALUES);
                 IBTK_CHKERRQ(ierr);
             }
         }

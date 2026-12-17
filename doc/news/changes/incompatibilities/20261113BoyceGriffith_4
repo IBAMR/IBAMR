@@ -1,0 +1,3 @@
+Changed: The input keys consistent_type_2_bdry, use_consistent_type_2_bdry, and Phi_use_consistent_type_2_bdry of IBTK::CCLaplaceOperator, IBTK::SCLaplaceOperator, IBAMR::StaggeredStokesOperator, and IBAMR::StaggeredStokesProjectionPreconditioner have no effect. Setting one of them to true stops with an error; remove these settings. The protected members d_use_consistent_type_2_bdry and d_consistent_type_2_bdry of IBTK::SCLaplaceOperator and IBAMR::StaggeredStokesOperator are removed.
+<br>
+(Boyce Griffith, 2026/11/13)

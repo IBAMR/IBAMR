@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------
 
 #include <ibtk/AppInitializer.h>
-#include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTKInit.h>
@@ -26,10 +26,12 @@
 #include <tbox/RestartManager.h>
 
 #include <BergerRigoutsos.h>
+#include <BoxArray.h>
 #include <CartesianGridGeometry.h>
 #include <GriddingAlgorithm.h>
 #include <HierarchySideDataOpsReal.h>
 #include <LoadBalancer.h>
+#include <ProcessorMapping.h>
 #include <StandardTagAndInitialize.h>
 
 #include <fstream>
@@ -77,7 +79,7 @@ main(int argc, char** argv)
 
     int u_idx = IBTK::invalid_index;
     Pointer<hier::Variable<NDIM>> u_var;
-    if (set_velocity)
+    if (set_velocity || timestep)
     {
         // Set up the velocity on the Cartesian grid:
         u_var = new pdat::SideVariable<NDIM, double>("u_sc", 1);
@@ -92,7 +94,8 @@ main(int argc, char** argv)
     Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
         "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
     grid_geometry->addSpatialRefineOperator(new CartesianCellDoubleLinearRefine<NDIM>());
-    grid_geometry->addSpatialRefineOperator(new CartSideDoubleSpecializedLinearRefine());
+    // The driver fills a side-centered velocity with LINEAR_REFINE and has no integrator to register it.
+    grid_geometry->addSpatialRefineOperator(new CartSideDoubleLinearRefine());
 
     Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
     Pointer<StandardTagAndInitialize<NDIM>> error_detector = new StandardTagAndInitialize<NDIM>(
@@ -108,7 +111,25 @@ main(int argc, char** argv)
                                     load_balancer);
 
     // Initialize the AMR patch hierarchy.
-    gridding_algorithm->makeCoarsestLevel(patch_hierarchy, 0.0);
+    if (test_db && test_db->keyExists("level_0_boxes"))
+    {
+        // Set the patches of the coarsest level and their ranks instead of calling the load balancer.
+        const tbox::Array<tbox::DatabaseBox> db_boxes = test_db->getDatabaseBoxArray("level_0_boxes");
+        const tbox::Array<int> ranks = test_db->getIntegerArray("level_0_ranks");
+        TBOX_ASSERT(db_boxes.size() == ranks.size());
+        BoxArray<NDIM> boxes(db_boxes.size());
+        ProcessorMapping mapping(db_boxes.size());
+        for (int k = 0; k < db_boxes.size(); ++k)
+        {
+            boxes[k] = Box<NDIM>(db_boxes[k]);
+            mapping.setProcessorAssignment(k, ranks[k]);
+        }
+        patch_hierarchy->makeNewPatchLevel(0, IntVector<NDIM>(1), boxes, mapping);
+    }
+    else
+    {
+        gridding_algorithm->makeCoarsestLevel(patch_hierarchy, 0.0);
+    }
     int tag_buffer = 1;
     int level_number = 0;
     bool done = false;
@@ -122,7 +143,19 @@ main(int argc, char** argv)
     // Set up marker points.
     std::vector<IBTK::Point> positions;
     std::vector<IBTK::Vector> velocities;
-    if (!from_restart)
+    if (!from_restart && test_db && test_db->keyExists("positions"))
+    {
+        // The markers and their initial velocities, NDIM values per marker.
+        const tbox::Array<double> X = test_db->getDoubleArray("positions");
+        const tbox::Array<double> U = test_db->getDoubleArray("velocities");
+        TBOX_ASSERT(X.size() % NDIM == 0 && U.size() == X.size());
+        for (int k = 0; k < X.size(); k += NDIM)
+        {
+            positions.emplace_back(&X[k]);
+            velocities.emplace_back(&U[k]);
+        }
+    }
+    else if (!from_restart)
     {
         for (unsigned int i = 0; i < 10; ++i)
         {
@@ -138,7 +171,7 @@ main(int argc, char** argv)
     }
     MarkerPatchHierarchy marker_points("MarkerPoints", patch_hierarchy, positions, velocities);
 
-    if (set_velocity)
+    if (set_velocity || timestep)
     {
         for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
         {
@@ -167,21 +200,18 @@ main(int argc, char** argv)
         // sync ghost data:
         using ITC = IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         std::vector<ITC> ghost_cell_components(1);
-        ghost_cell_components[0] = ITC(u_idx,
-                                       "CONSERVATIVE_LINEAR_REFINE",
-                                       false,
-                                       "CONSERVATIVE_COARSEN",
-                                       "LINEAR",
-                                       true,
-                                       u_bc_coef_ptrs,
-                                       nullptr);
+        ghost_cell_components[0] =
+            ITC(u_idx, "LINEAR_REFINE", false, "CONSERVATIVE_COARSEN", "LINEAR", false, u_bc_coef_ptrs, nullptr);
         IBTK::HierarchyGhostCellInterpolation ghost_fill_op;
         ghost_fill_op.initializeOperatorState(ghost_cell_components, patch_hierarchy);
         ghost_fill_op.fillData(/*time*/ 0.0);
 
         // interpolate:
-        const std::string kernel = test_db->getStringWithDefault("kernel", "PIECEWISE_LINEAR");
-        marker_points.setVelocities(u_idx, kernel);
+        if (set_velocity)
+        {
+            const std::string kernel = test_db->getStringWithDefault("kernel", "PIECEWISE_LINEAR");
+            marker_points.setVelocities(u_idx, kernel);
+        }
     }
 
     if (timestep)
@@ -191,7 +221,7 @@ main(int argc, char** argv)
             patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
         const double dx = get_min_patch_dx(*finest_level);
         const double U_MAX = 1.0;
-        const double dt = dx / U_MAX;
+        const double dt = test_db->getDoubleWithDefault("dt", dx / U_MAX);
 
         const std::string kernel = test_db->getStringWithDefault("kernel", "PIECEWISE_LINEAR");
         const int num_timesteps = test_db->getIntegerWithDefault("num_timesteps", 10);

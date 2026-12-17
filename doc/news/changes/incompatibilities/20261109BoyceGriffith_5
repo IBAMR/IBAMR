@@ -1,0 +1,3 @@
+Changed: IBAMR::INSStaggeredHierarchyIntegrator, IBAMR::INSVCStaggeredConservativeHierarchyIntegrator, and IBAMR::INSVCStaggeredNonConservativeHierarchyIntegrator stop with an error if their Stokes solver applies a boundary interpolation type other than the integrator's, for example a solver given to setStokesSolver() or a stokes_solver_db that sets another bdry_interp_type. Only IBAMR::PETScKrylovStaggeredStokesSolver applies "QUADRATIC", and it stops with an error for bdry_interp_type = "QUADRATIC" with ksp_type = "preonly", which applies only the preconditioner.
+<br>
+(Boyce Griffith, 2026/11/09)

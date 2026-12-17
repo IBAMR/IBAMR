@@ -66,6 +66,12 @@ namespace IBTK
  * SAMRAI::solv::CartesianRobinBcHelper class.  An important difference between
  * the two classes is that class CartCellRobinPhysBdryOp allows for the
  * specification of boundary conditions for vector-valued quantities.
+ *
+ * A fill to ghost width w sets the first w ghost layers normal to each boundary. The "LINEAR" interpolation uses the w
+ * cells next to the boundary. The "QUADRATIC" interpolation uses w + 1 cells, which must lie in the patch or in ghost
+ * cells set by an earlier fill. The stencil width for "QUADRATIC" interpolation is the ghost width of the data.
+ * At corners and edges, the "QUADRATIC" interpolation is exact for quadratic functions and uses only the ghost values
+ * at the adjacent boundaries and the two cells nearest to the corner along each boundary normal.
  */
 class CartCellRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {
@@ -217,6 +223,8 @@ public:
      * Function to return maximum stencil width needed over user-defined data
      * interpolation operations.  This is needed to determine the correct
      * interpolation data dependencies.
+     *
+     * The width is the largest ghost cell width of the data for "QUADRATIC" interpolation and one otherwise.
      */
     SAMRAI::hier::IntVector<NDIM> getRefineOpStencilWidth() const override;
 
@@ -232,6 +240,9 @@ public:
      * \param fill_time            Double simulation time for boundary filling.
      * \param ghost_width_to_fill  Integer vector describing maximum ghost width to fill over
      * all registered scratch components.
+     *
+     * \note Emits an error if the boundary data of a boundary condition object depend on the patch data (see
+     * ExtendedRobinBcCoefStrategy::dependsOnTargetPatchData()), because the result would not be the adjoint.
      */
     void accumulateFromPhysicalBoundaryData(SAMRAI::hier::Patch<NDIM>& patch,
                                             double fill_time,

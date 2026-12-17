@@ -20,12 +20,12 @@
 
 #include <ibtk/config.h>
 
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
+#include <tbox/Schedule.h>
 
 #include <CoarsenAlgorithm.h>
 #include <CoarsenOperator.h>
@@ -47,6 +47,11 @@ namespace IBTK
 {
 class HierarchyGhostCellInterpolation;
 class HierarchyMathOps;
+namespace detail
+{
+class CoarseFineOwnerFill;
+class CoarseBoundaryDataExtension;
+} // namespace detail
 } // namespace IBTK
 namespace SAMRAI
 {
@@ -361,6 +366,29 @@ protected:
     //\}
 
     /*!
+     * \brief Prepare the coarse-fine ghost values of level \a level_num for the sweeps of smoothError() on the error
+     * with patch data index \a error_idx, which pre-smoothing starts from zero.
+     */
+    void prepareCoarseFineValues(int error_idx, int level_num, bool performing_pre_sweeps, bool performing_post_sweeps);
+
+    /*!
+     * \brief Set the coarse-fine ghost values of the error on level \a level_num from its current interior values.
+     */
+    void fillCoarseFineValues(int level_num);
+
+    /*!
+     * \brief Reset the coarse-fine fill to its persistent patch data index after the last sweep of smoothError().
+     */
+    void finishCoarseFineValues();
+
+    /*!
+     * \brief Fill the ghost values of the error with patch data index \a error_idx on level \a level_num before a sweep
+     * of smoothError(), in the order of HierarchyGhostCellInterpolation::fillData(). If \a first_sweep is true, the
+     * values from the neighboring patches must already be set.
+     */
+    void fillSmootherGhostValues(int error_idx, int level_num, bool first_sweep);
+
+    /*!
      * \brief Set \a negated_spec to the Poisson specifications of -A, where A is the operator of this object.
      *
      * \pre The diffusion coefficient D is constant and the damping coefficient C is zero or constant.
@@ -488,14 +516,31 @@ protected:
     SAMRAI::tbox::Pointer<RobinPhysBdryPatchStrategy> d_bc_op;
 
     /*
-     * Coarse-fine interface interpolation objects.
+     * Coarse-fine ghost values, which the prolongation computes and the smoother completes. d_coarse_fine_fill acts on
+     * data with the ghost cell width of the scratch data; d_coarse_fine_fill_wide, if set, acts on data with the ghost
+     * cell width of the solution vector. A fill refers to its own persistent data when it is not in use.
      */
-    SAMRAI::tbox::Pointer<CoarseFineBoundaryRefinePatchStrategy> d_cf_bdry_op;
+    std::unique_ptr<detail::CoarseFineOwnerFill> d_coarse_fine_fill;
+    std::unique_ptr<detail::CoarseFineOwnerFill> d_coarse_fine_fill_wide;
+    detail::CoarseFineOwnerFill* d_smoother_coarse_fine_fill = nullptr;
 
     /*
-     * Variable fill pattern object.
+     * The quadratic Robin extension of the temporary coarse data of the prolongation beyond physical boundaries, as the
+     * residual's ghost fill makes it, ahead of the coarse-fine fills.
      */
-    SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> d_op_stencil_fill_pattern, d_synch_fill_pattern;
+    std::unique_ptr<detail::CoarseBoundaryDataExtension> d_coarse_extension;
+
+    /*
+     * For each level, the schedule of the coarse-fine ghost values of the smoother.
+     */
+    std::vector<std::unique_ptr<SAMRAI::tbox::Schedule>> d_coarse_fine_scheds;
+
+    /*
+     * Variable fill pattern objects. The residual fills its ghost values with d_residual_fill_pattern, which also sets
+     * the width of the coarse-fine ghost values.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> d_op_stencil_fill_pattern, d_synch_fill_pattern,
+        d_residual_fill_pattern;
 
     //\}
 
@@ -528,6 +573,23 @@ private:
     PoissonFACPreconditionerStrategy& operator=(const PoissonFACPreconditionerStrategy& that) = delete;
 
     /*!
+     * \brief Set up the physical boundary operator and the boundary condition objects for the homogeneous fill of the
+     * patch data index \a dst_idx.
+     */
+    void setupBcOp(int dst_idx);
+
+    /*!
+     * \brief Clear the target patch data index of the boundary condition objects after a fill.
+     */
+    void clearBcCoefTargetPatchDataIndex();
+
+    /*!
+     * \brief Return the schedule that fills the ghost values of level \a dst_ln from that level only, built on first
+     * use.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>& getGhostFillNoCoarseSchedule(int dst_ln);
+
+    /*!
      * \name Various refine and coarsen objects.
      *
      * Schedules are created on first use and discarded when the operator state is reset.
@@ -539,7 +601,8 @@ private:
      * solution vector.
      */
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineOperator<NDIM>> d_prolongation_refine_operator;
-    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_prolongation_refine_patch_strategy;
+    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_prolongation_refine_patch_strategy,
+        d_prolongation_wide_refine_patch_strategy;
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> d_prolongation_refine_algorithm,
         d_prolongation_wide_refine_algorithm;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_prolongation_refine_schedules,

@@ -75,7 +75,11 @@ ENDFOREACH()
 #
 SET(CXX_SRC
   # boundary
+  boundary/CoarseBoundaryDataExtension.cpp
   boundary/HierarchyGhostCellInterpolation.cpp
+  boundary/cf_interface/CoarseFineOwnerFill.cpp
+  boundary/cf_interface/InterfaceFaceGhostCopy.cpp
+  boundary/cf_interface/LevelBoxIndex.cpp
   boundary/cf_interface/CartCellDoubleLinearCFInterpolation.cpp
   boundary/cf_interface/CartSideDoubleQuadraticCFInterpolation.cpp
   boundary/cf_interface/CartCellDoubleQuadraticCFInterpolation.cpp
@@ -98,6 +102,7 @@ SET(CXX_SRC
   lagrangian/LNode.cpp
   lagrangian/LTransaction.cpp
   lagrangian/LEInteractor.cpp
+  lagrangian/axis_kernel_indices.cpp
   lagrangian/LNodeIndex.cpp
   lagrangian/LIndexSetData.cpp
   lagrangian/LSet.cpp
@@ -122,12 +127,14 @@ SET(CXX_SRC
 
   # refine ops
   refine_ops/CartCellDoubleQuadraticRefine.cpp
+  refine_ops/CartSideDoubleLinearRefine.cpp
   refine_ops/CartSideDoubleSpecializedLinearRefine.cpp
   refine_ops/CartCellDoubleBoundsPreservingConservativeLinearRefine.cpp
   refine_ops/CartSideDoubleDivPreservingRefine.cpp
   refine_ops/CartSideDoubleRT0Refine.cpp
 
   # solvers
+  solvers/remove_null_space_from_solution.cpp
   solvers/solver_utilities.cpp
   solvers/interfaces/FACPreconditionerStrategy.cpp
   solvers/interfaces/LinearOperator.cpp
@@ -202,9 +209,11 @@ SET(CXX_SRC
   utilities/NodeDataSynchronization.cpp
   utilities/MarkerPatchHierarchy.cpp
   utilities/ParallelMap.cpp
+  utilities/ArrayDataTransaction.cpp
   utilities/SideNoCornersFillPattern.cpp
   utilities/box_utilities.cpp
   utilities/patch_level_overlaps.cpp
+  utilities/centering_and_depth.cpp
   utilities/Streamable.cpp
   utilities/CopyToRootTransaction.cpp
   utilities/SideSynchCopyFillPattern.cpp
@@ -218,6 +227,7 @@ SET(CXX_SRC
   utilities/snapshot_utilities.cpp
   utilities/HierarchyAveragedDataManager.cpp
   utilities/interpolation_utilities.cpp
+  utilities/ScopedShiftedPatchGeometry.cpp
   )
 
 IF(IBAMR_HAVE_LIBMESH)

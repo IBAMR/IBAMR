@@ -21,6 +21,11 @@ c
 c     Compute a cell-centered quadratic interpolation in the tangential
 c     direction at coarse-fine interfaces.
 c
+c     The interpolation at the coarse cell j_c uses the coarse cells
+c     j_c+o-1, j_c+o, and j_c+o+1 along the tangential axis, where o is
+c     the offset offsets(axis,i_c,j_c): 0 (centered), +1 (one-sided at a
+c     lower boundary), or -1 (one-sided at an upper boundary).
+c
 c     NOTE: This routine imposes a maximum refinement ratio of 16.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
@@ -33,7 +38,10 @@ c
      &     ilowerc0,iupperc0,
      &     ilowerc1,iupperc1,
      &     location_index,ratio_to_coarser,
-     &     blowerf,bupperf)
+     &     blowerf,bupperf,
+     &     offsets,
+     &     olower0,oupper0,
+     &     olower1,oupper1)
 c
       implicit none
 c
@@ -51,11 +59,15 @@ c
       INTEGER ilowerf1,iupperf1
       INTEGER ilowerc0,iupperc0
       INTEGER ilowerc1,iupperc1
+      INTEGER olower0,oupper0
+      INTEGER olower1,oupper1
       INTEGER U_fine_gcw,U_crse_gcw
 
       INTEGER location_index,ratio_to_coarser(0:NDIM-1)
 
       INTEGER blowerf(0:NDIM-1), bupperf(0:NDIM-1)
+
+      INTEGER offsets(0:NDIM-1,olower0:oupper0,olower1:oupper1)
 
       REAL U_crse(CELL2d(ilowerc,iupperc,U_crse_gcw))
 c
@@ -65,19 +77,34 @@ c
 c
 c     Local variables.
 c
-      INTEGER i_wgt
+      INTEGER ia,ja
+      INTEGER i_wgt,o
       INTEGER i,ibeg,iend,i_c,i_p
       INTEGER j,jbeg,jend,j_c,j_p
-      REAL R0,R1,t0,t1,U_intrp(-1:1)
-      REAL wgt(-1:1,0:MAX_RATIO-1)
+      REAL R0,R1,t0,t1,x,U_intrp(-1:1)
+      REAL wgt(-1:1,0:MAX_RATIO-1,-1:1)
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blowerf(0),ilowerf0)
-      iend = min(bupperf(0),iupperf0)
+      ibeg = blowerf(0)
+      iend = bupperf(0)
 
-      jbeg = max(blowerf(1),ilowerf1)
-      jend = min(bupperf(1),iupperf1)
+      jbeg = blowerf(1)
+      jend = bupperf(1)
+c
+c     Start the loops over coarse cells at the cell that contains
+c     the first fine index.
+c
+      if (ibeg .lt. 0) then
+         ia = ((ibeg+1)/ratio_to_coarser(0)-1)*ratio_to_coarser(0)
+      else
+         ia = (ibeg/ratio_to_coarser(0))*ratio_to_coarser(0)
+      endif
+      if (jbeg .lt. 0) then
+         ja = ((jbeg+1)/ratio_to_coarser(1)-1)*ratio_to_coarser(1)
+      else
+         ja = (jbeg/ratio_to_coarser(1))*ratio_to_coarser(1)
+      endif
 
       if ( (location_index .eq. 0) .or.
      &     (location_index .eq. 1) ) then
@@ -87,15 +114,23 @@ c
          R1 = dble(ratio_to_coarser(1))
          do j_p = 0,ratio_to_coarser(1) - 1
             t1 = dble(j_p) + 0.5d0
-            wgt(-1,j_p) =
+            wgt(-1,j_p,0) =
      &           eighth*(4.d0*t1*t1-8.d0*t1*R1+3.d0*R1*R1)/(R1*R1)
-            wgt( 0,j_p) =
+            wgt( 0,j_p,0) =
      &           fourth*(-4.d0*t1*t1+4.d0*t1*R1+3.d0*R1*R1)/(R1*R1)
-            wgt(+1,j_p) =
+            wgt(+1,j_p,0) =
      &           -eighth*(-4.d0*t1*t1+R1*R1)/(R1*R1)
+c     The weights of the stencil centered at j_c+o at the position x (in
+c     coarse cells) from the center of j_c+o.
+            do o = -1,1,2
+               x = t1/R1-0.5d0-dble(o)
+               wgt(-1,j_p,o) = 0.5d0*x*(x-1.d0)
+               wgt( 0,j_p,o) = 1.d0-x*x
+               wgt(+1,j_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
          enddo
 
-         do j = jbeg,jend,ratio_to_coarser(1)
+         do j = ja,jend,ratio_to_coarser(1)
             if (j .lt. 0) then
                j_c = (j+1)/ratio_to_coarser(1)-1
             else
@@ -109,15 +144,17 @@ c
                   i_c = i/ratio_to_coarser(0)
                endif
 
+               o = offsets(1,i_c,j_c)
                do i_wgt = -1,1
-                  U_intrp(i_wgt) = U_crse(i_c,j_c+i_wgt)
+                  U_intrp(i_wgt) = U_crse(i_c,j_c+o+i_wgt)
                enddo
 
                do j_p = 0,ratio_to_coarser(1) - 1
+                  if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
                   U_fine(i,j+j_p) = 0.d0
                   do i_wgt = -1,1
                      U_fine(i,j+j_p) = U_fine(i,j+j_p)
-     &                    + wgt(i_wgt,j_p)*U_intrp(i_wgt)
+     &                    + wgt(i_wgt,j_p,o)*U_intrp(i_wgt)
                   enddo
                enddo
 
@@ -133,12 +170,18 @@ c
          R0 = dble(ratio_to_coarser(0))
          do i_p = 0,ratio_to_coarser(0) - 1
             t0 = dble(i_p) + 0.5d0
-            wgt(-1,i_p) =
+            wgt(-1,i_p,0) =
      &           eighth*(4.d0*t0*t0-8.d0*t0*R0+3.d0*R0*R0)/(R0*R0)
-            wgt( 0,i_p) =
+            wgt( 0,i_p,0) =
      &           fourth*(-4.d0*t0*t0+4.d0*t0*R0+3.d0*R0*R0)/(R0*R0)
-            wgt(+1,i_p) =
+            wgt(+1,i_p,0) =
      &           -eighth*(-4.d0*t0*t0+R0*R0)/(R0*R0)
+            do o = -1,1,2
+               x = t0/R0-0.5d0-dble(o)
+               wgt(-1,i_p,o) = 0.5d0*x*(x-1.d0)
+               wgt( 0,i_p,o) = 1.d0-x*x
+               wgt(+1,i_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
          enddo
 
          do j = blowerf(1),bupperf(1)
@@ -148,22 +191,24 @@ c
                j_c = j/ratio_to_coarser(1)
             endif
 
-            do i = ibeg,iend,ratio_to_coarser(0)
+            do i = ia,iend,ratio_to_coarser(0)
                if (i .lt. 0) then
                   i_c = (i+1)/ratio_to_coarser(0)-1
                else
                   i_c = i/ratio_to_coarser(0)
                endif
 
+               o = offsets(0,i_c,j_c)
                do i_wgt = -1,1
-                  U_intrp(i_wgt) = U_crse(i_c+i_wgt,j_c)
+                  U_intrp(i_wgt) = U_crse(i_c+o+i_wgt,j_c)
                enddo
 
                do i_p = 0,ratio_to_coarser(0) - 1
+                  if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
                   U_fine(i+i_p,j) = 0.d0
                   do i_wgt = -1,1
                      U_fine(i+i_p,j) = U_fine(i+i_p,j)
-     &                    + wgt(i_wgt,i_p)*U_intrp(i_wgt)
+     &                    + wgt(i_wgt,i_p,o)*U_intrp(i_wgt)
                   enddo
                enddo
 
@@ -222,12 +267,12 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blower(0),ilower0)
-      iend = min(bupper(0),iupper0)
+      ibeg = blower(0)
+      iend = bupper(0)
       igcw = abs(bupper(0)-blower(0))+1
 
-      jbeg = max(blower(1),ilower1)
-      jend = min(bupper(1),iupper1)
+      jbeg = blower(1)
+      jend = bupper(1)
       jgcw = abs(bupper(1)-blower(1))+1
 
       if ( (location_index .eq. 0) .or.
@@ -312,6 +357,13 @@ c
 c     Compute a side-centered quadratic interpolation in the tangential
 c     direction at coarse-fine interfaces.
 c
+c     At the coarse cell j_c, the quadratic interpolation of the normal
+c     component uses the coarse faces j_c+o-1, j_c+o, and j_c+o+1 along
+c     the tangential axis, and the cubic interpolation of the tangential
+c     component uses the coarse faces j_c+o-1 to j_c+o+2, where o is the
+c     offset offsets(axis,i_c,j_c): 0 (centered), +1 (one-sided at a
+c     lower boundary), or -1 (one-sided at an upper boundary).
+c
 c     NOTE: This routine imposes a maximum refinement ratio of 16.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
@@ -325,7 +377,10 @@ c
      &     ilowerc0,iupperc0,
      &     ilowerc1,iupperc1,
      &     location_index,ratio_to_coarser,
-     &     blowerf,bupperf)
+     &     blowerf,bupperf,
+     &     offsets,
+     &     olower0,oupper0,
+     &     olower1,oupper1)
 c
       implicit none
 c
@@ -336,7 +391,7 @@ c
       REAL half,fourth,sixth,eighth
       parameter (half=0.5d0)
       parameter (fourth=0.25d0)
-      parameter (sixth=0.16666666666667d0)
+      parameter (sixth=1.d0/6.d0)
       parameter (eighth=0.125d0)
 c
 c     Input.
@@ -345,11 +400,15 @@ c
       INTEGER ilowerf1,iupperf1
       INTEGER ilowerc0,iupperc0
       INTEGER ilowerc1,iupperc1
+      INTEGER olower0,oupper0
+      INTEGER olower1,oupper1
       INTEGER U_fine_gcw,U_crse_gcw,indicator_gcw
 
       INTEGER location_index,ratio_to_coarser(0:NDIM-1)
 
       INTEGER blowerf(0:NDIM-1), bupperf(0:NDIM-1)
+
+      INTEGER offsets(0:NDIM-1,olower0:oupper0,olower1:oupper1)
 
       REAL U_crse0(
      &     SIDE2d0(ilowerc,iupperc,U_crse_gcw)
@@ -376,20 +435,35 @@ c
 c
 c     Local variables.
 c
-      INTEGER i_wgt,j_wgt
+      INTEGER ia,ja
+      INTEGER i_wgt,j_wgt,o
       INTEGER i,ibeg,iend,i_c,i_f,i_p
       INTEGER j,jbeg,jend,j_c,j_f,j_p
-      REAL R0,R1,t0,t1,U_intrp(-1:2)
-      REAL quad_wgt(-1:1,0:MAX_RATIO)
-      REAL cubic_wgt(-1:2,0:MAX_RATIO)
+      REAL R0,R1,t0,t1,x,U_intrp(-1:2)
+      REAL quad_wgt(-1:1,0:MAX_RATIO,-1:1)
+      REAL cubic_wgt(-1:2,0:MAX_RATIO,-1:1)
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blowerf(0),ilowerf0)
-      iend = min(bupperf(0),iupperf0)
+      ibeg = blowerf(0)
+      iend = bupperf(0)
 
-      jbeg = max(blowerf(1),ilowerf1)
-      jend = min(bupperf(1),iupperf1)
+      jbeg = blowerf(1)
+      jend = bupperf(1)
+c
+c     Start the loops over coarse cells at the cell that contains
+c     the first fine index.
+c
+      if (ibeg .lt. 0) then
+         ia = ((ibeg+1)/ratio_to_coarser(0)-1)*ratio_to_coarser(0)
+      else
+         ia = (ibeg/ratio_to_coarser(0))*ratio_to_coarser(0)
+      endif
+      if (jbeg .lt. 0) then
+         ja = ((jbeg+1)/ratio_to_coarser(1)-1)*ratio_to_coarser(1)
+      else
+         ja = (jbeg/ratio_to_coarser(1))*ratio_to_coarser(1)
+      endif
 
       if ( (location_index .eq. 0) .or.
      &     (location_index .eq. 1) ) then
@@ -399,12 +473,21 @@ c
          R1 = dble(ratio_to_coarser(1))
          do j_p = 0,ratio_to_coarser(1) - 1
             t1 = dble(j_p) + 0.5d0
-            quad_wgt(-1,j_p) =
+            quad_wgt(-1,j_p,0) =
      &           eighth*(4.d0*t1*t1-8.d0*t1*R1+3.d0*R1*R1)/(R1*R1)
-            quad_wgt( 0,j_p) =
+            quad_wgt( 0,j_p,0) =
      &           fourth*(-4.d0*t1*t1+4.d0*t1*R1+3.d0*R1*R1)/(R1*R1)
-            quad_wgt(+1,j_p) =
+            quad_wgt(+1,j_p,0) =
      &           -eighth*(-4.d0*t1*t1+R1*R1)/(R1*R1)
+c     The weights of the stencil centered at the coarse cell o cells
+c     from the cell of the fine index, at the position x (in coarse
+c     cells) from the center of that cell.
+            do o = -1,1,2
+               x = t1/R1-0.5d0-dble(o)
+               quad_wgt(-1,j_p,o) = 0.5d0*x*(x-1.d0)
+               quad_wgt( 0,j_p,o) = 1.d0-x*x
+               quad_wgt(+1,j_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
 c$$$            quartic_wgt(-2,j_p) = 1.d0/384.d0*(16.d0*t1*t1*t1*t1-64.d0*
 c$$$     &           t1*t1*t1*R1+56.d0*R1*R1*t1*t1+16.d0*R1*R1*R1*t1-15.d0*
 c$$$     &           R1*R1*R1*R1)/(R1*R1*R1*R1)
@@ -422,18 +505,27 @@ c$$$     &           R1*R1*t1*t1+9.d0*R1*R1*R1*R1)/(R1*R1*R1*R1)
          enddo
          do j_p = 0,ratio_to_coarser(1)
             t1 = dble(j_p)
-            cubic_wgt(-1,j_p) =
+            cubic_wgt(-1,j_p,0) =
      &           -sixth*t1*(t1*t1-3.d0*t1*R1+2.d0*R1*R1)/(R1*R1*R1)
-            cubic_wgt( 0,j_p) =
+            cubic_wgt( 0,j_p,0) =
      &           half*(t1*t1*t1-2.d0*t1*t1*R1-t1*R1*R1+2.d0*R1*R1*R1)/
      &           (R1*R1*R1)
-            cubic_wgt(+1,j_p) =
+            cubic_wgt(+1,j_p,0) =
      &           half*t1*(-t1*t1+t1*R1+2.d0*R1*R1)/(R1*R1*R1)
-            cubic_wgt(+2,j_p) =
+            cubic_wgt(+2,j_p,0) =
      &           -sixth*t1*(-t1*t1+R1*R1)/(R1*R1*R1)
+c     The weights of the faces o-1 to o+2 from the lower face of the
+c     coarse cell, at the position x (in coarse cells) from the face o.
+            do o = -1,1,2
+               x = t1/R1-dble(o)
+               cubic_wgt(-1,j_p,o) = -x*(x-1.d0)*(x-2.d0)/6.d0
+               cubic_wgt( 0,j_p,o) = 0.5d0*(x+1.d0)*(x-1.d0)*(x-2.d0)
+               cubic_wgt(+1,j_p,o) = -0.5d0*(x+1.d0)*x*(x-2.d0)
+               cubic_wgt(+2,j_p,o) = (x+1.d0)*x*(x-1.d0)/6.d0
+            enddo
          enddo
 
-         do j = jbeg,jend,ratio_to_coarser(1)
+         do j = ja,jend,ratio_to_coarser(1)
             if (j .lt. 0) then
                j_c = (j+1)/ratio_to_coarser(1)-1
             else
@@ -446,6 +538,8 @@ c$$$     &           R1*R1*t1*t1+9.d0*R1*R1*R1*R1)/(R1*R1*R1*R1)
             else
                i_c = i/ratio_to_coarser(0)
             endif
+
+            o = offsets(1,i_c,j_c)
 
 c     Shift i_c and i_f for interpolating the normal component along the
 c     coarse-fine interface.
@@ -461,15 +555,16 @@ c     coarse-fine interface.
 c     Perform quadratic interpolation in the y-direction.
 
             do j_wgt = -1,1
-               U_intrp(j_wgt) = U_crse0(i_c,j_c+j_wgt)
+               U_intrp(j_wgt) = U_crse0(i_c,j_c+o+j_wgt)
             enddo
 
             do j_p = 0,ratio_to_coarser(1) - 1
+               if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
                if (.not.(indicator0(i_f,j+j_p).eq.1)) then
                   U_fine0(i_f,j+j_p) = 0.d0
                   do j_wgt = -1,1
                      U_fine0(i_f,j+j_p) = U_fine0(i_f,j+j_p) +
-     &                    quad_wgt(j_wgt,j_p)*U_intrp(j_wgt)
+     &                    quad_wgt(j_wgt,j_p,o)*U_intrp(j_wgt)
                   enddo
                endif
             enddo
@@ -488,15 +583,16 @@ c     the coarse-fine interface.
 c     Perform cubic interpolation in the y-direction.
 
             do j_wgt = -1,2
-               U_intrp(j_wgt) = U_crse1(i_c,j_c+j_wgt)
+               U_intrp(j_wgt) = U_crse1(i_c,j_c+o+j_wgt)
             enddo
 
             do j_p = 0,ratio_to_coarser(1)
+               if (j+j_p.lt.jbeg .or. j+j_p.gt.jend+1) cycle
                if (.not.(indicator1(i_f,j+j_p).eq.1)) then
                   U_fine1(i_f,j+j_p) = 0.d0
                   do j_wgt = -1,2
                      U_fine1(i_f,j+j_p) = U_fine1(i_f,j+j_p) +
-     &                    cubic_wgt(j_wgt,j_p)*U_intrp(j_wgt)
+     &                    cubic_wgt(j_wgt,j_p,o)*U_intrp(j_wgt)
                   enddo
                endif
             enddo
@@ -512,12 +608,21 @@ c
          R0 = dble(ratio_to_coarser(0))
          do i_p = 0,ratio_to_coarser(0) - 1
             t0 = dble(i_p) + 0.5d0
-            quad_wgt(-1,i_p) =
+            quad_wgt(-1,i_p,0) =
      &           eighth*(4.d0*t0*t0-8.d0*t0*R0+3.d0*R0*R0)/(R0*R0)
-            quad_wgt( 0,i_p) =
+            quad_wgt( 0,i_p,0) =
      &           fourth*(-4.d0*t0*t0+4.d0*t0*R0+3.d0*R0*R0)/(R0*R0)
-            quad_wgt(+1,i_p) =
+            quad_wgt(+1,i_p,0) =
      &           -eighth*(-4.d0*t0*t0+R0*R0)/(R0*R0)
+c     The weights of the stencil centered at the coarse cell o cells
+c     from the cell of the fine index, at the position x (in coarse
+c     cells) from the center of that cell.
+            do o = -1,1,2
+               x = t0/R0-0.5d0-dble(o)
+               quad_wgt(-1,i_p,o) = 0.5d0*x*(x-1.d0)
+               quad_wgt( 0,i_p,o) = 1.d0-x*x
+               quad_wgt(+1,i_p,o) = 0.5d0*x*(x+1.d0)
+            enddo
 c$$$            quartic_wgt(-2,i_p) = 1.d0/384.d0*(16.d0*t0*t0*t0*t0-64.d0*
 c$$$     &           t0*t0*t0*R0+56.d0*R0*R0*t0*t0+16.d0*R0*R0*R0*t0-15.d0*
 c$$$     &           R0*R0*R0*R0)/(R0*R0*R0*R0)
@@ -535,15 +640,24 @@ c$$$     &           R0*R0*t0*t0+9.d0*R0*R0*R0*R0)/(R0*R0*R0*R0)
          enddo
          do i_p = 0,ratio_to_coarser(0)
             t0 = dble(i_p)
-            cubic_wgt(-1,i_p) =
+            cubic_wgt(-1,i_p,0) =
      &           -sixth*t0*(t0*t0-3.d0*t0*R0+2.d0*R0*R0)/(R0*R0*R0)
-            cubic_wgt( 0,i_p) =
+            cubic_wgt( 0,i_p,0) =
      &           half*(t0*t0*t0-2.d0*t0*t0*R0-t0*R0*R0+2.d0*R0*R0*R0)/
      &           (R0*R0*R0)
-            cubic_wgt(+1,i_p) =
+            cubic_wgt(+1,i_p,0) =
      &           half*t0*(-t0*t0+t0*R0+2.d0*R0*R0)/(R0*R0*R0)
-            cubic_wgt(+2,i_p) =
+            cubic_wgt(+2,i_p,0) =
      &           -sixth*t0*(-t0*t0+R0*R0)/(R0*R0*R0)
+c     The weights of the faces o-1 to o+2 from the lower face of the
+c     coarse cell, at the position x (in coarse cells) from the face o.
+            do o = -1,1,2
+               x = t0/R0-dble(o)
+               cubic_wgt(-1,i_p,o) = -x*(x-1.d0)*(x-2.d0)/6.d0
+               cubic_wgt( 0,i_p,o) = 0.5d0*(x+1.d0)*(x-1.d0)*(x-2.d0)
+               cubic_wgt(+1,i_p,o) = -0.5d0*(x+1.d0)*x*(x-2.d0)
+               cubic_wgt(+2,i_p,o) = (x+1.d0)*x*(x-1.d0)/6.d0
+            enddo
          enddo
 
          do j = blowerf(1),bupperf(1)
@@ -553,12 +667,14 @@ c$$$     &           R0*R0*t0*t0+9.d0*R0*R0*R0*R0)/(R0*R0*R0*R0)
                j_c = j/ratio_to_coarser(1)
             endif
 
-         do i = ibeg,iend,ratio_to_coarser(0)
+         do i = ia,iend,ratio_to_coarser(0)
             if (i .lt. 0) then
                i_c = (i+1)/ratio_to_coarser(0)-1
             else
                i_c = i/ratio_to_coarser(0)
             endif
+
+            o = offsets(0,i_c,j_c)
 
 c     Shift j_c and j_f for interpolating the normal component along the
 c     coarse-fine interface.
@@ -574,15 +690,16 @@ c     coarse-fine interface.
 c     Perform quadratic interpolation in the x-direction.
 
             do i_wgt = -1,1
-               U_intrp(i_wgt) = U_crse1(i_c+i_wgt,j_c)
+               U_intrp(i_wgt) = U_crse1(i_c+o+i_wgt,j_c)
             enddo
 
             do i_p = 0,ratio_to_coarser(0) - 1
+               if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
                if (.not.(indicator1(i+i_p,j_f).eq.1)) then
                   U_fine1(i+i_p,j_f) = 0.d0
                   do i_wgt = -1,1
                      U_fine1(i+i_p,j_f) = U_fine1(i+i_p,j_f) +
-     &                    quad_wgt(i_wgt,i_p)*U_intrp(i_wgt)
+     &                    quad_wgt(i_wgt,i_p,o)*U_intrp(i_wgt)
                   enddo
                endif
             enddo
@@ -601,15 +718,16 @@ c     the coarse-fine interface.
 c     Perform cubic interpolation in the x-direction.
 
             do i_wgt = -1,2
-               U_intrp(i_wgt) = U_crse0(i_c+i_wgt,j_c)
+               U_intrp(i_wgt) = U_crse0(i_c+o+i_wgt,j_c)
             enddo
 
             do i_p = 0,ratio_to_coarser(0)
+               if (i+i_p.lt.ibeg .or. i+i_p.gt.iend+1) cycle
                if (.not.(indicator0(i+i_p,j_f).eq.1)) then
                   U_fine0(i+i_p,j_f) = 0.d0
                   do i_wgt = -1,2
                      U_fine0(i+i_p,j_f) = U_fine0(i+i_p,j_f) +
-     &                    cubic_wgt(i_wgt,i_p)*U_intrp(i_wgt)
+     &                    cubic_wgt(i_wgt,i_p,o)*U_intrp(i_wgt)
                   enddo
                endif
             enddo
@@ -689,12 +807,12 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blower(0),ilower0)
-      iend = min(bupper(0),iupper0)
+      ibeg = blower(0)
+      iend = bupper(0)
       igcw = abs(bupper(0)-blower(0))+1
 
-      jbeg = max(blower(1),ilower1)
-      jend = min(bupper(1),iupper1)
+      jbeg = blower(1)
+      jend = bupper(1)
       jgcw = abs(bupper(1)-blower(1))+1
 
       if ( (location_index .eq. 0) .or.

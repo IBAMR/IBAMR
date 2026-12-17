@@ -36,7 +36,9 @@
 #include <ibtk/ParallelSet.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/SAMRAIDataCache.h>
+#include <ibtk/SAMRAIGhostDataAccumulator.h>
 #include <ibtk/compiler_hints.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -106,14 +108,17 @@ IBTK_DISABLE_EXTRA_WARNINGS
 IBTK_ENABLE_EXTRA_WARNINGS
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <map>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <ostream>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -148,6 +153,30 @@ static const int CFL_WIDTH = 2;
 
 // Version of LDataManager restart file data.
 static const int LDATA_MANAGER_VERSION = 1;
+
+// Stop if a deprecated single-level overload receives a schedule for a level finer than level_num. The overload
+// ignores the schedule, which would silently change the result.
+template <class Schedule>
+void
+check_no_finer_level_schedule(const std::string& object_name,
+                              const std::string& function_name,
+                              const std::string& schedule_name,
+                              const std::vector<Pointer<Schedule>>& scheds,
+                              const int level_num)
+{
+    for (int ln = level_num + 1; ln < static_cast<int>(scheds.size()); ++ln)
+    {
+        if (scheds[ln])
+        {
+            TBOX_ERROR(object_name << "::" << function_name << "():\n"
+                                   << "  the deprecated overload ignores " << schedule_name
+                                   << ", but the entry for level " << ln << " is not null and level_num is "
+                                   << level_num << "\n"
+                                   << "  call the overload without " << schedule_name
+                                   << ", or the overload that takes a range of levels\n");
+        }
+    }
+}
 } // namespace
 
 const std::string LDataManager::POSN_DATA_NAME = "X";
@@ -272,6 +301,7 @@ LDataManager::setPatchLevels(const int coarsest_ln, const int finest_ln)
     d_lag_mesh.resize(d_finest_ln + 1);
     d_lag_mesh_data.resize(d_finest_ln + 1);
     d_needs_synch.resize(d_finest_ln + 1, false);
+    d_index_ghosts_pending.resize(d_finest_ln + 1, false);
     d_ao.resize(d_finest_ln + 1);
     d_num_nodes.resize(d_finest_ln + 1);
     d_node_offset.resize(d_finest_ln + 1);
@@ -295,7 +325,6 @@ LDataManager::spread(const int f_data_idx,
                      Pointer<LData> ds_data,
                      RobinPhysBdryPatchStrategy* f_phys_bdry_op,
                      const int level_num,
-                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_prolongation_scheds,
                      const double fill_data_time,
                      const bool F_data_ghost_node_update,
                      const bool X_data_ghost_node_update,
@@ -308,11 +337,76 @@ LDataManager::spread(const int f_data_idx,
            d_default_spread_kernel_fcn,
            f_phys_bdry_op,
            level_num,
-           f_prolongation_scheds,
            fill_data_time,
            F_data_ghost_node_update,
            X_data_ghost_node_update,
            ds_data_ghost_node_update);
+    return;
+} // spread
+
+void
+LDataManager::spread(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     Pointer<LData> ds_data,
+                     RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                     const int level_num,
+                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_prolongation_scheds,
+                     const double fill_data_time,
+                     const bool F_data_ghost_node_update,
+                     const bool X_data_ghost_node_update,
+                     const bool ds_data_ghost_node_update)
+{
+    check_no_finer_level_schedule(d_object_name, "spread", "f_prolongation_scheds", f_prolongation_scheds, level_num);
+    spread(f_data_idx,
+           F_data,
+           X_data,
+           ds_data,
+           f_phys_bdry_op,
+           level_num,
+           fill_data_time,
+           F_data_ghost_node_update,
+           X_data_ghost_node_update,
+           ds_data_ghost_node_update);
+    return;
+} // spread
+
+void
+LDataManager::spread(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     Pointer<LData> ds_data,
+                     const std::string& spread_kernel_fcn,
+                     RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                     const int level_num,
+                     const double fill_data_time,
+                     const bool F_data_ghost_node_update,
+                     const bool X_data_ghost_node_update,
+                     const bool ds_data_ghost_node_update)
+{
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+#if !defined(NDEBUG)
+    TBOX_ASSERT(0 <= level_num && level_num <= finest_ln);
+#endif
+    std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
+    std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
+    std::vector<Pointer<LData>> ds_data_vec(finest_ln + 1);
+    F_data_vec[level_num] = F_data;
+    X_data_vec[level_num] = X_data;
+    ds_data_vec[level_num] = ds_data;
+    spread(f_data_idx,
+           F_data_vec,
+           X_data_vec,
+           ds_data_vec,
+           spread_kernel_fcn,
+           f_phys_bdry_op,
+           std::vector<Pointer<RefineSchedule<NDIM>>>(),
+           fill_data_time,
+           F_data_ghost_node_update,
+           X_data_ghost_node_update,
+           ds_data_ghost_node_update,
+           level_num,
+           level_num);
     return;
 } // spread
 
@@ -330,30 +424,18 @@ LDataManager::spread(const int f_data_idx,
                      const bool X_data_ghost_node_update,
                      const bool ds_data_ghost_node_update)
 {
-    const int coarsest_ln = 0;
-    const int finest_ln = d_hierarchy->getFinestLevelNumber();
-#if !defined(NDEBUG)
-    TBOX_ASSERT(coarsest_ln <= level_num && level_num <= finest_ln);
-#endif
-    std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
-    std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
-    std::vector<Pointer<LData>> ds_data_vec(finest_ln + 1);
-    F_data_vec[level_num] = F_data;
-    X_data_vec[level_num] = X_data;
-    ds_data_vec[level_num] = ds_data;
+    check_no_finer_level_schedule(d_object_name, "spread", "f_prolongation_scheds", f_prolongation_scheds, level_num);
     spread(f_data_idx,
-           F_data_vec,
-           X_data_vec,
-           ds_data_vec,
+           F_data,
+           X_data,
+           ds_data,
            spread_kernel_fcn,
            f_phys_bdry_op,
-           f_prolongation_scheds,
+           level_num,
            fill_data_time,
            F_data_ghost_node_update,
            X_data_ghost_node_update,
-           ds_data_ghost_node_update,
-           coarsest_ln,
-           finest_ln);
+           ds_data_ghost_node_update);
     return;
 } // spread
 
@@ -466,7 +548,6 @@ LDataManager::spread(const int f_data_idx,
                      Pointer<LData> X_data,
                      RobinPhysBdryPatchStrategy* f_phys_bdry_op,
                      const int level_num,
-                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_prolongation_scheds,
                      const double fill_data_time,
                      const bool F_data_ghost_node_update,
                      const bool X_data_ghost_node_update)
@@ -477,10 +558,65 @@ LDataManager::spread(const int f_data_idx,
            d_default_spread_kernel_fcn,
            f_phys_bdry_op,
            level_num,
-           f_prolongation_scheds,
            fill_data_time,
            F_data_ghost_node_update,
            X_data_ghost_node_update);
+    return;
+} // spread
+
+void
+LDataManager::spread(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                     const int level_num,
+                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_prolongation_scheds,
+                     const double fill_data_time,
+                     const bool F_data_ghost_node_update,
+                     const bool X_data_ghost_node_update)
+{
+    check_no_finer_level_schedule(d_object_name, "spread", "f_prolongation_scheds", f_prolongation_scheds, level_num);
+    spread(f_data_idx,
+           F_data,
+           X_data,
+           f_phys_bdry_op,
+           level_num,
+           fill_data_time,
+           F_data_ghost_node_update,
+           X_data_ghost_node_update);
+    return;
+} // spread
+
+void
+LDataManager::spread(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     const std::string& spread_kernel_fcn,
+                     RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                     const int level_num,
+                     const double fill_data_time,
+                     const bool F_data_ghost_node_update,
+                     const bool X_data_ghost_node_update)
+{
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+#if !defined(NDEBUG)
+    TBOX_ASSERT(0 <= level_num && level_num <= finest_ln);
+#endif
+    std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
+    std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
+    F_data_vec[level_num] = F_data;
+    X_data_vec[level_num] = X_data;
+    spread(f_data_idx,
+           F_data_vec,
+           X_data_vec,
+           spread_kernel_fcn,
+           f_phys_bdry_op,
+           std::vector<Pointer<RefineSchedule<NDIM>>>(),
+           fill_data_time,
+           F_data_ghost_node_update,
+           X_data_ghost_node_update,
+           level_num,
+           level_num);
     return;
 } // spread
 
@@ -496,26 +632,16 @@ LDataManager::spread(const int f_data_idx,
                      const bool F_data_ghost_node_update,
                      const bool X_data_ghost_node_update)
 {
-    const int coarsest_ln = 0;
-    const int finest_ln = d_hierarchy->getFinestLevelNumber();
-#if !defined(NDEBUG)
-    TBOX_ASSERT(coarsest_ln <= level_num && level_num <= finest_ln);
-#endif
-    std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
-    std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
-    F_data_vec[level_num] = F_data;
-    X_data_vec[level_num] = X_data;
+    check_no_finer_level_schedule(d_object_name, "spread", "f_prolongation_scheds", f_prolongation_scheds, level_num);
     spread(f_data_idx,
-           F_data_vec,
-           X_data_vec,
+           F_data,
+           X_data,
            spread_kernel_fcn,
            f_phys_bdry_op,
-           f_prolongation_scheds,
+           level_num,
            fill_data_time,
            F_data_ghost_node_update,
-           X_data_ghost_node_update,
-           coarsest_ln,
-           finest_ln);
+           X_data_ghost_node_update);
     return;
 } // spread
 
@@ -564,8 +690,13 @@ LDataManager::spread(const int f_data_idx,
     const int finest_ln = (finest_ln_in == invalid_level_number ? d_hierarchy->getFinestLevelNumber() : finest_ln_in);
 
     // Zero inactivated components.
-    for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
+        if (!levelContainsLagrangianData(ln))
+        {
+            continue;
+        }
+
         zeroInactivatedComponents(F_data[ln], ln);
     }
 
@@ -599,61 +730,182 @@ LDataManager::spread(const int f_data_idx,
         if (X_data_ghost_node_update) X_data[ln]->beginGhostUpdate();
     }
 
+    // The transpose of the physical boundary fill below sets the patch data index of f_phys_bdry_op; restore the
+    // indices of the caller afterward.
+    const std::set<int> f_phys_bdry_op_indices =
+        f_phys_bdry_op ? f_phys_bdry_op->getPatchDataIndices() : std::set<int>();
+
     // Spread data from the Lagrangian mesh to the Eulerian grid.
-    Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
-    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    if (cc_data || sc_data)
     {
-        // If there are coarser levels in the patch hierarchy, prolong data from
-        // the coarser levels before spreading data on this level.
-        if (ln > coarsest_ln && ln < static_cast<int>(f_prolongation_scheds.size()) && f_prolongation_scheds[ln])
+        // The points in each patch box are spread into the patch data, including ghost cells, and the transpose of the
+        // physical boundary fill is applied on the patch. The ghost values are then summed into their owners. The ghost
+        // cell width must cover the support of the kernel.
+        const IntVector<NDIM> gcw = var_db->getPatchDescriptor()->getPatchDataFactory(f_data_idx)->getGhostCellWidth();
+        const int min_gcw = LEInteractor::getMinimumGhostWidth(spread_kernel_fcn);
+        if (gcw.min() < min_gcw)
         {
-            f_prolongation_scheds[ln]->fillData(fill_data_time);
+            TBOX_ERROR(d_object_name << "::spread():\n"
+                                     << "  the data with patch data index " << f_data_idx << " has ghost cell width "
+                                     << gcw << "\n"
+                                     << "  the kernel function " << spread_kernel_fcn
+                                     << " requires a ghost cell width of at least " << min_gcw << "\n");
         }
 
-        if (!levelContainsLagrangianData(ln)) continue;
-
-        // Spread data onto the grid.
-        if (F_data_ghost_node_update) F_data[ln]->endGhostUpdate();
-        if (X_data_ghost_node_update) X_data[ln]->endGhostUpdate();
-        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-        const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        // The accumulation covers the levels from the first to the last that contain Lagrangian data.
+        int first_ln = invalid_level_number, last_ln = invalid_level_number;
+        for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
         {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-            Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
-            Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-            const Box<NDIM>& box = idx_data->getGhostBox();
-            if (cc_data)
+            if (levelContainsLagrangianData(ln))
             {
-                Pointer<CellData<NDIM, double>> f_cc_data = f_data;
-                LEInteractor::spread(
-                    f_cc_data, F_data[ln], X_data[ln], idx_data, patch, box, periodic_shift, spread_kernel_fcn);
+                if (first_ln == invalid_level_number)
+                {
+                    first_ln = ln;
+                }
+                last_ln = ln;
             }
-            if (ec_data)
+        }
+        const bool has_lagrangian_data = (first_ln != invalid_level_number);
+        if (has_lagrangian_data)
+        {
+            if (f_phys_bdry_op) f_phys_bdry_op->setPatchDataIndex(f_data_idx);
+            for (int ln = first_ln; ln <= last_ln; ++ln)
             {
-                Pointer<EdgeData<NDIM, double>> f_ec_data = f_data;
-                LEInteractor::spread(
-                    f_ec_data, F_data[ln], X_data[ln], idx_data, patch, box, periodic_shift, spread_kernel_fcn);
+                if (!levelContainsLagrangianData(ln))
+                {
+                    continue;
+                }
+
+                if (F_data_ghost_node_update)
+                {
+                    F_data[ln]->endGhostUpdate();
+                }
+                if (X_data_ghost_node_update)
+                {
+                    X_data[ln]->endGhostUpdate();
+                }
+                Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+                {
+                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                    Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
+                    if (idx_data->getLocalPETScIndices().empty())
+                    {
+                        continue;
+                    }
+
+                    Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
+                    const Box<NDIM>& box = patch->getBox();
+                    if (cc_data)
+                    {
+                        Pointer<CellData<NDIM, double>> f_cc_data = f_data;
+                        LEInteractor::spread(
+                            f_cc_data, F_data[ln], X_data[ln], idx_data, patch, box, spread_kernel_fcn);
+                    }
+                    else
+                    {
+                        Pointer<SideData<NDIM, double>> f_sc_data = f_data;
+                        LEInteractor::spread(
+                            f_sc_data, F_data[ln], X_data[ln], idx_data, patch, box, spread_kernel_fcn);
+                    }
+                    if (f_phys_bdry_op)
+                    {
+                        f_phys_bdry_op->accumulateFromPhysicalBoundaryData(
+                            *patch, fill_data_time, f_data->getGhostCellWidth());
+                    }
+                }
+#if !defined(NDEBUG)
+                checkEachPointProcessedOnce(ln, X_data[ln]);
+#endif
             }
-            if (nc_data)
+            if (f_phys_bdry_op) f_phys_bdry_op->setPatchDataIndices(f_phys_bdry_op_indices);
+
+            getGhostDataAccumulator(f_var, gcw, first_ln, last_ln).accumulateGhostData(f_data_idx);
+        }
+
+        // Prolong data from the coarser levels. Copy the values spread on a level and add them back afterward, because
+        // prolongation replaces them.
+        std::optional<SAMRAIDataCache::CachedPatchDataIndex> f_spread_data_idx;
+        Pointer<HierarchyDataOpsReal<NDIM, double>> f_level_data_ops;
+        for (int ln = coarsest_ln + 1; ln <= finest_ln; ++ln)
+        {
+            if (ln >= static_cast<int>(f_prolongation_scheds.size()) || !f_prolongation_scheds[ln])
             {
-                Pointer<NodeData<NDIM, double>> f_nc_data = f_data;
-                LEInteractor::spread(
-                    f_nc_data, F_data[ln], X_data[ln], idx_data, patch, box, periodic_shift, spread_kernel_fcn);
+                continue;
             }
-            if (sc_data)
+
+            const bool spread_on_level = levelContainsLagrangianData(ln);
+            if (spread_on_level)
             {
-                Pointer<SideData<NDIM, double>> f_sc_data = f_data;
-                LEInteractor::spread(
-                    f_sc_data, F_data[ln], X_data[ln], idx_data, patch, box, periodic_shift, spread_kernel_fcn);
+                if (!f_spread_data_idx)
+                {
+                    f_spread_data_idx.emplace(d_cached_eulerian_data.getCachedPatchDataIndex(f_data_idx));
+                    f_level_data_ops =
+                        HierarchyDataOpsManager<NDIM>::getManager()->getOperationsDouble(f_var, d_hierarchy, true);
+                }
+                f_level_data_ops->resetLevels(ln, ln);
+                f_level_data_ops->copyData(*f_spread_data_idx, f_data_idx, /*interior_only*/ true);
             }
-            if (f_phys_bdry_op)
+            f_prolongation_scheds[ln]->fillData(fill_data_time);
+            if (spread_on_level)
             {
-                f_phys_bdry_op->setPatchDataIndex(f_data_idx);
-                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, fill_data_time, f_data->getGhostCellWidth());
+                f_level_data_ops->add(f_data_idx, f_data_idx, *f_spread_data_idx, /*interior_only*/ true);
             }
         }
     }
+    else
+    {
+        for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+        {
+            // If there are coarser levels in the patch hierarchy, prolong data from
+            // the coarser levels before spreading data on this level.
+            if (ln > coarsest_ln && ln < static_cast<int>(f_prolongation_scheds.size()) && f_prolongation_scheds[ln])
+            {
+                f_prolongation_scheds[ln]->fillData(fill_data_time);
+            }
+
+            if (!levelContainsLagrangianData(ln))
+            {
+                continue;
+            }
+
+            // Spread data onto the grid.
+            if (F_data_ghost_node_update)
+            {
+                F_data[ln]->endGhostUpdate();
+            }
+            if (X_data_ghost_node_update)
+            {
+                X_data[ln]->endGhostUpdate();
+            }
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
+                Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
+                const Box<NDIM>& box = idx_data->getGhostBox();
+                if (ec_data)
+                {
+                    Pointer<EdgeData<NDIM, double>> f_ec_data = f_data;
+                    LEInteractor::spread(f_ec_data, F_data[ln], X_data[ln], idx_data, patch, box, spread_kernel_fcn);
+                }
+                if (nc_data)
+                {
+                    Pointer<NodeData<NDIM, double>> f_nc_data = f_data;
+                    LEInteractor::spread(f_nc_data, F_data[ln], X_data[ln], idx_data, patch, box, spread_kernel_fcn);
+                }
+                if (f_phys_bdry_op)
+                {
+                    f_phys_bdry_op->setPatchDataIndex(f_data_idx);
+                    f_phys_bdry_op->accumulateFromPhysicalBoundaryData(
+                        *patch, fill_data_time, f_data->getGhostCellWidth());
+                }
+            }
+        }
+    }
+
+    if (f_phys_bdry_op) f_phys_bdry_op->setPatchDataIndices(f_phys_bdry_op_indices);
 
     // Accumulate data.
     f_data_ops->swapData(f_copy_data_idx, f_data_idx);
@@ -668,14 +920,13 @@ LDataManager::interp(const int f_data_idx,
                      Pointer<LData> F_data,
                      Pointer<LData> X_data,
                      const int level_num,
-                     const std::vector<Pointer<CoarsenSchedule<NDIM>>>& f_synch_scheds,
                      const std::vector<Pointer<RefineSchedule<NDIM>>>& f_ghost_fill_scheds,
-                     const double fill_data_time)
+                     const double fill_data_time,
+                     const bool X_data_ghost_node_update)
 {
-    const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 #if !defined(NDEBUG)
-    TBOX_ASSERT(coarsest_ln <= level_num && level_num <= finest_ln);
+    TBOX_ASSERT(0 <= level_num && level_num <= finest_ln);
 #endif
     std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
     std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
@@ -684,11 +935,35 @@ LDataManager::interp(const int f_data_idx,
     interp(f_data_idx,
            F_data_vec,
            X_data_vec,
-           f_synch_scheds,
+           std::vector<Pointer<CoarsenSchedule<NDIM>>>(),
            f_ghost_fill_scheds,
            fill_data_time,
-           coarsest_ln,
-           finest_ln);
+           level_num,
+           level_num,
+           X_data_ghost_node_update);
+    return;
+} // interp
+
+void
+LDataManager::interp(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     const int level_num,
+                     const std::vector<Pointer<CoarsenSchedule<NDIM>>>& f_synch_scheds,
+                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_ghost_fill_scheds,
+                     const double fill_data_time,
+                     const bool X_data_ghost_node_update)
+{
+    // As in IBAMR 0.19, coarsen every level that has a synchronization schedule before the interpolation.
+    const int finest_ln = std::min(d_hierarchy->getFinestLevelNumber(), static_cast<int>(f_synch_scheds.size()) - 1);
+    for (int ln = finest_ln; ln > 0; --ln)
+    {
+        if (f_synch_scheds[ln])
+        {
+            f_synch_scheds[ln]->coarsenData();
+        }
+    }
+    interp(f_data_idx, F_data, X_data, level_num, f_ghost_fill_scheds, fill_data_time, X_data_ghost_node_update);
     return;
 } // interp
 
@@ -700,7 +975,8 @@ LDataManager::interp(const int f_data_idx,
                      const std::vector<Pointer<RefineSchedule<NDIM>>>& f_ghost_fill_scheds,
                      const double fill_data_time,
                      const int coarsest_ln_in,
-                     const int finest_ln_in)
+                     const int finest_ln_in,
+                     const bool X_data_ghost_node_update)
 {
     IBTK_TIMER_START(t_interp);
 
@@ -730,84 +1006,156 @@ LDataManager::interp(const int f_data_idx,
         }
     }
 
-    // Interpolate data from the Eulerian grid to the Lagrangian mesh.
-    Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
+    // Zero the output, ghost entries included, so that the ghost accumulation below adds only values computed here.
+    // Start updating the ghost positions, which determine the points that lie in each patch box.
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
-        if (!levelContainsLagrangianData(ln)) continue;
+        if (!levelContainsLagrangianData(ln))
+        {
+            continue;
+        }
 
+        if (X_data_ghost_node_update)
+        {
+            X_data[ln]->beginGhostUpdate();
+        }
+        std::fill_n(F_data[ln]->getGhostedLocalFormVecArray()->data(),
+                    F_data[ln]->getGhostedLocalFormVecArray()->num_elements(),
+                    0.0);
+        F_data[ln]->restoreArrays();
+    }
+
+    // Interpolate data from the Eulerian grid to the Lagrangian mesh.
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        if (!levelContainsLagrangianData(ln))
+        {
+            continue;
+        }
+
+        if (X_data_ghost_node_update)
+        {
+            X_data[ln]->endGhostUpdate();
+        }
         if (ln < static_cast<int>(f_ghost_fill_scheds.size()) && f_ghost_fill_scheds[ln])
         {
             f_ghost_fill_scheds[ln]->fillData(fill_data_time);
         }
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-        const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
             Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
             Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-            const Box<NDIM>& box = idx_data->getBox();
+            const Box<NDIM>& box = patch->getBox();
             if (cc_data)
             {
                 Pointer<CellData<NDIM, double>> f_cc_data = f_data;
-                LEInteractor::interpolate(F_data[ln],
-                                          X_data[ln],
-                                          idx_data,
-                                          f_cc_data,
-                                          patch,
-                                          box,
-                                          periodic_shift,
-                                          d_default_interp_kernel_fcn);
+                LEInteractor::interpolate(
+                    F_data[ln], X_data[ln], idx_data, f_cc_data, patch, box, d_default_interp_kernel_fcn);
             }
             if (ec_data)
             {
                 Pointer<EdgeData<NDIM, double>> f_ec_data = f_data;
-                LEInteractor::interpolate(F_data[ln],
-                                          X_data[ln],
-                                          idx_data,
-                                          f_ec_data,
-                                          patch,
-                                          box,
-                                          periodic_shift,
-                                          d_default_interp_kernel_fcn);
+                LEInteractor::interpolate(
+                    F_data[ln], X_data[ln], idx_data, f_ec_data, patch, box, d_default_interp_kernel_fcn);
             }
             if (nc_data)
             {
                 Pointer<NodeData<NDIM, double>> f_nc_data = f_data;
-                LEInteractor::interpolate(F_data[ln],
-                                          X_data[ln],
-                                          idx_data,
-                                          f_nc_data,
-                                          patch,
-                                          box,
-                                          periodic_shift,
-                                          d_default_interp_kernel_fcn);
+                LEInteractor::interpolate(
+                    F_data[ln], X_data[ln], idx_data, f_nc_data, patch, box, d_default_interp_kernel_fcn);
             }
             if (sc_data)
             {
                 Pointer<SideData<NDIM, double>> f_sc_data = f_data;
-                LEInteractor::interpolate(F_data[ln],
-                                          X_data[ln],
-                                          idx_data,
-                                          f_sc_data,
-                                          patch,
-                                          box,
-                                          periodic_shift,
-                                          d_default_interp_kernel_fcn);
+                LEInteractor::interpolate(
+                    F_data[ln], X_data[ln], idx_data, f_sc_data, patch, box, d_default_interp_kernel_fcn);
             }
         }
+#if !defined(NDEBUG)
+        checkEachPointProcessedOnce(ln, X_data[ln]);
+#endif
+
+        // Add the values computed here for points owned by other processes to their owners, while the next level
+        // is interpolated.
+        F_data[ln]->beginGhostAccumulation();
+    }
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        if (!levelContainsLagrangianData(ln))
+        {
+            continue;
+        }
+        F_data[ln]->endGhostAccumulation();
     }
 
     // Zero inactivated components.
-    for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
+        if (!levelContainsLagrangianData(ln))
+        {
+            continue;
+        }
+
         zeroInactivatedComponents(F_data[ln], ln);
     }
 
     IBTK_TIMER_STOP(t_interp);
     return;
 } // interp
+
+void
+LDataManager::checkEachPointProcessedOnce(const int level_number, Pointer<LData> X_data) const
+{
+    // Count the patches on which each point is selected, and add the counts of ghost copies to the owners.
+    Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_number);
+    Pointer<LData> count_data =
+        new LData("count", getNumberOfLocalNodes(level_number), 1, d_nonlocal_petsc_indices[level_number]);
+    {
+        boost::multi_array_ref<double, 2>& count = *count_data->getGhostedLocalFormVecArray();
+        std::fill_n(count.data(), count.num_elements(), 0.0);
+        const double* const X = X_data->getGhostedLocalFormVecArray()->data();
+        std::vector<int> local_indices, cell_indices;
+        std::vector<double> periodic_shifts, cell_fractions;
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
+            LEInteractor::buildLocalIndices(local_indices,
+                                            periodic_shifts,
+                                            cell_indices,
+                                            cell_fractions,
+                                            patch->getBox(),
+                                            X,
+                                            X_data->getDepth(),
+                                            idx_data);
+            for (const int local_idx : local_indices)
+            {
+                count[local_idx][0] += 1.0;
+            }
+        }
+        X_data->restoreArrays();
+        count_data->restoreArrays();
+    }
+    count_data->beginGhostAccumulation();
+    count_data->endGhostAccumulation();
+    const boost::multi_array_ref<double, 2>& count = *count_data->getLocalFormVecArray();
+    for (const LNode* node : getLMesh(level_number)->getLocalNodes())
+    {
+        const double num_processed = count[node->getLocalPETScIndex()][0];
+        if (num_processed != 1.0)
+        {
+            TBOX_ERROR(d_object_name << "::checkEachPointProcessedOnce():\n"
+                                     << "  on level " << level_number << ", point " << node->getLagrangianIndex()
+                                     << " is processed " << num_processed << " times, not once\n"
+                                     << "  points must move at most one cell width between redistributions and stay on "
+                                        "the level\n");
+        }
+    }
+    count_data->restoreArrays();
+    return;
+} // checkEachPointProcessedOnce
 
 void
 LDataManager::registerLInitStrategy(Pointer<LInitStrategy> lag_init)
@@ -1573,6 +1921,9 @@ LDataManager::beginDataRedistribution(const int coarsest_ln_in, const int finest
 {
     IBTK_TIMER_START(t_begin_data_redistribution);
 
+    // The patches of the levels may change.
+    d_ghost_data_accumulators.clear();
+
     const int coarsest_ln = (coarsest_ln_in == invalid_level_number) ? d_coarsest_ln : coarsest_ln_in;
     const int finest_ln = (finest_ln_in == invalid_level_number) ? d_finest_ln : finest_ln_in;
 
@@ -1630,9 +1981,7 @@ LDataManager::beginDataRedistribution(const int coarsest_ln_in, const int finest
             {
                 if (periodic_shift[d])
                 {
-                    double domain_length = domain_x_upper[d] - domain_x_lower[d];
-                    while (X[d] < domain_x_lower[d]) X[d] += domain_length;
-                    while (X[d] >= domain_x_upper[d]) X[d] -= domain_length;
+                    X[d] = wrap_into_periodic_interval(X[d], domain_x_lower[d], domain_x_upper[d]);
                     TBOX_ASSERT(X[d] >= domain_x_lower[d] && X[d] < domain_x_upper[d]);
                 }
                 else if (d_error_if_points_leave_domain)
@@ -2096,13 +2445,12 @@ LDataManager::endDataRedistribution(const int coarsest_ln_in, const int finest_l
             local_and_ghost_node_ptrs[k] = Pointer<LNode>(&(*new_local_and_ghost_nodes)[k], false);
         }
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_number);
-        const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
         std::set<int> local_petsc_idxs;
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
             Pointer<LNodeSetData> idx_data = patch->getPatchData(d_lag_node_index_current_idx);
-            idx_data->cacheLocalIndices(patch, periodic_shift);
+            idx_data->cacheLocalIndices(patch, grid_geom, level->getRatio());
             const Box<NDIM>& ghost_box = idx_data->getGhostBox();
             for (LNodeSetData::DataIterator it = idx_data->data_begin(ghost_box); it != idx_data->data_end(); ++it)
             {
@@ -2335,6 +2683,7 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
         d_lag_mesh.resize(level_number + 1);
         d_lag_mesh_data.resize(level_number + 1);
         d_needs_synch.resize(level_number + 1, false);
+        d_index_ghosts_pending.resize(level_number + 1, false);
         d_ao.resize(level_number + 1);
         d_num_nodes.resize(level_number + 1);
         d_node_offset.resize(level_number + 1);
@@ -2450,7 +2799,6 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
 
         // 4. Compute the initial distribution (indexing) data.
         Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
-        const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
         std::set<LNode*, LNodeIndexLocalPETScIndexComp> local_nodes, ghost_nodes;
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
@@ -2462,7 +2810,7 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
 
             node_count_data->fillAll(0.0);
 
-            idx_data->cacheLocalIndices(patch, periodic_shift);
+            idx_data->cacheLocalIndices(patch, grid_geom, level->getRatio());
             for (LNodeSetData::SetIterator it(*idx_data); it; it++)
             {
                 const CellIndex<NDIM>& i = it.getIndex();
@@ -2519,6 +2867,9 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
                                num_local_nodes > 0 ? &d_local_petsc_indices[level_number][0] : nullptr,
                                &d_ao[level_number]);
         IBTK_CHKERRQ(ierr);
+
+        // The ghost regions of the index data contain no entries yet.
+        d_index_ghosts_pending[level_number] = true;
     }
 
     // If a Silo data writer is registered with the manager, give it access to
@@ -2549,6 +2900,9 @@ LDataManager::resetHierarchyConfiguration(const Pointer<BasePatchHierarchy<NDIM>
     }
 #endif
     const int finest_hier_level = hierarchy->getFinestLevelNumber();
+
+    // The patches of the levels have changed.
+    d_ghost_data_accumulators.clear();
 
     // Reset the patch hierarchy and levels.
     setPatchHierarchy(hierarchy);
@@ -2587,6 +2941,23 @@ LDataManager::resetHierarchyConfiguration(const Pointer<BasePatchHierarchy<NDIM>
         Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(level_number);
         Pointer<PatchLevel<NDIM>> coarser_level = hierarchy->getPatchLevel(level_number - 1);
         d_node_count_coarsen_scheds[level_number] = d_node_count_coarsen_alg->createSchedule(coarser_level, level);
+    }
+
+    // Redistribute the levels initialized at the initial time, as after a regrid, so that the ghost regions of the
+    // index data contain entries before the first interpolation.
+    for (int level_number = coarsest_ln; level_number <= finest_ln; ++level_number)
+    {
+        if (!d_index_ghosts_pending[level_number])
+        {
+            continue;
+        }
+        d_index_ghosts_pending[level_number] = false;
+        if (!d_level_contains_lag_data[level_number])
+        {
+            continue;
+        }
+        beginDataRedistribution(level_number, level_number);
+        endDataRedistribution(level_number, level_number);
     }
 
     IBTK_TIMER_STOP(t_reset_hierarchy_configuration);
@@ -2925,6 +3296,29 @@ LDataManager::~LDataManager()
 } // ~LDataManager
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+SAMRAIGhostDataAccumulator&
+LDataManager::getGhostDataAccumulator(const Pointer<Variable<NDIM>>& var,
+                                      const IntVector<NDIM>& gcw,
+                                      const int coarsest_ln,
+                                      const int finest_ln)
+{
+    std::array<int, NDIM> gcw_array{};
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        gcw_array[d] = gcw(d);
+    }
+    const auto key = std::make_tuple(var->getName(), gcw_array, coarsest_ln, finest_ln);
+    auto it = d_ghost_data_accumulators.find(key);
+    if (it == d_ghost_data_accumulators.end())
+    {
+        it = d_ghost_data_accumulators
+                 .emplace(key,
+                          std::make_unique<SAMRAIGhostDataAccumulator>(d_hierarchy, var, gcw, coarsest_ln, finest_ln))
+                 .first;
+    }
+    return *it->second;
+} // getGhostDataAccumulator
 
 void
 LDataManager::scatterData(Vec& lagrangian_vec, Vec& petsc_vec, const int level_number, ScatterMode mode) const
@@ -3301,6 +3695,7 @@ LDataManager::getFromRestart()
     d_lag_mesh.resize(d_finest_ln + 1);
     d_lag_mesh_data.resize(d_finest_ln + 1);
     d_needs_synch.resize(d_finest_ln + 1, false);
+    d_index_ghosts_pending.resize(d_finest_ln + 1, false);
     d_ao.resize(d_finest_ln + 1);
     d_num_nodes.resize(d_finest_ln + 1);
     d_node_offset.resize(d_finest_ln + 1);

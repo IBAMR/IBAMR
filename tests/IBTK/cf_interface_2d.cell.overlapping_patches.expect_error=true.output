@@ -1,0 +1,7 @@
+Program abort called with error message
+
+    LevelBoxIndex::LevelBoxIndex():
+  patches 0 and 1 of level 1 overlap: [(8,8),(15,15)] and [(14,8),(21,15)]
+  the coarse-fine fills require the patches of a level to be disjoint
+  SAMRAI's GriddingAlgorithm grows boxes to the smallest patch size along periodic directions even when allow_patches_smaller_than_minimum_size_to_prevent_overlaps is TRUE, which can make patches overlap
+

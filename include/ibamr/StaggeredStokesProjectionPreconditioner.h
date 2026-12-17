@@ -54,9 +54,14 @@ namespace IBAMR
  * Sample parameters for initialization from database (and their default
  * values): \verbatim
 
- skip_velocity_solve = FALSE  // set whether to skip the velocity solve; this is equivalent
-                              // to treating viscosity explicitly in the preconditioner
+ skip_velocity_solve = FALSE  // set whether to treat the viscosity explicitly in the preconditioner by skipping
+                              // the velocity solve
  \endverbatim
+ *
+ * Skipping the velocity solve divides by the coefficient C of the velocity equations, so initializeSolverState()
+ * reports an error if skip_velocity_solve is TRUE and C is zero. The check does not detect C patch data that is
+ * zero at some cells, such as a variable density that is zero somewhere. The division gives infinite or NaN
+ * values there.
  *
  * \see INSStaggeredHierarchyIntegrator
  */
@@ -107,6 +112,8 @@ public:
      * <b>Conditions on Parameters:</b>
      * - vectors \a x and \a b must have same patch hierarchy
      * - vectors \a x and \a b must have same structure, depth, etc.
+     *
+     * \note The coarsest level of the vectors must be level 0.
      *
      * \note It is safe to call initializeSolverState() when the solver state is
      * already initialized.
@@ -193,9 +200,6 @@ private:
 
     // Type of extrapolation to use at physical boundaries.
     std::string d_Phi_bdry_extrap_type = "LINEAR";
-
-    // Whether to enforce consistent interpolated values at Type 2 coarse-fine interface ghost cells.
-    bool d_Phi_use_consistent_type_2_bdry = false;
 };
 } // namespace IBAMR
 

@@ -261,7 +261,7 @@ main(int argc, char** argv)
         std::vector<InterpolationTransactionComponent> ghost_cell_components(1);
         ghost_cell_components[0] = InterpolationTransactionComponent(f_ghost_idx,
                                                                      "CONSERVATIVE_LINEAR_REFINE",
-                                                                     true,
+                                                                     false,
                                                                      "CONSERVATIVE_COARSEN",
                                                                      "LINEAR",
                                                                      false,
@@ -336,7 +336,8 @@ main(int argc, char** argv)
         // velocity interpolation requires that ghost data be present
         ghost_fill_op.fillData(/*time*/ 0.0);
 
-        // Now put it back on the structure:
+        // Put it back on the structure. The boundary operator fills the physical ghost cells of f_ghost_idx.
+        bdry_op->setPatchDataIndex(f_ghost_idx);
         ib_method_ops->interpolateVelocity(f_ghost_idx, {}, {}, data_time);
 
         // The rest is just bookkeeping and some visualization.

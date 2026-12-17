@@ -1,0 +1,4 @@
+Program abort called with error message
+
+    Box<DIM>::size(): the box [(0,0,0),(2047,2047,1023)] has more cells than an int holds; use size64().
+

@@ -266,7 +266,8 @@ main(int argc, char* argv[])
             const int r = log2(0.25 * num_circum_segments);
             MeshTools::Generation::build_sphere(block_mesh, R, r, Utility::string_to_enum<ElemType>(block_elem_type));
         }
-        for (MeshBase::node_iterator n_it = block_mesh.nodes_begin(); n_it != block_mesh.nodes_end(); ++n_it)
+        const auto node_end = block_mesh.nodes_end();
+        for (MeshBase::node_iterator n_it = block_mesh.nodes_begin(); n_it != node_end; ++n_it)
         {
             Node& n = **n_it;
             n(0) += 0.2;

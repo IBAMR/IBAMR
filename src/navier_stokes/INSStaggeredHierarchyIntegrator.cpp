@@ -19,6 +19,7 @@
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 #include <ibamr/INSProjectionBcCoef.h>
 #include <ibamr/INSStaggeredConvectiveOperatorManager.h>
+#include <ibamr/INSStaggeredDivergenceFreePhysBdryOp.h>
 #include <ibamr/INSStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSStaggeredPressureBcCoef.h>
 #include <ibamr/INSStaggeredVelocityBcCoef.h>
@@ -30,11 +31,13 @@
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/CartCellDoubleBoundsPreservingConservativeLinearRefine.h>
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/CartSideDoubleDivPreservingRefine.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/CartSideDoubleRT0Refine.h>
 #include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
@@ -51,6 +54,7 @@
 #include <ibtk/SideDataSynchronization.h>
 #include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/solver_utilities.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -111,6 +115,7 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <memory>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -531,6 +536,13 @@ INSStaggeredHierarchyIntegrator::INSStaggeredHierarchyIntegrator(const std::stri
     else if (input_db->keyExists("default_convective_operator_type"))
         d_convective_op_type = input_db->getString("default_convective_operator_type");
 
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "stokes_solver", "stokes_precond", "stokes_sub_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::INSStaggeredHierarchyIntegrator()");
+    }
+
     // Setup Stokes solver options.
     if (input_db->keyExists("stokes_solver_type"))
     {
@@ -570,7 +582,15 @@ INSStaggeredHierarchyIntegrator::INSStaggeredHierarchyIntegrator(const std::stri
     }
     d_staggered_pressure_bc_coef = new INSStaggeredPressureBcCoef(this, d_bc_coefs, d_traction_bc_type);
     d_P_bc_coef = d_staggered_pressure_bc_coef;
-    d_U_P_bdry_interp_type = input_db->getStringWithDefault("U_P_bdry_interp_type", d_U_P_bdry_interp_type);
+    if (input_db->keyExists("U_P_bdry_interp_type"))
+    {
+        TBOX_WARNING(d_object_name << "::INSStaggeredHierarchyIntegrator():\n"
+                                   << "  input key U_P_bdry_interp_type is deprecated\n"
+                                   << "  set bdry_interp_type instead\n");
+        d_bdry_interp_type = IBTK::get_bdry_interp_type(
+            input_db, "U_P_bdry_interp_type", d_object_name + "::INSStaggeredHierarchyIntegrator()");
+    }
+    getBoundaryInterpTypeFromInput(input_db, d_stokes_solver_db);
 
     // Initialize all variables.  The velocity, pressure, body force, and fluid
     // source variables were created above in the constructor for the
@@ -599,6 +619,9 @@ INSStaggeredHierarchyIntegrator::INSStaggeredHierarchyIntegrator(const std::stri
     d_indicator_var = new SideVariable<NDIM, double>(d_object_name + "::indicator");
     d_F_div_var = new SideVariable<NDIM, double>(d_object_name + "::F_div");
     d_EE_var = new CellVariable<NDIM, double>(d_object_name + "::EE", NDIM * NDIM);
+
+    d_divergence_free_velocity_phys_bdry_op =
+        std::make_unique<INSStaggeredDivergenceFreePhysBdryOp>(this, /*homogeneous_bc*/ false);
     return;
 } // INSStaggeredHierarchyIntegrator
 
@@ -635,7 +658,7 @@ INSStaggeredHierarchyIntegrator::getConvectiveOperator()
                                                                   d_object_name + "::ConvectiveOperator",
                                                                   d_convective_op_input_db,
                                                                   d_convective_difference_form,
-                                                                  d_U_bc_coefs);
+                                                                  getDivergenceFreeVelocityPhysBdryOp());
         d_convective_op_needs_init = true;
     }
     return d_convective_op;
@@ -695,6 +718,7 @@ INSStaggeredHierarchyIntegrator::setStokesSolver(Pointer<StaggeredStokesSolver> 
 #if !defined(NDEBUG)
     TBOX_ASSERT(!d_stokes_solver);
 #endif
+    checkStokesSolverBoundaryInterpType(*stokes_solver);
     d_stokes_solver = stokes_solver;
     d_stokes_solver_needs_init = true;
     return;
@@ -723,6 +747,20 @@ INSStaggeredHierarchyIntegrator::getStokesSolver()
     }
     return d_stokes_solver;
 } // getStokesSolver
+
+double
+INSStaggeredHierarchyIntegrator::getPressureTime(const double current_time, const double new_time) const
+{
+    return is_bdf_time_stepping_type(d_viscous_time_stepping_type) ?
+               new_time :
+               INSHierarchyIntegrator::getPressureTime(current_time, new_time);
+} // getPressureTime
+
+IBTK::RobinPhysBdryPatchStrategy*
+INSStaggeredHierarchyIntegrator::getDivergenceFreeVelocityPhysBdryOp()
+{
+    return d_divergence_free_velocity_phys_bdry_op.get();
+} // getDivergenceFreeVelocityPhysBdryOp
 
 void
 INSStaggeredHierarchyIntegrator::setStokesSolverNeedsInit()
@@ -837,7 +875,11 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     grid_geom->addSpatialRefineOperator(new CartCellDoubleBoundsPreservingConservativeLinearRefine());
     grid_geom->addSpatialRefineOperator(new CartSideDoubleRT0Refine());
+    grid_geom->addSpatialRefineOperator(new CartSideDoubleLinearRefine());
+    // Remains registered for input files that name it; remove with CartSideDoubleSpecializedLinearRefine.
+    IBTK_DISABLE_EXTRA_WARNINGS
     grid_geom->addSpatialRefineOperator(new CartSideDoubleSpecializedLinearRefine());
+    IBTK_ENABLE_EXTRA_WARNINGS
 
     const IntVector<NDIM> cell_ghosts = CELLG;
     const IntVector<NDIM> side_ghosts = SIDEG;
@@ -1015,6 +1057,7 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
 
     // Setup the Stokes solver.
     d_stokes_solver = getStokesSolver();
+    checkStokesSolverBoundaryInterpType(*d_stokes_solver);
     Pointer<LinearSolver> p_stokes_linear_solver = d_stokes_solver;
     if (!p_stokes_linear_solver)
     {
@@ -1067,6 +1110,10 @@ INSStaggeredHierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarchy
                                                           Pointer<GriddingAlgorithm<NDIM>> gridding_alg)
 {
     HierarchyIntegrator::initializePatchHierarchy(hierarchy, gridding_alg);
+
+    // The viscous term of the TRACTION conditions requires the boundary interpolation type LINEAR.
+    d_bc_helper->checkNormalTractionBdryInterpType(
+        d_U_bc_coefs, d_bdry_interp_type, d_problem_coefs.getMu() != 0.0, d_integrator_time, d_hierarchy);
 
     // When necessary, initialize the value of the advection velocity registered
     // with a coupled advection-diffusion solver.
@@ -1130,6 +1177,9 @@ INSStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(const double curre
     // Cache BC data.
     d_bc_helper->cacheBcCoefData(d_bc_coefs, new_time, d_hierarchy);
 
+    // The types of the boundary conditions may change other than with the fill time.
+    d_divergence_free_velocity_phys_bdry_op->checkBoundaryConditionTypes();
+
     // Initialize the right-hand side terms.
     const double rho = d_problem_coefs.getRho();
     const double mu = d_problem_coefs.getMu();
@@ -1192,8 +1242,23 @@ INSStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(const double curre
         d_U_bdry_bc_fill_op->fillData(current_time);
         StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_U_bc_coefs,
                                                                   /*P_bc_coef*/ nullptr);
-        d_hier_math_ops->laplace(
-            U_rhs_idx, U_rhs_var, U_rhs_problem_coefs, d_U_scratch_idx, d_U_var, d_no_fill_op, current_time);
+        d_hier_math_ops->laplace(U_rhs_idx,
+                                 U_rhs_var,
+                                 U_rhs_problem_coefs,
+                                 d_U_scratch_idx,
+                                 d_U_var,
+                                 d_no_fill_op,
+                                 current_time,
+                                 0.0,
+                                 invalid_index,
+                                 Pointer<SideVariable<NDIM, double>>(nullptr),
+                                 /*dst_cf_bdry_synch*/ false);
+
+        // Add the viscous part of the TRACTION conditions before synchronizeCoarseFineBoundary(), so that the fine
+        // values it restricts include it.
+        d_bc_helper->addNormalTractionViscousTerm(
+            U_rhs_idx, d_U_scratch_idx, U_rhs_problem_coefs.getDConstant(), d_U_bc_coefs, d_bdry_interp_type);
+        d_hier_math_ops->synchronizeCoarseFineBoundary({ U_rhs_idx });
     }
 
     // Set up inhomogeneous BCs.
@@ -1498,15 +1563,7 @@ INSStaggeredHierarchyIntegrator::setupSolverVectors(const Pointer<SAMRAIVectorRe
     // Account for body forcing terms.
     if (d_F_fcn)
     {
-        double data_time;
-        if (is_bdf_time_stepping_type(d_viscous_time_stepping_type))
-        {
-            data_time = new_time;
-        }
-        else
-        {
-            data_time = half_time;
-        }
+        const double data_time = getPressureTime(current_time, new_time);
         d_F_fcn->setDataOnPatchHierarchy(d_F_scratch_idx, d_F_var, d_hierarchy, data_time);
         d_hier_sc_data_ops->add(
             rhs_vec->getComponentDescriptorIndex(0), rhs_vec->getComponentDescriptorIndex(0), d_F_scratch_idx);
@@ -1952,6 +2009,9 @@ INSStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
 #endif
     const int finest_hier_level = hierarchy->getFinestLevelNumber();
 
+    // Discard the cached data of the divergence-free velocity boundary operator.
+    d_divergence_free_velocity_phys_bdry_op->clearCache();
+
     // Reset the hierarchy operations objects for the new hierarchy configuration.
     d_hier_cc_data_ops->setPatchHierarchy(hierarchy);
     d_hier_cc_data_ops->resetLevels(0, finest_hier_level);
@@ -1972,24 +2032,14 @@ INSStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      CONSISTENT_TYPE_2_BDRY,
                                                      d_U_bc_coefs,
                                                      nullptr,
-                                                     d_U_P_bdry_interp_type);
+                                                     IBTK::enum_to_string(d_bdry_interp_type));
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
 
-    InterpolationTransactionComponent P_bc_component(d_P_scratch_idx,
-                                                     DATA_REFINE_TYPE,
-                                                     USE_CF_INTERPOLATION,
-                                                     DATA_COARSEN_TYPE,
-                                                     d_bdry_extrap_type, // TODO: update variable name
-                                                     CONSISTENT_TYPE_2_BDRY,
-                                                     d_P_bc_coef,
-                                                     nullptr,
-                                                     d_U_P_bdry_interp_type);
-    d_P_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
-    d_P_bdry_bc_fill_op->initializeOperatorState(P_bc_component, d_hierarchy);
-
     if (d_Q_fcn)
     {
+        // Q enters a gradient and a face average through the first coarse-fine ghost layer, so it uses the
+        // coarse-fine fix-up with refine type NONE.
         InterpolationTransactionComponent Q_bc_component(d_Q_scratch_idx,
                                                          DATA_REFINE_TYPE,
                                                          USE_CF_INTERPOLATION,
@@ -2109,7 +2159,7 @@ INSStaggeredHierarchyIntegrator::setupPlotDataSpecialized()
             InterpolationTransactionComponent comp(d_U_scratch_idx,
                                                    U_sc_idx,
                                                    "CONSERVATIVE_LINEAR_REFINE",
-                                                   true,
+                                                   false,
                                                    "CONSERVATIVE_COARSEN",
                                                    "LINEAR",
                                                    false,
@@ -2141,7 +2191,7 @@ INSStaggeredHierarchyIntegrator::setupPlotDataSpecialized()
             InterpolationTransactionComponent comp(d_P_scratch_idx,
                                                    P_cc_idx,
                                                    "CONSERVATIVE_LINEAR_REFINE",
-                                                   true,
+                                                   false,
                                                    "CONSERVATIVE_COARSEN",
                                                    "LINEAR",
                                                    false,
@@ -2172,8 +2222,8 @@ INSStaggeredHierarchyIntegrator::setupPlotDataSpecialized()
         // Make our own boundary filling op because the standard one does not do any refining:
         using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         InterpolationTransactionComponent U_bc_component(d_U_scratch_idx,
-                                                         "SPECIALIZED_LINEAR_REFINE",
-                                                         USE_CF_INTERPOLATION,
+                                                         "LINEAR_REFINE",
+                                                         false,
                                                          DATA_COARSEN_TYPE,
                                                          d_bdry_extrap_type, // TODO: update variable name
                                                          CONSISTENT_TYPE_2_BDRY,
@@ -2516,7 +2566,7 @@ INSStaggeredHierarchyIntegrator::reinitializeOperatorsAndSolvers(const double cu
     }
     auto P_bc_coef = dynamic_cast<INSStaggeredPressureBcCoef*>(d_P_bc_coef);
     P_bc_coef->setStokesSpecifications(&d_problem_coefs);
-    P_bc_coef->setSolutionTime(new_time);
+    P_bc_coef->setSolutionTime(getPressureTime(current_time, new_time));
     P_bc_coef->setTimeInterval(current_time, new_time);
     for (unsigned int d = 0; d < NDIM; ++d)
     {

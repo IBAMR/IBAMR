@@ -1,0 +1,3 @@
+Fixed: IBTK::MarkerPatchHierarchy now interpolates the velocity of a marker that has left its patch on the patch of the finest level whose box contains the marker position, on any process, and stops with an error if no patch contains it. The velocities of markers near a coarse-fine interface change.
+<br>
+(Boyce Griffith, 2026/11/02)

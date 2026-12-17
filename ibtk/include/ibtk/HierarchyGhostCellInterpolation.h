@@ -20,11 +20,12 @@
 
 #include <ibtk/config.h>
 
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/centering_and_depth.h>
 
 #include <tbox/DescribedClass.h>
 #include <tbox/Pointer.h>
+#include <tbox/Schedule.h>
 
 #include <BoxGeometryFillPattern.h>
 #include <CartesianGridGeometry.h>
@@ -35,6 +36,7 @@
 #include <RefineAlgorithm.h>
 #include <VariableFillPattern.h>
 
+#include <array>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -45,6 +47,12 @@ namespace IBTK
 class CartCellRobinPhysBdryOp;
 class CartExtrapPhysBdryOp;
 class CartSideRobinPhysBdryOp;
+class RobinPhysBdryPatchStrategy;
+namespace detail
+{
+class CoarseFineOwnerFill;
+class InterfaceFaceGhostCopy;
+} // namespace detail
 } // namespace IBTK
 namespace SAMRAI
 {
@@ -78,6 +86,14 @@ namespace IBTK
  * \note In cases where physical boundary conditions are set via extrapolation
  * from interior values, setting ghost cell values may require both coarsening
  * and refining.
+ *
+ * Coarse-fine interpolation is third-order accurate within one coarse cell of
+ * a physical boundary if the coarse data are extended beyond it with the
+ * quadratic Robin ghost value of a component with Robin coefficients, or by
+ * quadratic extrapolation if the component has none and all destination data
+ * have at least two ghost cells. Otherwise, as for a linear extension
+ * (d_extend_coarse_data_linearly), the interpolation is second-order accurate
+ * there.
  */
 class HierarchyGhostCellInterpolation : public SAMRAI::tbox::DescribedClass
 {
@@ -105,7 +121,8 @@ public:
             bool consistent_type_2_bdry = false,
             SAMRAI::solv::RobinBcCoefStrategy<NDIM>* robin_bc_coef = nullptr,
             SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> fill_pattern = nullptr,
-            const std::string& phys_bdry_type = "LINEAR")
+            const std::string& phys_bdry_type = "LINEAR",
+            bool extend_coarse_data_linearly = false)
             : d_dst_data_idx(data_idx),
               d_src_data_idx(data_idx),
               d_refine_op_name(refine_op_name),
@@ -116,7 +133,8 @@ public:
               d_robin_bc_coefs(robin_bc_coef ? std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>(1, robin_bc_coef) :
                                                std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>()),
               d_fill_pattern(fill_pattern ? fill_pattern : new SAMRAI::xfer::BoxGeometryFillPattern<NDIM>()),
-              d_phys_bdry_type(phys_bdry_type)
+              d_phys_bdry_type(phys_bdry_type),
+              d_extend_coarse_data_linearly(extend_coarse_data_linearly)
         {
             // intentionally blank
             return;
@@ -163,7 +181,8 @@ public:
             bool consistent_type_2_bdry,
             SAMRAI::solv::RobinBcCoefStrategy<NDIM>* robin_bc_coef,
             SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> fill_pattern = nullptr,
-            const std::string& phys_bdry_type = "LINEAR")
+            const std::string& phys_bdry_type = "LINEAR",
+            RobinPhysBdryPatchStrategy* sc_phys_bdry_op = nullptr)
             : d_dst_data_idx(dst_data_idx),
               d_src_data_idx(src_data_idx),
               d_refine_op_name(refine_op_name),
@@ -174,7 +193,8 @@ public:
               d_robin_bc_coefs(robin_bc_coef ? std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>(1, robin_bc_coef) :
                                                std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>()),
               d_fill_pattern(fill_pattern ? fill_pattern : new SAMRAI::xfer::BoxGeometryFillPattern<NDIM>()),
-              d_phys_bdry_type(phys_bdry_type)
+              d_phys_bdry_type(phys_bdry_type),
+              d_sc_phys_bdry_op(sc_phys_bdry_op)
         {
             // intentionally blank
             return;
@@ -193,7 +213,8 @@ public:
             bool consistent_type_2_bdry,
             const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& robin_bc_coefs,
             SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> fill_pattern = nullptr,
-            const std::string& phys_bdry_type = "LINEAR")
+            const std::string& phys_bdry_type = "LINEAR",
+            bool extend_coarse_data_linearly = false)
             : d_dst_data_idx(dst_data_idx),
               d_src_data_idx(src_data_idx),
               d_refine_op_name(refine_op_name),
@@ -203,7 +224,8 @@ public:
               d_consistent_type_2_bdry(consistent_type_2_bdry),
               d_robin_bc_coefs(robin_bc_coefs),
               d_fill_pattern(fill_pattern ? fill_pattern : new SAMRAI::xfer::BoxGeometryFillPattern<NDIM>()),
-              d_phys_bdry_type(phys_bdry_type)
+              d_phys_bdry_type(phys_bdry_type),
+              d_extend_coarse_data_linearly(extend_coarse_data_linearly)
         {
             // intentionally blank
             return;
@@ -224,7 +246,9 @@ public:
               d_consistent_type_2_bdry(from.d_consistent_type_2_bdry),
               d_robin_bc_coefs(from.d_robin_bc_coefs),
               d_fill_pattern(from.d_fill_pattern),
-              d_phys_bdry_type(from.d_phys_bdry_type)
+              d_phys_bdry_type(from.d_phys_bdry_type),
+              d_sc_phys_bdry_op(from.d_sc_phys_bdry_op),
+              d_extend_coarse_data_linearly(from.d_extend_coarse_data_linearly)
         {
             // intentionally blank
             return;
@@ -251,6 +275,8 @@ public:
                 d_robin_bc_coefs = that.d_robin_bc_coefs;
                 d_fill_pattern = that.d_fill_pattern;
                 d_phys_bdry_type = that.d_phys_bdry_type;
+                d_sc_phys_bdry_op = that.d_sc_phys_bdry_op;
+                d_extend_coarse_data_linearly = that.d_extend_coarse_data_linearly;
             }
             return *this;
         } // operator=
@@ -270,10 +296,30 @@ public:
         bool d_use_cf_bdry_interpolation;
         std::string d_coarsen_op_name;
         std::string d_phys_bdry_extrap_type;
+
+        /*!
+         * Removed option with no effect; true stops initializeOperatorState() and resetTransactionComponents() with an
+         * error.
+         */
         bool d_consistent_type_2_bdry;
+
         std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_robin_bc_coefs;
         SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> d_fill_pattern;
         std::string d_phys_bdry_type;
+
+        /*!
+         * Operator, owned by another object, that sets the physical boundary values of side-centered data in place of
+         * the Robin fill. Null selects the Robin fill.
+         */
+        RobinPhysBdryPatchStrategy* d_sc_phys_bdry_op = nullptr;
+
+        /*!
+         * Whether to extend the coarse data of the coarse-fine interpolation linearly beyond physical boundaries
+         * instead of with the Robin ghost value. Valid only for cell-centered data, such as the pressure, that do not
+         * satisfy the condition of their Robin coefficients. The constructors with patch data indices take the flag
+         * last.
+         */
+        bool d_extend_coarse_data_linearly = false;
     };
 
     /*!
@@ -313,11 +359,24 @@ public:
 
     /*!
      * \brief Reset transaction component with the interpolation operator.
+     *
+     * The component must have the same data centering, depth, and fill width, the same use of coarse-fine
+     * interpolation, an equivalent fill pattern, and the same in-place refine fill as the component given to
+     * initializeOperatorState(). If that component had equal source and destination, the new component must too.
+     * Otherwise call initializeOperatorState().
      */
     void resetTransactionComponent(const InterpolationTransactionComponent& transaction_comps);
 
     /*!
      * \brief Reset transaction components with the interpolation operator.
+     *
+     * Each component must have the same data centering, depth, and fill width, the same use of coarse-fine
+     * interpolation, an equivalent fill pattern, and the same in-place refine fill as the corresponding component given
+     * to initializeOperatorState(). If that component had equal source and destination, the new component must too.
+     * Otherwise call initializeOperatorState().
+     *
+     * A new component also may not add or remove physical boundary extrapolation, or non-null Robin coefficients that
+     * the fill uses; call initializeOperatorState() for such a change.
      */
     void resetTransactionComponents(const std::vector<InterpolationTransactionComponent>& transaction_comps);
 
@@ -334,6 +393,9 @@ public:
     /*!
      * \brief Fill coarse-fine boundary and physical boundary ghost cells on all
      * levels of the patch hierarchy.
+     *
+     * An out-of-place fill requires the source data to contain the Dirichlet
+     * boundary values; the fill sets them only in the destination.
      */
     void fillData(double fill_time);
 
@@ -369,6 +431,9 @@ private:
     // The component interpolation operations to perform.
     std::vector<InterpolationTransactionComponent> d_transaction_comps;
 
+    // Whether the refine schedules of each component were built with its source as its destination.
+    std::vector<bool> d_refine_scheds_built_in_place;
+
     // Hierarchy configuration.
     SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> d_hierarchy;
     SAMRAI::tbox::Pointer<SAMRAI::geom::CartesianGridGeometry<NDIM>> d_grid_geom;
@@ -379,15 +444,34 @@ private:
     std::unique_ptr<SAMRAI::xfer::CoarsenPatchStrategy<NDIM>> d_coarsen_strategy;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>> d_coarsen_scheds;
 
-    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> d_refine_alg;
-    std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_refine_strategy;
-    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_refine_scheds;
+    // Extension of the temporary coarse data beyond physical boundaries for the coarse-fine interpolation.
+    class CoarseDataExtension;
+
+    // The refine algorithm, strategy, schedules, and coarse data extension of a group of components. All components
+    // share one group unless some component requires a larger stencil width than another has ghost cells; then the
+    // components are grouped by ghost width (group_components() in the source file).
+    struct ScheduleGroup
+    {
+        std::vector<unsigned int> comp_idxs;
+        SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> refine_alg;
+        std::unique_ptr<CoarseDataExtension> coarse_extension;
+        std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> refine_strategy;
+        std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> refine_scheds;
+    };
+    std::vector<ScheduleGroup> d_schedule_groups;
 
     // Cached coarse-fine boundary and physical boundary condition handlers.
-    std::vector<SAMRAI::tbox::Pointer<CoarseFineBoundaryRefinePatchStrategy>> d_cf_bdry_ops;
+    std::vector<std::unique_ptr<detail::CoarseFineOwnerFill>> d_coarse_fine_fills;
+    std::vector<std::unique_ptr<detail::InterfaceFaceGhostCopy>> d_face_ghost_copies;
+
+    // For each level, the schedule of the faces along the coarse-fine interface and of the coarse-fine values.
+    std::vector<std::unique_ptr<SAMRAI::tbox::Schedule>> d_interface_scheds;
     std::vector<SAMRAI::tbox::Pointer<CartExtrapPhysBdryOp>> d_extrap_bc_ops;
     std::vector<SAMRAI::tbox::Pointer<CartCellRobinPhysBdryOp>> d_cc_robin_bc_ops;
     std::vector<SAMRAI::tbox::Pointer<CartSideRobinPhysBdryOp>> d_sc_robin_bc_ops;
+
+    // The centering and depth of the data that initializeOperatorState() set up, for the reset check.
+    std::vector<std::array<detail::CenteringAndDepth, 2>> d_centering_and_depth;
 };
 } // namespace IBTK
 
