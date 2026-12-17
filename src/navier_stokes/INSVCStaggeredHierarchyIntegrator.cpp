@@ -684,6 +684,10 @@ INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const d
 #elif (NDIM == 3)
     d_hier_ec_data_ops->copyData(d_mu_interp_linear_op_idx, d_mu_interp_idx, /*interior_only*/ false);
 #endif
+
+    // Fill the ghost nodes (2D) or edges (3D) inside the domain by copies and interpolation from d_mu_interp_idx. The
+    // copy above sets the interior and the ghost values outside the domain, which the fill does not set.
+    d_mu_interp_ghost_fill_op->fillData(time);
     return;
 } // setLinearOperatorMu
 
@@ -1103,10 +1107,6 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
                                        /*depth*/ 1);
     d_mu_linear_op_idx = var_db->registerVariableAndContext(
         mu_cc_linear_op_var, var_db->getContext(d_object_name + "::mu_linear_op"), mu_cell_ghosts);
-    d_mu_interp_linear_op_idx =
-        var_db->registerVariableAndContext(d_mu_interp_var,
-                                           var_db->getContext(d_object_name + "::mu_interp_linear_op"),
-                                           NDIM == 2 ? node_ghosts : edge_ghosts);
     Pointer<SideVariable<NDIM, double>> rho_sc_linear_op_var =
         new SideVariable<NDIM, double>(d_object_name + "_rho_sc_linear_op_var",
                                        /*depth*/ 1);
@@ -1191,6 +1191,12 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     d_fill_after_regrid_phys_bdry_bc_op =
         std::make_unique<CartSideRobinPhysBdryOp>(d_U_scratch_idx, d_U_bc_coefs, false);
 
+    // Register the interpolated viscosity with the ghost width of the velocity scratch data, the widest fill that
+    // INSStaggeredDivergenceFreePhysBdryOp serves, because the operator reads the viscosity over the whole region that
+    // it fills.
+    d_mu_interp_linear_op_idx = var_db->registerVariableAndContext(
+        d_mu_interp_var, var_db->getContext(d_object_name + "::mu_interp_linear_op"), side_ghosts);
+
     // Indicate that the integrator has been initialized.
     d_integrator_is_initialized = true;
     return;
@@ -1246,8 +1252,10 @@ INSVCStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(const double cur
         level->allocatePatchData(d_N_full_idx, current_time);
         if (d_mu_var.isNull()) level->allocatePatchData(d_mu_scratch_idx, current_time);
         if (!level->checkAllocated(d_mu_linear_op_idx)) level->allocatePatchData(d_mu_linear_op_idx, current_time);
-        if (!level->checkAllocated(d_mu_interp_linear_op_idx))
+        if (!d_mu_is_const && !level->checkAllocated(d_mu_interp_linear_op_idx))
+        {
             level->allocatePatchData(d_mu_interp_linear_op_idx, current_time);
+        }
         if (!level->checkAllocated(d_rho_linear_op_idx)) level->allocatePatchData(d_rho_linear_op_idx, current_time);
     }
 
@@ -1811,6 +1819,19 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
         mu_bc_component.d_bound_ghost_values_below_by_half_reference = true;
         d_mu_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
         d_mu_bdry_bc_fill_op->initializeOperatorState(mu_bc_component, d_hierarchy);
+
+        // Ghost values inside the domain are positive and independent of the patch: each value is a copy of a value
+        // in the domain or a convex combination of coarse values. Values outside the domain are not set.
+        InterpolationTransactionComponent mu_interp_component(d_mu_interp_linear_op_idx,
+                                                              d_mu_interp_idx,
+                                                              NDIM == 2 ? "LINEAR_REFINE" : "CONSTANT_REFINE",
+                                                              false,
+                                                              "NONE",
+                                                              "NONE",
+                                                              false,
+                                                              nullptr);
+        d_mu_interp_ghost_fill_op = new HierarchyGhostCellInterpolation();
+        d_mu_interp_ghost_fill_op->initializeOperatorState(mu_interp_component, d_hierarchy);
     }
 
     // Setup the patch boundary synchronization objects.
