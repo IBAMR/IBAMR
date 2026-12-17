@@ -236,6 +236,8 @@ IF(${IBAMR_HAVE_LIBMESH})
   SETUP_2D(IBFE interpolate_velocity_01.cpp)
   SETUP_2D(IBFE ib_partitioning_01.cpp)
   SETUP_2D(IBFE ib_partitioning_02.cpp)
+  SETUP_2D(IBFE ibfe_qp_state_01.cpp)
+  SETUP_2D(IBFE ibfe_qp_state_02.cpp)
   SETUP_2D(IBFE zero_exterior_values.cpp)
 
   SETUP_3D(IBFE explicit_ex2.cpp)
