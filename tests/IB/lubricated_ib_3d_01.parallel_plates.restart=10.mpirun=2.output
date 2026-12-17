@@ -1,0 +1,4 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+IBRedundantInitializer:  Deallocating initialization data.
+BENCHMARK=PARALLEL_PLATES_3D enabled=1 num_pairs=1 shear_angle=0.000000e+00 N=16 step=25
+u_Linf_err=3.022003e-03 u_L1_err=6.333439e-03 v_Linf_err=4.420100e-10 X_Linf_err=1.899958e-05 U_Linf_err=2.063174e-05 gamma_dot_rel_err=6.591912e-03 mean_h=4.166667e-02

@@ -1,0 +1,3 @@
+New: Add IB example ex9 (IBLubrication3d.h) demonstrating three-dimensional thin-film lubrication corrections inside IBAMR::IBMethod::interpolateVelocity().
+<br>
+(Hoseyn Amiri, 2026/11/29)
