@@ -400,9 +400,17 @@ private:
     std::unique_ptr<SAMRAI::xfer::CoarsenPatchStrategy<NDIM>> d_coarsen_strategy;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>> d_coarsen_scheds;
 
-    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> d_refine_alg;
-    std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_refine_strategy;
-    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_refine_scheds;
+    // The refine algorithm, strategy, and schedules of a group of components. All components share one group unless
+    // some component requires a larger stencil width than another has ghost cells; then the components are grouped by
+    // ghost width (group_components() in the source file).
+    struct ScheduleGroup
+    {
+        std::vector<unsigned int> comp_idxs;
+        SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> refine_alg;
+        std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> refine_strategy;
+        std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> refine_scheds;
+    };
+    std::vector<ScheduleGroup> d_schedule_groups;
 
     // Cached coarse-fine boundary and physical boundary condition handlers.
     std::vector<std::unique_ptr<detail::CoarseFineOwnerFill>> d_coarse_fine_fills;
