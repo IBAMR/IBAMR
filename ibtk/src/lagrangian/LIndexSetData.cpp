@@ -50,7 +50,7 @@ LIndexSetData<T>::LIndexSetData(Box<NDIM> box, IntVector<NDIM> ghosts) : LSetDat
 
 template <class T>
 void
-LIndexSetData<T>::cacheLocalIndices(Pointer<Patch<NDIM>> patch, const IntVector<NDIM>& /*periodic_shift*/)
+LIndexSetData<T>::cacheLocalIndices(Pointer<Patch<NDIM>> patch)
 {
     d_lag_indices.clear();
     d_interior_lag_indices.clear();
@@ -111,6 +111,14 @@ LIndexSetData<T>::cacheLocalIndices(Pointer<Patch<NDIM>> patch, const IntVector<
             }
         }
     }
+    return;
+} // cacheLocalIndices
+
+template <class T>
+void
+LIndexSetData<T>::cacheLocalIndices(Pointer<Patch<NDIM>> patch, const IntVector<NDIM>& /*periodic_shift*/)
+{
+    cacheLocalIndices(patch);
     return;
 } // cacheLocalIndices
 
