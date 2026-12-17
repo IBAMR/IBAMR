@@ -80,10 +80,10 @@ namespace IBAMR
  * hierarchy, along with basic data management for variables defined on that
  * hierarchy.
  *
- * INSStaggeredHierarchyIntegrator reads the input key <code>bdry_interp_type</code>, "LINEAR" (default) or
- * "QUADRATIC", the interpolation type of the velocity and pressure ghost values at physical boundaries. It writes it
- * into <code>stokes_solver_db</code> if that database does not set it, and stops with an error if its Stokes solver
- * applies another type.
+ * The staggered integrators read the input key <code>bdry_interp_type</code>, "LINEAR" (default) or "QUADRATIC", the
+ * interpolation type of the velocity and pressure ghost values at physical boundaries. They write it into
+ * <code>stokes_solver_db</code> if that database does not set it, and stop with an error if their Stokes solver applies
+ * another type.
  */
 class INSHierarchyIntegrator : public IBTK::HierarchyIntegrator
 {

@@ -1,0 +1,9 @@
+INSVCStaggeredNonConservativeHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSVCStaggeredNonConservativeHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+Program abort called with error message
+
+    StaggeredStokesPhysicalBoundaryHelper::checkNormalTractionBdryInterpType():
+  TRACTION conditions for the normal velocity require the boundary interpolation type "LINEAR"
+  set bdry_interp_type to "LINEAR"
+
