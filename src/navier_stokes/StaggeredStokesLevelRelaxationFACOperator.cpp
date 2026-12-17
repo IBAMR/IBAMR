@@ -290,8 +290,7 @@ StaggeredStokesLevelRelaxationFACOperator::initializeOperatorStateSpecialized(
         level_solver->setRelativeTolerance(d_level_solver_rel_residual_tol);
         level_solver->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
         level_solver->setComponentsHaveNullSpace(d_has_velocity_nullspace, d_has_pressure_nullspace);
-        level_solver->initializeSolverState(*getLevelSAMRAIVectorReal(*d_solution, ln),
-                                            *getLevelSAMRAIVectorReal(*d_rhs, ln));
+        initializeLevelSolverState(*level_solver, *d_solution, *d_rhs, ln);
     }
 
     // Nullify any fill pattern spec objects which maybe set by the base class.

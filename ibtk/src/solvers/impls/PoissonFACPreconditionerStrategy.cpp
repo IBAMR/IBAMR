@@ -534,6 +534,7 @@ PoissonFACPreconditionerStrategy::deallocateOperatorState()
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
         if (level->checkAllocated(d_scratch_idx)) level->deallocatePatchData(d_scratch_idx);
     }
+    releaseReplacedLevelControlVolumes(d_hierarchy);
 
     // Delete the solution and rhs vectors.
     free_vector_components(*d_solution);
