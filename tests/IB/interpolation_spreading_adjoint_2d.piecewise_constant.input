@@ -4,6 +4,7 @@ N = 18
 MAX_LEVELS = 1
 
 test {
+   data_centering = "SIDE"
    ib_point_displacement = 0.9   // IB points lie outside the boxes of the patches that store them
 }
 
