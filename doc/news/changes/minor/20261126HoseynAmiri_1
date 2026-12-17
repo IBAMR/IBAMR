@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSVCStaggeredNonConservativeHierarchyIntegrator and IBAMR::INSVCStaggeredConservativeHierarchyIntegrator now impose the registered velocity divergence at the end of the time step, as IBAMR::INSStaggeredHierarchyIntegrator does, instead of its value at the midpoint.
+<br>
+(Hoseyn Amiri, 2026/11/26)
