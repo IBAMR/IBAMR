@@ -1,0 +1,3 @@
+Fixed: The side-centered ghost fills of IBTK treat a Robin condition as Dirichlet only if b is exactly zero, so ghost values agree with the assembled operators for small nonzero b.
+<br>
+(Boyce Griffith, 2026/11/08)
