@@ -1,0 +1,3 @@
+Changed: IBTK::HierarchyGhostCellInterpolation stops with an error if two patches of a level that has a coarser level, or a patch and a periodic image of a patch, overlap and a component is side-centered or uses the quadratic coarse-fine interpolation. SAMRAI's GriddingAlgorithm can make such patches: along periodic directions, it grows boxes to the smallest patch size even when allow_patches_smaller_than_minimum_size_to_prevent_overlaps is TRUE.
+<br>
+(Boyce Griffith, 2026/12/12)
