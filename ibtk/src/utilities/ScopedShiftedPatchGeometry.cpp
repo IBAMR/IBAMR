@@ -53,8 +53,14 @@ ScopedShiftedPatchGeometry::ScopedShiftedPatchGeometry(Patch<NDIM>& patch, const
             touches_periodic_bdry[d][upperlower] = pgeom->getTouchesPeriodicBoundary(d, upperlower);
         }
     }
-    d_patch.setPatchGeometry(new CartesianPatchGeometry<NDIM>(
-        pgeom->getRatio(), touches_regular_bdry, touches_periodic_bdry, dx, x_lower.data(), x_upper.data()));
+    Pointer<CartesianPatchGeometry<NDIM>> shifted_pgeom = new CartesianPatchGeometry<NDIM>(
+        pgeom->getRatio(), touches_regular_bdry, touches_periodic_bdry, dx, x_lower.data(), x_upper.data());
+    // The boundary boxes are in index space, so the shift does not change them.
+    for (int codim = 1; codim <= NDIM; ++codim)
+    {
+        shifted_pgeom->setCodimensionBoundaries(pgeom->getCodimensionBoundaries(codim), codim);
+    }
+    d_patch.setPatchGeometry(shifted_pgeom);
 } // ScopedShiftedPatchGeometry
 
 ScopedShiftedPatchGeometry::~ScopedShiftedPatchGeometry()

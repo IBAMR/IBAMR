@@ -40,8 +40,8 @@ class ScopedShiftedPatchGeometry
 {
 public:
     /*!
-     * \brief Constructor. The shifted geometry has the grid spacing, refinement ratio, and boundary flags of \a patch.
-     * Its lower and upper corners are displaced by \a shift.
+     * \brief Constructor. The shifted geometry has the grid spacing, refinement ratio, boundary flags, and boundary
+     * boxes of \a patch. Its lower and upper corners are displaced by \a shift.
      */
     ScopedShiftedPatchGeometry(SAMRAI::hier::Patch<NDIM>& patch, const std::array<double, NDIM>& shift);
 
