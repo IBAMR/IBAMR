@@ -31,6 +31,11 @@
 
 namespace SAMRAI
 {
+namespace hier
+{
+template <int DIM>
+class PatchLevel;
+} // namespace hier
 namespace solv
 {
 template <int DIM, class TYPE>
@@ -70,7 +75,22 @@ public:
     /*!
      * \brief Destructor.
      */
-    ~PETScKrylovStaggeredStokesSolver() = default;
+    ~PETScKrylovStaggeredStokesSolver();
+
+    /*!
+     * \brief Initialize the solver state, including the null space declared by setComponentsHaveNullSpace().
+     *
+     * Unless setNullSpace() set another null space, build one from the flags if the coarsest level of \a x covers the
+     * domain. A multilevel \a x requires control volumes, the same ones while its levels are unchanged.
+     */
+    void initializeSolverState(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
+                               const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;
+
+    /*!
+     * \brief Deallocate the solver state, and the null space vectors if a regrid has replaced or removed a level
+     * they were built for.
+     */
+    void deallocateSolverState() override;
 
 protected:
     /*!
@@ -116,6 +136,30 @@ private:
     mutable std::vector<SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>>
         d_checked_null_space_basis_vecs;
     mutable bool d_null_space_is_left_null_space = false;
+
+    //\}
+
+    /*!
+     * \brief Build the null space declared by setComponentsHaveNullSpace() on the levels of \a x, unless a caller has
+     * set a null space, and set it with setNullSpace().
+     */
+    void initializeNullSpace(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x);
+
+    /*!
+     * \brief Reset the null space if it is the one built by the solver, and free the vectors of that null space.
+     */
+    void deallocateNullSpace();
+
+    /*!
+     * The null space vectors built from the flags of setComponentsHaveNullSpace(), the flags and the range of levels
+     * for which they were built, and the levels themselves.
+     */
+    //\{
+
+    std::vector<SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>> d_nul_vecs;
+    bool d_nul_vecs_have_velocity = false, d_nul_vecs_have_pressure = false;
+    int d_nul_vecs_coarsest_ln = -1, d_nul_vecs_finest_ln = -1;
+    std::vector<SAMRAI::tbox::Pointer<SAMRAI::hier::PatchLevel<NDIM>>> d_nul_vecs_levels;
 
     //\}
 };
