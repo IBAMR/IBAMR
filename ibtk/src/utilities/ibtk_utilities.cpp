@@ -87,6 +87,34 @@ copy_ghost_region(const PatchLevel<NDIM>& patch_level, const int dst_idx, const 
     return;
 } // copy_ghost_region
 
+double
+wrap_into_periodic_interval(double x, const double x_lo, const double x_up)
+{
+    const double length = x_up - x_lo;
+    if (!std::isfinite(x) || x + length == x || x - length == x)
+    {
+        TBOX_ERROR("wrap_into_periodic_interval():\n"
+                   << "  cannot wrap the position " << x << " into the periodic interval [" << x_lo << ", " << x_up
+                   << ")\n"
+                   << "  the position must be finite and the period must change it\n");
+    }
+    // Reduce by whole periods once, so that the cost of the loops below does not depend on the distance.
+    if (x < x_lo - length || x >= x_up + length)
+    {
+        x -= length * std::floor((x - x_lo) / length);
+    }
+    while (x < x_lo)
+    {
+        x += length;
+    }
+    while (x >= x_up)
+    {
+        x -= length;
+    }
+    // Shifting by the rounded period can leave x below x_lo, e.g. x = x_up on [0.3, 3.0).
+    return std::max(x, x_lo);
+} // wrap_into_periodic_interval
+
 namespace detail
 {
 bool
