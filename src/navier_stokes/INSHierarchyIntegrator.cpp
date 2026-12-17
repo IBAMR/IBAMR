@@ -1103,6 +1103,8 @@ INSHierarchyIntegrator::getFromInput(Pointer<Database> db, const bool is_from_re
         d_convective_op_input_db = db->getDatabase("convective_op_db");
     else if (db->keyExists("default_convective_op_db"))
         d_convective_op_input_db = db->getDatabase("default_convective_op_db");
+    if (!d_convective_op_input_db->keyExists("bdry_extrap_type"))
+        d_convective_op_input_db->putString("bdry_extrap_type", d_bdry_extrap_type);
     if (db->keyExists("creeping_flow")) d_creeping_flow = db->getBool("creeping_flow");
     if (db->keyExists("regrid_max_div_growth_factor"))
         d_regrid_max_div_growth_factor = db->getDouble("regrid_max_div_growth_factor");

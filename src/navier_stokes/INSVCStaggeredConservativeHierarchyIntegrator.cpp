@@ -136,6 +136,10 @@ INSVCStaggeredConservativeHierarchyIntegrator::INSVCStaggeredConservativeHierarc
 
     // Initialize conservative mass and momentum integrator.
     Pointer<Database> mass_momentum_db = input_db->getDatabase("mass_momentum_integrator_db");
+    if (!mass_momentum_db->keyExists("bdry_extrap_type") && !mass_momentum_db->keyExists("velocity_bdry_extrap_type"))
+    {
+        mass_momentum_db->putString("bdry_extrap_type", d_bdry_extrap_type);
+    }
     if (mass_momentum_db->getString("density_time_stepping_type") == "SSPRK3" ||
         mass_momentum_db->getString("density_time_stepping_type") == "SSPRK2")
         d_rho_p_integrator = new INSVCStaggeredConservativeMassMomentumSSPRKIntegrator(
