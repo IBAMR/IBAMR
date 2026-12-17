@@ -68,6 +68,9 @@ enum class CoefficientDataCentering
  * is the RefinePatchStrategy of schedules that fill the data, and each call on a patch fills all the patch data
  * indices. The class stores the coefficient objects but does not own them.
  *
+ * With setBoundGhostValuesBelowByHalfReference(), the class also raises each ghost value of cell-centered data to at
+ * least half its reference value after all codimensions.
+ *
  * The error messages name the object that owns the component, which is the \a object_name of the constructor.
  */
 class PhysicalBoundaryGhostFill : public SAMRAI::xfer::RefinePatchStrategy<NDIM>
@@ -112,6 +115,18 @@ public:
     void setHomogeneousBc(bool homogeneous_bc);
 
     /*!
+     * \brief Set whether to raise each ghost value of cell-centered data outside a physical boundary, in the ghost
+     * cells that the fill sets, to at least half its reference value, after all codimensions. The reference value is
+     * the Dirichlet boundary value g/a on a codimension one Dirichlet face of a scheme that uses coefficients, and
+     * otherwise the value of the cell at the ghost index clamped into the patch box along the normal axes of
+     * the boundary box. The ghost values are positive if the reference values are.
+     *
+     * \note By default, ghost values are not bounded. The bound also applies on a temporary patch of a refine
+     * schedule. It does not apply to side-centered data, or to accumulateFromPhysicalBoundaryData().
+     */
+    void setBoundGhostValuesBelowByHalfReference(bool bound_ghost_values_below_by_half_reference);
+
+    /*!
      * \brief Set the patch data indices, the boundary condition coefficient objects, and the homogeneous flag.
      */
     void setState(const std::set<int>& patch_data_indices,
@@ -153,6 +168,23 @@ private:
     PhysicalBoundaryGhostFill(const PhysicalBoundaryGhostFill& from) = delete;
     PhysicalBoundaryGhostFill& operator=(const PhysicalBoundaryGhostFill& that) = delete;
 
+    /*!
+     * \brief The Dirichlet boundary values g/a of one data depth on the faces of one codimension one boundary box.
+     */
+    struct DirichletFaceValues
+    {
+        int depth = 0;
+        unsigned int location_index = 0;
+
+        // The ghost cells of the boundary box and the faces that carry its boundary conditions.
+        SAMRAI::hier::Box<NDIM> fill_box;
+        SAMRAI::hier::Box<NDIM> face_box;
+
+        // The value g/a on each face of face_box, indexed by face_box.offset(), or NaN where the condition is not
+        // Dirichlet.
+        std::vector<double> values;
+    };
+
     void checkPatchData(const char* function_name, const SAMRAI::hier::Patch<NDIM>& patch) const;
 
     void fillUsingCoefficients(SAMRAI::hier::Patch<NDIM>& patch,
@@ -168,7 +200,8 @@ private:
                           double fill_time,
                           const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill,
                           SAMRAI::hier::Patch<NDIM>& patch,
-                          bool transpose);
+                          bool transpose,
+                          std::vector<DirichletFaceValues>* dirichlet_face_values = nullptr);
 
     void fillCodim1Transverse(int patch_data_idx,
                               const SAMRAI::tbox::Array<SAMRAI::hier::BoundaryBox<NDIM>>& physical_codim1_boxes,
@@ -184,12 +217,21 @@ private:
                        SAMRAI::hier::Patch<NDIM>& patch,
                        bool transpose);
 
+    // Raise the ghost values of the cell-centered data with index patch_data_idx that the fills have set to at least
+    // half their reference values. The faces have the values that fillCodim1Normal() recorded, and are empty for a
+    // scheme without coefficients.
+    void boundGhostValuesBelowByHalfReference(int patch_data_idx,
+                                              const std::vector<DirichletFaceValues>& dirichlet_face_values,
+                                              const std::vector<PhysicalBoundaryFillBox>& boundary_fill_boxes,
+                                              SAMRAI::hier::Patch<NDIM>& patch) const;
+
     std::string d_object_name;
     PhysicalBoundaryScheme d_scheme;
     CoefficientDataCentering d_centering;
     std::set<int> d_patch_data_indices;
     std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_bc_coefs;
     bool d_homogeneous_bc = false;
+    bool d_bound_ghost_values_below_by_half_reference = false;
 };
 
 /*!
