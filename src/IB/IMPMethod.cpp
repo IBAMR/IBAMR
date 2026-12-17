@@ -30,7 +30,9 @@
 #include <ibtk/LSetData.h>
 #include <ibtk/LSiloDataWriter.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
+#include <ibtk/SAMRAIGhostDataAccumulator.h>
 #include <ibtk/libmesh_utilities.h>
+#include <ibtk/private/axis_kernel_indices.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -51,7 +53,6 @@
 #include <BasePatchHierarchy.h>
 #include <BasePatchLevel.h>
 #include <Box.h>
-#include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <CellIndex.h>
 #include <CellIterator.h>
@@ -103,22 +104,20 @@ namespace
 {
 static const std::string KERNEL_FCN = "IB_6";
 static const int kernel_width = 3;
+
+// The stencil and the IB_6 weights and their derivatives along one axis for a point offset cells above the data point
+// ibrack. The weights depend only on the offset, so they are the same on every patch.
 void
-kernel(const double X,
-       const double patch_x_lower,
-       const double /*patch_x_upper*/,
-       const double dx,
-       const int patch_box_lower,
-       const int /*patch_box_upper*/,
+kernel(const int ibrack,
+       const double offset,
        int& stencil_box_lower,
        int& stencil_box_upper,
        boost::multi_array<double, 1>& phi,
        boost::multi_array<double, 1>& dphi)
 {
-    const double X_o_dx = (X - patch_x_lower) / dx;
-    stencil_box_lower = static_cast<int>(std::round(X_o_dx)) + patch_box_lower - kernel_width;
+    stencil_box_lower = ibrack + 1 - kernel_width;
     stencil_box_upper = stencil_box_lower + 2 * kernel_width - 1;
-    const double r = 1.0 - X_o_dx + ((stencil_box_lower + kernel_width - 1 - patch_box_lower) + 0.5);
+    const double r = 1.0 - offset;
 
     const double r2 = r * r;
     const double r3 = r * r2;
@@ -390,6 +389,18 @@ IMPMethod::interpolateVelocity(const int u_data_idx,
     const bool sc_data = u_sc_var;
     TBOX_ASSERT(sc_data);
 
+    // The stencil of the kernel must lie in the ghost cells of the data.
+    const IntVector<NDIM> gcw = var_db->getPatchDescriptor()->getPatchDataFactory(u_data_idx)->getGhostCellWidth();
+    const int min_gcw = LEInteractor::getMinimumGhostWidth(KERNEL_FCN);
+    if (gcw.min() < min_gcw)
+    {
+        TBOX_ERROR(d_object_name << "::interpolateVelocity():\n"
+                                 << "  the data with patch data index " << u_data_idx << " has ghost cell width " << gcw
+                                 << "\n"
+                                 << "  the kernel function " << KERNEL_FCN
+                                 << " requires a ghost cell width of at least " << min_gcw << "\n");
+    }
+
     // Synchronize Eulerian and Lagrangian values.
     std::vector<Pointer<LData>>*U_data, *Grad_U_data, *X_data;
     bool* X_needs_ghost_fill;
@@ -410,7 +421,6 @@ IMPMethod::interpolateVelocity(const int u_data_idx,
     *X_needs_ghost_fill = false;
 
     // Interpolate data from the Eulerian grid to the Lagrangian mesh.
-    Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         if (!d_l_data_manager->levelContainsLagrangianData(ln)) continue;
@@ -418,9 +428,15 @@ IMPMethod::interpolateVelocity(const int u_data_idx,
         {
             u_ghost_fill_scheds[ln]->fillData(data_time);
         }
-        boost::multi_array_ref<double, 2>& U_array = *(*U_data)[ln]->getLocalFormVecArray();
-        boost::multi_array_ref<double, 2>& Grad_U_array = *(*Grad_U_data)[ln]->getLocalFormVecArray();
-        boost::multi_array_ref<double, 2>& X_array = *(*X_data)[ln]->getLocalFormVecArray();
+        // The interpolation on each patch uses the points whose current positions lie in its box, including images of
+        // points owned by other processes, as LDataManager::interp() does. The ghost nodes of the output start at zero.
+        boost::multi_array_ref<double, 2>& U_array = *(*U_data)[ln]->getGhostedLocalFormVecArray();
+        boost::multi_array_ref<double, 2>& Grad_U_array = *(*Grad_U_data)[ln]->getGhostedLocalFormVecArray();
+        boost::multi_array_ref<double, 2>& X_array = *(*X_data)[ln]->getGhostedLocalFormVecArray();
+        std::fill_n(U_array.data(), U_array.num_elements(), 0.0);
+        std::fill_n(Grad_U_array.data(), Grad_U_array.num_elements(), 0.0);
+        std::vector<int> local_indices, cell_indices;
+        std::vector<double> periodic_shifts, cell_fractions;
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
@@ -429,90 +445,86 @@ IMPMethod::interpolateVelocity(const int u_data_idx,
             Pointer<LNodeSetData> idx_data = patch->getPatchData(d_l_data_manager->getLNodePatchDescriptorIndex());
             const Box<NDIM>& patch_box = patch->getBox();
             const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
-            const double* const x_lower = patch_geom->getXLower();
-            const double* const x_upper = patch_geom->getXUpper();
             const double* const dx = patch_geom->getDx();
             Box<NDIM> side_boxes[NDIM];
             for (unsigned int axis = 0; axis < NDIM; ++axis)
             {
                 side_boxes[axis] = SideGeometry<NDIM>::toSideBox(u_data->getGhostBox() * idx_data->getGhostBox(), axis);
             }
-            // Only the nodes in the patch interior are interpolated; nodes in
-            // ghost cells are interpolated by the patches that own them.
-            for (LNodeSetData::CellIterator it(patch_box); it; it++)
+            LEInteractor::buildLocalIndices(local_indices,
+                                            periodic_shifts,
+                                            cell_indices,
+                                            cell_fractions,
+                                            patch_box,
+                                            X_array.data(),
+                                            NDIM,
+                                            idx_data);
+            for (std::size_t n = 0; n < local_indices.size(); ++n)
             {
-                const hier::Index<NDIM>& i = *it;
-                LNodeSet* const node_set = idx_data->getItem(i);
-                if (!node_set) continue;
-                for (const auto& node_idx : *node_set)
-                {
-                    const int local_idx = node_idx->getLocalPETScIndex();
-                    const double* const X = &X_array[local_idx][0];
-                    VectorValue<double> U;
-                    TensorValue<double> Grad_U;
+                const int local_idx = local_indices[n];
+                VectorValue<double> U;
+                TensorValue<double> Grad_U;
 
-                    // Interpolate U and Grad U using a smoothed kernel
-                    // function evaluated about X.
-                    Box<NDIM> stencil_box;
-                    const int stencil_size = LEInteractor::getStencilSize(KERNEL_FCN);
-                    std::array<boost::multi_array<double, 1>, NDIM> phi, dphi;
+                // Interpolate U and Grad U using a smoothed kernel function evaluated about the point.
+                Box<NDIM> stencil_box;
+                const int stencil_size = LEInteractor::getStencilSize(KERNEL_FCN);
+                std::array<boost::multi_array<double, 1>, NDIM> phi, dphi;
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    phi[d].resize(boost::extents[stencil_size]);
+                    dphi[d].resize(boost::extents[stencil_size]);
+                }
+                for (unsigned int component = 0; component < NDIM; ++component)
+                {
                     for (unsigned int d = 0; d < NDIM; ++d)
                     {
-                        phi[d].resize(boost::extents[stencil_size]);
-                        dphi[d].resize(boost::extents[stencil_size]);
+                        int inearest = 0;
+                        int ibrack = 0;
+                        double offset = 0.0;
+                        IBTK::detail::get_axis_kernel_indices(cell_indices[NDIM * n + d],
+                                                              cell_fractions[NDIM * n + d],
+                                                              d == component,
+                                                              inearest,
+                                                              ibrack,
+                                                              offset);
+                        kernel(ibrack, offset, stencil_box.lower(d), stencil_box.upper(d), phi[d], dphi[d]);
                     }
-                    for (unsigned int component = 0; component < NDIM; ++component)
+                    for (Box<NDIM>::Iterator b(stencil_box * side_boxes[component]); b; b++)
                     {
+                        const hier::Index<NDIM>& i = b();
+                        const hier::Index<NDIM> i_shift = i - stencil_box.lower();
+                        const SideIndex<NDIM> i_s(i, component, SideIndex<NDIM>::Lower);
+                        const double u = (*u_data)(i_s);
+                        double w = 1.0;
                         for (unsigned int d = 0; d < NDIM; ++d)
                         {
-                            kernel(X[d],
-                                   x_lower[d] + (d == component ? -0.5 * dx[d] : 0.0),
-                                   x_upper[d] + (d == component ? +0.5 * dx[d] : 0.0),
-                                   dx[d],
-                                   patch_box.lower(d),
-                                   patch_box.upper(d) + (d == component ? 1 : 0),
-                                   stencil_box.lower(d),
-                                   stencil_box.upper(d),
-                                   phi[d],
-                                   dphi[d]);
+                            w *= phi[d][i_shift(d)];
                         }
-                        for (Box<NDIM>::Iterator b(stencil_box * side_boxes[component]); b; b++)
+                        U(component) += u * w;
+                        for (unsigned int k = 0; k < NDIM; ++k)
                         {
-                            const hier::Index<NDIM>& i = b();
-                            const hier::Index<NDIM> i_shift = i - stencil_box.lower();
-                            const SideIndex<NDIM> i_s(i, component, SideIndex<NDIM>::Lower);
-                            const double u = (*u_data)(i_s);
-                            double w = 1.0;
+                            double dw_dx_k = 1.0;
                             for (unsigned int d = 0; d < NDIM; ++d)
                             {
-                                w *= phi[d][i_shift(d)];
-                            }
-                            U(component) += u * w;
-                            for (unsigned int k = 0; k < NDIM; ++k)
-                            {
-                                double dw_dx_k = 1.0;
-                                for (unsigned int d = 0; d < NDIM; ++d)
+                                if (d == k)
                                 {
-                                    if (d == k)
-                                    {
-                                        dw_dx_k *= dphi[d][i_shift(d)] / dx[d];
-                                    }
-                                    else
-                                    {
-                                        dw_dx_k *= phi[d][i_shift(d)];
-                                    }
+                                    dw_dx_k *= dphi[d][i_shift(d)] / dx[d];
                                 }
-                                Grad_U(component, k) -= u * dw_dx_k;
+                                else
+                                {
+                                    dw_dx_k *= phi[d][i_shift(d)];
+                                }
                             }
+                            Grad_U(component, k) -= u * dw_dx_k;
                         }
                     }
-                    for (int i = 0; i < NDIM; ++i)
+                }
+                for (int i = 0; i < NDIM; ++i)
+                {
+                    U_array[local_idx][i] = U(i);
+                    for (int j = 0; j < NDIM; ++j)
                     {
-                        U_array[local_idx][i] = U(i);
-                        for (int j = 0; j < NDIM; ++j)
-                        {
-                            Grad_U_array[local_idx][NDIM * i + j] = Grad_U(i, j);
-                        }
+                        Grad_U_array[local_idx][NDIM * i + j] = Grad_U(i, j);
                     }
                 }
             }
@@ -520,6 +532,15 @@ IMPMethod::interpolateVelocity(const int u_data_idx,
         (*U_data)[ln]->restoreArrays();
         (*Grad_U_data)[ln]->restoreArrays();
         (*X_data)[ln]->restoreArrays();
+#if !defined(NDEBUG)
+        d_l_data_manager->checkEachPointProcessedOnce(ln, (*X_data)[ln]);
+#endif
+
+        // Add the values computed for points owned by other processes to the values on their owners.
+        (*U_data)[ln]->beginGhostAccumulation();
+        (*U_data)[ln]->endGhostAccumulation();
+        (*Grad_U_data)[ln]->beginGhostAccumulation();
+        (*Grad_U_data)[ln]->endGhostAccumulation();
     }
     d_U_half_needs_reinit = !IBTK::rel_equal_eps(data_time, d_half_time);
     return;
@@ -811,109 +832,147 @@ IMPMethod::spreadForce(const int f_data_idx,
         f_phys_bdry_op ? f_phys_bdry_op->getPatchDataIndices() : std::set<int>();
 
     // Spread data from the Lagrangian mesh to the Eulerian grid.
-    Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
+    Pointer<PatchLevel<NDIM>> coarsest_level = d_hierarchy->getPatchLevel(coarsest_ln);
+    const IntVector<NDIM> gcw =
+        coarsest_level->getPatchDescriptor()->getPatchDataFactory(f_data_idx)->getGhostCellWidth();
+    const int min_gcw = LEInteractor::getMinimumGhostWidth(KERNEL_FCN);
+    if (gcw.min() < min_gcw)
+    {
+        TBOX_ERROR(d_object_name << "::spreadForce():\n"
+                                 << "  the data with patch data index " << f_data_idx << " has ghost cell width " << gcw
+                                 << "\n"
+                                 << "  the kernel function " << KERNEL_FCN
+                                 << " requires a ghost cell width of at least " << min_gcw << "\n");
+    }
+    if (f_phys_bdry_op) f_phys_bdry_op->setPatchDataIndex(f_data_idx);
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         if (!d_l_data_manager->levelContainsLagrangianData(ln)) continue;
         boost::multi_array_ref<double, 2>& X_array = *(*X_data)[ln]->getGhostedLocalFormVecArray();
         boost::multi_array_ref<double, 2>& tau_array = *d_tau_data[ln]->getGhostedLocalFormVecArray();
+        std::vector<int> local_indices, cell_indices;
+        std::vector<double> periodic_shifts, cell_fractions;
+        std::vector<const MaterialPointSpec*> mp_specs(X_array.shape()[0], nullptr);
+        for (const auto* const nodes :
+             { &d_l_data_manager->getLMesh(ln)->getLocalNodes(), &d_l_data_manager->getLMesh(ln)->getGhostNodes() })
+        {
+            for (const LNode* const node : *nodes)
+            {
+                mp_specs[node->getLocalPETScIndex()] = node->getNodeDataItem<MaterialPointSpec>();
+            }
+        }
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
             Pointer<Patch<NDIM>> patch = level->getPatch(p());
             Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_data_idx);
             Pointer<LNodeSetData> idx_data = patch->getPatchData(d_l_data_manager->getLNodePatchDescriptorIndex());
+            if (idx_data->getLocalPETScIndices().empty())
+            {
+                continue;
+            }
             const Box<NDIM>& patch_box = patch->getBox();
             Box<NDIM> side_boxes[NDIM];
-            for (unsigned int d = 0; d < NDIM; ++d) side_boxes[d] = SideGeometry<NDIM>::toSideBox(patch_box, d);
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                side_boxes[d] = SideGeometry<NDIM>::toSideBox(f_data->getGhostBox(), d);
+            }
             const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
-            const double* const x_lower = patch_geom->getXLower();
-            const double* const x_upper = patch_geom->getXUpper();
             const double* const dx = patch_geom->getDx();
             double dV_c = 1.0;
             for (unsigned int d = 0; d < NDIM; ++d) dV_c *= dx[d];
-            for (LNodeSetData::CellIterator it(idx_data->getGhostBox()); it; it++)
+            // Spread the points whose current positions lie in the patch box, as LDataManager::spread() does.
+            LEInteractor::buildLocalIndices(local_indices,
+                                            periodic_shifts,
+                                            cell_indices,
+                                            cell_fractions,
+                                            patch_box,
+                                            X_array.data(),
+                                            NDIM,
+                                            idx_data);
+            for (std::size_t n = 0; n < local_indices.size(); ++n)
             {
-                const hier::Index<NDIM>& i = *it;
-                LNodeSet* const node_set = idx_data->getItem(i);
-                if (!node_set) continue;
-                for (const auto& node_idx : *node_set)
+                const int local_idx = local_indices[n];
+                const MaterialPointSpec* const mp_spec = mp_specs[local_idx];
+                if (!mp_spec)
                 {
-                    auto mp_spec = node_idx->getNodeDataItem<MaterialPointSpec>();
-                    if (!mp_spec) continue;
-                    const double wgt = mp_spec->getWeight();
-                    const int local_idx = node_idx->getLocalPETScIndex();
-                    const double* const X = &X_array[local_idx][0];
-                    TensorValue<double> tau;
-                    for (int i = 0; i < NDIM; ++i)
+                    continue;
+                }
+                const double wgt = mp_spec->getWeight();
+                TensorValue<double> tau;
+                for (int i = 0; i < NDIM; ++i)
+                {
+                    for (int j = 0; j < NDIM; ++j)
                     {
-                        for (int j = 0; j < NDIM; ++j)
-                        {
-                            tau(i, j) = tau_array[local_idx][NDIM * i + j];
-                        }
+                        tau(i, j) = tau_array[local_idx][NDIM * i + j];
                     }
+                }
 
-                    // Weight tau using a smooth kernel function evaluated about
-                    // X.
-                    Box<NDIM> stencil_box;
-                    const int stencil_size = LEInteractor::getStencilSize(KERNEL_FCN);
-                    std::array<boost::multi_array<double, 1>, NDIM> phi, dphi;
+                // Weight tau using a smooth kernel function evaluated about the point.
+                Box<NDIM> stencil_box;
+                const int stencil_size = LEInteractor::getStencilSize(KERNEL_FCN);
+                std::array<boost::multi_array<double, 1>, NDIM> phi, dphi;
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    phi[d].resize(boost::extents[stencil_size]);
+                    dphi[d].resize(boost::extents[stencil_size]);
+                }
+                for (unsigned int component = 0; component < NDIM; ++component)
+                {
                     for (unsigned int d = 0; d < NDIM; ++d)
                     {
-                        phi[d].resize(boost::extents[stencil_size]);
-                        dphi[d].resize(boost::extents[stencil_size]);
+                        int inearest = 0;
+                        int ibrack = 0;
+                        double offset = 0.0;
+                        IBTK::detail::get_axis_kernel_indices(cell_indices[NDIM * n + d],
+                                                              cell_fractions[NDIM * n + d],
+                                                              d == component,
+                                                              inearest,
+                                                              ibrack,
+                                                              offset);
+                        kernel(ibrack, offset, stencil_box.lower(d), stencil_box.upper(d), phi[d], dphi[d]);
                     }
-                    for (unsigned int component = 0; component < NDIM; ++component)
+                    for (Box<NDIM>::Iterator b(stencil_box * side_boxes[component]); b; b++)
                     {
-                        for (unsigned int d = 0; d < NDIM; ++d)
+                        const hier::Index<NDIM>& i = b();
+                        const hier::Index<NDIM> i_shift = i - stencil_box.lower();
+                        const SideIndex<NDIM> i_s(i, component, SideIndex<NDIM>::Lower);
+                        double f = 0.0;
+                        for (unsigned int k = 0; k < NDIM; ++k)
                         {
-                            kernel(X[d],
-                                   x_lower[d] + (d == component ? -0.5 * dx[d] : 0.0),
-                                   x_upper[d] + (d == component ? +0.5 * dx[d] : 0.0),
-                                   dx[d],
-                                   patch_box.lower(d),
-                                   patch_box.upper(d) + (d == component ? 1 : 0),
-                                   stencil_box.lower(d),
-                                   stencil_box.upper(d),
-                                   phi[d],
-                                   dphi[d]);
-                        }
-                        for (Box<NDIM>::Iterator b(stencil_box * side_boxes[component]); b; b++)
-                        {
-                            const hier::Index<NDIM>& i = b();
-                            const hier::Index<NDIM> i_shift = i - stencil_box.lower();
-                            const SideIndex<NDIM> i_s(i, component, SideIndex<NDIM>::Lower);
-                            double f = 0.0;
-                            for (unsigned int k = 0; k < NDIM; ++k)
+                            double dw_dx_k = 1.0;
+                            for (unsigned int d = 0; d < NDIM; ++d)
                             {
-                                double dw_dx_k = 1.0;
-                                for (unsigned int d = 0; d < NDIM; ++d)
+                                if (d == k)
                                 {
-                                    if (d == k)
-                                    {
-                                        dw_dx_k *= dphi[d][i_shift(d)] / dx[d];
-                                    }
-                                    else
-                                    {
-                                        dw_dx_k *= phi[d][i_shift(d)];
-                                    }
+                                    dw_dx_k *= dphi[d][i_shift(d)] / dx[d];
                                 }
-                                f += tau(component, k) * dw_dx_k;
+                                else
+                                {
+                                    dw_dx_k *= phi[d][i_shift(d)];
+                                }
                             }
-                            (*f_data)(i_s) += f * wgt / dV_c;
+                            f += tau(component, k) * dw_dx_k;
                         }
+                        (*f_data)(i_s) += f * wgt / dV_c;
                     }
                 }
             }
             if (f_phys_bdry_op)
             {
-                f_phys_bdry_op->setPatchDataIndex(f_data_idx);
                 f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
             }
         }
+        (*X_data)[ln]->restoreArrays();
+        d_tau_data[ln]->restoreArrays();
+#if !defined(NDEBUG)
+        d_l_data_manager->checkEachPointProcessedOnce(ln, (*X_data)[ln]);
+#endif
     }
 
+    // Sum the ghost values into the patches that own them.
     if (f_phys_bdry_op) f_phys_bdry_op->setPatchDataIndices(f_phys_bdry_op_indices);
+    d_l_data_manager->getGhostDataAccumulator(f_var, gcw, coarsest_ln, finest_ln).accumulateGhostData(f_data_idx);
 
     // Accumulate data.
     f_data_ops->swapData(f_copy_data_idx, f_data_idx);

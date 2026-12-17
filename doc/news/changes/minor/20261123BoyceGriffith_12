@@ -1,0 +1,3 @@
+New: IBTK::LDataManager::checkEachPointProcessedOnce() and IBTK::LDataManager::getGhostDataAccumulator() are public. The first stops with an error unless each Lagrangian point of a level is processed on exactly one patch; the second returns the accumulator that sums spread ghost values into the patches that own them.
+<br>
+(Boyce Griffith, 2026/11/23)

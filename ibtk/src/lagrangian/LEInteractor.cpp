@@ -19,6 +19,7 @@
 #include <ibtk/LIndexSetData.h>
 #include <ibtk/LSet.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/axis_kernel_indices.h>
 
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
@@ -1990,21 +1991,12 @@ get_kernel_indices(std::vector<int>& nearest_indices,
     offsets.resize(size);
     for (std::size_t k = 0; k < size; ++k)
     {
-        const int cell = cell_indices[k];
-        const double fraction = cell_fractions[k];
-        const int upper_half = fraction >= 0.5 ? 1 : 0;
-        if (staggered[k % NDIM])
-        {
-            nearest_indices[k] = cell + upper_half;
-            bracket_indices[k] = cell;
-            offsets[k] = fraction;
-        }
-        else
-        {
-            nearest_indices[k] = cell;
-            bracket_indices[k] = cell + upper_half - 1;
-            offsets[k] = fraction + 0.5 - upper_half;
-        }
+        detail::get_axis_kernel_indices(cell_indices[k],
+                                        cell_fractions[k],
+                                        staggered[k % NDIM],
+                                        nearest_indices[k],
+                                        bracket_indices[k],
+                                        offsets[k]);
     }
     return;
 } // get_kernel_indices
