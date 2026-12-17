@@ -819,7 +819,12 @@ IMPMethod::spreadForce(const int f_data_idx,
             Pointer<LNodeSetData> idx_data = patch->getPatchData(d_l_data_manager->getLNodePatchDescriptorIndex());
             const Box<NDIM>& patch_box = patch->getBox();
             Box<NDIM> side_boxes[NDIM];
-            for (unsigned int d = 0; d < NDIM; ++d) side_boxes[d] = SideGeometry<NDIM>::toSideBox(patch_box, d);
+            // Spread into the ghost cells too, so that the transpose of the physical boundary fill below adds the part
+            // of the force that lies beyond a physical boundary to the interior. The ghost values are discarded.
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                side_boxes[d] = SideGeometry<NDIM>::toSideBox(f_data->getGhostBox(), d);
+            }
             const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
             const double* const x_lower = patch_geom->getXLower();
             const double* const x_upper = patch_geom->getXUpper();
