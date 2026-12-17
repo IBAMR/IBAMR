@@ -169,6 +169,9 @@ public:
      * Function to return maximum stencil width needed over user-defined data
      * interpolation operations.  This is needed to determine the correct
      * interpolation data dependencies.
+     *
+     * The width is the number of cells beyond the first that the interpolation uses: g for "QUADRATIC" and g - 1 for
+     * "LINEAR" interpolation, and at least one, in which g is the largest ghost cell width of the data.
      */
     SAMRAI::hier::IntVector<NDIM> getRefineOpStencilWidth() const override;
 

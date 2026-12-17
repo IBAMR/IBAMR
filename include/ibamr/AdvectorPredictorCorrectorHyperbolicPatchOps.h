@@ -349,6 +349,12 @@ public:
                                                const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill) override;
 
     /*!
+     * \brief Return the number of cells beyond the first that the extrapolation of setPhysicalBoundaryConditions()
+     * uses, at most the ghost cell width of the data, so that the refine schedules set them on temporary patches.
+     */
+    SAMRAI::hier::IntVector<NDIM> getRefineOpStencilWidth() const override;
+
+    /*!
      * \brief Write state of AdvectorPredictorCorrectorHyperbolicPatchOps object to the given
      * database for restart.
      *

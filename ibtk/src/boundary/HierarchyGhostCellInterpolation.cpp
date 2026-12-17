@@ -36,8 +36,10 @@
 #include <CoarsenSchedule.h>
 #include <EdgeVariable.h>
 #include <NodeVariable.h>
+#include <Patch.h>
 #include <PatchDataFactory.h>
 #include <PatchDescriptor.h>
+#include <PatchGeometry.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
 #include <RefineAlgorithm.h>
@@ -50,6 +52,7 @@
 #include <VariableFillPattern.h>
 
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -220,6 +223,16 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     d_sc_robin_bc_ops.resize(d_transaction_comps.size());
     d_refine_alg = new RefineAlgorithm<NDIM>();
     std::vector<RefinePatchStrategy<NDIM>*> refine_patch_strategies;
+    // SAMRAI requires the scratch data of a refine schedule to have at least as many ghost cells as its stencil
+    // width, so the smallest ghost width of all components limits the extrapolation of each.
+    int smallest_ghost_width = std::numeric_limits<int>::max();
+    for (const auto& transaction_comp : d_transaction_comps)
+    {
+        const int dst_data_idx = transaction_comp.d_dst_data_idx;
+        smallest_ghost_width =
+            std::min(smallest_ghost_width,
+                     var_db->getPatchDescriptor()->getPatchDataFactory(dst_data_idx)->getGhostCellWidth().min());
+    }
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
@@ -309,6 +322,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         if (phys_bdry_extrap_type != "NONE")
         {
             d_extrap_bc_ops[comp_idx] = new CartExtrapPhysBdryOp(dst_data_idx, phys_bdry_extrap_type);
+            d_extrap_bc_ops[comp_idx]->setMaximumStencilWidth(smallest_ghost_width);
             refine_patch_strategies.push_back(d_extrap_bc_ops[comp_idx]);
         }
 
