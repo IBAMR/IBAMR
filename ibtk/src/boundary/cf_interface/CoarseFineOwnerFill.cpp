@@ -619,6 +619,47 @@ CoarseFineOwnerFill::resetPatchDataIndices(const int dst_data_idx,
     }
 } // resetPatchDataIndices
 
+void
+CoarseFineOwnerFill::resetPatchDataIndex(const int data_idx)
+{
+    if (d_dst_idx == data_idx && d_src_idx == data_idx)
+    {
+        return;
+    }
+    resetPatchDataIndices(data_idx, data_idx, d_fill_pattern, d_has_refine_op);
+} // resetPatchDataIndex
+
+void
+CoarseFineOwnerFill::zeroTangentialValues(const int ln)
+{
+    // The normal formula uses the tangential values on the filled boxes of the tasks only.
+    for (auto& entry : d_levels[ln].patches)
+    {
+        for (const auto& task : entry.second.tasks)
+        {
+            const Box<NDIM> filled = filled_index_box(task.kernel_box, task.comp, task.d, task.s);
+            array_data(entry.second.tangential[get_location_index(task.d, task.s)], task.comp).fillAll(0.0, filled);
+        }
+    }
+} // zeroTangentialValues
+
+void
+CoarseFineOwnerFill::copyTangentialValues(const CoarseFineOwnerFill& from, const int ln)
+{
+    for (auto& entry : d_levels[ln].patches)
+    {
+        const PatchTasks& source = from.d_levels[ln].patches.at(entry.first);
+        for (const auto& task : entry.second.tasks)
+        {
+            const int location_index = get_location_index(task.d, task.s);
+            ArrayData<NDIM, double>& dst = array_data(entry.second.tangential[location_index], task.comp);
+            copy_on(dst,
+                    array_data(source.tangential[location_index], task.comp),
+                    filled_index_box(task.kernel_box, task.comp, task.d, task.s));
+        }
+    }
+} // copyTangentialValues
+
 bool
 CoarseFineOwnerFill::hasValues(const int ln) const
 {
@@ -1093,6 +1134,7 @@ CoarseFineOwnerFill::setUpWork(const int ln)
             }
         }
     }
+    zeroTangentialValues(ln);
 } // setUpWork
 
 void
