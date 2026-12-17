@@ -236,6 +236,15 @@ IF(${IBAMR_HAVE_LIBMESH})
   SETUP_2D(IBFE interpolate_velocity_01.cpp)
   SETUP_2D(IBFE ib_partitioning_01.cpp)
   SETUP_2D(IBFE ib_partitioning_02.cpp)
+  SETUP_2D(IBFE poroelastic_01.cpp)
+  TARGET_INCLUDE_DIRECTORIES(tests-IBFE_poroelastic_01_2d
+    PRIVATE "${CMAKE_SOURCE_DIR}/examples/IBFE/explicit/ex17")
+  SETUP_2D(IBFE poroelastic_02.cpp)
+  TARGET_INCLUDE_DIRECTORIES(tests-IBFE_poroelastic_02_2d
+    PRIVATE "${CMAKE_SOURCE_DIR}/examples/IBFE/explicit/ex17")
+  SETUP_2D(IBFE poroelastic_03.cpp)
+  TARGET_INCLUDE_DIRECTORIES(tests-IBFE_poroelastic_03_2d
+    PRIVATE "${CMAKE_SOURCE_DIR}/examples/IBFE/explicit/ex17")
   SETUP_2D(IBFE zero_exterior_values.cpp)
 
   SETUP_3D(IBFE explicit_ex2.cpp)
@@ -245,6 +254,12 @@ IF(${IBAMR_HAVE_LIBMESH})
   SETUP_3D(IBFE ib_partitioning_02.cpp)
   SETUP_3D(IBFE instrument_panel_01.cpp)
   SETUP_3D(IBFE interpolate_velocity_01.cpp)
+  SETUP_3D(IBFE poroelastic_01.cpp)
+  TARGET_INCLUDE_DIRECTORIES(tests-IBFE_poroelastic_01_3d
+    PRIVATE "${CMAKE_SOURCE_DIR}/examples/IBFE/explicit/ex17")
+  SETUP_3D(IBFE poroelastic_02.cpp)
+  TARGET_INCLUDE_DIRECTORIES(tests-IBFE_poroelastic_02_3d
+    PRIVATE "${CMAKE_SOURCE_DIR}/examples/IBFE/explicit/ex17")
   SETUP_3D(IBFE zero_exterior_values.cpp)
 ENDIF()
 
