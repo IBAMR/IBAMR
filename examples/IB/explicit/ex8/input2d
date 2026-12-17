@@ -1,0 +1,128 @@
+// 2D lubricated immersed boundary example (Fai & Rycroft 2018, Sec. 4.1).
+
+// Physical and benchmark configuration
+L = 2.0
+MU = 0.02
+RHO = 1.0
+BENCHMARK = "PARALLEL_SHEAR"
+SHEAR_RATE = 0.15
+GAP_HEIGHT = 1.0 / 24.0
+ENABLE_LUBRICATION = TRUE
+
+// Grid and time-stepping parameters
+N = 16
+MAX_LEVELS = 1
+REF_RATIO = 4
+DX = L / N
+DT = 0.01 * DX
+START_TIME = 0.0
+END_TIME = 10.0
+
+// Solver configuration
+SOLVER_TYPE = "STAGGERED"
+DELTA_FUNCTION = "IB_4"
+
+VelocityInitialConditions {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+IBHierarchyIntegrator {
+   start_time                = START_TIME
+   end_time                  = END_TIME
+   grow_dt                   = 2.0
+   num_cycles                = 1
+   time_stepping_type        = "TRAPEZOIDAL_RULE"
+   regrid_fluid_cfl_interval = 0.5
+   dt_max                    = DT
+   error_on_dt_change        = TRUE
+   enable_logging            = FALSE
+}
+
+IBMethod {
+   delta_fcn                  = DELTA_FUNCTION
+   enable_logging             = FALSE
+   enable_lubrication         = ENABLE_LUBRICATION
+   outer_probe_distance_cells = 2.0
+}
+
+IBRedundantInitializer {
+   max_levels            = MAX_LEVELS
+   structure_levels      = 0
+   num_structures_levels = 2
+}
+
+INSCollocatedHierarchyIntegrator {
+   mu                            = MU
+   rho                           = RHO
+   start_time                    = START_TIME
+   end_time                      = END_TIME
+   grow_dt                       = 2.0
+   creeping_flow                 = TRUE
+   normalize_pressure            = TRUE
+   cfl                           = 0.5
+   dt_max                        = DT
+   enable_logging                = FALSE
+   projection_method_type        = "PRESSURE_UPDATE"
+   use_2nd_order_pressure_update = TRUE
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu                 = MU
+   rho                = RHO
+   start_time         = START_TIME
+   end_time           = END_TIME
+   grow_dt            = 2.0
+   creeping_flow      = TRUE
+   normalize_pressure = TRUE
+   cfl                = 0.5
+   dt_max             = DT
+   enable_logging     = FALSE
+}
+
+Main {
+   solver_type = SOLVER_TYPE
+
+   log_file_name = "IB2d.log"
+   log_all_nodes = FALSE
+
+   viz_writer        = "VisIt", "Silo"
+   viz_dump_interval = 0
+   viz_dump_dirname  = "viz_IB2d"
+
+   restart_dump_interval = 0
+   restart_dump_dirname  = "restart_IB2d"
+
+   timer_dump_interval = 0
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0, 0), (N - 1, N - 1) ]
+   x_lo               = -0.5 * L, -0.5 * L
+   x_up               =  0.5 * L,  0.5 * L
+   periodic_dimension = 1, 1
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO, REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 8, 8
+   }
+   efficiency_tolerance = 0.85
+   combine_efficiency   = 0.85
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}
