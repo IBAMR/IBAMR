@@ -1,0 +1,12 @@
+
+IIMethod: mesh part 0 is using FIRST order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+Program abort called with error message
+
+    IIMethod::initializePatchHierarchy():
+  the ghost cell width 5 is less than 6, the width that p_calc_width = 2.5 requires
+  increase min_ghost_cell_width
+

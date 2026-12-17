@@ -1087,12 +1087,6 @@ IIMethod::interpolateVelocity(const int u_data_idx,
             }
             const double dh = d_wss_calc_width * sqrt(diag_dis);
             const int u_ghost_num = static_cast<int>(ceil(2.0 * dh / patch_dx_min));
-            std::array<double, NDIM> x_lower_gh, x_upper_gh;
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                x_lower_gh[d] = patch_x_lower[d] - (static_cast<double>(u_ghost_num)) * patch_dx[d];
-                x_upper_gh[d] = patch_x_upper[d] + (static_cast<double>(u_ghost_num)) * patch_dx[d];
-            }
 
             // Setup vectors to store the values of U, DU_j, x, and n at the
             // quadrature points.
@@ -1272,8 +1266,6 @@ IIMethod::interpolateVelocity(const int u_data_idx,
                     const double* const x = &x_qp[NDIM * k];
                     const hier::Index<NDIM> i = IndexUtilities::getCellIndex(x, patch_geom, patch_box);
                     if (interp_box.contains(i)) local_indices.push_back(k);
-                    // Some kind of assertation can be applied here using the indices of the cells away from the
-                    // interfce
                 }
                 if (local_indices.empty()) continue;
                 hier::Index<NDIM> ic_lower, ic_upper, ic_center;
@@ -2181,9 +2173,6 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
         const double patch_dx_min = *std::min_element(patch_dx, patch_dx + NDIM);
 
         const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-        const double* const x_lower = pgeom->getXLower();
-        const double* const x_upper = pgeom->getXUpper();
-
         const double* const dx = pgeom->getDx();
 
         double diag_dis = 0.0;
@@ -2200,15 +2189,6 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
         const double dh = d_p_calc_width * sqrt(diag_dis);
 
         const int p_ghost_num = static_cast<int>(ceil(2.0 * dh / patch_dx_min));
-
-        std::array<double, NDIM> x_lower_gh, x_upper_gh;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            x_lower_gh[d] = x_lower[d] - (static_cast<double>(p_ghost_num)) * dx[d];
-            x_upper_gh[d] = x_upper[d] + (static_cast<double>(p_ghost_num)) * dx[d];
-        }
-        double* x_upper_ghost = x_upper_gh.data();
-        double* x_lower_ghost = x_lower_gh.data();
 
         // Setup vectors to store the values of U and X at the quadrature
         // points.
@@ -2356,21 +2336,6 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
             const double* const xx = &x_qp[NDIM * k];
             const hier::Index<NDIM> i = IndexUtilities::getCellIndex(xx, patch_geom, interp_box);
             if (interp_box.contains(i)) local_indices.push_back(k);
-
-            const double* const x_i = &x_in_qp[NDIM * k];
-            const hier::Index<NDIM> ip = IndexUtilities::getCellIndex(
-                x_i, x_lower_ghost, x_upper_ghost, patch_geom->getDx(), ghost_box.lower(), ghost_box.upper());
-            if (!ghost_box.contains(ip) && interp_box.contains(i))
-                TBOX_ERROR(d_object_name << "::IIMethod():\n"
-                                         << " the pressure interpolation ghost width hasn't beeen properly set"
-                                         << std::endl);
-            const double* const x_o = &x_out_qp[NDIM * k];
-            const hier::Index<NDIM> op = IndexUtilities::getCellIndex(
-                x_o, x_lower_ghost, x_upper_ghost, patch_geom->getDx(), ghost_box.lower(), ghost_box.upper());
-            if (!ghost_box.contains(op) && interp_box.contains(i))
-                TBOX_ERROR(d_object_name << "::IIMethod():\n"
-                                         << " the pressure interpolation ghost width hasn't beeen properly set"
-                                         << std::endl);
         }
 
         const unsigned int nindices = static_cast<int>(local_indices.size());
@@ -3482,6 +3447,46 @@ IIMethod::initializePatchHierarchy(Pointer<PatchHierarchy<NDIM>> hierarchy,
     // Cache pointers to the patch hierarchy and gridding algorithm.
     d_hierarchy = hierarchy;
     d_gridding_alg = gridding_alg;
+
+    if (d_use_u_interp_correction || d_compute_fluid_traction)
+    {
+        // The points x_qp -/+ n dh are at most ceil(dh / dx_min) cells from a quadrature point in the patch, and the
+        // kernel reads getMinimumGhostWidth() - 1 more cells. dh / dx_min depends on the level if a refinement ratio
+        // differs between directions, so take the largest width over all levels.
+        const Pointer<CartesianGridGeometry<NDIM>> grid_geom = hierarchy->getGridGeometry();
+        const double* const dx_coarsest = grid_geom->getDx();
+        std::vector<std::pair<std::string, double>> calc_widths;
+        if (d_use_u_interp_correction) calc_widths.emplace_back("wss_calc_width", d_wss_calc_width);
+        if (d_compute_fluid_traction) calc_widths.emplace_back("p_calc_width", d_p_calc_width);
+        for (const auto& calc_width : calc_widths)
+        {
+            int required_gcw = 0;
+            IntVector<NDIM> ratio(1);
+            for (int ln = 0; ln < gridding_alg->getMaxLevels(); ++ln)
+            {
+                if (ln > 0) ratio *= gridding_alg->getRatioToCoarserLevel(ln);
+                double diag_dis = 0.0;
+                double dx_min = std::numeric_limits<double>::max();
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    const double dx = dx_coarsest[d] / static_cast<double>(ratio(d));
+                    diag_dis += dx * dx;
+                    dx_min = std::min(dx_min, dx);
+                }
+                required_gcw = std::max(required_gcw,
+                                        static_cast<int>(std::ceil(calc_width.second * std::sqrt(diag_dis) / dx_min)) +
+                                            LEInteractor::getMinimumGhostWidth(d_default_interp_spec.kernel_fcn) - 1);
+            }
+            if (d_ghosts.min() < required_gcw)
+            {
+                TBOX_ERROR(d_object_name << "::initializePatchHierarchy():\n"
+                                         << "  the ghost cell width " << d_ghosts.min() << " is less than "
+                                         << required_gcw << ", the width that " << calc_width.first << " = "
+                                         << calc_width.second << " requires\n"
+                                         << "  increase min_ghost_cell_width\n");
+            }
+        }
+    }
 
     // Initialize the FE data manager.
     for (unsigned int part = 0; part < d_num_parts; ++part)
