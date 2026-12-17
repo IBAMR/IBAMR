@@ -33,6 +33,7 @@
 #include <Box.h>
 #include <CartesianPatchGeometry.h>
 #include <CellData.h>
+#include <CellIndex.h>
 #include <EdgeData.h>
 #include <Index.h>
 #include <IntVector.h>
@@ -687,6 +688,108 @@ StaggeredStokesPhysicalBoundaryHelper::addNormalTractionViscousTerm(
     }
     return;
 } // addNormalTractionViscousTerm
+
+void
+StaggeredStokesPhysicalBoundaryHelper::setResidualAtDirichletBoundaries(const int r_data_idx,
+                                                                        const int f_data_idx,
+                                                                        const int u_data_idx,
+                                                                        const int coarsest_ln,
+                                                                        const int finest_ln) const
+{
+    TBOX_ASSERT(d_hierarchy);
+    const int finest_hier_level = d_hierarchy->getFinestLevelNumber();
+    for (int ln = (coarsest_ln == IBTK::invalid_level_number ? 0 : coarsest_ln);
+         ln <= (finest_ln == IBTK::invalid_level_number ? finest_hier_level : finest_ln);
+         ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            if (!patch->getPatchGeometry()->getTouchesRegularBoundary())
+            {
+                continue;
+            }
+            Pointer<SideData<NDIM, double>> r_data = patch->getPatchData(r_data_idx);
+            Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_data_idx);
+            Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_data_idx);
+            const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+                d_physical_codim1_boxes[ln].find(patch->getPatchNumber())->second;
+            const std::vector<Pointer<ArrayData<NDIM, bool>>>& dirichlet_bdry_locs =
+                d_dirichlet_bdry_locs[ln].find(patch->getPatchNumber())->second;
+            for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+            {
+                const unsigned int bdry_normal_axis = physical_codim1_boxes[n].getLocationIndex() / 2;
+                const ArrayData<NDIM, bool>& bdry_locs_data = *dirichlet_bdry_locs[n];
+                for (Box<NDIM>::Iterator it(bdry_locs_data.getBox()); it; it++)
+                {
+                    const hier::Index<NDIM>& i = it();
+                    if (bdry_locs_data(i, 0))
+                    {
+                        const SideIndex<NDIM> i_s(i, bdry_normal_axis, SideIndex<NDIM>::Lower);
+                        (*r_data)(i_s) = (*f_data)(i_s) - (*u_data)(i_s);
+                    }
+                }
+            }
+        }
+    }
+} // setResidualAtDirichletBoundaries
+
+void
+StaggeredStokesPhysicalBoundaryHelper::setMinusMomentumAtDirichletBoundaries(Pointer<SideData<NDIM, double>> f_data,
+                                                                             Pointer<SideData<NDIM, double>> u_data,
+                                                                             Pointer<CellData<NDIM, double>> p_data,
+                                                                             Pointer<Patch<NDIM>> patch,
+                                                                             const double viscous_coef,
+                                                                             const double damping_coef) const
+{
+    if (!patch->getPatchGeometry()->getTouchesRegularBoundary())
+    {
+        return;
+    }
+    const int ln = patch->getPatchLevelNumber();
+    const int patch_num = patch->getPatchNumber();
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+    const double* const dx = pgeom->getDx();
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes = d_physical_codim1_boxes[ln].find(patch_num)->second;
+    const std::vector<Pointer<ArrayData<NDIM, bool>>>& dirichlet_bdry_locs =
+        d_dirichlet_bdry_locs[ln].find(patch_num)->second;
+    for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+    {
+        const unsigned int bdry_normal_axis = physical_codim1_boxes[n].getLocationIndex() / 2;
+        const ArrayData<NDIM, bool>& bdry_locs_data = *dirichlet_bdry_locs[n];
+        for (Box<NDIM>::Iterator it(bdry_locs_data.getBox()); it; it++)
+        {
+            const hier::Index<NDIM>& i = it();
+            const SideIndex<NDIM> i_s(i, bdry_normal_axis, SideIndex<NDIM>::Lower);
+            if (!bdry_locs_data(i, 0))
+            {
+                (*f_data)(i_s) = 0.0;
+                continue;
+            }
+            // The same stencil and order of operations as IBTK::PatchMathOps::grad() and laplace().
+            hier::Index<NDIM> i_p = i;
+            i_p(bdry_normal_axis) -= 1;
+            const double pressure_gradient =
+                (1.0 / dx[bdry_normal_axis]) * ((*p_data)(CellIndex<NDIM>(i)) - (*p_data)(CellIndex<NDIM>(i_p)));
+            double laplacian = 0.0;
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                SideIndex<NDIM> i_s_lower = i_s, i_s_upper = i_s;
+                i_s_lower(d) -= 1;
+                i_s_upper(d) += 1;
+                const double fac = viscous_coef / (dx[d] * dx[d]);
+                laplacian += fac * ((*u_data)(i_s_lower) + (*u_data)(i_s_upper)-2.0 * (*u_data)(i_s));
+            }
+            if (damping_coef != 0.0)
+            {
+                laplacian += damping_coef * (*u_data)(i_s);
+            }
+            (*f_data)(i_s) = -(laplacian + pressure_gradient);
+        }
+    }
+    return;
+} // setMinusMomentumAtDirichletBoundaries
 
 void
 StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
