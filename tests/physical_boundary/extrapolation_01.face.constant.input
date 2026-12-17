@@ -1,7 +1,9 @@
 N = 8
 
-EXTRAP_TYPE = "CONSTANT"
-VAR_CENTERING = "FACE"
+test {
+   EXTRAP_TYPE = "CONSTANT"
+   VAR_CENTERING = "FACE"
+}
 
 Main {
 // log file parameters

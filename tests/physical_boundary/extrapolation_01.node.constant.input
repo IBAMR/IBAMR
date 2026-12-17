@@ -1,7 +1,9 @@
 N = 8
 
-EXTRAP_TYPE = "CONSTANT"
-VAR_CENTERING = "NODE"
+test {
+   EXTRAP_TYPE = "CONSTANT"
+   VAR_CENTERING = "NODE"
+}
 
 Main {
 // log file parameters

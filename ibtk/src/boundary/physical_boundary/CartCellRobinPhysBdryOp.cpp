@@ -17,6 +17,7 @@
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
+#include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -244,7 +245,26 @@ namespace IBTK
 namespace
 {
 static const int REFINE_OP_STENCIL_WIDTH = 1;
+
+// Stop with an error if the patch and its filled ghost cells contain fewer than min_inward_layers cells inward from the
+// boundary along axis.
+void
+check_inward_layers_available(const Box<NDIM>& patch_box,
+                              const unsigned int axis,
+                              const int min_inward_layers,
+                              const int filled_width)
+{
+    if (patch_box.numberCells(axis) + filled_width < min_inward_layers)
+    {
+        TBOX_ERROR("CartCellRobinPhysBdryOp::setPhysicalBoundaryConditions():\n"
+                   << "  QUADRATIC interpolation along axis " << axis << " uses " << min_inward_layers
+                   << " cells inward from the boundary, more than the patch width (" << patch_box.numberCells(axis)
+                   << ") plus the filled ghost width (" << filled_width << ")\n"
+                   << "  the domain must be at least " << min_inward_layers << " cells wide along axis " << axis
+                   << "\n");
+    }
 }
+} // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
@@ -516,6 +536,16 @@ CartCellRobinPhysBdryOp::fillGhostCellValuesCodim1(const int patch_data_idx,
     {
         const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
         const unsigned int location_index = bdry_box.getLocationIndex();
+        if (d_type == "QUADRATIC")
+        {
+            // The cells that the interpolation uses must lie in the patch or in the filled ghost cells. The check
+            // runs in the fill, not at set-up, because SAMRAI's temporary coarse patches are private to the refine
+            // schedule and exist only during the fill.
+            const unsigned int axis = location_index / 2;
+            const int filled_width =
+                detail::touches_opposite_boundary(physical_codim1_boxes, location_index) ? 0 : gcw_to_fill(axis);
+            check_inward_layers_available(patch_box, axis, patch_data_gcw + 1, filled_width);
+        }
         const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
         const BoundaryBox<NDIM> trimmed_bdry_box(
             bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), bdry_box.getLocationIndex());
