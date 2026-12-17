@@ -1,0 +1,3 @@
+New: IBTK::CartSideDoubleLinearRefine (LINEAR_REFINE) refines side-centered data linearly, with nonnegative weights, to second order; the INS vorticity plot fill now uses it, so plotted vorticity can change near coarse-fine interfaces.
+<br>
+(Boyce Griffith, 2026/11/11)

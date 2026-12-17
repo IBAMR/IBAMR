@@ -1,0 +1,11 @@
+constant ratio (2,2,2): max error = 0, upper plane max error = 0, outside writes = 0
+linear ratio (2,2,2): max error = 0, upper plane max error = 0, outside writes = 0
+constant ratio (4,4,4): max error = 0, upper plane max error = 0, outside writes = 0
+linear ratio (4,4,4): max error = 0, upper plane max error = 0, outside writes = 0
+constant ratio (2,3,4): max error = 0, upper plane max error = 0, outside writes = 0
+linear ratio (2,3,4): max error = 0, upper plane max error = 0, outside writes = 0
+smooth ratio (2,2,2): max errors = 0.0469469, 0.0119528, observed order = 1.97368
+smooth ratio (4,4,4): max errors = 0.0536974, 0.0137046, observed order = 1.9702
+random ratio (2,2,2): refined values in [-0.849725, 0.870746], coarse values in [-1, 1], linearity defect = 0
+random ratio (4,4,4): refined values in [-0.962056, 0.974224], coarse values in [-1, 1], linearity defect = 0
+level 1: ghost sides = 12144, max error = 0
