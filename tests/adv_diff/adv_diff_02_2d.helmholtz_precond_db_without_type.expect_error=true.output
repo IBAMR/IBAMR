@@ -1,0 +1,5 @@
+Program abort called with error message
+
+    AdvDiffSemiImplicitHierarchyIntegrator::getFromInput():
+  helmholtz_precond_db is given without precond_type or helmholtz_precond_type
+

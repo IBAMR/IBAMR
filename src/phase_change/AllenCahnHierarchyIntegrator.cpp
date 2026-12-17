@@ -18,6 +18,7 @@
 #include <ibamr/CellConvectiveOperator.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCLaplaceOperator.h>
 #include <ibtk/CartGridFunction.h>
@@ -131,6 +132,13 @@ AllenCahnHierarchyIntegrator::AllenCahnHierarchyIntegrator(const std::string& ob
         TBOX_ERROR(d_object_name << "::AllenCahnHierarchyIntegrator():\n"
                                  << " current implementation supports only\n"
                                  << " CUI CONSERVATIVE limiter for Allen-Cahn equation\n");
+    }
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "lf_solver", "lf_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *input_db, prefix + "_db", { prefix + "_type" }, d_object_name + "::AllenCahnHierarchyIntegrator()");
     }
 
     if (input_db->keyExists("lf_solver_type"))

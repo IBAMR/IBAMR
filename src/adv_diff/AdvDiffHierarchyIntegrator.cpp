@@ -16,6 +16,7 @@
 #include <ibamr/AdvDiffHierarchyIntegrator.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CCLaplaceOperator.h>
 #include <ibtk/CCPoissonSolverManager.h>
@@ -1289,6 +1290,16 @@ AdvDiffHierarchyIntegrator::getFromInput(Pointer<Database> db, bool is_from_rest
         d_cfl_max = db->getDouble("cfl");
     else if (db->keyExists("CFL"))
         d_cfl_max = db->getDouble("CFL");
+
+    // Reject a solver or preconditioner database given without its type key or the helmholtz_ alias of the key.
+    for (const std::string prefix : { "solver", "precond", "sub_precond" })
+    {
+        for (const std::string& db_key : { prefix + "_db", "helmholtz_" + prefix + "_db" })
+        {
+            detail::require_type_key_for_solver_database(
+                *db, db_key, { prefix + "_type", "helmholtz_" + prefix + "_type" }, d_object_name + "::getFromInput()");
+        }
+    }
 
     if (db->keyExists("solver_type"))
         d_helmholtz_solver_type = db->getString("solver_type");
