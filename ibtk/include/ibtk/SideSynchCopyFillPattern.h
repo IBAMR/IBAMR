@@ -122,7 +122,7 @@ private:
      */
     SideSynchCopyFillPattern& operator=(const SideSynchCopyFillPattern& that) = delete;
 
-    SAMRAI::hier::IntVector<NDIM> d_stencil_width = 1;
+    SAMRAI::hier::IntVector<NDIM> d_stencil_width = 0;
 };
 } // namespace IBTK
 
