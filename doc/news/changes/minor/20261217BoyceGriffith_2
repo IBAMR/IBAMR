@@ -1,0 +1,3 @@
+Improved: IBAMR::RelaxationLSMethod no longer calls a barrier on every application of the volume redistribution. Every failed validation already aborts all ranks, so the barrier had no effect.
+<br>
+(Boyce Griffith, 2026/12/17)
