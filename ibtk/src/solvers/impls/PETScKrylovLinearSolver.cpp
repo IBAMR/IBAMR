@@ -791,6 +791,10 @@ PETScKrylovLinearSolver::resetMatNullSpace()
     ierr = PetscOptionsHasName(nullptr, d_options_prefix.c_str(), "-ksp_constant_null_space", &flg);
     IBTK_CHKERRQ(ierr);
     if (flg == PETSC_TRUE) d_nullspace_contains_constant_vec = true;
+    if (d_nullspace_basis_vecs.empty())
+    {
+        d_normalized_null_space_basis_vecs.clear();
+    }
     if (d_nullspace_contains_constant_vec || !d_nullspace_basis_vecs.empty())
     {
         std::vector<Vec> nullspace_vecs;
@@ -815,7 +819,19 @@ PETScKrylovLinearSolver::resetMatNullSpace()
             nullspace_vecs.push_back(d_petsc_nullspace_basis_vecs[k]);
         }
 
-        for (const auto& petsc_nvec : nullspace_vecs)
+        // The normalization is in place, so the basis vectors are already normalized if they are the same objects.
+        std::vector<Vec> vecs_to_normalize;
+        if (d_nullspace_contains_constant_vec)
+        {
+            vecs_to_normalize.push_back(d_petsc_nullspace_constant_vec);
+        }
+        if (d_nullspace_basis_vecs != d_normalized_null_space_basis_vecs)
+        {
+            vecs_to_normalize.insert(
+                vecs_to_normalize.end(), d_petsc_nullspace_basis_vecs.begin(), d_petsc_nullspace_basis_vecs.end());
+            d_normalized_null_space_basis_vecs = d_nullspace_basis_vecs;
+        }
+        for (const auto& petsc_nvec : vecs_to_normalize)
         {
             double norm;
             ierr = VecNorm(petsc_nvec, NORM_2, &norm);
