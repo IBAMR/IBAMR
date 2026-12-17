@@ -12,8 +12,9 @@
 // ---------------------------------------------------------------------
 
 // Check that IB force spreading S is the adjoint of IB velocity interpolation J on a level with several patches,
-// (F, J u) = (S F, u) for a force F and a velocity u, with side-centered data and the velocity boundary conditions.
-// The IB points are first displaced by ib_point_displacement grid cells toward the center of the domain.
+// (F, J u) = (S F, u) for a force F and a velocity u, with side-centered data and the velocity boundary conditions or
+// with node-centered data. The IB points are first displaced by ib_point_displacement grid cells toward the center of
+// the domain.
 
 #include <ibamr/IBExplicitHierarchyIntegrator.h>
 #include <ibamr/IBMethod.h>
@@ -38,6 +39,10 @@
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <LoadBalancer.h>
+#include <NodeData.h>
+#include <NodeGeometry.h>
+#include <NodeIndex.h>
+#include <NodeVariable.h>
 #include <RefineAlgorithm.h>
 #include <RefineSchedule.h>
 #include <SideData.h>
@@ -155,35 +160,43 @@ displace_ib_points(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
 } // displace_ib_points
 
 // Check (F, J u) = (S F, u). The Eulerian inner product is the sum over the degrees of freedom, each counted once,
-// weighted by the cell volume. The velocity has homogeneous velocity boundary conditions.
+// weighted by the cell volume. The side-centered velocity of the fluid solver has homogeneous velocity boundary
+// conditions. The node-centered field is zero beyond the physical boundaries.
 void
 check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                                       Pointer<INSHierarchyIntegrator> ins_integrator,
                                       Pointer<IBHierarchyIntegrator> ib_integrator,
                                       Pointer<IBMethod> ib_method_ops,
-                                      const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs)
+                                      const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                                      const bool use_node_data)
 {
     const int ln = patch_hierarchy->getFinestLevelNumber();
     Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
     const double time = ib_integrator->getIntegratorTime();
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
-    const Pointer<Variable<NDIM>> u_var = ins_integrator->getVelocityVariable();
+    const Pointer<Variable<NDIM>> u_var =
+        use_node_data ?
+            Pointer<Variable<NDIM>>(new NodeVariable<NDIM, double>("interpolation_spreading_adjoint_u", NDIM)) :
+            ins_integrator->getVelocityVariable();
     const int u_idx = var_db->registerVariableAndContext(
         u_var, var_db->getContext("interpolation_spreading_adjoint"), ib_method_ops->getMinimumGhostCellWidth());
     const int f_idx = var_db->registerClonedPatchDataIndex(u_var, u_idx);
     level->allocatePatchData(u_idx, time);
     level->allocatePatchData(f_idx, time);
 
-    RobinPhysBdryPatchStrategy* bdry_op = ib_integrator->getVelocityPhysBdryOp();
-    bdry_op->setPatchDataIndex(u_idx);
-    bdry_op->setHomogeneousBc(true);
+    RobinPhysBdryPatchStrategy* bdry_op = use_node_data ? nullptr : ib_integrator->getVelocityPhysBdryOp();
+    if (bdry_op)
+    {
+        bdry_op->setPatchDataIndex(u_idx);
+        bdry_op->setHomogeneousBc(true);
+    }
     Pointer<RefineAlgorithm<NDIM>> ghost_fill_alg = new RefineAlgorithm<NDIM>();
     ghost_fill_alg->registerRefine(u_idx, u_idx, u_idx, nullptr);
     std::vector<Pointer<RefineSchedule<NDIM>>> ghost_fill_scheds(ln + 1);
     ghost_fill_scheds[ln] = ghost_fill_alg->createSchedule(level, bdry_op);
 
-    // Set a field that depends only on position, then set the faces on boundaries with a prescribed normal velocity to
-    // the boundary values, so that the velocity satisfies those conditions.
+    // Set a field that depends only on position. For the side-centered velocity, then set the faces on boundaries with
+    // a prescribed normal velocity to the boundary values, so that the velocity satisfies those conditions.
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
     {
         Pointer<Patch<NDIM>> patch = level->getPatch(p());
@@ -191,6 +204,25 @@ check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierar
         Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
         const double* const x_lower = pgeom->getXLower();
         const double* const dx = pgeom->getDx();
+        if (use_node_data)
+        {
+            Pointer<NodeData<NDIM, double>> u_data = patch->getPatchData(u_idx);
+            u_data->fillAll(0.0);
+            for (Box<NDIM>::Iterator b(NodeGeometry<NDIM>::toNodeBox(patch_box)); b; b++)
+            {
+                const NodeIndex<NDIM> i(b(), NodeIndex<NDIM>::LowerLeft);
+                for (unsigned int depth = 0; depth < NDIM; ++depth)
+                {
+                    double phase = 1.7 * depth;
+                    for (unsigned int d = 0; d < NDIM; ++d)
+                    {
+                        phase += (3.1 + 2.2 * d) * (x_lower[d] + dx[d] * (i(d) - patch_box.lower(d)));
+                    }
+                    (*u_data)(i, depth) = std::sin(phase);
+                }
+            }
+            continue;
+        }
         Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
         u_data->fillAll(0.0);
         for (unsigned int axis = 0; axis < NDIM; ++axis)
@@ -207,10 +239,13 @@ check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierar
             }
         }
     }
-    Pointer<StaggeredStokesPhysicalBoundaryHelper> bc_helper = new StaggeredStokesPhysicalBoundaryHelper();
-    bc_helper->cacheBcCoefData(u_bc_coefs, time, patch_hierarchy);
-    bc_helper->enforceNormalVelocityBoundaryConditions(
-        u_idx, IBTK::invalid_index, u_bc_coefs, time, /*homogeneous_bc*/ true, ln, ln);
+    if (!use_node_data)
+    {
+        Pointer<StaggeredStokesPhysicalBoundaryHelper> bc_helper = new StaggeredStokesPhysicalBoundaryHelper();
+        bc_helper->cacheBcCoefData(u_bc_coefs, time, patch_hierarchy);
+        bc_helper->enforceNormalVelocityBoundaryConditions(
+            u_idx, IBTK::invalid_index, u_bc_coefs, time, /*homogeneous_bc*/ true, ln, ln);
+    }
     ghost_fill_scheds[ln]->fillData(time);
 
     // Interpolate u, and set a force that depends only on the Lagrangian index.
@@ -239,8 +274,17 @@ check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierar
 
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
     {
-        Pointer<SideData<NDIM, double>> f_data = level->getPatch(p())->getPatchData(f_idx);
-        f_data->fillAll(0.0);
+        Pointer<PatchData<NDIM>> f_data = level->getPatch(p())->getPatchData(f_idx);
+        if (use_node_data)
+        {
+            Pointer<NodeData<NDIM, double>> f_nc_data = f_data;
+            f_nc_data->fillAll(0.0);
+        }
+        else
+        {
+            Pointer<SideData<NDIM, double>> f_sc_data = f_data;
+            f_sc_data->fillAll(0.0);
+        }
     }
     l_data_manager->spread(f_idx, F_data, X_data, bdry_op, ln, {}, time);
     double SF_dot_u = 0.0;
@@ -254,6 +298,30 @@ check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierar
         for (unsigned int d = 0; d < NDIM; ++d)
         {
             cell_volume *= dx[d];
+        }
+        if (use_node_data)
+        {
+            Pointer<NodeData<NDIM, double>> u_data = patch->getPatchData(u_idx);
+            Pointer<NodeData<NDIM, double>> f_data = patch->getPatchData(f_idx);
+            for (Box<NDIM>::Iterator b(NodeGeometry<NDIM>::toNodeBox(patch_box)); b; b++)
+            {
+                // Nodes on a patch boundary that is not a physical boundary are shared with other patches.
+                const NodeIndex<NDIM> i(b(), NodeIndex<NDIM>::LowerLeft);
+                double weight = cell_volume;
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    if ((i(d) == patch_box.lower(d) && !pgeom->getTouchesRegularBoundary(d, 0)) ||
+                        (i(d) == patch_box.upper(d) + 1 && !pgeom->getTouchesRegularBoundary(d, 1)))
+                    {
+                        weight *= 0.5;
+                    }
+                }
+                for (unsigned int depth = 0; depth < NDIM; ++depth)
+                {
+                    SF_dot_u += weight * (*f_data)(i, depth) * (*u_data)(i, depth);
+                }
+            }
+            continue;
         }
         Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
         Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_idx);
@@ -370,7 +438,11 @@ main(int argc, char* argv[])
                                                              << " must be less than one grid cell in magnitude\n");
         }
         displace_ib_points(patch_hierarchy, ib_method_ops, ib_point_displacement);
-        check_interpolation_spreading_adjoint(
-            patch_hierarchy, ins_integrator, ib_integrator, ib_method_ops, u_bc_coefs);
+        check_interpolation_spreading_adjoint(patch_hierarchy,
+                                              ins_integrator,
+                                              ib_integrator,
+                                              ib_method_ops,
+                                              u_bc_coefs,
+                                              test_db->getString("data_centering") == "NODE");
     }
 } // main
