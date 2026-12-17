@@ -1026,8 +1026,6 @@ RelaxationLSMethod::applyVolumeRedistribution(Pointer<HierarchyMathOps> hier_mat
             }
         }
     }
-    // No rank may start writing until all ranks complete validation.
-    IBTK_MPI::barrier();
 
     // Correct the distance function using lambda
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
