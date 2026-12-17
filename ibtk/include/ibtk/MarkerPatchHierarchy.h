@@ -70,12 +70,6 @@ public:
      */
     bool contains(const IBTK::Point& position) const;
 
-    /**
-     * Remove all marker points which do not lie in cells uniquely owned by
-     * this patch.
-     */
-    std::tuple<std::vector<int>, std::vector<IBTK::Point>, std::vector<IBTK::Vector>> prune();
-
     /*!
      * Return the @p index-th marker point stored by the present Patch.
      */
@@ -84,8 +78,8 @@ public:
     /*!
      * Return the number of marker points presently stored by this object.
      *
-     * @note This may contain points outside the cells uniquely owned by this
-     * Patch if prune() is not called first.
+     * @note Between calls to MarkerPatchHierarchy::reinit(), this may include
+     * markers outside the cells uniquely owned by this patch.
      */
     std::size_t size() const;
 
@@ -118,6 +112,15 @@ private:
  * points are akin to IB points except they are advected by the fluid
  * and do not apply any force upon it.
  *
+ * A marker is stored by one patch and level until reinit() is called, for
+ * example at a regrid, and must not move more than one cell of its level in
+ * that time. The caller's regrid settings must ensure this: for example,
+ * IBExplicitHierarchyIntegrator requires regrid_fluid_cfl_interval of at most
+ * 1, or regrid_interval times the CFL number of at most 1. Until reinit(), the
+ * position of a marker is not wrapped at a periodic boundary, and a marker
+ * outside the domain in a non-periodic direction has velocity zero. Positions
+ * given to the constructor and reinit() are wrapped by at most one period.
+ *
  * Marker velocities are independent of the patch layout only if the caller
  * fills the ghost cells of the velocity with the refine operator alone,
  * without coarse-fine interpolation.
@@ -141,6 +144,12 @@ public:
 
     virtual ~MarkerPatchHierarchy();
 
+    /**
+     * Assign the markers to the patches of the current hierarchy. A marker
+     * that is outside the domain in a periodic direction is moved into the
+     * domain by one period. Every processor must call this function with the
+     * same markers.
+     */
     void reinit(const std::vector<IBTK::Point>& positions, const std::vector<IBTK::Point>& velocities);
 
     /**
@@ -181,7 +190,10 @@ public:
     std::size_t getNumberOfMarkers() const;
 
     /**
-     * Collect all markers on all processors in a single array.
+     * Collect all markers on all processors in a single array. Between calls to
+     * reinit(), the positions are not wrapped at periodic boundaries, and the
+     * position of a marker outside the physical domain is the first position
+     * at which it was outside.
      */
     std::pair<std::vector<IBTK::Point>, std::vector<IBTK::Vector>> collectAllMarkers() const;
 
@@ -243,13 +255,6 @@ public:
     void trapezoidalStep(const double dt, const int u_new_idx, const std::string& kernel);
 
 protected:
-    /**
-     * Redistribute any particles which may have moved outside of their
-     * patches, taking into account physical boundaries (markers are not
-     * allowed to escape) and periodicity.
-     */
-    void pruneAndRedistribute();
-
     std::string d_object_name;
 
     bool d_register_for_restart;
@@ -261,6 +266,15 @@ protected:
     std::vector<std::deque<MarkerPatch>> d_marker_patches;
 
     MarkerPatch d_markers_outside_domain;
+
+private:
+    /**
+     * Set to zero the entries of @p velocities of the markers whose
+     * @p positions lie outside the physical domain in a direction that is not
+     * periodic. This function does not communicate.
+     */
+    void zeroVelocityOfMarkersOutsideDomain(const std::vector<double>& positions,
+                                            std::vector<double>& velocities) const;
 };
 } // namespace IBTK
 
