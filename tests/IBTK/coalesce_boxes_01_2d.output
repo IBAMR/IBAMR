@@ -1,0 +1,24 @@
+touching tiles, few: 100 boxes in, 14 out, 1600 cells
+  [(20,12),(39,15)]
+  [(12,28),(23,35)]
+  [(24,24),(27,35)]
+  [(20,16),(23,27)]
+  [(24,16),(39,23)]
+  [(12,36),(27,39)]
+  [(0,0),(3,39)]
+  [(4,0),(39,3)]
+  [(4,4),(7,39)]
+  [(8,4),(39,7)]
+  [(8,8),(11,39)]
+  [(28,24),(39,39)]
+  [(12,8),(39,11)]
+  [(12,12),(19,27)]
+touching tiles, many: 300 boxes in, 1 out, 4800 cells
+  [(0,0),(59,79)]
+separated tiles, few: 100 boxes in, 100 out, 1600 cells
+  same boxes in the same order: yes
+separated tiles, many: 300 boxes in, 300 out, 4800 cells
+  same boxes in the same order: yes
+touching tiles, many, and a box far away: 301 boxes in, 2 out, 4801 cells
+  [(0,0),(59,79)]
+  [(1073741823,1073741823),(1073741823,1073741823)]
