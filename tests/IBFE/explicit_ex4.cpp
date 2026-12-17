@@ -19,6 +19,8 @@
 #include <petscsys.h>
 
 // Headers for basic SAMRAI objects
+#include <tbox/InputDatabase.h>
+
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
 #include <LoadBalancer.h>
@@ -193,6 +195,9 @@ main(int argc, char** argv)
         // and enable file logging.
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "IB.log");
         Pointer<Database> input_db = app_initializer->getInputDatabase();
+        // The keys that select the checks and the logging of this test are in its test database.
+        Pointer<Database> test_db =
+            input_db->keyExists("test") ? input_db->getDatabase("test") : Pointer<Database>(new InputDatabase("test"));
 
         const bool dump_restart_data = app_initializer->dumpRestartData();
         const int restart_dump_interval = app_initializer->getRestartDumpInterval();
@@ -221,7 +226,7 @@ main(int argc, char** argv)
         {
             libMesh::subdomain_id_type inner_id = 1;
             libMesh::subdomain_id_type outer_id = 2;
-            if (input_db->getBoolWithDefault("use_huge_subdomains", false))
+            if (test_db->getBoolWithDefault("use_huge_subdomains", false))
             {
                 inner_id = std::numeric_limits<libMesh::subdomain_id_type>::max() - 3;
                 outer_id = std::numeric_limits<libMesh::subdomain_id_type>::max() - 1;
@@ -241,7 +246,7 @@ main(int argc, char** argv)
             }
         }
 
-        const bool use_amr = input_db->getBoolWithDefault("use_amr", false);
+        const bool use_amr = test_db->getBoolWithDefault("use_amr", false);
         if (use_amr)
         {
             const MeshBase::element_iterator el_end = mesh.elements_end();
@@ -283,7 +288,7 @@ main(int argc, char** argv)
         ReplicatedMesh mesh_2(init.comm(), NDIM);
         // extra parameter controlling whether or not to add an inactive mesh
         // to test our ability to turn structures off and on
-        const bool use_inactive_mesh = input_db->getBoolWithDefault("use_inactive_mesh", false);
+        const bool use_inactive_mesh = test_db->getBoolWithDefault("use_inactive_mesh", false);
         if (use_inactive_mesh)
         {
             // Add a substantial mesh near the top of the domain
@@ -440,7 +445,7 @@ main(int argc, char** argv)
         FEDataManager* fe_data_manager = ib_method_ops->getFEDataManager();
 
         FEDataManager* other_manager = nullptr;
-        const bool use_separate_fe_data_manager = input_db->getBoolWithDefault("use_separate_fe_data_manager", false);
+        const bool use_separate_fe_data_manager = test_db->getBoolWithDefault("use_separate_fe_data_manager", false);
         if (use_separate_fe_data_manager)
         {
             FEDataManager::WorkloadSpec workload_spec;
@@ -462,8 +467,8 @@ main(int argc, char** argv)
             other_manager = fe_data_manager;
         }
 
-        const bool log_postprocessor = input_db->getBoolWithDefault("log_postprocessor", false);
-        const int postprocessor_sampling_rate = input_db->getIntegerWithDefault("postprocessor_sampling_rate", 25);
+        const bool log_postprocessor = test_db->getBoolWithDefault("log_postprocessor", false);
+        const int postprocessor_sampling_rate = test_db->getIntegerWithDefault("postprocessor_sampling_rate", 25);
 
         Pointer<IBFEPostProcessor> ib_post_processor =
             new IBFECentroidPostProcessor("IBFEPostProcessor", other_manager);
@@ -549,7 +554,7 @@ main(int argc, char** argv)
 
         // First test for markers: add them at the start (but don't clobber
         // restart marker data)
-        if (input_db->getBoolWithDefault("test_markers", false) && time_integrator->getNumberOfMarkers() == 0)
+        if (test_db->getBoolWithDefault("test_markers", false) && time_integrator->getNumberOfMarkers() == 0)
         {
             add_markers();
             tbox::pout << "\nAdded new markers before main time loop.\n\n";
@@ -573,7 +578,7 @@ main(int argc, char** argv)
             loop_time = time_integrator->getIntegratorTime();
 
             if (use_inactive_mesh)
-                if (input_db->getIntegerWithDefault("inactivate_timestep", 0) == iteration_num)
+                if (test_db->getIntegerWithDefault("inactivate_timestep", 0) == iteration_num)
                     ib_method_ops->inactivateLagrangianStructure(1);
 
             pout << "\n";
@@ -665,7 +670,7 @@ main(int argc, char** argv)
 
             // Second test for markers: add them after a restart (some users
             // want to add markers later in a simulation)
-            if (iteration_num == 90 && input_db->getBoolWithDefault("test_markers_90", false))
+            if (iteration_num == 90 && test_db->getBoolWithDefault("test_markers_90", false))
             {
                 add_markers();
                 tbox::pout << "\nAdded new markers at time step 90.\n\n";
@@ -673,12 +678,12 @@ main(int argc, char** argv)
 
             // third test for markers: make sure we can reset them to
             // something new in the middle of time stepping
-            if (iteration_num == 50 && input_db->getBoolWithDefault("test_vanishing_markers", false))
+            if (iteration_num == 50 && test_db->getBoolWithDefault("test_vanishing_markers", false))
             {
                 time_integrator->setMarkers({});
                 tbox::pout << "\nCleared markers at time step 50.\n\n";
             }
-            if (iteration_num == 70 && input_db->getBoolWithDefault("test_vanishing_markers", false))
+            if (iteration_num == 70 && test_db->getBoolWithDefault("test_vanishing_markers", false))
             {
                 add_markers();
                 tbox::pout << "\nAdded new markers at time step 70.\n\n";
@@ -686,7 +691,7 @@ main(int argc, char** argv)
 
             // fourth test for markers: make sure that things are set up
             // correctly after we restart and regrid
-            if (iteration_num == 75 && input_db->getBoolWithDefault("test_restart_markers", false))
+            if (iteration_num == 75 && test_db->getBoolWithDefault("test_restart_markers", false))
             {
                 time_integrator->setMarkers({});
                 tbox::pout << "Cleared markers at time step 75.\n\n";
@@ -694,8 +699,8 @@ main(int argc, char** argv)
         }
 
         // Markers should still be in the same positions as nodes
-        if ((input_db->getBoolWithDefault("test_markers", false) ||
-             (iteration_num > 90 && input_db->getBoolWithDefault("test_markers_90", false))) &&
+        if ((test_db->getBoolWithDefault("test_markers", false) ||
+             (iteration_num > 90 && test_db->getBoolWithDefault("test_markers_90", false))) &&
             time_integrator->getNumberOfMarkers() > 0)
         {
             System& X_system = equation_systems->get_system<System>(ib_method_ops->getCurrentCoordinatesSystemName());
@@ -762,7 +767,7 @@ main(int argc, char** argv)
             plog << "Maximum velocity difference between markers and nodes = " << max_velocity_difference << '\n';
         }
 
-        if (input_db->getBoolWithDefault("log_scratch_partitioning", false))
+        if (test_db->getBoolWithDefault("log_scratch_partitioning", false))
         {
             Pointer<PatchHierarchy<NDIM>> scratch_hier = ib_method_ops->getScratchHierarchy();
             TBOX_ASSERT(scratch_hier);
