@@ -1,0 +1,3 @@
+Fixed: PIECEWISE_CONSTANT spreading in IBTK::LEInteractor skips a point whose cell lies outside the Eulerian data, ghost cells included, instead of writing outside the data array.
+<br>
+(Boyce Griffith, 2026/12/17)
