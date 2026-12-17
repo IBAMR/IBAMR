@@ -21,8 +21,13 @@
 #include <ibtk/PhysicalBoundaryScheme.h>
 
 #include <tbox/Array.h>
+#include <tbox/Pointer.h>
 
 #include <BoundaryBox.h>
+#include <BoxArray.h>
+#include <GridGeometry.h>
+#include <Index.h>
+#include <IntVector.h>
 
 #include <string>
 
@@ -54,6 +59,24 @@ PhysicalBoundaryScheme make_robin_physical_boundary_scheme(const std::string& ty
  * \p "CONSTANT", \p "LINEAR", or \p "QUADRATIC". Stop with an error for another type.
  */
 PhysicalBoundaryScheme make_extrapolation_physical_boundary_scheme(const std::string& extrap_type);
+
+/*!
+ * \brief Return the physical domain of \a grid_geom, refined by \a ratio, together with its periodic images.
+ */
+SAMRAI::hier::BoxArray<NDIM>
+get_periodic_physical_domain(const SAMRAI::tbox::Pointer<SAMRAI::hier::GridGeometry<NDIM>>& grid_geom,
+                             const SAMRAI::hier::IntVector<NDIM>& ratio);
+
+/*!
+ * \brief Return whether the cell on the interior side of face \a i_face, normal to \a bdry_normal_axis, is in
+ * \a domain. The interior side is the upper side if \a bdry_is_lower, and the lower side otherwise. For a face in a
+ * physical boundary plane, this is whether the face lies on the boundary or inside the domain rather than beyond a
+ * corner.
+ */
+bool is_interior_side_cell_in_domain(SAMRAI::hier::Index<NDIM> i_face,
+                                     unsigned int bdry_normal_axis,
+                                     bool bdry_is_lower,
+                                     const SAMRAI::hier::BoxArray<NDIM>& domain);
 } // namespace detail
 } // namespace IBTK
 
