@@ -1,0 +1,3 @@
+Changed: The velocity that marker points interpolate is now refined in coarse-fine ghost cells linearly without a limiter (LINEAR_REFINE), instead of with CONSERVATIVE_LINEAR_REFINE, for both staggered and collocated velocity.
+<br>
+(Boyce Griffith, 2026/12/01)

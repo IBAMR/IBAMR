@@ -19,6 +19,8 @@
 #include <petscsys.h>
 
 // Headers for basic SAMRAI objects
+#include <tbox/InputDatabase.h>
+
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
 #include <HierarchyCellDataOpsReal.h>
@@ -194,6 +196,9 @@ main(int argc, char** argv)
         // and enable file logging.
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "IB.log");
         Pointer<Database> input_db = app_initializer->getInputDatabase();
+        // The keys that select the checks and the logging of this test are in its test database.
+        Pointer<Database> test_db =
+            input_db->keyExists("test") ? input_db->getDatabase("test") : Pointer<Database>(new InputDatabase("test"));
 
         const bool dump_restart_data = app_initializer->dumpRestartData();
         const int restart_dump_interval = app_initializer->getRestartDumpInterval();
@@ -570,6 +575,48 @@ main(int argc, char** argv)
         else if (time_integrator->getNumberOfMarkers() != 0)
             tbox::pout << "\nMarkers added from restart file.\n\n";
 
+        // Marker points, not tied to the structure, at the listed positions.
+        const bool use_markers = test_db->keyExists("marker_x");
+        if (use_markers && time_integrator->getNumberOfMarkers() == 0)
+        {
+            const tbox::Array<double> marker_x = test_db->getDoubleArray("marker_x");
+            const tbox::Array<double> marker_y = test_db->getDoubleArray("marker_y");
+#if NDIM == 3
+            const tbox::Array<double> marker_z = test_db->getDoubleArray("marker_z");
+#endif
+            if (marker_y.size() != marker_x.size())
+            {
+                TBOX_ERROR("marker_y must have the same number of entries as marker_x\n");
+            }
+#if NDIM == 3
+            if (marker_z.size() != marker_x.size())
+            {
+                TBOX_ERROR("marker_z must have the same number of entries as marker_x\n");
+            }
+#endif
+            std::vector<IBTK::Point> positions;
+            for (int i = 0; i < marker_x.size(); ++i)
+            {
+#if NDIM == 2
+                positions.push_back(IBTK::Point(marker_x[i], marker_y[i]));
+#else
+                positions.push_back(IBTK::Point(marker_x[i], marker_y[i], marker_z[i]));
+#endif
+            }
+            time_integrator->setMarkers(positions);
+            tbox::pout << "\nAdded " << positions.size() << " marker points before main time loop.\n\n";
+
+            // Log the boxes of the finest level, which show where the marker points lie relative to its boundary.
+            Pointer<PatchLevel<NDIM>> finest_level =
+                patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
+            const BoxArray<NDIM> boxes = finest_level->getBoxes();
+            plog << "Finest level boxes:\n";
+            for (int i = 0; i < boxes.size(); ++i)
+            {
+                plog << boxes[i] << '\n';
+            }
+        }
+
         // Write out initial visualization data.
         int iteration_num = time_integrator->getIntegratorStep();
         double loop_time = time_integrator->getIntegratorTime();
@@ -577,9 +624,15 @@ main(int argc, char** argv)
         // Main time step loop.
         double loop_time_end = time_integrator->getEndTime();
         double dt = 0.0;
+        // With log_steps = FALSE, the output omits the numbers of elements and DoFs, the time step banners, and the
+        // volume of the structure.
+        const bool log_steps = test_db->getBoolWithDefault("log_steps", true);
         plog << std::setprecision(20);
-        plog << "Total number of elems: " << mesh.n_elem() << std::endl;
-        plog << "Total number of DoFs: " << equation_systems->n_dofs() << std::endl;
+        if (log_steps)
+        {
+            plog << "Total number of elems: " << mesh.n_elem() << '\n';
+            plog << "Total number of DoFs: " << equation_systems->n_dofs() << '\n';
+        }
         while (!IBTK::rel_equal_eps(loop_time, loop_time_end) && time_integrator->stepsRemaining())
         {
             iteration_num = time_integrator->getIntegratorStep();
@@ -589,20 +642,26 @@ main(int argc, char** argv)
                 if (input_db->getIntegerWithDefault("inactivate_timestep", 0) == iteration_num)
                     ib_method_ops->inactivateLagrangianStructure(1);
 
-            pout << "\n";
-            pout << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
-            pout << "At beginning of timestep # " << iteration_num << "\n";
-            pout << "Simulation time is " << loop_time << "\n";
+            if (log_steps)
+            {
+                pout << "\n";
+                pout << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
+                pout << "At beginning of timestep # " << iteration_num << "\n";
+                pout << "Simulation time is " << loop_time << "\n";
+            }
 
             dt = time_integrator->getMaximumTimeStepSize();
             time_integrator->advanceHierarchy(dt);
             loop_time += dt;
 
-            pout << "\n";
-            pout << "At end       of timestep # " << iteration_num << "\n";
-            pout << "Simulation time is " << loop_time << "\n";
-            pout << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
-            pout << "\n";
+            if (log_steps)
+            {
+                pout << "\n";
+                pout << "At end       of timestep # " << iteration_num << "\n";
+                pout << "Simulation time is " << loop_time << "\n";
+                pout << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
+                pout << "\n";
+            }
 
             iteration_num += 1;
             if (log_postprocessor && iteration_num % 10 == 0)
@@ -638,42 +697,46 @@ main(int argc, char** argv)
             }
 
             // Compute the volume of the structure.
-            double J_integral = 0.0;
-            System& X_system = equation_systems->get_system<System>(ib_method_ops->getCurrentCoordinatesSystemName());
-            NumericVector<double>* X_vec = X_system.solution.get();
-            NumericVector<double>* X_ghost_vec = X_system.current_local_solution.get();
-            copy_and_synch(*X_vec, *X_ghost_vec);
-            DofMap& X_dof_map = X_system.get_dof_map();
-            vector<vector<unsigned int>> X_dof_indices(NDIM);
-            std::unique_ptr<FEBase> fe(FEBase::build(NDIM, X_dof_map.variable_type(0)));
-            std::unique_ptr<QBase> qrule = QBase::build(QGAUSS, NDIM, FIFTH);
-            fe->attach_quadrature_rule(qrule.get());
-            const vector<double>& JxW = fe->get_JxW();
-            const vector<vector<VectorValue<double>>>& dphi = fe->get_dphi();
-            TensorValue<double> FF;
-            boost::multi_array<double, 2> X_node;
-            const auto el_begin = mesh.active_local_elements_begin();
-            const auto el_end = mesh.active_local_elements_end();
-            for (auto el_it = el_begin; el_it != el_end; ++el_it)
+            if (log_steps)
             {
-                const auto elem = *el_it;
-                fe->reinit(elem);
-                for (unsigned int d = 0; d < NDIM; ++d)
+                double J_integral = 0.0;
+                System& X_system =
+                    equation_systems->get_system<System>(ib_method_ops->getCurrentCoordinatesSystemName());
+                NumericVector<double>* X_vec = X_system.solution.get();
+                NumericVector<double>* X_ghost_vec = X_system.current_local_solution.get();
+                copy_and_synch(*X_vec, *X_ghost_vec);
+                DofMap& X_dof_map = X_system.get_dof_map();
+                vector<vector<unsigned int>> X_dof_indices(NDIM);
+                std::unique_ptr<FEBase> fe(FEBase::build(NDIM, X_dof_map.variable_type(0)));
+                std::unique_ptr<QBase> qrule = QBase::build(QGAUSS, NDIM, FIFTH);
+                fe->attach_quadrature_rule(qrule.get());
+                const vector<double>& JxW = fe->get_JxW();
+                const vector<vector<VectorValue<double>>>& dphi = fe->get_dphi();
+                TensorValue<double> FF;
+                boost::multi_array<double, 2> X_node;
+                const auto el_begin = mesh.active_local_elements_begin();
+                const auto el_end = mesh.active_local_elements_end();
+                for (auto el_it = el_begin; el_it != el_end; ++el_it)
                 {
-                    X_dof_map.dof_indices(elem, X_dof_indices[d], d);
+                    const auto elem = *el_it;
+                    fe->reinit(elem);
+                    for (unsigned int d = 0; d < NDIM; ++d)
+                    {
+                        X_dof_map.dof_indices(elem, X_dof_indices[d], d);
+                    }
+                    const int n_qp = qrule->n_points();
+                    get_values_for_interpolation(X_node, *X_ghost_vec, X_dof_indices);
+                    for (int qp = 0; qp < n_qp; ++qp)
+                    {
+                        jacobian(FF, qp, X_node, dphi);
+                        J_integral += abs(FF.det()) * JxW[qp];
+                    }
                 }
-                const int n_qp = qrule->n_points();
-                get_values_for_interpolation(X_node, *X_ghost_vec, X_dof_indices);
-                for (int qp = 0; qp < n_qp; ++qp)
+                J_integral = IBTK_MPI::sumReduction(J_integral);
+                if (IBTK_MPI::getRank() == 0)
                 {
-                    jacobian(FF, qp, X_node, dphi);
-                    J_integral += abs(FF.det()) * JxW[qp];
+                    plog << std::setprecision(12) << std::fixed << loop_time << " " << J_integral << '\n';
                 }
-            }
-            J_integral = IBTK_MPI::sumReduction(J_integral);
-            if (IBTK_MPI::getRank() == 0)
-            {
-                plog << std::setprecision(12) << std::fixed << loop_time << " " << J_integral << std::endl;
             }
 
             // Second test for markers: add them after a restart (some users
@@ -783,6 +846,28 @@ main(int argc, char** argv)
             const BoxArray<NDIM> boxes = patch_level->getBoxes();
             plog << "Scratch hierarchy boxes:\n";
             for (int i = 0; i < boxes.size(); ++i) plog << boxes[i] << '\n';
+        }
+
+        // The marker point stencils include velocity ghost values filled at coarse-fine interfaces.
+        if (use_markers)
+        {
+            const auto pair = time_integrator->collectAllMarkers();
+            plog << std::setprecision(12) << std::fixed;
+            plog << "Marker points: " << pair.first.size() << '\n';
+            for (std::size_t i = 0; i < pair.first.size(); ++i)
+            {
+                plog << "Marker point " << i << " X =";
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    plog << ' ' << pair.first[i][d];
+                }
+                plog << " U =";
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    plog << ' ' << pair.second[i][d];
+                }
+                plog << '\n';
+            }
         }
 
         // Cleanup Eulerian boundary condition specification objects (when
