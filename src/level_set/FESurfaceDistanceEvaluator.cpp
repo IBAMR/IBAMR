@@ -345,7 +345,7 @@ FESurfaceDistanceEvaluator::mapIntersections()
     return;
 } // mapIntersections
 
-const std::map<CellIndex<NDIM>, std::set<const Elem*>, CellIndexFortranOrder>&
+const std::map<CellIndex<NDIM>, std::set<const Elem*, IBTK::DofObjectComp>, CellIndexFortranOrder>&
 FESurfaceDistanceEvaluator::getNeighborIntersectionsMap()
 {
     return d_cell_elem_neighbor_map;
@@ -380,7 +380,7 @@ FESurfaceDistanceEvaluator::computeSignedDistance(int n_idx, int d_idx)
             const bool contains_key = (d_cell_elem_neighbor_map.find(ci) != d_cell_elem_neighbor_map.end());
             if (contains_key)
             {
-                std::set<const Elem*>& elem_set = d_cell_elem_neighbor_map[ci];
+                std::set<const Elem*, IBTK::DofObjectComp>& elem_set = d_cell_elem_neighbor_map[ci];
                 const int num_elements = static_cast<int>(elem_set.size());
                 (*n_data)(ci) = num_elements;
 
@@ -1185,7 +1185,7 @@ FESurfaceDistanceEvaluator::getClosestPointandAngleWeightedNormal3D(const IBTK::
 #endif
 
     std::array<const Node*, 2> edge_nodes;
-    std::set<const Elem*> elem_set;
+    std::set<const Elem*, IBTK::DofObjectComp> elem_set;
     std::pair<const Node*, const Node*> edge;
     IBTK::Vector3d nbr_e0, nbr_e1, angle_weighted_normal = IBTK::Vector3d::Zero();
 
