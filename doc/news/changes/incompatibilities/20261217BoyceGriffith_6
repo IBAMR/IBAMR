@@ -1,0 +1,3 @@
+Changed: Stop IBAMR::PETScKrylovStaggeredStokesSolver with an error if the flags of setComponentsHaveNullSpace() declare a null space for a component of vectors that span more than one level and that component has no control volumes. Give the component control volumes, or declare no null space for it.
+<br>
+(Boyce Griffith, 2026/12/17)

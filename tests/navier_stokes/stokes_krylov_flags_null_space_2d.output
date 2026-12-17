@@ -1,0 +1,10 @@
+velocity: max norm = 0.00562634576343, L2 norm = 0.0683865926174
+pressure: max norm = 1.91414264487, L2 norm = 19.7768121625
+iterations = 11
+mean pressure = 0.0000000000
+after the replacement of level 1
+velocity: max norm = 0.00562634576343, L2 norm = 0.0683865926174
+pressure: max norm = 1.91414264487, L2 norm = 19.7768121625
+iterations = 11
+mean pressure = 0.0000000000
+level 1 alone: null space vectors = 0
