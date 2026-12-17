@@ -48,10 +48,14 @@ main(int argc, char* argv[])
         Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
             "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
         Pointer<Database> test_db = input_db->getDatabase("test");
-        const int ghost_width = test_db->getIntegerWithDefault("GHOST_WIDTH", 1);
+        // With SECOND_GHOST_WIDTH, one fill sets a second component with that ghost width.
+        std::vector<int> ghost_widths = { test_db->getIntegerWithDefault("GHOST_WIDTH", 1) };
+        if (test_db->keyExists("SECOND_GHOST_WIDTH"))
+        {
+            ghost_widths.push_back(test_db->getInteger("SECOND_GHOST_WIDTH"));
+        }
         const std::string extrap_type = test_db->getString("EXTRAP_TYPE");
 
-        Pointer<hier::Variable<NDIM>> Q_var = new CellVariable<NDIM, double>("Q");
         const auto Q_fcn = [](const VectorNd& x)
         {
             double val = 1.0;
@@ -63,8 +67,13 @@ main(int argc, char* argv[])
         };
 
         auto var_db = VariableDatabase<NDIM>::getDatabase();
-        const int Q_idx =
-            var_db->registerVariableAndContext(Q_var, var_db->getContext("CTX"), IntVector<NDIM>(ghost_width));
+        std::vector<int> Q_idxs;
+        for (unsigned int k = 0; k < ghost_widths.size(); ++k)
+        {
+            Pointer<hier::Variable<NDIM>> Q_var = new CellVariable<NDIM, double>("Q_" + std::to_string(k));
+            Q_idxs.push_back(
+                var_db->registerVariableAndContext(Q_var, var_db->getContext("CTX"), IntVector<NDIM>(ghost_widths[k])));
+        }
 
         Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
         Pointer<StandardTagAndInitialize<NDIM>> error_detector = new StandardTagAndInitialize<NDIM>(
@@ -104,28 +113,34 @@ main(int argc, char* argv[])
         for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
-            level->allocatePatchData(Q_idx);
-            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            for (const int Q_idx : Q_idxs)
             {
-                Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                Pointer<CellData<NDIM, double>> Q_data = patch->getPatchData(Q_idx);
-                Q_data->fillAll(-12345.678);
-                for (CellIterator<NDIM> ci(patch->getBox()); ci; ci++)
+                level->allocatePatchData(Q_idx);
+                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
                 {
-                    (*Q_data)(ci()) = Q_fcn(cell_position(patch, ci()));
+                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                    Pointer<CellData<NDIM, double>> Q_data = patch->getPatchData(Q_idx);
+                    Q_data->fillAll(-12345.678);
+                    for (CellIterator<NDIM> ci(patch->getBox()); ci; ci++)
+                    {
+                        (*Q_data)(ci()) = Q_fcn(cell_position(patch, ci()));
+                    }
                 }
             }
         }
 
         using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-        std::vector<InterpolationTransactionComponent> ghost_cell_comps(1);
-        ghost_cell_comps[0] = InterpolationTransactionComponent(Q_idx,
-                                                                "CONSERVATIVE_LINEAR_REFINE",
-                                                                false,
-                                                                "CONSERVATIVE_COARSEN",
-                                                                extrap_type,
-                                                                false,
-                                                                nullptr /*bdry_conds*/);
+        std::vector<InterpolationTransactionComponent> ghost_cell_comps;
+        for (const int Q_idx : Q_idxs)
+        {
+            ghost_cell_comps.emplace_back(Q_idx,
+                                          "CONSERVATIVE_LINEAR_REFINE",
+                                          false,
+                                          "CONSERVATIVE_COARSEN",
+                                          extrap_type,
+                                          false,
+                                          nullptr /*bdry_conds*/);
+        }
         HierarchyGhostCellInterpolation hier_ghost_cell;
         hier_ghost_cell.initializeOperatorState(ghost_cell_comps, patch_hierarchy);
         hier_ghost_cell.fillData(0.0);
@@ -134,49 +149,57 @@ main(int argc, char* argv[])
         Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(finest_ln);
         BoxArray<NDIM> fine_domain = grid_geometry->getPhysicalDomain();
         fine_domain.refine(level->getRatio());
-        int num_checked = 0;
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        for (unsigned int k = 0; k < Q_idxs.size(); ++k)
         {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-            Pointer<CellData<NDIM, double>> Q_data = patch->getPatchData(Q_idx);
-            Box<NDIM> below = patch->getBox();
-            below.upper(1) = below.lower(1) - 1;
-            below.lower(1) -= ghost_width;
-            for (int d = 0; d < NDIM; ++d)
+            const int Q_idx = Q_idxs[k];
+            const int ghost_width = ghost_widths[k];
+            int num_checked = 0;
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
-                if (d != 1)
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<CellData<NDIM, double>> Q_data = patch->getPatchData(Q_idx);
+                Box<NDIM> below = patch->getBox();
+                below.upper(1) = below.lower(1) - 1;
+                below.lower(1) -= ghost_width;
+                for (int d = 0; d < NDIM; ++d)
                 {
-                    below.lower(d) += 2;
-                    below.upper(d) -= 2;
+                    if (d != 1)
+                    {
+                        below.lower(d) += 2;
+                        below.upper(d) -= 2;
+                    }
+                }
+                for (CellIterator<NDIM> ci(below); ci; ci++)
+                {
+                    const CellIndex<NDIM>& idx = ci();
+                    bool in_domain = false;
+                    for (int b = 0; b < fine_domain.getNumberOfBoxes(); ++b)
+                    {
+                        in_domain = in_domain || fine_domain[b].contains(idx);
+                    }
+                    if (!in_domain)
+                    {
+                        continue;
+                    }
+                    const double exact = Q_fcn(cell_position(patch, idx));
+                    ++num_checked;
+                    if (!IBTK::abs_equal_eps((*Q_data)(idx)-exact, 0.0))
+                    {
+                        TBOX_ERROR("refine_physical_extrapolation:\n"
+                                   << "  incorrect ghost value on cell " << idx << ", patch " << patch->getBox()
+                                   << ": computed " << (*Q_data)(idx) << ", exact " << exact << "\n");
+                    }
                 }
             }
-            for (CellIterator<NDIM> ci(below); ci; ci++)
-            {
-                const CellIndex<NDIM>& idx = ci();
-                bool in_domain = false;
-                for (int k = 0; k < fine_domain.getNumberOfBoxes(); ++k)
-                {
-                    in_domain = in_domain || fine_domain[k].contains(idx);
-                }
-                if (!in_domain)
-                {
-                    continue;
-                }
-                const double exact = Q_fcn(cell_position(patch, idx));
-                ++num_checked;
-                if (!IBTK::abs_equal_eps((*Q_data)(idx)-exact, 0.0))
-                {
-                    TBOX_ERROR("refine_physical_extrapolation:\n"
-                               << "  incorrect ghost value on cell " << idx << ", patch " << patch->getBox()
-                               << ": computed " << (*Q_data)(idx) << ", exact " << exact << "\n");
-                }
-            }
+            pout << "Checked " << num_checked << " values below patches.\n";
         }
-        pout << "Checked " << num_checked << " values below patches.\n";
 
         for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
         {
-            patch_hierarchy->getPatchLevel(ln)->deallocatePatchData(Q_idx);
+            for (const int Q_idx : Q_idxs)
+            {
+                patch_hierarchy->getPatchLevel(ln)->deallocatePatchData(Q_idx);
+            }
         }
     } // cleanup dynamically allocated objects prior to shutdown
 } // main

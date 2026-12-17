@@ -20,6 +20,7 @@
 #include <ibtk/RefinePatchStrategySet.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
+#include <ibtk/private/physical_boundary_geometry.h>
 #include <ibtk/private/transfer_operator_registration.h>
 
 #include <tbox/Pointer.h>
@@ -37,6 +38,8 @@
 #include <NodeVariable.h>
 #include <Patch.h>
 #include <PatchData.h>
+#include <PatchDataFactory.h>
+#include <PatchDescriptor.h>
 #include <PatchGeometry.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
@@ -50,9 +53,14 @@
 #include <VariableFillPattern.h>
 
 #include <algorithm>
+#include <iterator>
+#include <limits>
 #include <memory>
+#include <numeric>
+#include <optional>
 #include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
@@ -84,6 +92,86 @@ static Timer* t_fill_data;
 static Timer* t_fill_data_coarsen;
 static Timer* t_fill_data_refine;
 static Timer* t_fill_data_set_physical_bcs;
+
+// The ghost width of the destination data of a component.
+IntVector<NDIM>
+destination_ghost_width(const HierarchyGhostCellInterpolation::InterpolationTransactionComponent& comp)
+{
+    return VariableDatabase<NDIM>::getDatabase()
+        ->getPatchDescriptor()
+        ->getPatchDataFactory(comp.d_dst_data_idx)
+        ->getGhostCellWidth();
+} // destination_ghost_width
+
+// The stencil width that the refine schedule of a component must fill on its temporary coarse patches: the width of its
+// physical boundary extrapolation, at most its ghost width, and the stencil width of its coarse-fine fill, which is
+// zero if it has none.
+int
+required_stencil_width(const HierarchyGhostCellInterpolation::InterpolationTransactionComponent& comp,
+                       const int cf_stencil_width)
+{
+    int width = 0;
+    if (comp.d_phys_bdry_extrap_type != "NONE")
+    {
+        width = std::min(detail::get_extrapolation_stencil_width(comp.d_phys_bdry_extrap_type),
+                         destination_ghost_width(comp).min());
+    }
+    width = std::max(width, cf_stencil_width);
+    return width;
+} // required_stencil_width
+
+// The stencil width that a group of components requires.
+int
+group_stencil_width(const std::vector<HierarchyGhostCellInterpolation::InterpolationTransactionComponent>& comps,
+                    const std::vector<int>& cf_stencil_widths,
+                    const std::vector<unsigned int>& comp_idxs)
+{
+    int width = 0;
+    for (const unsigned int comp_idx : comp_idxs)
+    {
+        width = std::max(width, required_stencil_width(comps[comp_idx], cf_stencil_widths[comp_idx]));
+    }
+    return width;
+} // group_stencil_width
+
+// Group the components into refine schedules. A refine schedule fills the temporary coarse patches of all of its
+// components with the largest stencil width of its strategies, and SAMRAI requires every component to have at least
+// that many ghost cells. If every component has as many ghost cells as any component requires, all components share
+// one schedule. Otherwise the components are grouped by the ghost width of their destination data, in the order of
+// their first components.
+std::vector<std::vector<unsigned int>>
+group_components(const std::vector<HierarchyGhostCellInterpolation::InterpolationTransactionComponent>& comps,
+                 const std::vector<int>& cf_stencil_widths)
+{
+    int required_width = 0;
+    int smallest_ghost_width = std::numeric_limits<int>::max();
+    for (unsigned int comp_idx = 0; comp_idx < comps.size(); ++comp_idx)
+    {
+        required_width = std::max(required_width, required_stencil_width(comps[comp_idx], cf_stencil_widths[comp_idx]));
+        smallest_ghost_width = std::min(smallest_ghost_width, destination_ghost_width(comps[comp_idx]).min());
+    }
+    std::vector<std::vector<unsigned int>> groups;
+    if (required_width <= smallest_ghost_width)
+    {
+        groups.emplace_back(comps.size());
+        std::iota(groups.back().begin(), groups.back().end(), 0U);
+        return groups;
+    }
+    std::vector<IntVector<NDIM>> group_ghost_widths;
+    for (unsigned int comp_idx = 0; comp_idx < comps.size(); ++comp_idx)
+    {
+        const IntVector<NDIM> ghost_width = destination_ghost_width(comps[comp_idx]);
+        const auto group = std::distance(group_ghost_widths.begin(),
+                                         std::find(group_ghost_widths.begin(), group_ghost_widths.end(), ghost_width));
+        if (group == static_cast<std::ptrdiff_t>(groups.size()))
+        {
+            group_ghost_widths.push_back(ghost_width);
+            groups.emplace_back();
+        }
+        groups[group].push_back(comp_idx);
+    }
+    return groups;
+} // group_components
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -212,15 +300,14 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     }
 
     // Setup cached refine algorithms and schedules.
-    std::vector<detail::CoarseFineGhostFill::ComponentSettings> cf_components;
-    d_cf_comp_idxs.clear();
-    d_cf_data_idxs.clear();
-    d_cf_input_data_idxs.clear();
+    std::vector<std::optional<detail::CoarseFineGhostFill::ComponentSettings>> cf_components(
+        d_transaction_comps.size());
+    d_cf_stencil_widths.assign(d_transaction_comps.size(), 0);
     d_extrap_bc_ops.resize(d_transaction_comps.size());
     d_cc_robin_bc_ops.resize(d_transaction_comps.size());
     d_sc_robin_bc_ops.resize(d_transaction_comps.size());
-    d_refine_alg = new RefineAlgorithm<NDIM>();
-    std::vector<RefinePatchStrategy<NDIM>*> refine_patch_strategies;
+    std::vector<Pointer<RefineOperator<NDIM>>> refine_ops(d_transaction_comps.size());
+    std::vector<std::vector<RefinePatchStrategy<NDIM>*>> comp_strategies(d_transaction_comps.size());
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
@@ -246,14 +333,14 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             // A scheme that fills no ghost values leaves them to the refine operator.
             if (cf_scheme.widths(*cc_var).max_layers > 0)
             {
-                cf_components.push_back({ dst_data_idx,
-                                          cf_scheme,
-                                          fill_pattern,
-                                          d_transaction_comps[comp_idx].d_refine_op_name != "NONE",
-                                          d_transaction_comps[comp_idx].d_coarse_fine_ghost_layers_needed });
-                d_cf_comp_idxs.push_back(comp_idx);
-                d_cf_data_idxs.push_back(dst_data_idx);
-                d_cf_input_data_idxs.push_back(src_data_idx);
+                cf_components[comp_idx] = detail::CoarseFineGhostFill::ComponentSettings{
+                    dst_data_idx,
+                    cf_scheme,
+                    fill_pattern,
+                    d_transaction_comps[comp_idx].d_refine_op_name != "NONE",
+                    d_transaction_comps[comp_idx].d_coarse_fine_ghost_layers_needed
+                };
+                d_cf_stencil_widths[comp_idx] = cf_scheme.widths(*cc_var).coarse_stencil_width;
             }
         }
         else if (nc_var)
@@ -278,14 +365,14 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             // A scheme that fills no ghost values leaves them to the refine operator.
             if (cf_scheme.widths(*sc_var).max_layers > 0)
             {
-                cf_components.push_back({ dst_data_idx,
-                                          cf_scheme,
-                                          fill_pattern,
-                                          d_transaction_comps[comp_idx].d_refine_op_name != "NONE",
-                                          d_transaction_comps[comp_idx].d_coarse_fine_ghost_layers_needed });
-                d_cf_comp_idxs.push_back(comp_idx);
-                d_cf_data_idxs.push_back(dst_data_idx);
-                d_cf_input_data_idxs.push_back(src_data_idx);
+                cf_components[comp_idx] = detail::CoarseFineGhostFill::ComponentSettings{
+                    dst_data_idx,
+                    cf_scheme,
+                    fill_pattern,
+                    d_transaction_comps[comp_idx].d_refine_op_name != "NONE",
+                    d_transaction_comps[comp_idx].d_coarse_fine_ghost_layers_needed
+                };
+                d_cf_stencil_widths[comp_idx] = cf_scheme.widths(*sc_var).coarse_stencil_width;
             }
         }
         else if (ec_var)
@@ -318,13 +405,13 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
                        << std::endl);
         }
 
-        d_refine_alg->registerRefine(dst_data_idx, src_data_idx, dst_data_idx, refine_op, fill_pattern);
+        refine_ops[comp_idx] = refine_op;
 
         const std::string& phys_bdry_extrap_type = d_transaction_comps[comp_idx].d_phys_bdry_extrap_type;
         if (phys_bdry_extrap_type != "NONE")
         {
             d_extrap_bc_ops[comp_idx] = new CartExtrapPhysBdryOp(dst_data_idx, phys_bdry_extrap_type);
-            refine_patch_strategies.push_back(d_extrap_bc_ops[comp_idx]);
+            comp_strategies[comp_idx].push_back(d_extrap_bc_ops[comp_idx]);
         }
 
         const std::vector<RobinBcCoefStrategy<NDIM>*>& robin_bc_coefs = d_transaction_comps[comp_idx].d_robin_bc_coefs;
@@ -348,16 +435,45 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         }
     }
 
-    d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(d_hierarchy, d_coarsest_ln, d_finest_ln, cf_components);
-    refine_patch_strategies.push_back(d_cf_fill.get());
-    d_refine_strategy =
-        std::make_unique<RefinePatchStrategySet>(refine_patch_strategies.begin(), refine_patch_strategies.end(), false);
-
-    d_refine_scheds.resize(d_finest_ln + 1);
-    for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
+    d_schedule_groups.clear();
+    for (std::vector<unsigned int>& comp_idxs : group_components(d_transaction_comps, d_cf_stencil_widths))
     {
-        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(dst_ln);
-        d_refine_scheds[dst_ln] = d_refine_alg->createSchedule(level, dst_ln - 1, d_hierarchy, d_refine_strategy.get());
+        ScheduleGroup& group = d_schedule_groups.emplace_back();
+        group.comp_idxs = std::move(comp_idxs);
+        group.stencil_width = group_stencil_width(d_transaction_comps, d_cf_stencil_widths, group.comp_idxs);
+        group.refine_alg = new RefineAlgorithm<NDIM>();
+        std::vector<RefinePatchStrategy<NDIM>*> refine_patch_strategies;
+        std::vector<detail::CoarseFineGhostFill::ComponentSettings> group_cf_components;
+        for (const unsigned int comp_idx : group.comp_idxs)
+        {
+            const InterpolationTransactionComponent& comp = d_transaction_comps[comp_idx];
+            group.refine_alg->registerRefine(comp.d_dst_data_idx,
+                                             comp.d_src_data_idx,
+                                             comp.d_dst_data_idx,
+                                             refine_ops[comp_idx],
+                                             comp.d_fill_pattern);
+            refine_patch_strategies.insert(
+                refine_patch_strategies.end(), comp_strategies[comp_idx].begin(), comp_strategies[comp_idx].end());
+            if (cf_components[comp_idx])
+            {
+                group_cf_components.push_back(*cf_components[comp_idx]);
+                group.cf_comp_idxs.push_back(comp_idx);
+                group.cf_data_idxs.push_back(comp.d_dst_data_idx);
+                group.cf_input_data_idxs.push_back(comp.d_src_data_idx);
+            }
+        }
+        group.cf_fill =
+            std::make_unique<detail::CoarseFineGhostFill>(d_hierarchy, d_coarsest_ln, d_finest_ln, group_cf_components);
+        refine_patch_strategies.push_back(group.cf_fill.get());
+        group.refine_strategy = std::make_unique<RefinePatchStrategySet>(
+            refine_patch_strategies.begin(), refine_patch_strategies.end(), false);
+        group.refine_scheds.resize(d_finest_ln + 1);
+        for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(dst_ln);
+            group.refine_scheds[dst_ln] =
+                group.refine_alg->createSchedule(level, dst_ln - 1, d_hierarchy, group.refine_strategy.get());
+        }
     }
 
     // Setup physical BC type.
@@ -422,6 +538,28 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         }
     }
 
+    // The grouping of the components into refine schedules and the stencil width of each group are set up once, in
+    // initializeOperatorState(), with the coarse-fine fills and the refine schedules. The new components must require
+    // the same ones. The check runs once per reset, not per smoother sweep, because the new components exist only at
+    // reset.
+    const std::vector<std::vector<unsigned int>> groups = group_components(transaction_comps, d_cf_stencil_widths);
+    if (!std::equal(groups.begin(),
+                    groups.end(),
+                    d_schedule_groups.begin(),
+                    d_schedule_groups.end(),
+                    [&](const std::vector<unsigned int>& comp_idxs, const ScheduleGroup& group)
+                    {
+                        return comp_idxs == group.comp_idxs &&
+                               group_stencil_width(transaction_comps, d_cf_stencil_widths, comp_idxs) ==
+                                   group.stencil_width;
+                    }))
+    {
+        TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                   << "  the new transaction components require a different grouping into refine schedules or a "
+                      "different stencil width of a group\n"
+                   << "  call initializeOperatorState() with the new transaction components instead\n");
+    }
+
     // Reset the transaction components.
     d_transaction_comps = transaction_comps;
 
@@ -458,12 +596,7 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
     }
 
     // Reset cached refine algorithms and schedules.
-    d_refine_alg = new RefineAlgorithm<NDIM>();
-    for (std::size_t k = 0; k < d_cf_comp_idxs.size(); ++k)
-    {
-        d_cf_data_idxs[k] = d_transaction_comps[d_cf_comp_idxs[k]].d_dst_data_idx;
-        d_cf_input_data_idxs[k] = d_transaction_comps[d_cf_comp_idxs[k]].d_src_data_idx;
-    }
+    std::vector<Pointer<RefineOperator<NDIM>>> refine_ops(d_transaction_comps.size());
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
@@ -512,7 +645,7 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                        << std::endl);
         }
 
-        d_refine_alg->registerRefine(dst_data_idx, src_data_idx, dst_data_idx, refine_op, fill_pattern);
+        refine_ops[comp_idx] = refine_op;
 
         const std::string& phys_bdry_extrap_type = d_transaction_comps[comp_idx].d_phys_bdry_extrap_type;
         if (d_extrap_bc_ops[comp_idx])
@@ -559,9 +692,28 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         }
     }
 
-    for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
+    for (ScheduleGroup& group : d_schedule_groups)
     {
-        d_refine_alg->resetSchedule(d_refine_scheds[dst_ln]);
+        group.refine_alg = new RefineAlgorithm<NDIM>();
+        for (const unsigned int comp_idx : group.comp_idxs)
+        {
+            const InterpolationTransactionComponent& comp = d_transaction_comps[comp_idx];
+            group.refine_alg->registerRefine(comp.d_dst_data_idx,
+                                             comp.d_src_data_idx,
+                                             comp.d_dst_data_idx,
+                                             refine_ops[comp_idx],
+                                             comp.d_fill_pattern);
+        }
+        for (std::size_t k = 0; k < group.cf_comp_idxs.size(); ++k)
+        {
+            const InterpolationTransactionComponent& comp = d_transaction_comps[group.cf_comp_idxs[k]];
+            group.cf_data_idxs[k] = comp.d_dst_data_idx;
+            group.cf_input_data_idxs[k] = comp.d_src_data_idx;
+        }
+        for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
+        {
+            group.refine_alg->resetSchedule(group.refine_scheds[dst_ln]);
+        }
     }
 
     IBTK_TIMER_STOP(t_reset_transaction_components);
@@ -593,15 +745,11 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
     d_coarsen_strategy = nullptr;
     d_coarsen_scheds.clear();
 
-    d_refine_alg.setNull();
-    d_refine_strategy = nullptr;
-    d_refine_scheds.clear();
+    // The schedules of a group refer to its coarse-fine fill, which the group clears after them.
+    d_schedule_groups.clear();
 
     // Clear cached refinement operators.
-    d_cf_fill.reset();
-    d_cf_comp_idxs.clear();
-    d_cf_data_idxs.clear();
-    d_cf_input_data_idxs.clear();
+    d_cf_stencil_widths.clear();
     d_extrap_bc_ops.clear();
     d_cc_robin_bc_ops.clear();
     d_sc_robin_bc_ops.clear();
@@ -642,7 +790,11 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     IBTK_TIMER_START(t_fill_data_refine);
     for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
     {
-        d_cf_fill->fill(d_cf_data_idxs, dst_ln, *d_refine_scheds[dst_ln], fill_time, d_cf_input_data_idxs);
+        for (ScheduleGroup& group : d_schedule_groups)
+        {
+            group.cf_fill->fill(
+                group.cf_data_idxs, dst_ln, *group.refine_scheds[dst_ln], fill_time, group.cf_input_data_idxs);
+        }
     }
     IBTK_TIMER_STOP(t_fill_data_refine);
 
