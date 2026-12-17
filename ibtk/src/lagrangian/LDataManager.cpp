@@ -273,6 +273,7 @@ LDataManager::setPatchLevels(const int coarsest_ln, const int finest_ln)
     d_lag_mesh.resize(d_finest_ln + 1);
     d_lag_mesh_data.resize(d_finest_ln + 1);
     d_needs_synch.resize(d_finest_ln + 1, false);
+    d_index_ghosts_pending.resize(d_finest_ln + 1, false);
     d_ao.resize(d_finest_ln + 1);
     d_num_nodes.resize(d_finest_ln + 1);
     d_node_offset.resize(d_finest_ln + 1);
@@ -2325,6 +2326,7 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
         d_lag_mesh.resize(level_number + 1);
         d_lag_mesh_data.resize(level_number + 1);
         d_needs_synch.resize(level_number + 1, false);
+        d_index_ghosts_pending.resize(level_number + 1, false);
         d_ao.resize(level_number + 1);
         d_num_nodes.resize(level_number + 1);
         d_node_offset.resize(level_number + 1);
@@ -2508,6 +2510,9 @@ LDataManager::initializeLevelData(const Pointer<BasePatchHierarchy<NDIM>> hierar
                                num_local_nodes > 0 ? &d_local_petsc_indices[level_number][0] : nullptr,
                                &d_ao[level_number]);
         IBTK_CHKERRQ(ierr);
+
+        // The ghost regions of the index data contain no entries yet.
+        d_index_ghosts_pending[level_number] = true;
     }
 
     // If a Silo data writer is registered with the manager, give it access to
@@ -2576,6 +2581,23 @@ LDataManager::resetHierarchyConfiguration(const Pointer<BasePatchHierarchy<NDIM>
         Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(level_number);
         Pointer<PatchLevel<NDIM>> coarser_level = hierarchy->getPatchLevel(level_number - 1);
         d_node_count_coarsen_scheds[level_number] = d_node_count_coarsen_alg->createSchedule(coarser_level, level);
+    }
+
+    // Redistribute the levels initialized at the initial time, as after a regrid, so that the ghost regions of the
+    // index data contain entries before the first interpolation.
+    for (int level_number = coarsest_ln; level_number <= finest_ln; ++level_number)
+    {
+        if (!d_index_ghosts_pending[level_number])
+        {
+            continue;
+        }
+        d_index_ghosts_pending[level_number] = false;
+        if (!d_level_contains_lag_data[level_number])
+        {
+            continue;
+        }
+        beginDataRedistribution(level_number, level_number);
+        endDataRedistribution(level_number, level_number);
     }
 
     IBTK_TIMER_STOP(t_reset_hierarchy_configuration);
@@ -3295,6 +3317,7 @@ LDataManager::getFromRestart()
     d_lag_mesh.resize(d_finest_ln + 1);
     d_lag_mesh_data.resize(d_finest_ln + 1);
     d_needs_synch.resize(d_finest_ln + 1, false);
+    d_index_ghosts_pending.resize(d_finest_ln + 1, false);
     d_ao.resize(d_finest_ln + 1);
     d_num_nodes.resize(d_finest_ln + 1);
     d_node_offset.resize(d_finest_ln + 1);

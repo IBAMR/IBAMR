@@ -1,4 +1,4 @@
-before redistribution rank = 0 local_nodes = 1
+initial rank = 0 local_nodes = 1
 patch = [(0,0),(31,7)]
   index = 0 X = 2.995, 0.1 U = 0.005, 0.005 X_target = 2.995, 0.1 X_target_exact = 2.995, 0.1
   count = 1

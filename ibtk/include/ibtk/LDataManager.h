@@ -1297,6 +1297,12 @@ private:
     std::vector<bool> d_needs_synch;
 
     /*!
+     * Whether a level initialized at the initial time has no index data entries in the ghost regions of its patches
+     * yet. resetHierarchyConfiguration() redistributes such a level.
+     */
+    std::vector<bool> d_index_ghosts_pending;
+
+    /*!
      * PETSc AO objects provide mappings between the fixed global Lagrangian
      * node IDs and the ever-changing global PETSc ordering.
      */
