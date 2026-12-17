@@ -1,0 +1,3 @@
+Fixed: IBTKInit now makes SAMRAI use the communicator it is given, instead of always MPI_COMM_WORLD, and treats a null communicator as MPI_COMM_WORLD.
+<br>
+(Boyce Griffith, 2026/12/10)

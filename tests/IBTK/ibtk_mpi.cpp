@@ -17,8 +17,12 @@
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
 
+#include <tbox/SAMRAI_MPI.h>
+#include <tbox/Utilities.h>
+
 #include <fstream>
 #include <limits>
+#include <memory>
 
 #include <ibtk/app_namespaces.h>
 
@@ -53,8 +57,20 @@ bool allGather(T x);
 int
 main(int argc, char* argv[])
 {
+    // Initialize MPI here so that IBTK can be given a communicator other than MPI_COMM_WORLD, which SAMRAI must then
+    // use.
+    MPI_Init(&argc, &argv);
+    MPI_Comm communicator = MPI_COMM_NULL;
+    MPI_Comm_dup(MPI_COMM_WORLD, &communicator);
+
     // Initialize IBTK
-    IBTK::IBTKInit ibtkInit(argc, argv, MPI_COMM_WORLD);
+    auto ibtk_init = std::make_unique<IBTK::IBTKInit>(argc, argv, communicator);
+    int comparison = MPI_UNEQUAL;
+    MPI_Comm_compare(SAMRAI::tbox::SAMRAI_MPI::getCommunicator(), communicator, &comparison);
+    if (comparison != MPI_IDENT)
+    {
+        TBOX_ERROR("SAMRAI does not use the communicator given to IBTKInit.\n");
+    }
 
     int num_nodes = IBTK::IBTK_MPI::getNodes();
     int rank = IBTK::IBTK_MPI::getRank();
@@ -130,6 +146,10 @@ main(int argc, char* argv[])
     if (!rank) output_file << "sumReduction of several arrays: " << a[0] << " " << a[1] << " " << b << "\n";
 
     if (!rank) output_file.close();
+
+    ibtk_init.reset();
+    MPI_Comm_free(&communicator);
+    MPI_Finalize();
 } // main
 
 template <typename T>

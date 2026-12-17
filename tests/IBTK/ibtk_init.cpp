@@ -15,6 +15,12 @@
 #include <ibtk/AppInitializer.h>
 #include <ibtk/IBTKInit.h>
 
+#include <tbox/Utilities.h>
+
+#ifdef IBTK_HAVE_LIBMESH
+#include <libmesh/parallel.h>
+#endif
+
 // Headers for basic PETSc objects
 #include <petscsys.h>
 
@@ -36,9 +42,15 @@ main(int argc, char* argv[])
 
 #ifdef IBTK_HAVE_LIBMESH
     const LibMeshInit& libmesh_init = ibtkInit.getLibMeshInit();
-    NULL_USE(libmesh_init);
     // Check if libMesh is initialized.
     TBOX_ASSERT(libMesh::initialized());
+    // PETSC_COMM_WORLD is null before PETSc is initialized, so libMesh must use MPI_COMM_WORLD.
+    int num_processes = 0;
+    MPI_Comm_size(MPI_COMM_WORLD, &num_processes);
+    if (static_cast<int>(libmesh_init.comm().size()) != num_processes)
+    {
+        TBOX_ERROR("libMesh does not use MPI_COMM_WORLD.\n");
+    }
 #endif
     Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "ibtk_init.output");
     // Check whether MPI is initialized
