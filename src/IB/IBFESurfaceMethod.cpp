@@ -104,6 +104,7 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <map>
 #include <memory>
 #include <ostream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1006,6 +1007,7 @@ IBFESurfaceMethod::spreadForce(const int f_data_idx,
 
     if (f_phys_bdry_op)
     {
+        const std::set<int> f_phys_bdry_op_indices = f_phys_bdry_op->getPatchDataIndices();
         f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
         for (PatchLevel<NDIM>::Iterator p(level); p; p++)
@@ -1014,6 +1016,7 @@ IBFESurfaceMethod::spreadForce(const int f_data_idx,
             Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_scratch_data_idx);
             f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
         }
+        f_phys_bdry_op->setPatchDataIndices(f_phys_bdry_op_indices);
     }
 
     {
