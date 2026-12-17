@@ -3633,6 +3633,27 @@ struct IndexOrder
         );
     }
 };
+
+// Return the staggered index i_s(axis) such that x_lower + (m + offset) * dx <= x <= x_lower + (m + 1 + offset) * dx
+// in IEEE-754 arithmetic, where m = i_s(axis) - patch_lower.
+int
+bracket_staggered_lower_index(const double x,
+                              const double x_lower,
+                              const double dx,
+                              const double offset,
+                              const int patch_lower)
+{
+    int m_um = static_cast<int>(std::floor((x - x_lower) / dx - offset));
+    while (x_lower + (static_cast<double>(m_um) + offset) * dx > x)
+    {
+        --m_um;
+    }
+    while (x_lower + (static_cast<double>(m_um + 1) + offset) * dx < x)
+    {
+        ++m_um;
+    }
+    return m_um + patch_lower;
+}
 } // namespace
 
 void
@@ -3908,8 +3929,8 @@ IIMethod::imposeJumpConditions(const int f_data_idx,
                             const libMesh::Point x = r + intersections[k].first * q;
                             const libMesh::Point& xi = intersections[k].second;
                             SideIndex<NDIM> i_s(i_c, axis, 0);
-                            i_s(axis) =
-                                static_cast<int>(std::round((x(axis) - x_lower[axis]) / dx[axis])) + patch_lower[axis];
+                            i_s(axis) = bracket_staggered_lower_index(
+                                x(axis), x_lower[axis], dx[axis], -0.5, patch_lower[axis]);
                             if (extended_box.contains(i_s))
                             {
                                 std::vector<libMesh::Point> ref_coords(1, xi);
@@ -3985,14 +4006,10 @@ IIMethod::imposeJumpConditions(const int f_data_idx,
                             libMesh::Point xu = r + intersections[k].first * q;
                             const libMesh::Point& xui = intersections[k].second;
                             SideIndex<NDIM> i_s_um(i_c, axis, 0);
-                            hier::Index<NDIM> i_c_neighbor = i_c;
-                            i_c_neighbor(axis) += 1;
-
-                            SideIndex<NDIM> i_s_up(i_c_neighbor, axis, 0);
-                            i_s_up(axis) = static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis] + 0.5)) +
-                                           patch_lower[axis];
-                            i_s_um(axis) = static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis] - 0.5)) +
-                                           patch_lower[axis];
+                            SideIndex<NDIM> i_s_up(i_c, axis, 0);
+                            i_s_um(axis) = bracket_staggered_lower_index(
+                                xu(axis), x_lower[axis], dx[axis], 0.0, patch_lower[axis]);
+                            i_s_up(axis) = i_s_um(axis) + 1;
 
                             if (extended_box.contains(i_s_up) && extended_box.contains(i_s_um))
                             {
@@ -4052,8 +4069,8 @@ IIMethod::imposeJumpConditions(const int f_data_idx,
                                     const double sdh_um = ((xu(axis) - x_cell_bdry_um)); // Signed Distance h
 
                                     const double sdh_up = ((xu(axis) - x_cell_bdry_up)); // Signed Distance h
-                                    TBOX_ASSERT((sdh_um) < dx[axis] && sdh_um > 0);
-                                    TBOX_ASSERT(fabs(sdh_up) < dx[axis] && sdh_up < 0);
+                                    TBOX_ASSERT(xu(axis) >= x_cell_bdry_um && xu(axis) <= x_cell_bdry_up);
+                                    TBOX_ASSERT(sdh_um >= 0.0 && sdh_up <= 0.0);
                                     if (side_ghost_boxes[axis].contains(i_s_up) &&
                                         side_ghost_boxes[axis].contains(i_s_um))
                                     {
@@ -4085,88 +4102,11 @@ IIMethod::imposeJumpConditions(const int f_data_idx,
                             {
                                 libMesh::Point xu = rs[j] + intersectionsSide[j][k].first * q;
                                 const libMesh::Point& xui = intersectionsSide[j][k].second;
-                                SideIndex<NDIM> i_s_up;
-                                SideIndex<NDIM> i_s_um;
-
-                                if (xu(axis) - x_lower[axis] > 0.0)
-                                {
-                                    if (fmod(xu(axis) - x_lower[axis], dx[axis]) >= 0.5 * dx[axis])
-                                    {
-                                        SideIndex<NDIM> i_side_um(i_c, SideDim[axis][j], 0);
-                                        hier::Index<NDIM> i_c_neighbor = i_c;
-                                        i_c_neighbor(axis) += 1;
-
-                                        SideIndex<NDIM> i_side_up(i_c_neighbor, SideDim[axis][j], 0);
-
-                                        i_side_up(axis) =
-                                            static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis])) +
-                                            patch_lower[axis];
-                                        i_side_um(axis) =
-                                            static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis] - 0.5)) +
-                                            patch_lower[axis];
-                                        i_s_up = i_side_up;
-                                        i_s_um = i_side_um;
-                                    }
-                                    else if (fmod((xu(axis) - x_lower[axis]), dx[axis]) < 0.5 * dx[axis])
-                                    {
-                                        SideIndex<NDIM> i_side_up(i_c, SideDim[axis][j], 0);
-                                        hier::Index<NDIM> i_c_neighbor = i_c;
-                                        i_c_neighbor(axis) -= 1;
-                                        SideIndex<NDIM> i_side_um(i_c_neighbor, SideDim[axis][j], 0);
-                                        i_side_up(axis) =
-                                            static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis] - 0.5)) +
-                                            patch_lower[axis];
-                                        i_side_um(axis) =
-                                            static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis] - 1.0)) +
-                                            patch_lower[axis];
-                                        i_s_up = i_side_up;
-                                        i_s_um = i_side_um;
-                                    }
-                                    else
-                                    {
-                                        continue;
-                                    }
-                                }
-                                else if (xu(axis) - x_lower[axis] < 0.0)
-                                {
-                                    if (fmod(fabs(xu(axis) - x_lower[axis]), dx[axis]) < 0.5 * dx[axis])
-                                    {
-                                        SideIndex<NDIM> i_side_um(i_c, SideDim[axis][j], 0);
-                                        hier::Index<NDIM> i_c_neighbor = i_c;
-                                        i_c_neighbor(axis) += 1;
-
-                                        SideIndex<NDIM> i_side_up(i_c_neighbor, SideDim[axis][j], 0);
-
-                                        i_side_up(axis) =
-                                            static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis])) +
-                                            patch_lower[axis];
-                                        i_side_um(axis) =
-                                            static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis] - 0.5)) +
-                                            patch_lower[axis];
-                                        i_s_up = i_side_up;
-                                        i_s_um = i_side_um;
-                                    }
-                                    else
-                                    {
-                                        SideIndex<NDIM> i_side_up(i_c, SideDim[axis][j], 0);
-                                        hier::Index<NDIM> i_c_neighbor = i_c;
-                                        i_c_neighbor(axis) -= 1;
-                                        SideIndex<NDIM> i_side_um(i_c_neighbor, SideDim[axis][j], 0);
-                                        i_side_up(axis) =
-                                            static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis] - 0.5)) +
-                                            patch_lower[axis];
-                                        i_side_um(axis) =
-                                            static_cast<int>(std::round((xu(axis) - x_lower[axis]) / dx[axis] - 1.0)) +
-                                            patch_lower[axis];
-                                        i_s_up = i_side_up;
-                                        i_s_um = i_side_um;
-                                    }
-                                }
-                                else
-                                {
-                                    TBOX_ERROR(d_object_name << ":  Restart file version different than class version."
-                                                             << std::endl);
-                                }
+                                SideIndex<NDIM> i_s_um(i_c, SideDim[axis][j], 0);
+                                SideIndex<NDIM> i_s_up(i_c, SideDim[axis][j], 0);
+                                i_s_um(axis) = bracket_staggered_lower_index(
+                                    xu(axis), x_lower[axis], dx[axis], 0.5, patch_lower[axis]);
+                                i_s_up(axis) = i_s_um(axis) + 1;
 
                                 if (extended_side_box.contains(i_s_up) && extended_side_box.contains(i_s_um))
                                 {
@@ -4225,7 +4165,7 @@ IIMethod::imposeJumpConditions(const int f_data_idx,
                                             static_cast<double>(i_s_um(axis) - patch_lower[axis] + 0.5) * dx[axis];
 
                                         TBOX_ASSERT(xu(axis) <= x_mid_side_up);
-                                        TBOX_ASSERT(xu(axis) > x_mid_side_um);
+                                        TBOX_ASSERT(xu(axis) >= x_mid_side_um);
 
                                         const double sdh_up = xu(axis) - x_mid_side_up; // Signed Distance h
                                         const double sdh_um = xu(axis) - x_mid_side_um;
