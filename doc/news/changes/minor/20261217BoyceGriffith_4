@@ -1,0 +1,3 @@
+Fixed: IBTK::LDataManager redistributes its levels at the initial time, as at a regrid, so that the index data have ghost entries before the first interpolation.
+<br>
+(Boyce Griffith, 2026/12/17)
