@@ -16,6 +16,7 @@
 #include <ibamr/StaggeredStokesOperator.h>
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -271,6 +272,18 @@ StaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorRe
                              A_U_sc_var,
                              /*dst_cf_bdry_synch*/ false);
 
+    // Add the viscous part of the TRACTION conditions before synchronizeCoarseFineBoundary(), so that the fine values
+    // it restricts include it.
+    if (d_bc_helper)
+    {
+        d_bc_helper->addNormalTractionViscousTerm(A_U_idx,
+                                                  U_idx,
+                                                  d_U_problem_coefs.getDConstant(),
+                                                  d_U_bc_coefs,
+                                                  x.getCoarsestLevelNumber(),
+                                                  x.getFinestLevelNumber());
+    }
+
     // Synchronize A_U and U across coarse-fine interfaces together.
     d_hier_math_ops->synchronizeCoarseFineBoundary({ A_U_idx, U_idx });
     d_hier_math_ops->div(A_P_idx,
@@ -295,6 +308,24 @@ StaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, do
 
     // Deallocate the operator state if the operator is already initialized.
     if (d_is_initialized) deallocateOperatorState();
+
+    if (!d_bc_helper && detail::has_normal_stress_term(d_U_bc_coefs) &&
+        in.getPatchHierarchy()->getGridGeometry()->getPeriodicShift().min() == 0)
+    {
+        TBOX_ERROR(d_object_name << "::initializeOperatorState():\n"
+                                 << "  the TRACTION velocity boundary conditions require a "
+                                    "StaggeredStokesPhysicalBoundaryHelper in a domain that is not periodic in every "
+                                    "direction\n"
+                                 << "  call setPhysicalBoundaryHelper() to provide one\n");
+    }
+    if (d_bc_helper && d_U_problem_coefs.dIsConstant())
+    {
+        d_bc_helper->checkNormalTractionBdryInterpType(d_U_bc_coefs,
+                                                       d_bdry_interp_type,
+                                                       d_U_problem_coefs.getDConstant() != 0.0,
+                                                       d_new_time,
+                                                       in.getPatchHierarchy());
+    }
 
     // Setup the interpolation transaction information.
     d_U_fill_pattern = new SideNoCornersFillPattern(SIDEG, /*overwrite_interior*/ false);
