@@ -2121,7 +2121,6 @@ LEInteractor::interpolate(Pointer<LData> Q_data,
                           const Pointer<CellData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2141,7 +2140,6 @@ LEInteractor::interpolate(Pointer<LData> Q_data,
                 q_data,
                 patch,
                 interp_box,
-                periodic_shift,
                 interp_fcn);
     Q_data->restoreArrays();
     X_data->restoreArrays();
@@ -2156,7 +2154,6 @@ LEInteractor::interpolate(Pointer<LData> Q_data,
                           const Pointer<NodeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2176,7 +2173,6 @@ LEInteractor::interpolate(Pointer<LData> Q_data,
                 q_data,
                 patch,
                 interp_box,
-                periodic_shift,
                 interp_fcn);
     Q_data->restoreArrays();
     X_data->restoreArrays();
@@ -2191,7 +2187,6 @@ LEInteractor::interpolate(Pointer<LData> Q_data,
                           const Pointer<SideData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
                           const std::string& interp_fcn)
 {
     if (Q_data->getDepth() != NDIM || q_data->getDepth() != 1)
@@ -2217,7 +2212,6 @@ LEInteractor::interpolate(Pointer<LData> Q_data,
                 q_data,
                 patch,
                 interp_box,
-                periodic_shift,
                 interp_fcn);
     Q_data->restoreArrays();
     X_data->restoreArrays();
@@ -2232,7 +2226,6 @@ LEInteractor::interpolate(Pointer<LData> Q_data,
                           const Pointer<EdgeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
                           const std::string& interp_fcn)
 {
     if (NDIM != 3 || Q_data->getDepth() != NDIM || q_data->getDepth() != 1)
@@ -2258,7 +2251,6 @@ LEInteractor::interpolate(Pointer<LData> Q_data,
                 q_data,
                 patch,
                 interp_box,
-                periodic_shift,
                 interp_fcn);
     Q_data->restoreArrays();
     X_data->restoreArrays();
@@ -2275,7 +2267,6 @@ LEInteractor::interpolate(double* const Q_data,
                           const Pointer<CellData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2305,7 +2296,7 @@ LEInteractor::interpolate(double* const Q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, idx_data);
 
     // Interpolate.
     if (!local_indices.empty())
@@ -2339,7 +2330,6 @@ LEInteractor::interpolate(double* const Q_data,
                           const Pointer<NodeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2369,7 +2359,7 @@ LEInteractor::interpolate(double* const Q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, idx_data);
 
     // Interpolate.
     if (!local_indices.empty())
@@ -2409,7 +2399,6 @@ LEInteractor::interpolate(double* const Q_data,
                           const Pointer<SideData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2446,7 +2435,7 @@ LEInteractor::interpolate(double* const Q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, idx_data);
 
     // Interpolate.
     if (!local_indices.empty())
@@ -2498,7 +2487,6 @@ LEInteractor::interpolate(double* const Q_data,
                           const Pointer<EdgeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
-                          const IntVector<NDIM>& periodic_shift,
                           const std::string& interp_fcn)
 {
 #if !defined(NDEBUG)
@@ -2535,7 +2523,7 @@ LEInteractor::interpolate(double* const Q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, idx_data);
 
     // Interpolate.
     if (!local_indices.empty())
@@ -3352,7 +3340,6 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3372,7 +3359,6 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
            idx_data,
            patch,
            spread_box,
-           periodic_shift,
            spread_fcn);
     Q_data->restoreArrays();
     X_data->restoreArrays();
@@ -3387,7 +3373,6 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3407,7 +3392,6 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
            idx_data,
            patch,
            spread_box,
-           periodic_shift,
            spread_fcn);
     Q_data->restoreArrays();
     X_data->restoreArrays();
@@ -3422,7 +3406,6 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
                      const std::string& spread_fcn)
 {
     if (Q_data->getDepth() != NDIM || q_data->getDepth() != 1)
@@ -3448,7 +3431,6 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
            idx_data,
            patch,
            spread_box,
-           periodic_shift,
            spread_fcn);
     Q_data->restoreArrays();
     X_data->restoreArrays();
@@ -3463,7 +3445,6 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
                      const std::string& spread_fcn)
 {
     if (NDIM != 3 || Q_data->getDepth() != NDIM || q_data->getDepth() != 1)
@@ -3489,7 +3470,6 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
            idx_data,
            patch,
            spread_box,
-           periodic_shift,
            spread_fcn);
     Q_data->restoreArrays();
     X_data->restoreArrays();
@@ -3506,7 +3486,6 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3536,7 +3515,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, idx_data);
 
     // Spread.
     if (!local_indices.empty())
@@ -3570,7 +3549,6 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3600,7 +3578,7 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, idx_data);
 
     // Spread.
     if (!local_indices.empty())
@@ -3640,7 +3618,6 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3677,7 +3654,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, idx_data);
 
     // Spread.
     if (!local_indices.empty())
@@ -3729,7 +3706,6 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
                      const Pointer<LIndexSetData<T>> idx_data,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
-                     const IntVector<NDIM>& periodic_shift,
                      const std::string& spread_fcn)
 {
 #if !defined(NDEBUG)
@@ -3766,7 +3742,7 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
     // Generate a list of local indices which lie in the specified box.
     std::vector<int> local_indices;
     std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, idx_data);
 
     // Spread.
     if (!local_indices.empty())
@@ -4476,6 +4452,262 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
     }
     return;
 }
+
+template <class T>
+void
+LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                          SAMRAI::tbox::Pointer<LData> X_data,
+                          SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                          const SAMRAI::hier::Box<NDIM>& interp_box,
+                          const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, X_data, idx_data, q_data, patch, interp_box, interp_fcn);
+    return;
+} // interpolate
+
+template <class T>
+void
+LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                          SAMRAI::tbox::Pointer<LData> X_data,
+                          SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                          const SAMRAI::hier::Box<NDIM>& interp_box,
+                          const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, X_data, idx_data, q_data, patch, interp_box, interp_fcn);
+    return;
+} // interpolate
+
+template <class T>
+void
+LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                          SAMRAI::tbox::Pointer<LData> X_data,
+                          SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                          const SAMRAI::hier::Box<NDIM>& interp_box,
+                          const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, X_data, idx_data, q_data, patch, interp_box, interp_fcn);
+    return;
+} // interpolate
+
+template <class T>
+void
+LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                          SAMRAI::tbox::Pointer<LData> X_data,
+                          SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                          const SAMRAI::hier::Box<NDIM>& interp_box,
+                          const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, X_data, idx_data, q_data, patch, interp_box, interp_fcn);
+    return;
+} // interpolate
+
+template <class T>
+void
+LEInteractor::interpolate(double* Q_data,
+                          int Q_depth,
+                          const double* X_data,
+                          int X_depth,
+                          SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                          const SAMRAI::hier::Box<NDIM>& interp_box,
+                          const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, Q_depth, X_data, X_depth, idx_data, q_data, patch, interp_box, interp_fcn);
+    return;
+} // interpolate
+
+template <class T>
+void
+LEInteractor::interpolate(double* Q_data,
+                          int Q_depth,
+                          const double* X_data,
+                          int X_depth,
+                          SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                          const SAMRAI::hier::Box<NDIM>& interp_box,
+                          const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, Q_depth, X_data, X_depth, idx_data, q_data, patch, interp_box, interp_fcn);
+    return;
+} // interpolate
+
+template <class T>
+void
+LEInteractor::interpolate(double* Q_data,
+                          int Q_depth,
+                          const double* X_data,
+                          int X_depth,
+                          SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                          const SAMRAI::hier::Box<NDIM>& interp_box,
+                          const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, Q_depth, X_data, X_depth, idx_data, q_data, patch, interp_box, interp_fcn);
+    return;
+} // interpolate
+
+template <class T>
+void
+LEInteractor::interpolate(double* Q_data,
+                          int Q_depth,
+                          const double* X_data,
+                          int X_depth,
+                          SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                          SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                          const SAMRAI::hier::Box<NDIM>& interp_box,
+                          const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, Q_depth, X_data, X_depth, idx_data, q_data, patch, interp_box, interp_fcn);
+    return;
+} // interpolate
+
+template <class T>
+void
+LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                     SAMRAI::tbox::Pointer<LData> Q_data,
+                     SAMRAI::tbox::Pointer<LData> X_data,
+                     SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                     SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                     const SAMRAI::hier::Box<NDIM>& spread_box,
+                     const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, X_data, idx_data, patch, spread_box, spread_fcn);
+    return;
+} // spread
+
+template <class T>
+void
+LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                     SAMRAI::tbox::Pointer<LData> Q_data,
+                     SAMRAI::tbox::Pointer<LData> X_data,
+                     SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                     SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                     const SAMRAI::hier::Box<NDIM>& spread_box,
+                     const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, X_data, idx_data, patch, spread_box, spread_fcn);
+    return;
+} // spread
+
+template <class T>
+void
+LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                     SAMRAI::tbox::Pointer<LData> Q_data,
+                     SAMRAI::tbox::Pointer<LData> X_data,
+                     SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                     SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                     const SAMRAI::hier::Box<NDIM>& spread_box,
+                     const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, X_data, idx_data, patch, spread_box, spread_fcn);
+    return;
+} // spread
+
+template <class T>
+void
+LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                     SAMRAI::tbox::Pointer<LData> Q_data,
+                     SAMRAI::tbox::Pointer<LData> X_data,
+                     SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                     SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                     const SAMRAI::hier::Box<NDIM>& spread_box,
+                     const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, X_data, idx_data, patch, spread_box, spread_fcn);
+    return;
+} // spread
+
+template <class T>
+void
+LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                     const double* Q_data,
+                     int Q_depth,
+                     const double* X_data,
+                     int X_depth,
+                     SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                     SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                     const SAMRAI::hier::Box<NDIM>& spread_box,
+                     const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, Q_depth, X_data, X_depth, idx_data, patch, spread_box, spread_fcn);
+    return;
+} // spread
+
+template <class T>
+void
+LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                     const double* Q_data,
+                     int Q_depth,
+                     const double* X_data,
+                     int X_depth,
+                     SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                     SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                     const SAMRAI::hier::Box<NDIM>& spread_box,
+                     const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, Q_depth, X_data, X_depth, idx_data, patch, spread_box, spread_fcn);
+    return;
+} // spread
+
+template <class T>
+void
+LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                     const double* Q_data,
+                     int Q_depth,
+                     const double* X_data,
+                     int X_depth,
+                     SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                     SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                     const SAMRAI::hier::Box<NDIM>& spread_box,
+                     const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, Q_depth, X_data, X_depth, idx_data, patch, spread_box, spread_fcn);
+    return;
+} // spread
+
+template <class T>
+void
+LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                     const double* Q_data,
+                     int Q_depth,
+                     const double* X_data,
+                     int X_depth,
+                     SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                     SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                     const SAMRAI::hier::Box<NDIM>& spread_box,
+                     const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, Q_depth, X_data, X_depth, idx_data, patch, spread_box, spread_fcn);
+    return;
+} // spread
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
@@ -6025,7 +6257,6 @@ LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
                                 std::vector<double>& periodic_shifts,
                                 const Box<NDIM>& box,
                                 const Pointer<Patch<NDIM>> patch,
-                                const IntVector<NDIM>& /*periodic_shift*/,
                                 const Pointer<LIndexSetData<T>> idx_data)
 {
     local_indices.clear();
@@ -6382,7 +6613,6 @@ template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_dat
                                               const SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                               const SAMRAI::hier::Box<NDIM>& interp_box,
-                                              const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                               const std::string& interp_fcn);
 
 template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -6391,7 +6621,6 @@ template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_dat
                                               const SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                               const SAMRAI::hier::Box<NDIM>& interp_box,
-                                              const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                               const std::string& interp_fcn);
 
 template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -6400,7 +6629,6 @@ template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_dat
                                               const SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                               const SAMRAI::hier::Box<NDIM>& interp_box,
-                                              const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                               const std::string& interp_fcn);
 
 template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -6409,7 +6637,6 @@ template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_dat
                                               const SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                               const SAMRAI::hier::Box<NDIM>& interp_box,
-                                              const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                               const std::string& interp_fcn);
 
 template void IBTK::LEInteractor::interpolate(double* const Q_data,
@@ -6420,7 +6647,6 @@ template void IBTK::LEInteractor::interpolate(double* const Q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                               const SAMRAI::hier::Box<NDIM>& interp_box,
-                                              const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                               const std::string& interp_fcn);
 
 template void IBTK::LEInteractor::interpolate(double* const Q_data,
@@ -6431,7 +6657,6 @@ template void IBTK::LEInteractor::interpolate(double* const Q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                               const SAMRAI::hier::Box<NDIM>& interp_box,
-                                              const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                               const std::string& interp_fcn);
 
 template void IBTK::LEInteractor::interpolate(double* const Q_data,
@@ -6442,7 +6667,6 @@ template void IBTK::LEInteractor::interpolate(double* const Q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                               const SAMRAI::hier::Box<NDIM>& interp_box,
-                                              const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                               const std::string& interp_fcn);
 
 template void IBTK::LEInteractor::interpolate(double* const Q_data,
@@ -6453,7 +6677,6 @@ template void IBTK::LEInteractor::interpolate(double* const Q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                                               const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                               const SAMRAI::hier::Box<NDIM>& interp_box,
-                                              const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                               const std::string& interp_fcn);
 
 template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
@@ -6462,7 +6685,6 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Cel
                                          const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
                                          const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                          const SAMRAI::hier::Box<NDIM>& spread_box,
-                                         const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
@@ -6471,7 +6693,6 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Nod
                                          const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
                                          const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                          const SAMRAI::hier::Box<NDIM>& spread_box,
-                                         const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
@@ -6480,7 +6701,6 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Sid
                                          const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
                                          const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                          const SAMRAI::hier::Box<NDIM>& spread_box,
-                                         const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
@@ -6489,7 +6709,6 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Edg
                                          const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
                                          const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                          const SAMRAI::hier::Box<NDIM>& spread_box,
-                                         const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
@@ -6500,7 +6719,6 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Cel
                                          const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
                                          const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                          const SAMRAI::hier::Box<NDIM>& spread_box,
-                                         const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
@@ -6511,7 +6729,6 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Nod
                                          const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
                                          const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                          const SAMRAI::hier::Box<NDIM>& spread_box,
-                                         const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
@@ -6522,7 +6739,6 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Sid
                                          const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
                                          const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                          const SAMRAI::hier::Box<NDIM>& spread_box,
-                                         const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
@@ -6533,14 +6749,172 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Edg
                                          const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
                                          const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                          const SAMRAI::hier::Box<NDIM>& spread_box,
-                                         const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
                                                     std::vector<double>& periodic_shifts,
                                                     const SAMRAI::hier::Box<NDIM>& box,
                                                     const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
-                                                    const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                                     const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data);
+
+template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                                              SAMRAI::tbox::Pointer<LData> X_data,
+                                              SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                              const SAMRAI::hier::Box<NDIM>& interp_box,
+                                              const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                              const std::string& interp_fcn);
+
+template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                                              SAMRAI::tbox::Pointer<LData> X_data,
+                                              SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                              const SAMRAI::hier::Box<NDIM>& interp_box,
+                                              const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                              const std::string& interp_fcn);
+
+template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                                              SAMRAI::tbox::Pointer<LData> X_data,
+                                              SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                              const SAMRAI::hier::Box<NDIM>& interp_box,
+                                              const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                              const std::string& interp_fcn);
+
+template void IBTK::LEInteractor::interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                                              SAMRAI::tbox::Pointer<LData> X_data,
+                                              SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                              const SAMRAI::hier::Box<NDIM>& interp_box,
+                                              const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                              const std::string& interp_fcn);
+
+template void IBTK::LEInteractor::interpolate(double* Q_data,
+                                              int Q_depth,
+                                              const double* X_data,
+                                              int X_depth,
+                                              SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                              const SAMRAI::hier::Box<NDIM>& interp_box,
+                                              const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                              const std::string& interp_fcn);
+
+template void IBTK::LEInteractor::interpolate(double* Q_data,
+                                              int Q_depth,
+                                              const double* X_data,
+                                              int X_depth,
+                                              SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                              const SAMRAI::hier::Box<NDIM>& interp_box,
+                                              const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                              const std::string& interp_fcn);
+
+template void IBTK::LEInteractor::interpolate(double* Q_data,
+                                              int Q_depth,
+                                              const double* X_data,
+                                              int X_depth,
+                                              SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                              const SAMRAI::hier::Box<NDIM>& interp_box,
+                                              const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                              const std::string& interp_fcn);
+
+template void IBTK::LEInteractor::interpolate(double* Q_data,
+                                              int Q_depth,
+                                              const double* X_data,
+                                              int X_depth,
+                                              SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                                              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                              const SAMRAI::hier::Box<NDIM>& interp_box,
+                                              const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                              const std::string& interp_fcn);
+
+template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                                         SAMRAI::tbox::Pointer<LData> Q_data,
+                                         SAMRAI::tbox::Pointer<LData> X_data,
+                                         SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                         SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                         const SAMRAI::hier::Box<NDIM>& spread_box,
+                                         const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                         const std::string& spread_fcn);
+
+template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                                         SAMRAI::tbox::Pointer<LData> Q_data,
+                                         SAMRAI::tbox::Pointer<LData> X_data,
+                                         SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                         SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                         const SAMRAI::hier::Box<NDIM>& spread_box,
+                                         const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                         const std::string& spread_fcn);
+
+template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                                         SAMRAI::tbox::Pointer<LData> Q_data,
+                                         SAMRAI::tbox::Pointer<LData> X_data,
+                                         SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                         SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                         const SAMRAI::hier::Box<NDIM>& spread_box,
+                                         const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                         const std::string& spread_fcn);
+
+template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                                         SAMRAI::tbox::Pointer<LData> Q_data,
+                                         SAMRAI::tbox::Pointer<LData> X_data,
+                                         SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                         SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                         const SAMRAI::hier::Box<NDIM>& spread_box,
+                                         const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                         const std::string& spread_fcn);
+
+template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                                         const double* Q_data,
+                                         int Q_depth,
+                                         const double* X_data,
+                                         int X_depth,
+                                         SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                         SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                         const SAMRAI::hier::Box<NDIM>& spread_box,
+                                         const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                         const std::string& spread_fcn);
+
+template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                                         const double* Q_data,
+                                         int Q_depth,
+                                         const double* X_data,
+                                         int X_depth,
+                                         SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                         SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                         const SAMRAI::hier::Box<NDIM>& spread_box,
+                                         const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                         const std::string& spread_fcn);
+
+template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                                         const double* Q_data,
+                                         int Q_depth,
+                                         const double* X_data,
+                                         int X_depth,
+                                         SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                         SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                         const SAMRAI::hier::Box<NDIM>& spread_box,
+                                         const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                         const std::string& spread_fcn);
+
+template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                                         const double* Q_data,
+                                         int Q_depth,
+                                         const double* X_data,
+                                         int X_depth,
+                                         SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data,
+                                         SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                         const SAMRAI::hier::Box<NDIM>& spread_box,
+                                         const SAMRAI::hier::IntVector<NDIM>& /*periodic_shift*/,
+                                         const std::string& spread_fcn);
 
 //////////////////////////////////////////////////////////////////////////////
