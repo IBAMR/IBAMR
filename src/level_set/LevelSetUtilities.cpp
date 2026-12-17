@@ -305,11 +305,6 @@ LevelSetMassLossFixer::correctVolume(const double new_time, const bool three_pha
 {
     Pointer<AdvDiffHierarchyIntegrator> integrator = d_ls_container.getAdvDiffHierarchyIntegrator();
     const int step = integrator->getIntegratorStep();
-    if (IBTK_MPI::minReduction(d_interval) != IBTK_MPI::maxReduction(d_interval))
-    {
-        TBOX_ERROR(d_object_name << "::correctVolume():\n"
-                                 << "  correction_interval differs across ranks\n");
-    }
     if (step % d_interval != 0)
     {
         return;

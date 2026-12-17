@@ -1,0 +1,3 @@
+Changed: IBAMR::LevelSetMassLossFixer::correctVolume() no longer checks that the ranks agree on correction_interval, which cost two reductions every time step. Like other input parameters, the interval is not checked for consistency across ranks.
+<br>
+(Boyce Griffith, 2026/12/17)
