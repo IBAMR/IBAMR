@@ -39,7 +39,7 @@ public:
     /*!
      * Create an LIndexSetVariable object with the specified name.
      */
-    LIndexSetVariable(std::string name);
+    LIndexSetVariable(const std::string& name);
 
     /*!
      * Virtual destructor for LIndexSetVariable objects.
