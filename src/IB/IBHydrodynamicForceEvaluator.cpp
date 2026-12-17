@@ -1231,9 +1231,11 @@ IBHydrodynamicForceEvaluator::fillPatchData(const int u_src_idx,
 
         using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         std::vector<InterpolationTransactionComponent> transaction_comp(1);
+        // The first coarse-fine ghost layer of u enters the normal differences and averages of the control-volume
+        // surface integral, so it uses the coarse-fine fix-up with refine type NONE.
         transaction_comp[0] = InterpolationTransactionComponent(d_u_idx,
                                                                 u_src_idx,
-                                                                /*DATA_REFINE_TYPE*/ "CONSERVATIVE_LINEAR_REFINE",
+                                                                /*DATA_REFINE_TYPE*/ "NONE",
                                                                 /*USE_CF_INTERPOLATION*/ true,
                                                                 /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
                                                                 /*BDRY_EXTRAP_TYPE*/ "LINEAR",
@@ -1264,9 +1266,11 @@ IBHydrodynamicForceEvaluator::fillPatchData(const int u_src_idx,
 
         using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         std::vector<InterpolationTransactionComponent> transaction_comp(1);
+        // The first coarse-fine ghost layer of p enters the normal averages of the control-volume surface integral, so
+        // it uses the coarse-fine fix-up with refine type NONE.
         transaction_comp[0] = InterpolationTransactionComponent(d_p_idx,
                                                                 p_src_idx,
-                                                                /*DATA_REFINE_TYPE*/ "CONSERVATIVE_LINEAR_REFINE",
+                                                                /*DATA_REFINE_TYPE*/ "NONE",
                                                                 /*USE_CF_INTERPOLATION*/ true,
                                                                 /*DATA_COARSEN_TYPE*/ "CUBIC_COARSEN",
                                                                 /*BDRY_EXTRAP_TYPE*/ "LINEAR",

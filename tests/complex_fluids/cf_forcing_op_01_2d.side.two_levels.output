@@ -1,0 +1,6 @@
+AdvDiffHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+ComplexFluid: Conformation tensor is SPD
+Error norms:
+  L1-norm:  0.020188343
+  L2-norm:  0.05523072
+  max-norm: 0.30817749

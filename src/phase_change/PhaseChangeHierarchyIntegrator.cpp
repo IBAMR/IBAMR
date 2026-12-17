@@ -867,6 +867,8 @@ PhaseChangeHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
 
     // Set up the patch boundary filling objects.
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
+    // The conductivity enters the face coefficients through the first coarse-fine ghost layer, so it uses the
+    // coarse-fine fix-up with refine type NONE.
     InterpolationTransactionComponent k_bc_component(d_T_diffusion_coef_cc_scratch_idx,
                                                      DATA_REFINE_TYPE,
                                                      USE_CF_INTERPOLATION,
@@ -881,6 +883,8 @@ PhaseChangeHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
     {
         // Use the Heaviside function boundary conditions for the liquid fraction.
         std::vector<RobinBcCoefStrategy<NDIM>*> H_bc_coef = getPhysicalBcCoefs(d_H_var);
+        // The liquid fraction enters a centered gradient through the first coarse-fine ghost layer, so it uses the
+        // coarse-fine fix-up with refine type NONE.
         InterpolationTransactionComponent lf_bc_component(d_lf_scratch_idx,
                                                           d_lf_new_idx,
                                                           DATA_REFINE_TYPE,
