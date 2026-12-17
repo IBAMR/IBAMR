@@ -1,0 +1,3 @@
+Fixed: HierarchyIntegrator no longer gives the load balancer undefined workload values during initial gridding, which in a debug build of SAMRAI prevented it from splitting boxes.
+<br>
+(Boyce Griffith, 2026/12/10)
