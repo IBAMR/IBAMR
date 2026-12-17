@@ -29,6 +29,7 @@
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyIntegrator.h>
 #include <ibtk/PoissonSolver.h>
+#include <ibtk/ibtk_enums.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -66,6 +67,7 @@ namespace IBAMR
 {
 class INSIntermediateVelocityBcCoef;
 class INSProjectionBcCoef;
+class StaggeredStokesSolver;
 } // namespace IBAMR
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
@@ -77,6 +79,11 @@ namespace IBAMR
  * integrator for the incompressible Navier-Stokes equations on an AMR grid
  * hierarchy, along with basic data management for variables defined on that
  * hierarchy.
+ *
+ * INSStaggeredHierarchyIntegrator reads the input key <code>bdry_interp_type</code>, "LINEAR" (default) or
+ * "QUADRATIC", the interpolation type of the velocity and pressure ghost values at physical boundaries. It writes it
+ * into <code>stokes_solver_db</code> if that database does not set it, and stops with an error if its Stokes solver
+ * applies another type.
  */
 class INSHierarchyIntegrator : public IBTK::HierarchyIntegrator
 {
@@ -573,6 +580,18 @@ protected:
                                 const SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>& sol_vec);
 
     /*!
+     * Read the input key <code>bdry_interp_type</code>, if \a input_db sets it, into d_bdry_interp_type, and write
+     * d_bdry_interp_type into \a stokes_solver_db if that database does not set the key.
+     */
+    void getBoundaryInterpTypeFromInput(SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                                        SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> stokes_solver_db);
+
+    /*!
+     * Stop with an error if \a stokes_solver applies a boundary interpolation type other than d_bdry_interp_type.
+     */
+    void checkStokesSolverBoundaryInterpType(const StaggeredStokesSolver& stokes_solver) const;
+
+    /*!
      * Return the maximum stable time step size.
      */
     double getMaximumTimeStepSizeSpecialized() override;
@@ -767,6 +786,11 @@ protected:
     std::string d_regrid_projection_solver_type, d_regrid_projection_precond_type, d_regrid_projection_sub_precond_type;
     SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> d_regrid_projection_solver_db, d_regrid_projection_precond_db,
         d_regrid_projection_sub_precond_db;
+
+    /*!
+     * The interpolation type of the velocity and pressure ghost values at physical boundaries.
+     */
+    IBTK::BdryInterpType d_bdry_interp_type = IBTK::BdryInterpType::LINEAR;
 
 private:
     /*!
