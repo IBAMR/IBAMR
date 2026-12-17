@@ -67,6 +67,26 @@ class PoissonUtilities
 {
 public:
     /*!
+     * \brief The weights of the first ghost value beyond a physical boundary with Robin condition a*u_b + b*u_n = g.
+     *
+     * The ghost value is f_i*u_0 + h*(g_num/g_den)*g, with u_0 the interior value nearest the boundary, h the normal
+     * grid spacing, and u_b and u_n the boundary value and outward normal derivative.
+     */
+    struct GhostValueWeights
+    {
+        double f_i = 0.0;
+        double g_num = 0.0;
+        double g_den = 0.0;
+    };
+
+    /*!
+     * Return the weights of the ghost value for Robin coefficients a and b and normal grid spacing h. Linear
+     * interpolation uses u_b = (u_G + u_0)/2 and u_n = (u_G - u_0)/h, with u_G the ghost value. The function stops with
+     * an error unless the interpolation type is BdryInterpType::LINEAR.
+     */
+    static GhostValueWeights computeGhostValueWeights(BdryInterpType bdry_interp_type, double a, double b, double h);
+
+    /*!
      * Compute the matrix coefficients corresponding to a cell-centered
      * discretization of the Laplacian.
      */
