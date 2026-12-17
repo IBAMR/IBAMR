@@ -51,6 +51,7 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -237,8 +238,6 @@ IBTK_ENABLE_EXTRA_WARNINGS
 extern "C"
 {
     void LAGRANGIAN_PIECEWISE_CONSTANT_INTERP_FC(const double*,
-                                                 const double*,
-                                                 const double*,
                                                  const int&,
 #if (NDIM == 2)
                                                  const int&,
@@ -262,18 +261,18 @@ extern "C"
                                                  const double*,
                                                  const int*,
                                                  const double*,
+                                                 const int*,
+                                                 const int*,
                                                  const int&,
-                                                 const double*,
                                                  double*);
 
     void LAGRANGIAN_PIECEWISE_CONSTANT_SPREAD_FC(const double*,
-                                                 const double*,
-                                                 const double*,
                                                  const int&,
                                                  const int*,
                                                  const double*,
+                                                 const int*,
+                                                 const int*,
                                                  const int&,
-                                                 const double*,
                                                  const double*,
 #if (NDIM == 2)
                                                  const int&,
@@ -297,8 +296,6 @@ extern "C"
                                                  double*);
 
     void LAGRANGIAN_DISCONTINUOUS_LINEAR_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -323,19 +320,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_DISCONTINUOUS_LINEAR_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -359,8 +356,6 @@ extern "C"
                                                    double*);
 
     void LAGRANGIAN_PIECEWISE_LINEAR_INTERP_FC(const double*,
-                                               const double*,
-                                               const double*,
                                                const int&,
 #if (NDIM == 2)
                                                const int&,
@@ -384,18 +379,18 @@ extern "C"
                                                const double*,
                                                const int*,
                                                const double*,
+                                               const int*,
+                                               const int*,
                                                const int&,
-                                               const double*,
                                                double*);
 
     void LAGRANGIAN_PIECEWISE_LINEAR_SPREAD_FC(const double*,
-                                               const double*,
-                                               const double*,
                                                const int&,
                                                const int*,
                                                const double*,
+                                               const int*,
+                                               const int*,
                                                const int&,
-                                               const double*,
                                                const double*,
 #if (NDIM == 2)
                                                const int&,
@@ -419,8 +414,6 @@ extern "C"
                                                double*);
 
     void LAGRANGIAN_PIECEWISE_CUBIC_INTERP_FC(const double*,
-                                              const double*,
-                                              const double*,
                                               const int&,
 #if (NDIM == 2)
                                               const int&,
@@ -444,18 +437,18 @@ extern "C"
                                               const double*,
                                               const int*,
                                               const double*,
+                                              const int*,
+                                              const int*,
                                               const int&,
-                                              const double*,
                                               double*);
 
     void LAGRANGIAN_PIECEWISE_CUBIC_SPREAD_FC(const double*,
-                                              const double*,
-                                              const double*,
                                               const int&,
                                               const int*,
                                               const double*,
+                                              const int*,
+                                              const int*,
                                               const int&,
-                                              const double*,
                                               const double*,
 #if (NDIM == 2)
                                               const int&,
@@ -479,8 +472,6 @@ extern "C"
                                               double*);
 
     void LAGRANGIAN_IB_3_INTERP_FC(const double*,
-                                   const double*,
-                                   const double*,
                                    const int&,
 #if (NDIM == 2)
                                    const int&,
@@ -504,18 +495,18 @@ extern "C"
                                    const double*,
                                    const int*,
                                    const double*,
+                                   const int*,
+                                   const int*,
                                    const int&,
-                                   const double*,
                                    double*);
 
     void LAGRANGIAN_IB_3_SPREAD_FC(const double*,
-                                   const double*,
-                                   const double*,
                                    const int&,
                                    const int*,
                                    const double*,
+                                   const int*,
+                                   const int*,
                                    const int&,
-                                   const double*,
                                    const double*,
 #if (NDIM == 2)
                                    const int&,
@@ -539,8 +530,6 @@ extern "C"
                                    double*);
 
     void LAGRANGIAN_IB_4_INTERP_FC(const double*,
-                                   const double*,
-                                   const double*,
                                    const int&,
 #if (NDIM == 2)
                                    const int&,
@@ -564,18 +553,18 @@ extern "C"
                                    const double*,
                                    const int*,
                                    const double*,
+                                   const int*,
+                                   const int*,
                                    const int&,
-                                   const double*,
                                    double*);
 
     void LAGRANGIAN_IB_4_SPREAD_FC(const double*,
-                                   const double*,
-                                   const double*,
                                    const int&,
                                    const int*,
                                    const double*,
+                                   const int*,
+                                   const int*,
                                    const int&,
-                                   const double*,
                                    const double*,
 #if (NDIM == 2)
                                    const int&,
@@ -599,8 +588,6 @@ extern "C"
                                    double*);
 
     void LAGRANGIAN_IB_4_W8_INTERP_FC(const double*,
-                                      const double*,
-                                      const double*,
                                       const int&,
 #if (NDIM == 2)
                                       const int&,
@@ -624,18 +611,18 @@ extern "C"
                                       const double*,
                                       const int*,
                                       const double*,
+                                      const int*,
+                                      const int*,
                                       const int&,
-                                      const double*,
                                       double*);
 
     void LAGRANGIAN_IB_4_W8_SPREAD_FC(const double*,
-                                      const double*,
-                                      const double*,
                                       const int&,
                                       const int*,
                                       const double*,
+                                      const int*,
+                                      const int*,
                                       const int&,
-                                      const double*,
                                       const double*,
 #if (NDIM == 2)
                                       const int&,
@@ -659,8 +646,6 @@ extern "C"
                                       double*);
 
     void LAGRANGIAN_IB_5_INTERP_FC(const double*,
-                                   const double*,
-                                   const double*,
                                    const int&,
 #if (NDIM == 2)
                                    const int&,
@@ -684,18 +669,18 @@ extern "C"
                                    const double*,
                                    const int*,
                                    const double*,
+                                   const int*,
+                                   const int*,
                                    const int&,
-                                   const double*,
                                    double*);
 
     void LAGRANGIAN_IB_5_SPREAD_FC(const double*,
-                                   const double*,
-                                   const double*,
                                    const int&,
                                    const int*,
                                    const double*,
+                                   const int*,
+                                   const int*,
                                    const int&,
-                                   const double*,
                                    const double*,
 #if (NDIM == 2)
                                    const int&,
@@ -719,8 +704,6 @@ extern "C"
                                    double*);
 
     void LAGRANGIAN_IB_6_INTERP_FC(const double*,
-                                   const double*,
-                                   const double*,
                                    const int&,
 #if (NDIM == 2)
                                    const int&,
@@ -744,18 +727,18 @@ extern "C"
                                    const double*,
                                    const int*,
                                    const double*,
+                                   const int*,
+                                   const int*,
                                    const int&,
-                                   const double*,
                                    double*);
 
     void LAGRANGIAN_IB_6_SPREAD_FC(const double*,
-                                   const double*,
-                                   const double*,
                                    const int&,
                                    const int*,
                                    const double*,
+                                   const int*,
+                                   const int*,
                                    const int&,
-                                   const double*,
                                    const double*,
 #if (NDIM == 2)
                                    const int&,
@@ -779,8 +762,6 @@ extern "C"
                                    double*);
 
     void LAGRANGIAN_BSPLINE_3_INTERP_FC(const double*,
-                                        const double*,
-                                        const double*,
                                         const int&,
 #if (NDIM == 2)
                                         const int&,
@@ -804,18 +785,18 @@ extern "C"
                                         const double*,
                                         const int*,
                                         const double*,
+                                        const int*,
+                                        const int*,
                                         const int&,
-                                        const double*,
                                         double*);
 
     void LAGRANGIAN_BSPLINE_3_SPREAD_FC(const double*,
-                                        const double*,
-                                        const double*,
                                         const int&,
                                         const int*,
                                         const double*,
+                                        const int*,
+                                        const int*,
                                         const int&,
-                                        const double*,
                                         const double*,
 #if (NDIM == 2)
                                         const int&,
@@ -839,8 +820,6 @@ extern "C"
                                         double*);
 
     void LAGRANGIAN_BSPLINE_4_INTERP_FC(const double*,
-                                        const double*,
-                                        const double*,
                                         const int&,
 #if (NDIM == 2)
                                         const int&,
@@ -864,18 +843,18 @@ extern "C"
                                         const double*,
                                         const int*,
                                         const double*,
+                                        const int*,
+                                        const int*,
                                         const int&,
-                                        const double*,
                                         double*);
 
     void LAGRANGIAN_BSPLINE_4_SPREAD_FC(const double*,
-                                        const double*,
-                                        const double*,
                                         const int&,
                                         const int*,
                                         const double*,
+                                        const int*,
+                                        const int*,
                                         const int&,
-                                        const double*,
                                         const double*,
 #if (NDIM == 2)
                                         const int&,
@@ -899,8 +878,6 @@ extern "C"
                                         double*);
 
     void LAGRANGIAN_BSPLINE_5_INTERP_FC(const double*,
-                                        const double*,
-                                        const double*,
                                         const int&,
 #if (NDIM == 2)
                                         const int&,
@@ -924,18 +901,18 @@ extern "C"
                                         const double*,
                                         const int*,
                                         const double*,
+                                        const int*,
+                                        const int*,
                                         const int&,
-                                        const double*,
                                         double*);
 
     void LAGRANGIAN_BSPLINE_5_SPREAD_FC(const double*,
-                                        const double*,
-                                        const double*,
                                         const int&,
                                         const int*,
                                         const double*,
+                                        const int*,
+                                        const int*,
                                         const int&,
-                                        const double*,
                                         const double*,
 #if (NDIM == 2)
                                         const int&,
@@ -959,8 +936,6 @@ extern "C"
                                         double*);
 
     void LAGRANGIAN_BSPLINE_6_INTERP_FC(const double*,
-                                        const double*,
-                                        const double*,
                                         const int&,
 #if (NDIM == 2)
                                         const int&,
@@ -984,18 +959,18 @@ extern "C"
                                         const double*,
                                         const int*,
                                         const double*,
+                                        const int*,
+                                        const int*,
                                         const int&,
-                                        const double*,
                                         double*);
 
     void LAGRANGIAN_BSPLINE_6_SPREAD_FC(const double*,
-                                        const double*,
-                                        const double*,
                                         const int&,
                                         const int*,
                                         const double*,
+                                        const int*,
+                                        const int*,
                                         const int&,
-                                        const double*,
                                         const double*,
 #if (NDIM == 2)
                                         const int&,
@@ -1019,8 +994,6 @@ extern "C"
                                         double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_32_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -1045,19 +1018,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_32_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -1081,8 +1054,6 @@ extern "C"
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_43_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -1107,19 +1078,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_43_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -1143,8 +1114,6 @@ extern "C"
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_54_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -1169,19 +1138,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_54_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -1205,8 +1174,6 @@ extern "C"
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_65_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -1231,19 +1198,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_65_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -1267,8 +1234,6 @@ extern "C"
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_23_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -1293,19 +1258,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_23_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -1329,8 +1294,6 @@ extern "C"
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_34_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -1355,19 +1318,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_34_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -1391,8 +1354,6 @@ extern "C"
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_45_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -1417,19 +1378,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_45_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -1453,8 +1414,6 @@ extern "C"
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_56_INTERP_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
 #if (NDIM == 2)
@@ -1479,19 +1438,19 @@ extern "C"
                                                    const double*,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    double*);
 
     void LAGRANGIAN_COMPOSITE_BSPLINE_56_SPREAD_FC(const double*,
-                                                   const double*,
-                                                   const double*,
                                                    const int&,
                                                    const int&,
                                                    const int*,
                                                    const double*,
+                                                   const int*,
+                                                   const int*,
                                                    const int&,
-                                                   const double*,
                                                    const double*,
 #if (NDIM == 2)
                                                    const int&,
@@ -2014,6 +1973,132 @@ string_to_kernel(const std::string& kernel_fcn)
     TBOX_ERROR("Unknown kernel function " << kernel_fcn << std::endl);
     return INVALID;
 }
+
+// Set the indices of the data point nearest each point and of the data point below it, and the offset of the point from
+// that data point in units of dx, NDIM per point, from the cells and in-cell fractions of the points. Along a staggered
+// axis, the data points are the cell faces.
+void
+get_kernel_indices(std::vector<int>& nearest_indices,
+                   std::vector<int>& bracket_indices,
+                   std::vector<double>& offsets,
+                   const std::vector<int>& cell_indices,
+                   const std::vector<double>& cell_fractions,
+                   const std::array<bool, NDIM>& staggered)
+{
+    const std::size_t size = cell_indices.size();
+    nearest_indices.resize(size);
+    bracket_indices.resize(size);
+    offsets.resize(size);
+    for (std::size_t k = 0; k < size; ++k)
+    {
+        const int cell = cell_indices[k];
+        const double fraction = cell_fractions[k];
+        const int upper_half = fraction >= 0.5 ? 1 : 0;
+        if (staggered[k % NDIM])
+        {
+            nearest_indices[k] = cell + upper_half;
+            bracket_indices[k] = cell;
+            offsets[k] = fraction;
+        }
+        else
+        {
+            nearest_indices[k] = cell;
+            bracket_indices[k] = cell + upper_half - 1;
+            offsets[k] = fraction + 0.5 - upper_half;
+        }
+    }
+    return;
+} // get_kernel_indices
+
+// Set the indices of the data point nearest each point and of the data point below it, and the offset of the point from
+// that data point in units of dx, in the frame of a kernel call. The side comes from the comparison with the cell
+// center or, if round_to_face, from rounding to the nearest face.
+void
+get_kernel_indices_in_frame(std::vector<int>& nearest_indices,
+                            std::vector<int>& bracket_indices,
+                            std::vector<double>& offsets,
+                            const double* const X_data,
+                            const Eigen::Map<VectorXi>& local_indices,
+                            const Eigen::Map<VectorXd>& periodic_shifts,
+                            const double* const x_lower,
+                            const double* const dx,
+                            const IntVector<NDIM>& ilower,
+                            const std::string& kernel_fcn)
+{
+    const KernelType kernel = string_to_kernel(kernel_fcn);
+    const bool round_to_face = kernel == IB_4 || kernel == IB_4_W8 || kernel == IB_6;
+    const auto num_local_indices = static_cast<std::size_t>(local_indices.size());
+    nearest_indices.resize(NDIM * num_local_indices);
+    bracket_indices.resize(NDIM * num_local_indices);
+    offsets.resize(NDIM * num_local_indices);
+    for (std::size_t l = 0; l < num_local_indices; ++l)
+    {
+        const int s = local_indices[l];
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            const double X = X_data[d + s * NDIM] + periodic_shifts[d + l * NDIM];
+            const double t = (X - x_lower[d]) / dx[d];
+            const int i = static_cast<int>(std::floor(t)) + ilower(d);
+            int upper_half = 0;
+            if (round_to_face)
+            {
+                upper_half = static_cast<int>(std::lround(t) - static_cast<long>(std::floor(t)));
+            }
+            else
+            {
+                const double X_cell = x_lower[d] + (static_cast<double>(i - ilower(d)) + 0.5) * dx[d];
+                upper_half = X < X_cell ? 0 : 1;
+            }
+            nearest_indices[NDIM * l + d] = i;
+            bracket_indices[NDIM * l + d] = i + upper_half - 1;
+            offsets[NDIM * l + d] = (t - static_cast<double>(i - ilower(d))) + 0.5 - upper_half;
+        }
+    }
+    return;
+} // get_kernel_indices_in_frame
+
+// Set the indices of the data point nearest each point of an LIndexSetData object and of the data point below it, and
+// the offset of the point from that data point in units of dx. If the index data store the grid geometry of the level,
+// cell_indices and cell_fractions locate the points. Otherwise they are empty, and the points are located in the frame
+// of the patch, from their positions and periodic shifts. Along a staggered axis, the data points are the cell faces.
+void
+get_kernel_indices(std::vector<int>& nearest_indices,
+                   std::vector<int>& bracket_indices,
+                   std::vector<double>& offsets,
+                   const double* const X_data,
+                   std::vector<int>& local_indices,
+                   const std::vector<int>& cell_indices,
+                   const std::vector<double>& cell_fractions,
+                   std::vector<double>& periodic_shifts,
+                   const Patch<NDIM>& patch,
+                   const std::array<bool, NDIM>& staggered,
+                   const std::string& kernel_fcn)
+{
+    if (!cell_indices.empty())
+    {
+        get_kernel_indices(nearest_indices, bracket_indices, offsets, cell_indices, cell_fractions, staggered);
+        return;
+    }
+    const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    const double* const dx = pgeom->getDx();
+    std::array<double, NDIM> x_lower;
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        x_lower[d] = pgeom->getXLower()[d] - (staggered[d] ? 0.5 * dx[d] : 0.0);
+    }
+    get_kernel_indices_in_frame(
+        nearest_indices,
+        bracket_indices,
+        offsets,
+        X_data,
+        Eigen::Map<VectorXi>(local_indices.data(), static_cast<Eigen::Index>(local_indices.size())),
+        Eigen::Map<VectorXd>(periodic_shifts.data(), static_cast<Eigen::Index>(periodic_shifts.size())),
+        x_lower.data(),
+        dx,
+        patch.getBox().lower(),
+        kernel_fcn);
+    return;
+} // get_kernel_indices
 } // namespace
 
 double (*LEInteractor::s_kernel_fcn)(double r) = &ib4_kernel_fcn;
@@ -2306,8 +2391,6 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-    const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -2320,28 +2403,50 @@ LEInteractor::interpolate(double* const Q_data,
     }
 
     // Generate a list of local indices which lie in the specified box.
-    std::vector<int> local_indices;
-    std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    std::vector<int> local_indices, cell_indices;
+    std::vector<double> cell_fractions, periodic_shifts;
+    buildLocalIndices(local_indices,
+                      cell_indices,
+                      cell_fractions,
+                      periodic_shifts,
+                      interp_box,
+                      patch,
+                      periodic_shift,
+                      X_data,
+                      X_depth,
+                      idx_data);
+    std::vector<int> nearest_indices, bracket_indices;
+    std::vector<double> offsets;
 
     // Interpolate.
     if (!local_indices.empty())
     {
+        get_kernel_indices(nearest_indices,
+                           bracket_indices,
+                           offsets,
+                           X_data,
+                           local_indices,
+                           cell_indices,
+                           cell_fractions,
+                           periodic_shifts,
+                           *patch,
+                           array_constant<bool, NDIM>(false),
+                           interp_fcn);
         interpolate(Q_data,
                     Q_depth,
-                    X_data,
                     q_data->getPointer(),
                     q_data->getBox(),
                     q_data->getGhostCellWidth(),
                     q_data->getDepth(),
-                    x_lower,
-                    x_upper,
                     dx,
                     patch_touches_lower_physical_bdry,
                     patch_touches_upper_physical_bdry,
                     Eigen::Map<VectorXi>(local_indices.data(), local_indices.size()),
-                    Eigen::Map<VectorXd>(periodic_shifts.data(), periodic_shifts.size()),
-                    interp_fcn);
+                    interp_fcn,
+                    /*axis*/ 0,
+                    nearest_indices.data(),
+                    bracket_indices.data(),
+                    offsets.data());
     }
     return;
 }
@@ -2370,8 +2475,6 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-    const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -2384,34 +2487,50 @@ LEInteractor::interpolate(double* const Q_data,
     }
 
     // Generate a list of local indices which lie in the specified box.
-    std::vector<int> local_indices;
-    std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    std::vector<int> local_indices, cell_indices;
+    std::vector<double> cell_fractions, periodic_shifts;
+    buildLocalIndices(local_indices,
+                      cell_indices,
+                      cell_fractions,
+                      periodic_shifts,
+                      interp_box,
+                      patch,
+                      periodic_shift,
+                      X_data,
+                      X_depth,
+                      idx_data);
+    std::vector<int> nearest_indices, bracket_indices;
+    std::vector<double> offsets;
 
     // Interpolate.
     if (!local_indices.empty())
     {
-        std::array<double, NDIM> x_lower_node, x_upper_node;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            x_lower_node[d] = x_lower[d] - 0.5 * dx[d];
-            x_upper_node[d] = x_upper[d] + 0.5 * dx[d];
-        }
+        get_kernel_indices(nearest_indices,
+                           bracket_indices,
+                           offsets,
+                           X_data,
+                           local_indices,
+                           cell_indices,
+                           cell_fractions,
+                           periodic_shifts,
+                           *patch,
+                           array_constant<bool, NDIM>(true),
+                           interp_fcn);
         interpolate(Q_data,
                     Q_depth,
-                    X_data,
                     q_data->getPointer(),
                     NodeGeometry<NDIM>::toNodeBox(q_data->getBox()),
                     q_data->getGhostCellWidth(),
                     q_data->getDepth(),
-                    x_lower_node.data(),
-                    x_upper_node.data(),
                     dx,
                     patch_touches_lower_physical_bdry,
                     patch_touches_upper_physical_bdry,
                     Eigen::Map<VectorXi>(local_indices.data(), local_indices.size()),
-                    Eigen::Map<VectorXd>(periodic_shifts.data(), periodic_shifts.size()),
-                    interp_fcn);
+                    interp_fcn,
+                    /*axis*/ 0,
+                    nearest_indices.data(),
+                    bracket_indices.data(),
+                    offsets.data());
     }
     return;
 }
@@ -2447,8 +2566,6 @@ LEInteractor::interpolate(double* const Q_data,
 
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-    const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -2461,41 +2578,56 @@ LEInteractor::interpolate(double* const Q_data,
     }
 
     // Generate a list of local indices which lie in the specified box.
-    std::vector<int> local_indices;
-    std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    std::vector<int> local_indices, cell_indices;
+    std::vector<double> cell_fractions, periodic_shifts;
+    buildLocalIndices(local_indices,
+                      cell_indices,
+                      cell_fractions,
+                      periodic_shifts,
+                      interp_box,
+                      patch,
+                      periodic_shift,
+                      X_data,
+                      X_depth,
+                      idx_data);
+    std::vector<int> nearest_indices, bracket_indices;
+    std::vector<double> offsets;
 
     // Interpolate.
     if (!local_indices.empty())
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
         const int local_sz = (*std::max_element(local_indices.begin(), local_indices.end())) + 1;
         std::vector<double> Q_data_axis(local_sz);
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
-            }
-            x_lower_axis[axis] -= 0.5 * dx[axis];
-            x_upper_axis[axis] += 0.5 * dx[axis];
+            std::array<bool, NDIM> staggered = array_constant<bool, NDIM>(false);
+            staggered[axis] = true;
+            get_kernel_indices(nearest_indices,
+                               bracket_indices,
+                               offsets,
+                               X_data,
+                               local_indices,
+                               cell_indices,
+                               cell_fractions,
+                               periodic_shifts,
+                               *patch,
+                               staggered,
+                               interp_fcn);
             interpolate(&Q_data_axis[0],
                         /*Q_depth*/ 1,
-                        X_data,
                         q_data->getPointer(axis),
                         SideGeometry<NDIM>::toSideBox(q_data->getBox(), axis),
                         q_data->getGhostCellWidth(),
                         /*q_depth*/ 1,
-                        x_lower_axis.data(),
-                        x_upper_axis.data(),
                         dx,
                         patch_touches_lower_physical_bdry,
                         patch_touches_upper_physical_bdry,
                         Eigen::Map<VectorXi>(local_indices.data(), local_indices.size()),
-                        Eigen::Map<VectorXd>(periodic_shifts.data(), periodic_shifts.size()),
                         interp_fcn,
-                        axis);
+                        axis,
+                        nearest_indices.data(),
+                        bracket_indices.data(),
+                        offsets.data());
             for (const auto& local_index : local_indices)
             {
                 Q_data[NDIM * local_index + axis] = Q_data_axis[local_index];
@@ -2536,8 +2668,6 @@ LEInteractor::interpolate(double* const Q_data,
 
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-    const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -2550,44 +2680,56 @@ LEInteractor::interpolate(double* const Q_data,
     }
 
     // Generate a list of local indices which lie in the specified box.
-    std::vector<int> local_indices;
-    std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, interp_box, patch, periodic_shift, idx_data);
+    std::vector<int> local_indices, cell_indices;
+    std::vector<double> cell_fractions, periodic_shifts;
+    buildLocalIndices(local_indices,
+                      cell_indices,
+                      cell_fractions,
+                      periodic_shifts,
+                      interp_box,
+                      patch,
+                      periodic_shift,
+                      X_data,
+                      X_depth,
+                      idx_data);
+    std::vector<int> nearest_indices, bracket_indices;
+    std::vector<double> offsets;
 
     // Interpolate.
     if (!local_indices.empty())
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
         const int local_sz = (*std::max_element(local_indices.begin(), local_indices.end())) + 1;
         std::vector<double> Q_data_axis(local_sz);
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
-                if (d != axis)
-                {
-                    x_lower_axis[d] -= 0.5 * dx[d];
-                    x_upper_axis[d] += 0.5 * dx[d];
-                }
-            }
+            std::array<bool, NDIM> staggered = array_constant<bool, NDIM>(true);
+            staggered[axis] = false;
+            get_kernel_indices(nearest_indices,
+                               bracket_indices,
+                               offsets,
+                               X_data,
+                               local_indices,
+                               cell_indices,
+                               cell_fractions,
+                               periodic_shifts,
+                               *patch,
+                               staggered,
+                               interp_fcn);
             interpolate(&Q_data_axis[0],
                         /*Q_depth*/ 1,
-                        X_data,
                         q_data->getPointer(axis),
                         EdgeGeometry<NDIM>::toEdgeBox(q_data->getBox(), axis),
                         q_data->getGhostCellWidth(),
                         /*q_depth*/ 1,
-                        x_lower_axis.data(),
-                        x_upper_axis.data(),
                         dx,
                         patch_touches_lower_physical_bdry,
                         patch_touches_upper_physical_bdry,
                         Eigen::Map<VectorXi>(local_indices.data(), local_indices.size()),
-                        Eigen::Map<VectorXd>(periodic_shifts.data(), periodic_shifts.size()),
                         interp_fcn,
-                        axis);
+                        axis,
+                        nearest_indices.data(),
+                        bracket_indices.data(),
+                        offsets.data());
             for (const auto& local_index : local_indices)
             {
                 Q_data[NDIM * local_index + axis] = Q_data_axis[local_index];
@@ -2843,7 +2985,6 @@ LEInteractor::interpolate(double* const Q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -2860,21 +3001,33 @@ LEInteractor::interpolate(double* const Q_data,
     // Interpolate.
     if (indices_and_shifts.d_local_indices.size() > 0)
     {
+        std::vector<int> nearest_indices, bracket_indices;
+        std::vector<double> offsets;
+        get_kernel_indices_in_frame(nearest_indices,
+                                    bracket_indices,
+                                    offsets,
+                                    X_data,
+                                    indices_and_shifts.d_local_indices,
+                                    indices_and_shifts.d_periodic_shifts,
+                                    x_lower,
+                                    dx,
+                                    q_data->getBox().lower(),
+                                    interp_fcn);
         interpolate(Q_data,
                     Q_depth,
-                    X_data,
                     q_data->getPointer(),
                     q_data->getBox(),
                     q_data->getGhostCellWidth(),
                     q_data->getDepth(),
-                    x_lower,
-                    x_upper,
                     dx,
                     patch_touches_lower_physical_bdry,
                     patch_touches_upper_physical_bdry,
                     indices_and_shifts.d_local_indices,
-                    indices_and_shifts.d_periodic_shifts,
-                    interp_fcn);
+                    interp_fcn,
+                    /*axis*/ 0,
+                    nearest_indices.data(),
+                    bracket_indices.data(),
+                    offsets.data());
     }
     return;
 }
@@ -3017,7 +3170,6 @@ LEInteractor::interpolate(double* const Q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -3036,27 +3188,38 @@ LEInteractor::interpolate(double* const Q_data,
     // Interpolate.
     if (indices_and_shifts.d_local_indices.size() > 0)
     {
-        std::array<double, NDIM> x_lower_node, x_upper_node;
+        std::array<double, NDIM> x_lower_node;
         for (unsigned int d = 0; d < NDIM; ++d)
         {
             x_lower_node[d] = x_lower[d] - 0.5 * dx[d];
-            x_upper_node[d] = x_upper[d] + 0.5 * dx[d];
         }
+        std::vector<int> nearest_indices, bracket_indices;
+        std::vector<double> offsets;
+        get_kernel_indices_in_frame(nearest_indices,
+                                    bracket_indices,
+                                    offsets,
+                                    X_data,
+                                    indices_and_shifts.d_local_indices,
+                                    indices_and_shifts.d_periodic_shifts,
+                                    x_lower_node.data(),
+                                    dx,
+                                    NodeGeometry<NDIM>::toNodeBox(q_data->getBox()).lower(),
+                                    interp_fcn);
         interpolate(Q_data,
                     Q_depth,
-                    X_data,
                     q_data->getPointer(),
                     NodeGeometry<NDIM>::toNodeBox(q_data->getBox()),
                     q_data->getGhostCellWidth(),
                     q_data->getDepth(),
-                    x_lower_node.data(),
-                    x_upper_node.data(),
                     dx,
                     patch_touches_lower_physical_bdry,
                     patch_touches_upper_physical_bdry,
                     indices_and_shifts.d_local_indices,
-                    indices_and_shifts.d_periodic_shifts,
-                    interp_fcn);
+                    interp_fcn,
+                    /*axis*/ 0,
+                    nearest_indices.data(),
+                    bracket_indices.data(),
+                    offsets.data());
     }
     return;
 }
@@ -3093,7 +3256,6 @@ LEInteractor::interpolate(double* const Q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -3112,32 +3274,41 @@ LEInteractor::interpolate(double* const Q_data,
     // Interpolate.
     if (indices_and_shifts.d_local_indices.size() > 0)
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
+        std::array<double, NDIM> x_lower_axis;
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
             for (unsigned int d = 0; d < NDIM; ++d)
             {
                 x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
             }
             x_lower_axis[axis] -= 0.5 * dx[axis];
-            x_upper_axis[axis] += 0.5 * dx[axis];
+            std::vector<int> nearest_indices, bracket_indices;
+            std::vector<double> offsets;
+            get_kernel_indices_in_frame(nearest_indices,
+                                        bracket_indices,
+                                        offsets,
+                                        X_data,
+                                        indices_and_shifts.d_local_indices,
+                                        indices_and_shifts.d_periodic_shifts,
+                                        x_lower_axis.data(),
+                                        dx,
+                                        SideGeometry<NDIM>::toSideBox(q_data->getBox(), axis).lower(),
+                                        interp_fcn);
             interpolate(indices_and_shifts.d_buffer.data(),
                         /*Q_depth*/ 1,
-                        X_data,
                         q_data->getPointer(axis),
                         SideGeometry<NDIM>::toSideBox(q_data->getBox(), axis),
                         q_data->getGhostCellWidth(),
                         /*q_depth*/ 1,
-                        x_lower_axis.data(),
-                        x_upper_axis.data(),
                         dx,
                         patch_touches_lower_physical_bdry,
                         patch_touches_upper_physical_bdry,
                         indices_and_shifts.d_local_indices,
-                        indices_and_shifts.d_periodic_shifts,
                         interp_fcn,
-                        axis);
+                        axis,
+                        nearest_indices.data(),
+                        bracket_indices.data(),
+                        offsets.data());
             for (const auto& local_index : indices_and_shifts.d_local_indices)
             {
                 Q_data[NDIM * local_index + axis] = indices_and_shifts.d_buffer[local_index];
@@ -3176,7 +3347,6 @@ LEInteractor::interpolate(double* const Q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     const Box<NDIM>& patch_box = patch->getBox();
     const IntVector<NDIM>& ilower = patch_box.lower();
@@ -3224,7 +3394,7 @@ LEInteractor::interpolate(double* const Q_data,
     const int nindices = static_cast<int>(indices_and_shifts.d_local_indices.size());
     if (nindices)
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
+        std::array<double, NDIM> x_lower_axis;
         IntVector<NDIM> stencil_lower, stencil_upper;
 
         for (int axis = 0; axis < NDIM; ++axis)
@@ -3236,10 +3406,8 @@ LEInteractor::interpolate(double* const Q_data,
             for (int d = 0; d < NDIM; ++d)
             {
                 x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
             }
             x_lower_axis[axis] -= 0.5 * dx[axis];
-            x_upper_axis[axis] += 0.5 * dx[axis];
 
             for (int k = 0; k < nindices; ++k)
             {
@@ -3304,7 +3472,6 @@ LEInteractor::interpolate(double* const Q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -3323,35 +3490,44 @@ LEInteractor::interpolate(double* const Q_data,
     // Interpolate.
     if (indices_and_shifts.d_local_indices.size() > 0)
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
+        std::array<double, NDIM> x_lower_axis;
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
             for (unsigned int d = 0; d < NDIM; ++d)
             {
                 x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
                 if (d != axis)
                 {
                     x_lower_axis[d] -= 0.5 * dx[d];
-                    x_upper_axis[d] += 0.5 * dx[d];
                 }
             }
+            std::vector<int> nearest_indices, bracket_indices;
+            std::vector<double> offsets;
+            get_kernel_indices_in_frame(nearest_indices,
+                                        bracket_indices,
+                                        offsets,
+                                        X_data,
+                                        indices_and_shifts.d_local_indices,
+                                        indices_and_shifts.d_periodic_shifts,
+                                        x_lower_axis.data(),
+                                        dx,
+                                        EdgeGeometry<NDIM>::toEdgeBox(q_data->getBox(), axis).lower(),
+                                        interp_fcn);
             interpolate(indices_and_shifts.d_buffer.data(),
                         /*Q_depth*/ 1,
-                        X_data,
                         q_data->getPointer(axis),
                         EdgeGeometry<NDIM>::toEdgeBox(q_data->getBox(), axis),
                         q_data->getGhostCellWidth(),
                         /*q_depth*/ 1,
-                        x_lower_axis.data(),
-                        x_upper_axis.data(),
                         dx,
                         patch_touches_lower_physical_bdry,
                         patch_touches_upper_physical_bdry,
                         indices_and_shifts.d_local_indices,
-                        indices_and_shifts.d_periodic_shifts,
                         interp_fcn,
-                        axis);
+                        axis,
+                        nearest_indices.data(),
+                        bracket_indices.data(),
+                        offsets.data());
             for (const auto& local_index : indices_and_shifts.d_local_indices)
             {
                 Q_data[NDIM * local_index + axis] = indices_and_shifts.d_buffer[local_index];
@@ -3537,8 +3713,6 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
 #endif
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-    const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -3551,28 +3725,50 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
     }
 
     // Generate a list of local indices which lie in the specified box.
-    std::vector<int> local_indices;
-    std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    std::vector<int> local_indices, cell_indices;
+    std::vector<double> cell_fractions, periodic_shifts;
+    buildLocalIndices(local_indices,
+                      cell_indices,
+                      cell_fractions,
+                      periodic_shifts,
+                      spread_box,
+                      patch,
+                      periodic_shift,
+                      X_data,
+                      X_depth,
+                      idx_data);
+    std::vector<int> nearest_indices, bracket_indices;
+    std::vector<double> offsets;
 
     // Spread.
     if (!local_indices.empty())
     {
+        get_kernel_indices(nearest_indices,
+                           bracket_indices,
+                           offsets,
+                           X_data,
+                           local_indices,
+                           cell_indices,
+                           cell_fractions,
+                           periodic_shifts,
+                           *patch,
+                           array_constant<bool, NDIM>(false),
+                           spread_fcn);
         spread(q_data->getPointer(),
                q_data->getBox(),
                q_data->getGhostCellWidth(),
                q_data->getDepth(),
                Q_data,
                Q_depth,
-               X_data,
-               x_lower,
-               x_upper,
                dx,
                patch_touches_lower_physical_bdry,
                patch_touches_upper_physical_bdry,
                Eigen::Map<VectorXi>(local_indices.data(), local_indices.size()),
-               Eigen::Map<VectorXd>(periodic_shifts.data(), periodic_shifts.size()),
-               spread_fcn);
+               spread_fcn,
+               /*axis*/ 0,
+               nearest_indices.data(),
+               bracket_indices.data(),
+               offsets.data());
     }
     return;
 }
@@ -3601,8 +3797,6 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
 #endif
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-    const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -3615,34 +3809,50 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
     }
 
     // Generate a list of local indices which lie in the specified box.
-    std::vector<int> local_indices;
-    std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    std::vector<int> local_indices, cell_indices;
+    std::vector<double> cell_fractions, periodic_shifts;
+    buildLocalIndices(local_indices,
+                      cell_indices,
+                      cell_fractions,
+                      periodic_shifts,
+                      spread_box,
+                      patch,
+                      periodic_shift,
+                      X_data,
+                      X_depth,
+                      idx_data);
+    std::vector<int> nearest_indices, bracket_indices;
+    std::vector<double> offsets;
 
     // Spread.
     if (!local_indices.empty())
     {
-        std::array<double, NDIM> x_lower_node, x_upper_node;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            x_lower_node[d] = x_lower[d] - 0.5 * dx[d];
-            x_upper_node[d] = x_upper[d] + 0.5 * dx[d];
-        }
+        get_kernel_indices(nearest_indices,
+                           bracket_indices,
+                           offsets,
+                           X_data,
+                           local_indices,
+                           cell_indices,
+                           cell_fractions,
+                           periodic_shifts,
+                           *patch,
+                           array_constant<bool, NDIM>(true),
+                           spread_fcn);
         spread(q_data->getPointer(),
                NodeGeometry<NDIM>::toNodeBox(q_data->getBox()),
                q_data->getGhostCellWidth(),
                q_data->getDepth(),
                Q_data,
                Q_depth,
-               X_data,
-               x_lower_node.data(),
-               x_upper_node.data(),
                dx,
                patch_touches_lower_physical_bdry,
                patch_touches_upper_physical_bdry,
                Eigen::Map<VectorXi>(local_indices.data(), local_indices.size()),
-               Eigen::Map<VectorXd>(periodic_shifts.data(), periodic_shifts.size()),
-               spread_fcn);
+               spread_fcn,
+               /*axis*/ 0,
+               nearest_indices.data(),
+               bracket_indices.data(),
+               offsets.data());
     }
     return;
 }
@@ -3678,8 +3888,6 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
 
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-    const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -3692,25 +3900,41 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
     }
 
     // Generate a list of local indices which lie in the specified box.
-    std::vector<int> local_indices;
-    std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    std::vector<int> local_indices, cell_indices;
+    std::vector<double> cell_fractions, periodic_shifts;
+    buildLocalIndices(local_indices,
+                      cell_indices,
+                      cell_fractions,
+                      periodic_shifts,
+                      spread_box,
+                      patch,
+                      periodic_shift,
+                      X_data,
+                      X_depth,
+                      idx_data);
+    std::vector<int> nearest_indices, bracket_indices;
+    std::vector<double> offsets;
 
     // Spread.
     if (!local_indices.empty())
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
         const int local_sz = (*std::max_element(local_indices.begin(), local_indices.end())) + 1;
         std::vector<double> Q_data_axis(local_sz);
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
-            }
-            x_lower_axis[axis] -= 0.5 * dx[axis];
-            x_upper_axis[axis] += 0.5 * dx[axis];
+            std::array<bool, NDIM> staggered = array_constant<bool, NDIM>(false);
+            staggered[axis] = true;
+            get_kernel_indices(nearest_indices,
+                               bracket_indices,
+                               offsets,
+                               X_data,
+                               local_indices,
+                               cell_indices,
+                               cell_fractions,
+                               periodic_shifts,
+                               *patch,
+                               staggered,
+                               spread_fcn);
             for (const auto& local_index : local_indices)
             {
                 Q_data_axis[local_index] = Q_data[NDIM * local_index + axis];
@@ -3721,16 +3945,15 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
                    /*q_depth*/ 1,
                    &Q_data_axis[0],
                    /*Q_depth*/ 1,
-                   X_data,
-                   x_lower_axis.data(),
-                   x_upper_axis.data(),
                    dx,
                    patch_touches_lower_physical_bdry,
                    patch_touches_upper_physical_bdry,
                    Eigen::Map<VectorXi>(local_indices.data(), local_indices.size()),
-                   Eigen::Map<VectorXd>(periodic_shifts.data(), periodic_shifts.size()),
                    spread_fcn,
-                   axis);
+                   axis,
+                   nearest_indices.data(),
+                   bracket_indices.data(),
+                   offsets.data());
         }
     }
     return;
@@ -3767,8 +3990,6 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
 
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-    const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -3781,28 +4002,41 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
     }
 
     // Generate a list of local indices which lie in the specified box.
-    std::vector<int> local_indices;
-    std::vector<double> periodic_shifts;
-    buildLocalIndices(local_indices, periodic_shifts, spread_box, patch, periodic_shift, idx_data);
+    std::vector<int> local_indices, cell_indices;
+    std::vector<double> cell_fractions, periodic_shifts;
+    buildLocalIndices(local_indices,
+                      cell_indices,
+                      cell_fractions,
+                      periodic_shifts,
+                      spread_box,
+                      patch,
+                      periodic_shift,
+                      X_data,
+                      X_depth,
+                      idx_data);
+    std::vector<int> nearest_indices, bracket_indices;
+    std::vector<double> offsets;
 
     // Spread.
     if (!local_indices.empty())
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
         const int local_sz = (*std::max_element(local_indices.begin(), local_indices.end())) + 1;
         std::vector<double> Q_data_axis(local_sz);
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
-                if (d != axis)
-                {
-                    x_lower_axis[d] -= 0.5 * dx[d];
-                    x_upper_axis[d] += 0.5 * dx[d];
-                }
-            }
+            std::array<bool, NDIM> staggered = array_constant<bool, NDIM>(true);
+            staggered[axis] = false;
+            get_kernel_indices(nearest_indices,
+                               bracket_indices,
+                               offsets,
+                               X_data,
+                               local_indices,
+                               cell_indices,
+                               cell_fractions,
+                               periodic_shifts,
+                               *patch,
+                               staggered,
+                               spread_fcn);
             for (const auto& local_index : local_indices)
             {
                 Q_data_axis[local_index] = Q_data[NDIM * local_index + axis];
@@ -3813,16 +4047,15 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
                    /*q_depth*/ 1,
                    &Q_data_axis[0],
                    /*Q_depth*/ 1,
-                   X_data,
-                   x_lower_axis.data(),
-                   x_upper_axis.data(),
                    dx,
                    patch_touches_lower_physical_bdry,
                    patch_touches_upper_physical_bdry,
                    Eigen::Map<VectorXi>(local_indices.data(), local_indices.size()),
-                   Eigen::Map<VectorXd>(periodic_shifts.data(), periodic_shifts.size()),
                    spread_fcn,
-                   axis);
+                   axis,
+                   nearest_indices.data(),
+                   bracket_indices.data(),
+                   offsets.data());
         }
     }
     return;
@@ -3995,7 +4228,6 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -4012,21 +4244,33 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
     // Spread.
     if (indices_and_shifts.d_local_indices.size() > 0)
     {
+        std::vector<int> nearest_indices, bracket_indices;
+        std::vector<double> offsets;
+        get_kernel_indices_in_frame(nearest_indices,
+                                    bracket_indices,
+                                    offsets,
+                                    X_data,
+                                    indices_and_shifts.d_local_indices,
+                                    indices_and_shifts.d_periodic_shifts,
+                                    x_lower,
+                                    dx,
+                                    q_data->getBox().lower(),
+                                    spread_fcn);
         spread(q_data->getPointer(),
                q_data->getBox(),
                q_data->getGhostCellWidth(),
                q_data->getDepth(),
                Q_data,
                Q_depth,
-               X_data,
-               x_lower,
-               x_upper,
                dx,
                patch_touches_lower_physical_bdry,
                patch_touches_upper_physical_bdry,
                indices_and_shifts.d_local_indices,
-               indices_and_shifts.d_periodic_shifts,
-               spread_fcn);
+               spread_fcn,
+               /*axis*/ 0,
+               nearest_indices.data(),
+               bracket_indices.data(),
+               offsets.data());
     }
     return;
 }
@@ -4168,7 +4412,6 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -4185,27 +4428,38 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
     // Spread.
     if (indices_and_shifts.d_local_indices.size() > 0)
     {
-        std::array<double, NDIM> x_lower_node, x_upper_node;
+        std::array<double, NDIM> x_lower_node;
         for (unsigned int d = 0; d < NDIM; ++d)
         {
             x_lower_node[d] = x_lower[d] - 0.5 * dx[d];
-            x_upper_node[d] = x_upper[d] + 0.5 * dx[d];
         }
+        std::vector<int> nearest_indices, bracket_indices;
+        std::vector<double> offsets;
+        get_kernel_indices_in_frame(nearest_indices,
+                                    bracket_indices,
+                                    offsets,
+                                    X_data,
+                                    indices_and_shifts.d_local_indices,
+                                    indices_and_shifts.d_periodic_shifts,
+                                    x_lower_node.data(),
+                                    dx,
+                                    NodeGeometry<NDIM>::toNodeBox(q_data->getBox()).lower(),
+                                    spread_fcn);
         spread(q_data->getPointer(),
                NodeGeometry<NDIM>::toNodeBox(q_data->getBox()),
                q_data->getGhostCellWidth(),
                q_data->getDepth(),
                Q_data,
                Q_depth,
-               X_data,
-               x_lower_node.data(),
-               x_upper_node.data(),
                dx,
                patch_touches_lower_physical_bdry,
                patch_touches_upper_physical_bdry,
                indices_and_shifts.d_local_indices,
-               indices_and_shifts.d_periodic_shifts,
-               spread_fcn);
+               spread_fcn,
+               /*axis*/ 0,
+               nearest_indices.data(),
+               bracket_indices.data(),
+               offsets.data());
     }
     return;
 }
@@ -4238,7 +4492,6 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -4255,36 +4508,45 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
     // Spread.
     if (indices_and_shifts.d_local_indices.size() > 0)
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
+        std::array<double, NDIM> x_lower_axis;
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
             for (unsigned int d = 0; d < NDIM; ++d)
             {
                 x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
             }
             x_lower_axis[axis] -= 0.5 * dx[axis];
-            x_upper_axis[axis] += 0.5 * dx[axis];
             for (const auto& local_index : indices_and_shifts.d_local_indices)
             {
                 indices_and_shifts.d_buffer[local_index] = Q_data[NDIM * local_index + axis];
             }
+            std::vector<int> nearest_indices, bracket_indices;
+            std::vector<double> offsets;
+            get_kernel_indices_in_frame(nearest_indices,
+                                        bracket_indices,
+                                        offsets,
+                                        X_data,
+                                        indices_and_shifts.d_local_indices,
+                                        indices_and_shifts.d_periodic_shifts,
+                                        x_lower_axis.data(),
+                                        dx,
+                                        SideGeometry<NDIM>::toSideBox(q_data->getBox(), axis).lower(),
+                                        spread_fcn);
             spread(q_data->getPointer(axis),
                    SideGeometry<NDIM>::toSideBox(q_data->getBox(), axis),
                    q_data->getGhostCellWidth(),
                    /*q_depth*/ 1,
                    indices_and_shifts.d_buffer.data(),
                    /*Q_depth*/ 1,
-                   X_data,
-                   x_lower_axis.data(),
-                   x_upper_axis.data(),
                    dx,
                    patch_touches_lower_physical_bdry,
                    patch_touches_upper_physical_bdry,
                    indices_and_shifts.d_local_indices,
-                   indices_and_shifts.d_periodic_shifts,
                    spread_fcn,
-                   axis);
+                   axis,
+                   nearest_indices.data(),
+                   bracket_indices.data(),
+                   offsets.data());
         }
     }
     return;
@@ -4318,7 +4580,6 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     const Box<NDIM>& patch_box = patch->getBox();
     const IntVector<NDIM>& ilower = patch_box.lower();
@@ -4364,7 +4625,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
     const int nindices = static_cast<int>(indices_and_shifts.d_local_indices.size());
     if (nindices)
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
+        std::array<double, NDIM> x_lower_axis;
         IntVector<NDIM> stencil_lower, stencil_upper;
         for (int axis = 0; axis < NDIM; ++axis)
         {
@@ -4375,10 +4636,8 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
             for (int d = 0; d < NDIM; ++d)
             {
                 x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
             }
             x_lower_axis[axis] -= 0.5 * dx[axis];
-            x_upper_axis[axis] += 0.5 * dx[axis];
 
             for (int k = 0; k < nindices; ++k)
             {
@@ -4439,7 +4698,6 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
     // Determine the patch geometry.
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const x_lower = pgeom->getXLower();
-    const double* const x_upper = pgeom->getXUpper();
     const double* const dx = pgeom->getDx();
     std::array<int, NDIM> patch_touches_lower_physical_bdry(array_zero<int, NDIM>());
     std::array<int, NDIM> patch_touches_upper_physical_bdry(array_zero<int, NDIM>());
@@ -4456,39 +4714,48 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
     // Spread.
     if (indices_and_shifts.d_local_indices.size() > 0)
     {
-        std::array<double, NDIM> x_lower_axis, x_upper_axis;
+        std::array<double, NDIM> x_lower_axis;
         for (unsigned int axis = 0; axis < NDIM; ++axis)
         {
             for (unsigned int d = 0; d < NDIM; ++d)
             {
                 x_lower_axis[d] = x_lower[d];
-                x_upper_axis[d] = x_upper[d];
                 if (d != axis)
                 {
                     x_lower_axis[d] -= 0.5 * dx[d];
-                    x_upper_axis[d] += 0.5 * dx[d];
                 }
             }
             for (const auto& local_index : indices_and_shifts.d_local_indices)
             {
                 indices_and_shifts.d_buffer[local_index] = Q_data[NDIM * local_index + axis];
             }
+            std::vector<int> nearest_indices, bracket_indices;
+            std::vector<double> offsets;
+            get_kernel_indices_in_frame(nearest_indices,
+                                        bracket_indices,
+                                        offsets,
+                                        X_data,
+                                        indices_and_shifts.d_local_indices,
+                                        indices_and_shifts.d_periodic_shifts,
+                                        x_lower_axis.data(),
+                                        dx,
+                                        EdgeGeometry<NDIM>::toEdgeBox(q_data->getBox(), axis).lower(),
+                                        spread_fcn);
             spread(q_data->getPointer(axis),
                    EdgeGeometry<NDIM>::toEdgeBox(q_data->getBox(), axis),
                    q_data->getGhostCellWidth(),
                    /*q_depth*/ 1,
                    indices_and_shifts.d_buffer.data(),
                    /*Q_depth*/ 1,
-                   X_data,
-                   x_lower_axis.data(),
-                   x_upper_axis.data(),
                    dx,
                    patch_touches_lower_physical_bdry,
                    patch_touches_upper_physical_bdry,
                    indices_and_shifts.d_local_indices,
-                   indices_and_shifts.d_periodic_shifts,
                    spread_fcn,
-                   axis);
+                   axis,
+                   nearest_indices.data(),
+                   bracket_indices.data(),
+                   offsets.data());
         }
     }
     return;
@@ -4501,20 +4768,19 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
 void
 LEInteractor::interpolate(double* const Q_data,
                           const int Q_depth,
-                          const double* const X_data,
                           const double* const q_data,
                           const Box<NDIM>& q_data_box,
                           const IntVector<NDIM>& q_gcw,
                           const int q_depth,
-                          const double* const x_lower,
-                          const double* const x_upper,
                           const double* const dx,
                           const std::array<int, NDIM>& /*patch_touches_lower_physical_bdry*/,
                           const std::array<int, NDIM>& /*patch_touches_upper_physical_bdry*/,
                           const Eigen::Map<VectorXi>& local_indices,
-                          const Eigen::Map<VectorXd>& periodic_shifts,
                           const std::string& interp_fcn,
-                          const int axis)
+                          const int axis,
+                          const int* nearest_indices,
+                          const int* bracket_indices,
+                          const double* offsets)
 {
     const int stencil_size = getStencilSize(interp_fcn);
     const int min_ghosts = getMinimumGhostWidth(interp_fcn);
@@ -4531,13 +4797,12 @@ LEInteractor::interpolate(double* const Q_data,
     const int local_indices_size = static_cast<int>(local_indices.size());
     const IntVector<NDIM>& ilower = q_data_box.lower();
     const IntVector<NDIM>& iupper = q_data_box.upper();
-    switch (string_to_kernel(interp_fcn))
+    const KernelType kernel = string_to_kernel(interp_fcn);
+    switch (kernel)
     {
     case PIECEWISE_CONSTANT:
     {
         LAGRANGIAN_PIECEWISE_CONSTANT_INTERP_FC(dx,
-                                                x_lower,
-                                                x_upper,
                                                 q_depth,
 #if (NDIM == 2)
                                                 ilower(0),
@@ -4560,17 +4825,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                 q_data,
                                                 &local_indices[0],
-                                                &periodic_shifts[0],
+                                                offsets,
+                                                nearest_indices,
+                                                bracket_indices,
                                                 local_indices_size,
-                                                X_data,
                                                 Q_data);
         break;
     }
     case DISCONTINUOUS_LINEAR:
     {
         LAGRANGIAN_DISCONTINUOUS_LINEAR_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -4594,17 +4858,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
     case PIECEWISE_LINEAR:
     {
         LAGRANGIAN_PIECEWISE_LINEAR_INTERP_FC(dx,
-                                              x_lower,
-                                              x_upper,
                                               q_depth,
 #if (NDIM == 2)
                                               ilower(0),
@@ -4627,17 +4890,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                               q_data,
                                               &local_indices[0],
-                                              &periodic_shifts[0],
+                                              offsets,
+                                              nearest_indices,
+                                              bracket_indices,
                                               local_indices_size,
-                                              X_data,
                                               Q_data);
         break;
     }
     case PIECEWISE_CUBIC:
     {
         LAGRANGIAN_PIECEWISE_CUBIC_INTERP_FC(dx,
-                                             x_lower,
-                                             x_upper,
                                              q_depth,
 #if (NDIM == 2)
                                              ilower(0),
@@ -4660,17 +4922,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                              q_data,
                                              &local_indices[0],
-                                             &periodic_shifts[0],
+                                             offsets,
+                                             nearest_indices,
+                                             bracket_indices,
                                              local_indices_size,
-                                             X_data,
                                              Q_data);
         break;
     }
     case IB_3:
     {
         LAGRANGIAN_IB_3_INTERP_FC(dx,
-                                  x_lower,
-                                  x_upper,
                                   q_depth,
 #if (NDIM == 2)
                                   ilower(0),
@@ -4693,17 +4954,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                   q_data,
                                   &local_indices[0],
-                                  &periodic_shifts[0],
+                                  offsets,
+                                  nearest_indices,
+                                  bracket_indices,
                                   local_indices_size,
-                                  X_data,
                                   Q_data);
         break;
     }
     case IB_4:
     {
         LAGRANGIAN_IB_4_INTERP_FC(dx,
-                                  x_lower,
-                                  x_upper,
                                   q_depth,
 #if (NDIM == 2)
                                   ilower(0),
@@ -4726,17 +4986,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                   q_data,
                                   &local_indices[0],
-                                  &periodic_shifts[0],
+                                  offsets,
+                                  nearest_indices,
+                                  bracket_indices,
                                   local_indices_size,
-                                  X_data,
                                   Q_data);
         break;
     }
     case IB_4_W8:
     {
         LAGRANGIAN_IB_4_W8_INTERP_FC(dx,
-                                     x_lower,
-                                     x_upper,
                                      q_depth,
 #if (NDIM == 2)
                                      ilower(0),
@@ -4759,17 +5018,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                      q_data,
                                      &local_indices[0],
-                                     &periodic_shifts[0],
+                                     offsets,
+                                     nearest_indices,
+                                     bracket_indices,
                                      local_indices_size,
-                                     X_data,
                                      Q_data);
         break;
     }
     case IB_5:
     {
         LAGRANGIAN_IB_5_INTERP_FC(dx,
-                                  x_lower,
-                                  x_upper,
                                   q_depth,
 #if (NDIM == 2)
                                   ilower(0),
@@ -4792,17 +5050,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                   q_data,
                                   &local_indices[0],
-                                  &periodic_shifts[0],
+                                  offsets,
+                                  nearest_indices,
+                                  bracket_indices,
                                   local_indices_size,
-                                  X_data,
                                   Q_data);
         break;
     }
     case IB_6:
     {
         LAGRANGIAN_IB_6_INTERP_FC(dx,
-                                  x_lower,
-                                  x_upper,
                                   q_depth,
 #if (NDIM == 2)
                                   ilower(0),
@@ -4825,17 +5082,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                   q_data,
                                   &local_indices[0],
-                                  &periodic_shifts[0],
+                                  offsets,
+                                  nearest_indices,
+                                  bracket_indices,
                                   local_indices_size,
-                                  X_data,
                                   Q_data);
         break;
     }
     case BSPLINE_3:
     {
         LAGRANGIAN_BSPLINE_3_INTERP_FC(dx,
-                                       x_lower,
-                                       x_upper,
                                        q_depth,
 #if (NDIM == 2)
                                        ilower(0),
@@ -4858,17 +5114,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                        q_data,
                                        &local_indices[0],
-                                       &periodic_shifts[0],
+                                       offsets,
+                                       nearest_indices,
+                                       bracket_indices,
                                        local_indices_size,
-                                       X_data,
                                        Q_data);
         break;
     }
     case BSPLINE_4:
     {
         LAGRANGIAN_BSPLINE_4_INTERP_FC(dx,
-                                       x_lower,
-                                       x_upper,
                                        q_depth,
 #if (NDIM == 2)
                                        ilower(0),
@@ -4891,17 +5146,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                        q_data,
                                        &local_indices[0],
-                                       &periodic_shifts[0],
+                                       offsets,
+                                       nearest_indices,
+                                       bracket_indices,
                                        local_indices_size,
-                                       X_data,
                                        Q_data);
         break;
     }
     case BSPLINE_5:
     {
         LAGRANGIAN_BSPLINE_5_INTERP_FC(dx,
-                                       x_lower,
-                                       x_upper,
                                        q_depth,
 #if (NDIM == 2)
                                        ilower(0),
@@ -4924,17 +5178,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                        q_data,
                                        &local_indices[0],
-                                       &periodic_shifts[0],
+                                       offsets,
+                                       nearest_indices,
+                                       bracket_indices,
                                        local_indices_size,
-                                       X_data,
                                        Q_data);
         break;
     }
     case BSPLINE_6:
     {
         LAGRANGIAN_BSPLINE_6_INTERP_FC(dx,
-                                       x_lower,
-                                       x_upper,
                                        q_depth,
 #if (NDIM == 2)
                                        ilower(0),
@@ -4957,17 +5210,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                        q_data,
                                        &local_indices[0],
-                                       &periodic_shifts[0],
+                                       offsets,
+                                       nearest_indices,
+                                       bracket_indices,
                                        local_indices_size,
-                                       X_data,
                                        Q_data);
         break;
     }
     case COMPOSITE_BSPLINE_23:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_23_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -4991,17 +5243,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
     case COMPOSITE_BSPLINE_32:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_32_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -5025,17 +5276,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
     case COMPOSITE_BSPLINE_34:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_34_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -5059,17 +5309,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
     case COMPOSITE_BSPLINE_43:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_43_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -5093,17 +5342,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
     case COMPOSITE_BSPLINE_45:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_45_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -5127,17 +5375,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
     case COMPOSITE_BSPLINE_54:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_54_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -5161,17 +5408,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
     case COMPOSITE_BSPLINE_56:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_56_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -5195,17 +5441,16 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
     case COMPOSITE_BSPLINE_65:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_65_INTERP_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
 #if (NDIM == 2)
@@ -5229,9 +5474,10 @@ LEInteractor::interpolate(double* const Q_data,
 #endif
                                                   q_data,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data);
         break;
     }
@@ -5239,16 +5485,14 @@ LEInteractor::interpolate(double* const Q_data,
     {
         userDefinedInterpolate(Q_data,
                                Q_depth,
-                               X_data,
                                q_data,
                                q_data_box,
                                q_gcw,
                                q_depth,
-                               x_lower,
-                               x_upper,
-                               dx,
                                &local_indices[0],
-                               &periodic_shifts[0],
+                               offsets,
+                               nearest_indices,
+                               bracket_indices,
                                local_indices_size);
         break;
     }
@@ -5267,16 +5511,15 @@ LEInteractor::spread(double* const q_data,
                      const int q_depth,
                      const double* const Q_data,
                      const int Q_depth,
-                     const double* const X_data,
-                     const double* const x_lower,
-                     const double* const x_upper,
                      const double* const dx,
                      const std::array<int, NDIM>& patch_touches_lower_physical_bdry,
                      const std::array<int, NDIM>& patch_touches_upper_physical_bdry,
                      const Eigen::Map<VectorXi>& local_indices,
-                     const Eigen::Map<VectorXd>& periodic_shifts,
                      const std::string& spread_fcn,
-                     const int axis)
+                     const int axis,
+                     const int* nearest_indices,
+                     const int* bracket_indices,
+                     const double* offsets)
 {
     const int stencil_size = getStencilSize(spread_fcn);
     const int min_ghosts = getMinimumGhostWidth(spread_fcn);
@@ -5299,18 +5542,18 @@ LEInteractor::spread(double* const q_data,
     const int local_indices_size = static_cast<int>(local_indices.size());
     const IntVector<NDIM>& ilower = q_data_box.lower();
     const IntVector<NDIM>& iupper = q_data_box.upper();
-    switch (string_to_kernel(spread_fcn))
+    const KernelType kernel = string_to_kernel(spread_fcn);
+    switch (kernel)
     {
     case PIECEWISE_CONSTANT:
     {
         LAGRANGIAN_PIECEWISE_CONSTANT_SPREAD_FC(dx,
-                                                x_lower,
-                                                x_upper,
                                                 q_depth,
                                                 &local_indices[0],
-                                                &periodic_shifts[0],
+                                                offsets,
+                                                nearest_indices,
+                                                bracket_indices,
                                                 local_indices_size,
-                                                X_data,
                                                 Q_data,
 #if (NDIM == 2)
                                                 ilower(0),
@@ -5337,14 +5580,13 @@ LEInteractor::spread(double* const q_data,
     case DISCONTINUOUS_LINEAR:
     {
         LAGRANGIAN_DISCONTINUOUS_LINEAR_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -5371,13 +5613,12 @@ LEInteractor::spread(double* const q_data,
     case PIECEWISE_LINEAR:
     {
         LAGRANGIAN_PIECEWISE_LINEAR_SPREAD_FC(dx,
-                                              x_lower,
-                                              x_upper,
                                               q_depth,
                                               &local_indices[0],
-                                              &periodic_shifts[0],
+                                              offsets,
+                                              nearest_indices,
+                                              bracket_indices,
                                               local_indices_size,
-                                              X_data,
                                               Q_data,
 #if (NDIM == 2)
                                               ilower(0),
@@ -5404,13 +5645,12 @@ LEInteractor::spread(double* const q_data,
     case PIECEWISE_CUBIC:
     {
         LAGRANGIAN_PIECEWISE_CUBIC_SPREAD_FC(dx,
-                                             x_lower,
-                                             x_upper,
                                              q_depth,
                                              &local_indices[0],
-                                             &periodic_shifts[0],
+                                             offsets,
+                                             nearest_indices,
+                                             bracket_indices,
                                              local_indices_size,
-                                             X_data,
                                              Q_data,
 #if (NDIM == 2)
                                              ilower(0),
@@ -5437,13 +5677,12 @@ LEInteractor::spread(double* const q_data,
     case IB_3:
     {
         LAGRANGIAN_IB_3_SPREAD_FC(dx,
-                                  x_lower,
-                                  x_upper,
                                   q_depth,
                                   &local_indices[0],
-                                  &periodic_shifts[0],
+                                  offsets,
+                                  nearest_indices,
+                                  bracket_indices,
                                   local_indices_size,
-                                  X_data,
                                   Q_data,
 #if (NDIM == 2)
                                   ilower(0),
@@ -5470,13 +5709,12 @@ LEInteractor::spread(double* const q_data,
     case IB_4:
     {
         LAGRANGIAN_IB_4_SPREAD_FC(dx,
-                                  x_lower,
-                                  x_upper,
                                   q_depth,
                                   &local_indices[0],
-                                  &periodic_shifts[0],
+                                  offsets,
+                                  nearest_indices,
+                                  bracket_indices,
                                   local_indices_size,
-                                  X_data,
                                   Q_data,
 #if (NDIM == 2)
                                   ilower(0),
@@ -5503,13 +5741,12 @@ LEInteractor::spread(double* const q_data,
     case IB_4_W8:
     {
         LAGRANGIAN_IB_4_W8_SPREAD_FC(dx,
-                                     x_lower,
-                                     x_upper,
                                      q_depth,
                                      &local_indices[0],
-                                     &periodic_shifts[0],
+                                     offsets,
+                                     nearest_indices,
+                                     bracket_indices,
                                      local_indices_size,
-                                     X_data,
                                      Q_data,
 #if (NDIM == 2)
                                      ilower(0),
@@ -5536,13 +5773,12 @@ LEInteractor::spread(double* const q_data,
     case IB_5:
     {
         LAGRANGIAN_IB_5_SPREAD_FC(dx,
-                                  x_lower,
-                                  x_upper,
                                   q_depth,
                                   &local_indices[0],
-                                  &periodic_shifts[0],
+                                  offsets,
+                                  nearest_indices,
+                                  bracket_indices,
                                   local_indices_size,
-                                  X_data,
                                   Q_data,
 #if (NDIM == 2)
                                   ilower(0),
@@ -5569,13 +5805,12 @@ LEInteractor::spread(double* const q_data,
     case IB_6:
     {
         LAGRANGIAN_IB_6_SPREAD_FC(dx,
-                                  x_lower,
-                                  x_upper,
                                   q_depth,
                                   &local_indices[0],
-                                  &periodic_shifts[0],
+                                  offsets,
+                                  nearest_indices,
+                                  bracket_indices,
                                   local_indices_size,
-                                  X_data,
                                   Q_data,
 #if (NDIM == 2)
                                   ilower(0),
@@ -5602,13 +5837,12 @@ LEInteractor::spread(double* const q_data,
     case BSPLINE_3:
     {
         LAGRANGIAN_BSPLINE_3_SPREAD_FC(dx,
-                                       x_lower,
-                                       x_upper,
                                        q_depth,
                                        &local_indices[0],
-                                       &periodic_shifts[0],
+                                       offsets,
+                                       nearest_indices,
+                                       bracket_indices,
                                        local_indices_size,
-                                       X_data,
                                        Q_data,
 #if (NDIM == 2)
                                        ilower(0),
@@ -5635,13 +5869,12 @@ LEInteractor::spread(double* const q_data,
     case BSPLINE_4:
     {
         LAGRANGIAN_BSPLINE_4_SPREAD_FC(dx,
-                                       x_lower,
-                                       x_upper,
                                        q_depth,
                                        &local_indices[0],
-                                       &periodic_shifts[0],
+                                       offsets,
+                                       nearest_indices,
+                                       bracket_indices,
                                        local_indices_size,
-                                       X_data,
                                        Q_data,
 #if (NDIM == 2)
                                        ilower(0),
@@ -5668,13 +5901,12 @@ LEInteractor::spread(double* const q_data,
     case BSPLINE_5:
     {
         LAGRANGIAN_BSPLINE_5_SPREAD_FC(dx,
-                                       x_lower,
-                                       x_upper,
                                        q_depth,
                                        &local_indices[0],
-                                       &periodic_shifts[0],
+                                       offsets,
+                                       nearest_indices,
+                                       bracket_indices,
                                        local_indices_size,
-                                       X_data,
                                        Q_data,
 #if (NDIM == 2)
                                        ilower(0),
@@ -5701,13 +5933,12 @@ LEInteractor::spread(double* const q_data,
     case BSPLINE_6:
     {
         LAGRANGIAN_BSPLINE_6_SPREAD_FC(dx,
-                                       x_lower,
-                                       x_upper,
                                        q_depth,
                                        &local_indices[0],
-                                       &periodic_shifts[0],
+                                       offsets,
+                                       nearest_indices,
+                                       bracket_indices,
                                        local_indices_size,
-                                       X_data,
                                        Q_data,
 #if (NDIM == 2)
                                        ilower(0),
@@ -5734,14 +5965,13 @@ LEInteractor::spread(double* const q_data,
     case COMPOSITE_BSPLINE_23:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_23_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -5768,14 +5998,13 @@ LEInteractor::spread(double* const q_data,
     case COMPOSITE_BSPLINE_32:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_32_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -5802,14 +6031,13 @@ LEInteractor::spread(double* const q_data,
     case COMPOSITE_BSPLINE_34:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_34_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -5837,14 +6065,13 @@ LEInteractor::spread(double* const q_data,
     case COMPOSITE_BSPLINE_43:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_43_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -5872,14 +6099,13 @@ LEInteractor::spread(double* const q_data,
     case COMPOSITE_BSPLINE_45:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_45_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -5907,14 +6133,13 @@ LEInteractor::spread(double* const q_data,
     case COMPOSITE_BSPLINE_54:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_54_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -5942,14 +6167,13 @@ LEInteractor::spread(double* const q_data,
     case COMPOSITE_BSPLINE_56:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_56_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -5977,14 +6201,13 @@ LEInteractor::spread(double* const q_data,
     case COMPOSITE_BSPLINE_65:
     {
         LAGRANGIAN_COMPOSITE_BSPLINE_65_SPREAD_FC(dx,
-                                                  x_lower,
-                                                  x_upper,
                                                   q_depth,
                                                   axis,
                                                   &local_indices[0],
-                                                  &periodic_shifts[0],
+                                                  offsets,
+                                                  nearest_indices,
+                                                  bracket_indices,
                                                   local_indices_size,
-                                                  X_data,
                                                   Q_data,
 #if (NDIM == 2)
                                                   ilower(0),
@@ -6015,14 +6238,13 @@ LEInteractor::spread(double* const q_data,
                           q_data_box,
                           q_gcw,
                           q_depth,
-                          x_lower,
-                          x_upper,
                           dx,
                           Q_data,
                           Q_depth,
-                          X_data,
                           &local_indices[0],
-                          &periodic_shifts[0],
+                          offsets,
+                          nearest_indices,
+                          bracket_indices,
                           local_indices_size);
         break;
     }
@@ -6039,13 +6261,19 @@ LEInteractor::spread(double* const q_data,
 template <class T>
 void
 LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
+                                std::vector<int>& cell_indices,
+                                std::vector<double>& cell_fractions,
                                 std::vector<double>& periodic_shifts,
                                 const Box<NDIM>& box,
                                 const Pointer<Patch<NDIM>> patch,
                                 const IntVector<NDIM>& /*periodic_shift*/,
+                                const double* const X_data,
+                                const int X_depth,
                                 const Pointer<LIndexSetData<T>> idx_data)
 {
     local_indices.clear();
+    cell_indices.clear();
+    cell_fractions.clear();
     periodic_shifts.clear();
     const size_t upper_bound = idx_data->getLocalPETScIndices().size();
     if (upper_bound == 0) return;
@@ -6088,6 +6316,30 @@ LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
             }
         }
     }
+
+    // Without the grid geometry of the level, the caller locates the points in the frame of the patch.
+    const std::optional<typename LIndexSetData<T>::LevelGridGeometry>& level_geom = idx_data->getLevelGridGeometry();
+    if (!level_geom) return;
+
+    // Locate each point by its cell of the level and the fraction of that cell, the same on every patch and periodic
+    // image; the cell of an image differs from that of the point by the integer offset of the entry.
+    const std::size_t num_indices = local_indices.size();
+    cell_indices.reserve(NDIM * num_indices);
+    cell_fractions.reserve(NDIM * num_indices);
+    for (std::size_t k = 0; k < num_indices; ++k)
+    {
+        const double* const X = &X_data[X_depth * local_indices[k]];
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            const double t = (X[d] - level_geom->x_lower[d]) / level_geom->dx[d];
+            const double cell = std::floor(t);
+            // A periodic shift is an integer multiple of dx, so the quotient is within round-off of that integer.
+            const int offset = static_cast<int>(std::lround(periodic_shifts[NDIM * k + d] / dx[d]));
+            cell_indices.push_back(level_geom->index_lower[d] + static_cast<int>(cell) + offset);
+            cell_fractions.push_back(t - cell);
+        }
+    }
+    periodic_shifts.clear();
     return;
 }
 
@@ -6134,16 +6386,14 @@ LEInteractor::buildLocalIndices(Eigen::Map<VectorXi>& local_indices,
 void
 LEInteractor::userDefinedInterpolate(double* Q,
                                      const int Q_depth,
-                                     const double* const X,
                                      const double* const q,
                                      const Box<NDIM>& q_data_box,
                                      const int* const q_gcw,
                                      const int q_depth,
-                                     const double* const x_lower,
-                                     const double* const /*x_upper*/,
-                                     const double* const dx,
                                      const int* const local_indices,
-                                     const double* const X_shift,
+                                     const double* const offsets,
+                                     const int* const nearest_indices,
+                                     const int* const bracket_indices,
                                      const int num_local_indices)
 {
     const int* const ilower = q_data_box.lower();
@@ -6158,42 +6408,22 @@ LEInteractor::userDefinedInterpolate(double* Q,
 #endif
                        [range(0, q_depth)]),
         boost::fortran_storage_order());
-    std::array<double, NDIM> X_cell;
     std::array<int, NDIM> stencil_center, stencil_lower, stencil_upper;
     for (int l = 0; l < num_local_indices; ++l)
     {
         const int s = local_indices[l];
 
-        // Determine the Cartesian cell in which X(s) is located.
+        // An odd-width stencil is centered on the data point nearest the point, and an even-width one has half of its
+        // points at or below the data point below the point.
         for (unsigned int d = 0; d < NDIM; ++d)
         {
-            stencil_center[d] =
-                static_cast<int>(std::floor((X[d + s * NDIM] + X_shift[d + l * NDIM] - x_lower[d]) / dx[d])) +
-                ilower[d];
-            X_cell[d] = x_lower[d] + (static_cast<double>(stencil_center[d] - ilower[d]) + 0.5) * dx[d];
-        }
-
-        // Determine the interpolation stencil corresponding to the position of
-        // X(s) within the cell.
-        if (s_kernel_fcn_stencil_size % 2 == 0)
-        {
-            for (unsigned int d = 0; d < NDIM; ++d)
+            stencil_center[d] = nearest_indices[d + l * NDIM];
+            if (s_kernel_fcn_stencil_size % 2 == 0)
             {
-                if (X[d + s * NDIM] < X_cell[d])
-                {
-                    stencil_lower[d] = stencil_center[d] - s_kernel_fcn_stencil_size / 2;
-                    stencil_upper[d] = stencil_center[d] + s_kernel_fcn_stencil_size / 2 - 1;
-                }
-                else
-                {
-                    stencil_lower[d] = stencil_center[d] - s_kernel_fcn_stencil_size / 2 + 1;
-                    stencil_upper[d] = stencil_center[d] + s_kernel_fcn_stencil_size / 2;
-                }
+                stencil_lower[d] = bracket_indices[d + l * NDIM] - s_kernel_fcn_stencil_size / 2 + 1;
+                stencil_upper[d] = bracket_indices[d + l * NDIM] + s_kernel_fcn_stencil_size / 2;
             }
-        }
-        else
-        {
-            for (unsigned int d = 0; d < NDIM; ++d)
+            else
             {
                 stencil_lower[d] = stencil_center[d] - s_kernel_fcn_stencil_size / 2;
                 stencil_upper[d] = stencil_center[d] + s_kernel_fcn_stencil_size / 2;
@@ -6210,25 +6440,19 @@ LEInteractor::userDefinedInterpolate(double* Q,
         boost::multi_array<double, 1> w0(boost::extents[range(stencil_lower[0], stencil_upper[0] + 1)]);
         for (int ic0 = stencil_lower[0]; ic0 <= stencil_upper[0]; ++ic0)
         {
-            w0[ic0] = s_kernel_fcn((X[0 + s * NDIM] + X_shift[0 + l * NDIM] -
-                                    (X_cell[0] + static_cast<double>(ic0 - stencil_center[0]) * dx[0])) /
-                                   dx[0]);
+            w0[ic0] = s_kernel_fcn(offsets[0 + l * NDIM] + static_cast<double>(bracket_indices[0 + l * NDIM] - ic0));
         }
 
         boost::multi_array<double, 1> w1(boost::extents[range(stencil_lower[1], stencil_upper[1] + 1)]);
         for (int ic1 = stencil_lower[1]; ic1 <= stencil_upper[1]; ++ic1)
         {
-            w1[ic1] = s_kernel_fcn((X[1 + s * NDIM] + X_shift[1 + l * NDIM] -
-                                    (X_cell[1] + static_cast<double>(ic1 - stencil_center[1]) * dx[1])) /
-                                   dx[1]);
+            w1[ic1] = s_kernel_fcn(offsets[1 + l * NDIM] + static_cast<double>(bracket_indices[1 + l * NDIM] - ic1));
         }
 #if (NDIM == 3)
         boost::multi_array<double, 1> w2(boost::extents[range(stencil_lower[2], stencil_upper[2] + 1)]);
         for (int ic2 = stencil_lower[2]; ic2 <= stencil_upper[2]; ++ic2)
         {
-            w2[ic2] = s_kernel_fcn((X[2 + s * NDIM] + X_shift[2 + l * NDIM] -
-                                    (X_cell[2] + static_cast<double>(ic2 - stencil_center[2]) * dx[2])) /
-                                   dx[2]);
+            w2[ic2] = s_kernel_fcn(offsets[2 + l * NDIM] + static_cast<double>(bracket_indices[2 + l * NDIM] - ic2));
         }
 #endif
         // Interpolate u onto V.
@@ -6264,14 +6488,13 @@ LEInteractor::userDefinedSpread(double* q,
                                 const Box<NDIM>& q_data_box,
                                 const int* const q_gcw,
                                 const int q_depth,
-                                const double* const x_lower,
-                                const double* const /*x_upper*/,
                                 const double* const dx,
                                 const double* const Q,
                                 const int Q_depth,
-                                const double* const X,
                                 const int* const local_indices,
-                                const double* const X_shift,
+                                const double* const offsets,
+                                const int* const nearest_indices,
+                                const int* const bracket_indices,
                                 const int num_local_indices)
 {
     const int* const ilower = q_data_box.lower();
@@ -6286,42 +6509,22 @@ LEInteractor::userDefinedSpread(double* q,
 #endif
                        [range(0, q_depth)]),
         boost::fortran_storage_order());
-    std::array<double, NDIM> X_cell;
     std::array<int, NDIM> stencil_center, stencil_lower, stencil_upper;
     for (int l = 0; l < num_local_indices; ++l)
     {
         const int s = local_indices[l];
 
-        // Determine the Cartesian cell in which X(s) is located.
+        // An odd-width stencil is centered on the data point nearest the point, and an even-width one has half of its
+        // points at or below the data point below the point.
         for (unsigned int d = 0; d < NDIM; ++d)
         {
-            stencil_center[d] =
-                static_cast<int>(std::floor((X[d + s * NDIM] + X_shift[d + l * NDIM] - x_lower[d]) / dx[d])) +
-                ilower[d];
-            X_cell[d] = x_lower[d] + (static_cast<double>(stencil_center[d] - ilower[d]) + 0.5) * dx[d];
-        }
-
-        // Determine the interpolation stencil corresponding to the position of
-        // X(s) within the cell.
-        if (s_kernel_fcn_stencil_size % 2 == 0)
-        {
-            for (unsigned int d = 0; d < NDIM; ++d)
+            stencil_center[d] = nearest_indices[d + l * NDIM];
+            if (s_kernel_fcn_stencil_size % 2 == 0)
             {
-                if (X[d + s * NDIM] < X_cell[d])
-                {
-                    stencil_lower[d] = stencil_center[d] - s_kernel_fcn_stencil_size / 2;
-                    stencil_upper[d] = stencil_center[d] + s_kernel_fcn_stencil_size / 2 - 1;
-                }
-                else
-                {
-                    stencil_lower[d] = stencil_center[d] - s_kernel_fcn_stencil_size / 2 + 1;
-                    stencil_upper[d] = stencil_center[d] + s_kernel_fcn_stencil_size / 2;
-                }
+                stencil_lower[d] = bracket_indices[d + l * NDIM] - s_kernel_fcn_stencil_size / 2 + 1;
+                stencil_upper[d] = bracket_indices[d + l * NDIM] + s_kernel_fcn_stencil_size / 2;
             }
-        }
-        else
-        {
-            for (unsigned int d = 0; d < NDIM; ++d)
+            else
             {
                 stencil_lower[d] = stencil_center[d] - s_kernel_fcn_stencil_size / 2;
                 stencil_upper[d] = stencil_center[d] + s_kernel_fcn_stencil_size / 2;
@@ -6338,25 +6541,19 @@ LEInteractor::userDefinedSpread(double* q,
         boost::multi_array<double, 1> w0(boost::extents[range(stencil_lower[0], stencil_upper[0] + 1)]);
         for (int ic0 = stencil_lower[0]; ic0 <= stencil_upper[0]; ++ic0)
         {
-            w0[ic0] = s_kernel_fcn((X[0 + s * NDIM] + X_shift[0 + l * NDIM] -
-                                    (X_cell[0] + static_cast<double>(ic0 - stencil_center[0]) * dx[0])) /
-                                   dx[0]);
+            w0[ic0] = s_kernel_fcn(offsets[0 + l * NDIM] + static_cast<double>(bracket_indices[0 + l * NDIM] - ic0));
         }
 
         boost::multi_array<double, 1> w1(boost::extents[range(stencil_lower[1], stencil_upper[1] + 1)]);
         for (int ic1 = stencil_lower[1]; ic1 <= stencil_upper[1]; ++ic1)
         {
-            w1[ic1] = s_kernel_fcn((X[1 + s * NDIM] + X_shift[1 + l * NDIM] -
-                                    (X_cell[1] + static_cast<double>(ic1 - stencil_center[1]) * dx[1])) /
-                                   dx[1]);
+            w1[ic1] = s_kernel_fcn(offsets[1 + l * NDIM] + static_cast<double>(bracket_indices[1 + l * NDIM] - ic1));
         }
 #if (NDIM == 3)
         boost::multi_array<double, 1> w2(boost::extents[range(stencil_lower[2], stencil_upper[2] + 1)]);
         for (int ic2 = stencil_lower[2]; ic2 <= stencil_upper[2]; ++ic2)
         {
-            w2[ic2] = s_kernel_fcn((X[2 + s * NDIM] + X_shift[2 + l * NDIM] -
-                                    (X_cell[2] + static_cast<double>(ic2 - stencil_center[2]) * dx[2])) /
-                                   dx[2]);
+            w2[ic2] = s_kernel_fcn(offsets[2 + l * NDIM] + static_cast<double>(bracket_indices[2 + l * NDIM] - ic2));
         }
 #endif
         // Spread V onto u.
@@ -6554,10 +6751,14 @@ template void IBTK::LEInteractor::spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::Edg
                                          const std::string& spread_fcn);
 
 template void IBTK::LEInteractor::buildLocalIndices(std::vector<int>& local_indices,
+                                                    std::vector<int>& cell_indices,
+                                                    std::vector<double>& cell_fractions,
                                                     std::vector<double>& periodic_shifts,
                                                     const SAMRAI::hier::Box<NDIM>& box,
                                                     const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                                     const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                                                    const double* X_data,
+                                                    int X_depth,
                                                     const SAMRAI::tbox::Pointer<LIndexSetData<LNode>> idx_data);
 
 //////////////////////////////////////////////////////////////////////////////

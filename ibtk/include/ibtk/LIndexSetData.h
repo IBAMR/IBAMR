@@ -21,16 +21,24 @@
 #include <ibtk/config.h>
 
 #include <ibtk/LSetData.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
 
 #include <Box.h>
 #include <IntVector.h>
 
+#include <array>
+#include <optional>
 #include <vector>
 
 namespace SAMRAI
 {
+namespace geom
+{
+template <int DIM>
+class CartesianGridGeometry;
+} // namespace geom
 namespace hier
 {
 template <int DIM>
@@ -67,13 +75,40 @@ public:
     virtual ~LIndexSetData() = default;
 
     /*!
+     * \brief The lower corner of the physical domain, the grid spacing, and the index of the lower corner in the index
+     * space of one level.
+     */
+    struct LevelGridGeometry
+    {
+        std::array<double, NDIM> x_lower{}, dx{};
+        std::array<int, NDIM> index_lower{};
+    };
+
+    /*!
      * \brief Update the cached indexing data.
+     *
+     * \deprecated This function stores no grid geometry, so the values of LEInteractor depend on the patch layout in
+     * the last bits. Use the overload that takes a grid geometry.
      *
      * \note This function shifts each node in a ghost cell by the periodic
      * offset stored in the node's index set and does not use \a periodic_shift.
      */
+    IBTK_DEPRECATED("Use the overload that takes a grid geometry and a refinement ratio.")
     void cacheLocalIndices(SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift);
+
+    /*!
+     * \brief Update the cached indexing data, and store the grid geometry of the level with refinement ratio \a ratio.
+     */
+    void cacheLocalIndices(SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                           SAMRAI::tbox::Pointer<SAMRAI::geom::CartesianGridGeometry<NDIM>> grid_geom,
+                           const SAMRAI::hier::IntVector<NDIM>& ratio);
+
+    /*!
+     * \return The grid geometry that the last call of cacheLocalIndices() stored, which is empty if that call did not
+     * take a grid geometry.
+     */
+    const std::optional<LevelGridGeometry>& getLevelGridGeometry() const;
 
     /*!
      * \return A constant reference to the set of Lagrangian data indices that
@@ -175,10 +210,17 @@ private:
      */
     LIndexSetData& operator=(const LIndexSetData<T>& that) = delete;
 
+    /*
+     * Update the cached indexing data.
+     */
+    void cacheLocalIndicesImpl(SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch);
+
     std::vector<int> d_lag_indices, d_interior_lag_indices, d_ghost_lag_indices;
     std::vector<int> d_global_petsc_indices, d_interior_global_petsc_indices, d_ghost_global_petsc_indices;
     std::vector<int> d_local_petsc_indices, d_interior_local_petsc_indices, d_ghost_local_petsc_indices;
     std::vector<double> d_periodic_shifts, d_interior_periodic_shifts, d_ghost_periodic_shifts;
+
+    std::optional<LevelGridGeometry> d_level_grid_geometry;
 };
 } // namespace IBTK
 
