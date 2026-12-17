@@ -1,0 +1,3 @@
+Changed: IBAMR::StaggeredStokesPETScLevelSolver stops with an error at a TRACTION condition on a tangential velocity if the velocity boundary condition object does not override IBAMR::StokesBcCoefStrategy::getTractionStencil(). Override it or use PSEUDO_TRACTION.
+<br>
+(Boyce Griffith, 2026/10/08)
