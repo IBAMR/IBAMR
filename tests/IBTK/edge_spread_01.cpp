@@ -151,7 +151,10 @@ main(int argc, char** argv)
             idx_data->getItem(i)->push_back(new LNode(k, k, k));
         }
         const IntVector<NDIM> periodic_shift = grid_geom->getPeriodicShift(IntVector<NDIM>(1));
+        // This test covers the deprecated overload, which has no grid geometry.
+        IBTK_DISABLE_EXTRA_WARNINGS
         idx_data->cacheLocalIndices(patch, periodic_shift);
+        IBTK_ENABLE_EXTRA_WARNINGS
 
         for (const std::string& kernel : kernels)
         {
