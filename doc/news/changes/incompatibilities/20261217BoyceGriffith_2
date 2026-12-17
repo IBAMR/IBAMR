@@ -1,0 +1,3 @@
+Changed: Normalize the null space basis vectors of IBTK::PETScKrylovLinearSolver only if setNullSpace() passes new vector objects. Pass new vectors if their values or control volumes change.
+<br>
+(Boyce Griffith, 2026/12/17)
