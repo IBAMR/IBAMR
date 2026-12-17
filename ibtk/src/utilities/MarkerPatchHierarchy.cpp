@@ -1024,10 +1024,8 @@ MarkerPatchHierarchy::pruneAndRedistribute()
         {
             if (periodic_shift[d])
             {
-                double domain_length = domain_x_upper[d] - domain_x_lower[d];
                 double& X = new_positions[k * NDIM + d];
-                if (X < domain_x_lower[d]) X += domain_length;
-                if (X >= domain_x_upper[d]) X -= domain_length;
+                X = wrap_into_periodic_interval(X, domain_x_lower[d], domain_x_upper[d]);
                 TBOX_ASSERT(X >= domain_x_lower[d] && X < domain_x_upper[d]);
             }
         }
