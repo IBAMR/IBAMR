@@ -600,15 +600,15 @@ protected:
 
     /*!
      * \return The target point specifications associated with a particular
-     * node.
+     * node, or nullptr if the node has none.
      */
-    const TargetSpec& getVertexTargetSpec(const std::pair<int, int>& point_index, int level_number) const;
+    const TargetSpec* getVertexTargetSpec(const std::pair<int, int>& point_index, int level_number) const;
 
     /*!
      * \return The anchor point specifications associated with a particular
-     * node.
+     * node, or nullptr if the node has none.
      */
-    const AnchorSpec& getVertexAnchorSpec(const std::pair<int, int>& point_index, int level_number) const;
+    const AnchorSpec* getVertexAnchorSpec(const std::pair<int, int>& point_index, int level_number) const;
 
     /*!
      * \return The massive boundary point specifications associated with a
@@ -722,14 +722,14 @@ protected:
     std::vector<std::vector<std::map<Edge, RodSpec, EdgeComp>>> d_rod_spec_data;
 
     /*
-     * Target point information.
+     * Target point information. Only vertices with a target point specification appear in the map.
      */
-    std::vector<std::vector<std::vector<TargetSpec>>> d_target_spec_data;
+    std::vector<std::vector<std::map<int, TargetSpec>>> d_target_spec_data;
 
     /*
-     * Anchor point information.
+     * Anchor point information. Only vertices with an anchor point specification appear in the map.
      */
-    std::vector<std::vector<std::vector<AnchorSpec>>> d_anchor_spec_data;
+    std::vector<std::vector<std::map<int, AnchorSpec>>> d_anchor_spec_data;
 
     /*
      * Mass information for the pIB method.
