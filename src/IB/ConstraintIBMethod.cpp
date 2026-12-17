@@ -41,6 +41,7 @@
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/SideDataSynchronization.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/wrap_into_periodic_interval.h>
 
 #include <tbox/Array.h>
 #include <tbox/MathUtilities.h>
@@ -892,11 +893,6 @@ ConstraintIBMethod::calculateCOMandMOIOfStructures()
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     const double* const domain_x_lower = grid_geom->getXLower();
     const double* const domain_x_upper = grid_geom->getXUpper();
-    double domain_length[NDIM];
-    for (int d = 0; d < NDIM; ++d)
-    {
-        domain_length[d] = domain_x_upper[d] - domain_x_lower[d];
-    }
     const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift();
 
     // Zero out the COM vector.
@@ -1005,23 +1001,10 @@ ConstraintIBMethod::calculateCOMandMOIOfStructures()
         {
             if (periodic_shift[i])
             {
-                while (d_center_of_mass_current[struct_no][i] < domain_x_lower[i])
-                {
-                    d_center_of_mass_current[struct_no][i] += domain_length[i];
-                }
-                while (d_center_of_mass_current[struct_no][i] >= domain_x_upper[i])
-                {
-                    d_center_of_mass_current[struct_no][i] -= domain_length[i];
-                }
-
-                while (d_center_of_mass_new[struct_no][i] < domain_x_lower[i])
-                {
-                    d_center_of_mass_new[struct_no][i] += domain_length[i];
-                }
-                while (d_center_of_mass_new[struct_no][i] >= domain_x_upper[i])
-                {
-                    d_center_of_mass_new[struct_no][i] -= domain_length[i];
-                }
+                d_center_of_mass_current[struct_no][i] = IBTK::detail::wrap_into_periodic_interval(
+                    d_center_of_mass_current[struct_no][i], domain_x_lower[i], domain_x_upper[i]);
+                d_center_of_mass_new[struct_no][i] = IBTK::detail::wrap_into_periodic_interval(
+                    d_center_of_mass_new[struct_no][i], domain_x_lower[i], domain_x_upper[i]);
             }
         }
     }

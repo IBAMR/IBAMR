@@ -61,15 +61,15 @@ get_step_translations()
 }
 
 std::array<IBTK::Point, N_MARKERS>
-get_initial_positions()
+get_initial_positions(const IBTK::Point& X_0)
 {
-    return { IBTK::Point(0.49, 0.49), IBTK::Point(0.51, 0.49), IBTK::Point(0.49, 0.51), IBTK::Point(0.51, 0.51) };
+    return { X_0, IBTK::Point(0.51, 0.49), IBTK::Point(0.49, 0.51), IBTK::Point(0.51, 0.51) };
 }
 
 std::array<IBTK::Point, N_MARKERS>
-get_exact_positions(const int step_number)
+get_exact_positions(const IBTK::Point& X_0, const int step_number)
 {
-    auto positions = get_initial_positions();
+    auto positions = get_initial_positions(X_0);
     const auto step_translations = get_step_translations();
     for (int step = 0; step < step_number; ++step)
     {
@@ -84,10 +84,10 @@ get_exact_positions(const int step_number)
 class FourPointInitializer : public IBTK::LInitStrategy
 {
 public:
-    FourPointInitializer()
+    explicit FourPointInitializer(const IBTK::Point& X_0)
     {
         IBAMR::IBTargetPointForceSpec::registerWithStreamableManager();
-        d_X = get_initial_positions();
+        d_X = get_initial_positions(X_0);
         d_U = get_step_translations()[0];
     }
 
@@ -227,6 +227,7 @@ print_patch_data(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                  IBTK::LDataManager* l_data_manager,
                  Pointer<IBTK::LData> X_data,
                  Pointer<IBTK::LData> U_data,
+                 const IBTK::Point& X_0,
                  const std::string& label,
                  const int step_number)
 {
@@ -239,7 +240,7 @@ print_patch_data(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
     const std::vector<IBTK::LNode*>& local_nodes = mesh->getLocalNodes();
     boost::multi_array_ref<double, 2>& X_array = *X_data->getGhostedLocalFormVecArray();
     boost::multi_array_ref<double, 2>& U_array = *U_data->getGhostedLocalFormVecArray();
-    const auto exact_positions = get_exact_positions(step_number);
+    const auto exact_positions = get_exact_positions(X_0, step_number);
 
     out << label << " rank = 0 local_nodes = " << local_nodes.size() << '\n';
     Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(finest_ln);
@@ -284,6 +285,10 @@ main(int argc, char** argv)
     Logger::getInstance()->setWarning(false);
     Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv);
 
+    // The first IB point starts at the position given by the key test::X_0.
+    IBTK::Point X_0;
+    app_initializer->getInputDatabase()->getDatabase("test")->getDoubleArray("X_0", X_0.data(), NDIM);
+
     if (IBTK_MPI::getNodes() != 4)
     {
         TBOX_ERROR("This test must be run with exactly 4 MPI processes.\n");
@@ -308,7 +313,7 @@ main(int argc, char** argv)
 
     IBTK::LDataManager* const l_data_manager =
         IBTK::LDataManager::getManager("LDataManagerRedistribution01", "IB_4", "IB_4");
-    l_data_manager->registerLInitStrategy(new FourPointInitializer());
+    l_data_manager->registerLInitStrategy(new FourPointInitializer(X_0));
     l_data_manager->setPatchHierarchy(patch_hierarchy);
     l_data_manager->setPatchLevels(0, 0);
     l_data_manager->initializeLevelData(patch_hierarchy, 0, 0.0, false, true);
@@ -316,7 +321,7 @@ main(int argc, char** argv)
 
     Pointer<IBTK::LData> X_data = l_data_manager->getLData(IBTK::LDataManager::POSN_DATA_NAME, 0);
     Pointer<IBTK::LData> U_data = l_data_manager->getLData(IBTK::LDataManager::VEL_DATA_NAME, 0);
-    print_patch_data(patch_hierarchy, l_data_manager, X_data, U_data, "before redistribution", 0);
+    print_patch_data(patch_hierarchy, l_data_manager, X_data, U_data, X_0, "before redistribution", 0);
     const auto step_translations = get_step_translations();
     for (std::size_t step = 0; step < step_translations.size(); ++step)
     {
@@ -348,6 +353,6 @@ main(int argc, char** argv)
         if (IBTK_MPI::getRank() == 0) plog << "step " << step + 1 << ": end redistribution\n";
 
         print_patch_data(
-            patch_hierarchy, l_data_manager, X_data, U_data, "after step " + std::to_string(step + 1), step + 1);
+            patch_hierarchy, l_data_manager, X_data, U_data, X_0, "after step " + std::to_string(step + 1), step + 1);
     }
 }
