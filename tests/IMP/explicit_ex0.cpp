@@ -24,6 +24,7 @@
 #include <libmesh/elem.h>
 #include <libmesh/mesh.h>
 #include <libmesh/mesh_generation.h>
+#include <libmesh/mesh_modification.h>
 #include <libmesh/mesh_triangle_interface.h>
 
 // Headers for application-specific algorithm/data structure objects
@@ -173,15 +174,12 @@ main(int argc, char* argv[])
         }
 
         // Shift the initial position of the structure.
-        for (MeshBase::node_iterator it = mesh.nodes_begin(); it != mesh.nodes_end(); ++it)
-        {
-            Node& n = **it;
-            n(0) += 0.6;
-            n(1) += 0.5;
-#if (NDIM == 3)
-            n(2) += 0.5;
+#if (NDIM == 2)
+        MeshTools::Modification::translate(mesh, 0.6, 0.5);
 #endif
-        }
+#if (NDIM == 3)
+        MeshTools::Modification::translate(mesh, 0.6, 0.5, 0.5);
+#endif
 
         mesh.prepare_for_use();
 

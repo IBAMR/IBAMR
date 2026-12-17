@@ -30,6 +30,7 @@
 #include <libmesh/mesh.h>
 #include <libmesh/mesh_function.h>
 #include <libmesh/mesh_generation.h>
+#include <libmesh/mesh_modification.h>
 #include <libmesh/mesh_triangle_interface.h>
 
 // Headers for application-specific algorithm/data structure objects
@@ -266,12 +267,7 @@ main(int argc, char* argv[])
             const int r = log2(0.25 * num_circum_segments);
             MeshTools::Generation::build_sphere(block_mesh, R, r, Utility::string_to_enum<ElemType>(block_elem_type));
         }
-        for (MeshBase::node_iterator n_it = block_mesh.nodes_begin(); n_it != block_mesh.nodes_end(); ++n_it)
-        {
-            Node& n = **n_it;
-            n(0) += 0.2;
-            n(1) += 0.2;
-        }
+        MeshTools::Modification::translate(block_mesh, 0.2, 0.2);
 
         Mesh beam_mesh(init.comm(), NDIM);
         string beam_elem_type = input_db->getString("BEAM_ELEM_TYPE");

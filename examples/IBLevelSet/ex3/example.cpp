@@ -341,15 +341,7 @@ main(int argc, char* argv[])
             MeshTools::Generation::build_sphere(solid_mesh, circle.R, r, Utility::string_to_enum<ElemType>(elem_type));
         }
 
-        // Translate the mesh to a new location.
-        // This can also be achieved by libMesh's canned routine MeshTools::Modification::translate().
-        for (MeshBase::node_iterator it = solid_mesh.nodes_begin(); it != solid_mesh.nodes_end(); ++it)
-        {
-            Node* n = *it;
-            libMesh::Point& x = *n;
-            x(0) += circle.X0[0];
-            x(1) += circle.X0[1];
-        }
+        MeshTools::Modification::translate(solid_mesh, circle.X0[0], circle.X0[1]);
         solid_mesh.prepare_for_use();
         Mesh& mesh = solid_mesh;
 

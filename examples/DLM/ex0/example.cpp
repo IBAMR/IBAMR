@@ -31,6 +31,7 @@
 #include <libmesh/mesh.h>
 #include <libmesh/mesh_function.h>
 #include <libmesh/mesh_generation.h>
+#include <libmesh/mesh_modification.h>
 #include <libmesh/mesh_triangle_interface.h>
 
 // Headers for application-specific algorithm/data structure objects
@@ -268,10 +269,7 @@ main(int argc, char* argv[])
             MeshTools::Generation::build_sphere(
                 block_mesh, BLOCK_RADIUS, r, Utility::string_to_enum<ElemType>(block_elem_type));
         }
-        for (MeshBase::node_iterator n_it = block_mesh.nodes_begin(); n_it != block_mesh.nodes_end(); ++n_it)
-        {
-            **n_it += BLOCK_X_CENTER;
-        }
+        MeshTools::Modification::translate(block_mesh, BLOCK_X_CENTER(0), BLOCK_X_CENTER(1), BLOCK_X_CENTER(2));
 
         FEFamily fe_family = LAGRANGE;
         Order fe_order;
