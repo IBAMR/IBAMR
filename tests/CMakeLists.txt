@@ -168,6 +168,7 @@ SETUP_3D(navier_stokes navier_stokes_01.cpp)
 SETUP_2D(navier_stokes poiseuille_flow.cpp)
 SETUP_2D(navier_stokes stokes_operator.cpp)
 SETUP_3D(navier_stokes stokes_operator.cpp)
+SETUP_2D(navier_stokes stokes_operator_open_boundary.cpp)
 SETUP_2D(navier_stokes traction_corner_accuracy.cpp)
 SETUP_2D(navier_stokes stokes_fac_restriction.cpp)
 SETUP_2D(navier_stokes stokes_fac_default_bcs.cpp)
@@ -216,6 +217,7 @@ ENDIF()
 
 # CIB:
 SETUP(CIB cib_plate.cpp IBAMR2d)
+SETUP(CIB cib_stokes_operator.cpp IBAMR2d)
 SETUP(CIB cib_double_shell.cpp IBAMR3d)
 
 # ConstraintIB:
@@ -224,6 +226,7 @@ SETUP(ConstraintIB oscillating_rigid_cylinder.cpp IBAMR2d)
 # IB:
 SETUP(IB explicit_ex0.cpp IBAMR2d)
 SETUP(IB explicit_ex1.cpp IBAMR2d)
+SETUP(IB hydrodynamic_force_traction.cpp IBAMR2d)
 SETUP(IB ib_body_force.cpp IBAMR2d)
 SETUP(IB ib_body_force_kirchhoff.cpp IBAMR3d)
 SETUP_2D(IB interpolation_spreading_adjoint.cpp)

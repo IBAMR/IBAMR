@@ -15,10 +15,12 @@
 
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/StokesBcCoefStrategy.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/StaggeredPhysicalBoundaryHelper.h>
+#include <ibtk/ibtk_enums.h>
 
 #include <tbox/Array.h>
 #include <tbox/MathUtilities.h>
@@ -52,6 +54,63 @@
 
 namespace IBAMR
 {
+namespace
+{
+// Add the viscous part of the TRACTION conditions to f_data on one patch, whose cached physical boundary boxes and
+// Dirichlet boundary locations are physical_codim1_boxes and dirichlet_bdry_locs.
+void
+add_normal_traction_viscous_term_to_patch(SideData<NDIM, double>& f_data,
+                                          const SideData<NDIM, double>& u_data,
+                                          const Patch<NDIM>& patch,
+                                          const double viscous_coef,
+                                          const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                                          const Array<BoundaryBox<NDIM>>& physical_codim1_boxes,
+                                          const std::vector<Pointer<ArrayData<NDIM, bool>>>& dirichlet_bdry_locs)
+{
+    // Adding D*(u_I - u_div)/h^2 with p_b = -g is equivalent to using u_div with p_b = -D*(u_I - u_div)/(2h) - g at a
+    // lower boundary and p_b = D*(u_I - u_div)/(2h) - g at an upper one, in which D = viscous_coef, u_I is the normal
+    // velocity at the next face inside the domain, and g is the normal traction.
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    const double* const dx = pgeom->getDx();
+    const int n_physical_codim1_boxes = physical_codim1_boxes.size();
+    for (int n = 0; n < n_physical_codim1_boxes; ++n)
+    {
+        const unsigned int location_index = physical_codim1_boxes[n].getLocationIndex();
+        const unsigned int bdry_normal_axis = location_index / 2;
+        const bool is_lower = location_index % 2 == 0;
+        auto stokes_u_bc_coef = dynamic_cast<StokesBcCoefStrategy*>(u_bc_coefs[bdry_normal_axis]);
+        if (!stokes_u_bc_coef || stokes_u_bc_coef->getTractionBcType() != TRACTION)
+        {
+            continue;
+        }
+        const double h = dx[bdry_normal_axis];
+        const Box<NDIM>& bc_coef_box = dirichlet_bdry_locs[n]->getBox();
+        const ArrayData<NDIM, bool>& bdry_locs_data = *dirichlet_bdry_locs[n];
+        for (Box<NDIM>::Iterator it(bc_coef_box); it; it++)
+        {
+            const hier::Index<NDIM>& i = it();
+            if (bdry_locs_data(i, 0) == 0.0)
+            {
+                // i_g is the ghost cell abutting the boundary. i_s_inside is the next face inside the domain.
+                hier::Index<NDIM> i_g = i;
+                if (is_lower)
+                {
+                    i_g(bdry_normal_axis) -= 1;
+                }
+                const SideIndex<NDIM> i_s_boundary(i, bdry_normal_axis, SideIndex<NDIM>::Lower);
+                SideIndex<NDIM> i_s_inside = i_s_boundary;
+                i_s_inside(bdry_normal_axis) += is_lower ? 1 : -1;
+                const double u_inside = u_data(i_s_inside);
+                const double u_div =
+                    detail::get_divergence_free_ghost_value(u_data, i_g, bdry_normal_axis, is_lower, dx);
+                f_data(i_s_boundary) += viscous_coef * (u_inside - u_div) / (h * h);
+            }
+        }
+    }
+    return;
+} // add_normal_traction_viscous_term_to_patch
+} // namespace
+
 /////////////////////////////// STATIC ///////////////////////////////////////
 
 const short int StaggeredStokesPhysicalBoundaryHelper::NORMAL_TRACTION_BDRY = 0x100;
@@ -294,6 +353,83 @@ StaggeredStokesPhysicalBoundaryHelper::enforceDivergenceFreeConditionAtBoundary(
     }
     return;
 } // enforceDivergenceFreeConditionAtBoundary
+
+void
+StaggeredStokesPhysicalBoundaryHelper::addNormalTractionViscousTerm(
+    const int f_data_idx,
+    const int u_data_idx,
+    const double viscous_coef,
+    const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+    const int coarsest_ln,
+    const int finest_ln) const
+{
+    TBOX_ASSERT(d_hierarchy);
+    const int finest_hier_level = d_hierarchy->getFinestLevelNumber();
+    for (int ln = (coarsest_ln == IBTK::invalid_level_number ? 0 : coarsest_ln);
+         ln <= (finest_ln == IBTK::invalid_level_number ? finest_hier_level : finest_ln);
+         ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            if (patch->getPatchGeometry()->getTouchesRegularBoundary())
+            {
+                Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_data_idx);
+                Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_data_idx);
+                add_normal_traction_viscous_term_to_patch(*f_data,
+                                                          *u_data,
+                                                          *patch,
+                                                          viscous_coef,
+                                                          u_bc_coefs,
+                                                          d_physical_codim1_boxes[ln].find(p())->second,
+                                                          d_dirichlet_bdry_locs[ln].find(p())->second);
+            }
+        }
+    }
+    return;
+} // addNormalTractionViscousTerm
+
+std::optional<TractionBcType>
+StaggeredStokesPhysicalBoundaryHelper::findNormalTractionBoundaryCondition(
+    const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+    const double fill_time,
+    const Pointer<PatchHierarchy<NDIM>> hierarchy)
+{
+    // Find the boundary faces without a prescribed normal velocity with a helper of its own.
+    StaggeredStokesPhysicalBoundaryHelper bc_helper;
+    bc_helper.cacheBcCoefData(u_bc_coefs, fill_time, hierarchy);
+    for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            const int patch_num = p();
+            const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+                bc_helper.d_physical_codim1_boxes[ln].find(patch_num)->second;
+            const std::vector<Pointer<ArrayData<NDIM, bool>>>& dirichlet_bdry_locs =
+                bc_helper.d_dirichlet_bdry_locs[ln].find(patch_num)->second;
+            for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+            {
+                const unsigned int bdry_normal_axis = physical_codim1_boxes[n].getLocationIndex() / 2;
+                const auto stokes_u_bc_coef = dynamic_cast<const StokesBcCoefStrategy*>(u_bc_coefs[bdry_normal_axis]);
+                if (!stokes_u_bc_coef || stokes_u_bc_coef->getTractionBcType() != TRACTION)
+                {
+                    continue;
+                }
+                const ArrayData<NDIM, bool>& bdry_locs_data = *dirichlet_bdry_locs[n];
+                for (Box<NDIM>::Iterator it(bdry_locs_data.getBox()); it; it++)
+                {
+                    if (bdry_locs_data(it(), 0) == 0.0)
+                    {
+                        return stokes_u_bc_coef->getTractionBcType();
+                    }
+                }
+            }
+        }
+    }
+    return std::nullopt;
+} // findNormalTractionBoundaryCondition
 
 void
 StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,

@@ -20,10 +20,15 @@
 
 #include <ibamr/config.h>
 
+#include <ibamr/ibamr_enums.h>
+
 #include <ibtk/StaggeredPhysicalBoundaryHelper.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
 
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace SAMRAI
@@ -32,6 +37,8 @@ namespace hier
 {
 template <int DIM>
 class Patch;
+template <int DIM>
+class PatchHierarchy;
 } // namespace hier
 namespace pdat
 {
@@ -139,6 +146,35 @@ public:
      */
     static void resetBcCoefObjects(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
                                    SAMRAI::solv::RobinBcCoefStrategy<NDIM>* p_bc_coef);
+
+    /*!
+     * \brief Add the viscous part of the TRACTION conditions to \a f_data_idx at the boundary faces where the normal
+     * velocity is not prescribed, on the levels \a coarsest_ln to \a finest_ln (all levels by default) of the hierarchy
+     * of the cached data of this object. Pass the same \a u_data_idx and \a viscous_coef as to
+     * IBTK::HierarchyMathOps::laplace(). Code that applies laplace() to the velocity with the pressure boundary values
+     * of INSStaggeredPressureBcCoef must also call this function, because those values do not contain the viscous part
+     * of the TRACTION conditions. The term is exact only for the LINEAR boundary interpolation type.
+     */
+    void addNormalTractionViscousTerm(int f_data_idx,
+                                      int u_data_idx,
+                                      double viscous_coef,
+                                      const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                                      int coarsest_ln = IBTK::invalid_level_number,
+                                      int finest_ln = IBTK::invalid_level_number) const;
+
+    /*!
+     * \brief Return the type of a TRACTION condition in \a u_bc_coefs that leaves the normal velocity unprescribed at
+     * some boundary face of a local patch of \a hierarchy, or std::nullopt if there is none.
+     *
+     * The term of addNormalTractionViscousTerm() is exact only if the pressure ghost value is p_G = 2*p_b - p_I, in
+     * which p_b is the boundary value and p_I is the interior value, that is, only for the LINEAR boundary
+     * interpolation type. A solver that adds the term with a nonzero viscosity and the QUADRATIC type therefore stops
+     * with an error if this function finds such a condition. Call it when setting up the solver, not for each term.
+     */
+    static std::optional<TractionBcType>
+    findNormalTractionBoundaryCondition(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                                        double fill_time,
+                                        SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy);
 
 protected:
 private:

@@ -29,14 +29,14 @@ IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian fluid source s
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian fluid source strength to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian fluid source strength
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian fluid source strength to the Eulerian grid
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.9224588051120851203e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.0803424740307476553e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 FEProjector::buildDiagonalL2MassMatrix(): building diagonal L2 mass matrix for system: IB velocity system
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian fluid pressure to the Lagrangian mesh
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.32161503387399703602
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.8748747589369365585
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.32155850637341315545
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.8746585416694454551
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -44,7 +44,7 @@ At end       of timestep # 8
 Simulation time is 0.1125
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 
-0.112500000000 0.169649978069
+0.112500000000 0.169649978675
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 9
@@ -65,10 +65,10 @@ INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual nor
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian fluid pressure to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): marker points have moved 0.531613913684 cells; assigning them to patches again
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): marker points have moved 0.531521953879 cells; assigning them to patches again
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.322213887058
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.197088645995
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.322150709491
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.196809251160
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -76,7 +76,7 @@ At end       of timestep # 9
 Simulation time is 0.125
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 
-0.125000000000 0.174697087751
+0.125000000000 0.174697093683
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 10
@@ -98,8 +98,8 @@ IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to 
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian fluid pressure to the Lagrangian mesh
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.320362872866
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.517451518861
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.320294557514
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.517103808674
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -107,13 +107,13 @@ At end       of timestep # 10
 Simulation time is 0.1375
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 
-0.137500000000 0.179679968893
+0.137500000000 0.179679980266
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 11
 Simulation time is 0.1375
 IBHierarchyIntegrator::advanceHierarchy(): time interval = [0.137500000000,0.150000000000], dt = 0.012500000000
-IBFEMethod::preprocessIntegrateData(): Maximum structure node displacement is 0.012026730631 - reinitializing element to patch mappings
+IBFEMethod::preprocessIntegrateData(): Maximum structure node displacement is 0.012023822667 - reinitializing element to patch mappings
 IBHierarchyIntegrator::preprocessIntegrateHierarchy(): performing Lagrangian forward Euler step
 IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
@@ -129,10 +129,10 @@ INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual nor
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian fluid pressure to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): marker points have moved 0.507124739384 cells; assigning them to patches again
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): marker points have moved 0.506989425222 cells; assigning them to patches again
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.319859872881
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.837311391742
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.319761895212
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.836865703886
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -143,7 +143,7 @@ Simulation time is 0.15
 
 Writing restart files...
 
-0.150000000000 0.184594442069
+0.150000000000 0.184594454364
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 12
@@ -165,8 +165,8 @@ IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to 
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian fluid pressure to the Lagrangian mesh
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.322397373253
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.159708764995
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.322290478510
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.159156182396
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -174,7 +174,7 @@ At end       of timestep # 12
 Simulation time is 0.1625
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 
-0.162500000000 0.189437061623
+0.162500000000 0.189437077090
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 13
@@ -196,8 +196,8 @@ IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to 
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian fluid pressure to the Lagrangian mesh
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.323618425692
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.483327190687
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.323506428058
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.482662610454
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -205,7 +205,7 @@ At end       of timestep # 13
 Simulation time is 0.175
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 
-0.175000000000 0.194206739948
+0.175000000000 0.194206759288
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 14
@@ -226,10 +226,10 @@ INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual nor
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian fluid pressure to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): marker points have moved 0.717518574625 cells; assigning them to patches again
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): marker points have moved 0.717223055307 cells; assigning them to patches again
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.322014450440
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.805341641127
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.321899833269
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.804562443723
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -237,13 +237,13 @@ At end       of timestep # 14
 Simulation time is 0.1875
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 
-0.187500000000 0.198903881467
+0.187500000000 0.198903903271
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 15
 Simulation time is 0.1875
 IBHierarchyIntegrator::advanceHierarchy(): time interval = [0.187500000000,0.200000000000], dt = 0.012500000000
-IBFEMethod::preprocessIntegrateData(): Maximum structure node displacement is 0.014774638569 - reinitializing element to patch mappings
+IBFEMethod::preprocessIntegrateData(): Maximum structure node displacement is 0.014768010803 - reinitializing element to patch mappings
 IBHierarchyIntegrator::preprocessIntegrateHierarchy(): performing Lagrangian forward Euler step
 IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
@@ -260,8 +260,8 @@ IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to 
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian fluid pressure to the Lagrangian mesh
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.318223559893
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 5.123565201019
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.318106346293
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 5.122668790017
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -272,9 +272,9 @@ Simulation time is 0.2
 
 Writing restart files...
 
-0.200000000000 0.203527377845
-Last node X = 0.638752164250, 0.509058047003
-Last marker X = 0.638752164250, 0.509058047003
-Last marker U = 0.062259468922, 0.008624757619
+0.200000000000 0.203527393048
+Last node X = 0.638749723007, 0.509058131439
+Last marker X = 0.638749723007, 0.509058131439
+Last marker U = 0.062229990076, 0.008625575600
 Maximum distance between markers and nodes = 0.000000000000
 Maximum velocity difference between markers and nodes = 0.000000000000

@@ -17,7 +17,9 @@
 #include <ibamr/CIBStrategy.h>
 #include <ibamr/IBStrategy.h>
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
+#include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -39,6 +41,7 @@
 #include <SideVariable.h>
 #include <VariableFillPattern.h>
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -165,6 +168,17 @@ CIBStaggeredStokesOperator::apply(Vec x, Vec y)
 
     // (a) Momentum equation.
     d_hier_math_ops->grad(A_U_idx, A_U_sc_var, /*cf_bdry_synch*/ false, 1.0, P_idx, P_cc_var, d_no_fill, half_time);
+    // Add the viscous part of the TRACTION conditions before laplace(), whose coarse-fine synchronization restricts the
+    // complete fine values.
+    if (d_bc_helper)
+    {
+        d_bc_helper->addNormalTractionViscousTerm(A_U_idx,
+                                                  U_idx,
+                                                  d_U_problem_coefs.getDConstant(),
+                                                  d_U_bc_coefs,
+                                                  u_p.getCoarsestLevelNumber(),
+                                                  u_p.getFinestLevelNumber());
+    }
     d_hier_math_ops->laplace(
         A_U_idx, A_U_sc_var, d_U_problem_coefs, U_idx, U_sc_var, d_no_fill, half_time, 1.0, A_U_idx, A_U_sc_var);
 
@@ -228,6 +242,32 @@ CIBStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM,
 
     // Deallocate the operator state if the operator is already initialized.
     if (d_is_initialized) deallocateOperatorState();
+
+    // The checks of StaggeredStokesOperator::initializeOperatorState(), which this function replaces.
+    if (!d_bc_helper && detail::has_normal_stress_term(d_U_bc_coefs) &&
+        in.getPatchHierarchy()->getGridGeometry()->getPeriodicShift().min() == 0)
+    {
+        TBOX_ERROR(d_object_name << "::initializeOperatorState():\n"
+                                 << "  the TRACTION velocity boundary conditions require a "
+                                    "StaggeredStokesPhysicalBoundaryHelper in a domain that is not periodic in every "
+                                    "direction\n"
+                                 << "  call setPhysicalBoundaryHelper() to provide one\n");
+    }
+    // The viscous term of the TRACTION conditions is exact only for the boundary interpolation type LINEAR.
+    if (d_bc_helper && d_bdry_interp_type == "QUADRATIC" && d_U_problem_coefs.dIsConstant() &&
+        d_U_problem_coefs.getDConstant() != 0.0)
+    {
+        if (const std::optional<TractionBcType> traction_type =
+                StaggeredStokesPhysicalBoundaryHelper::findNormalTractionBoundaryCondition(
+                    d_U_bc_coefs, d_new_time, in.getPatchHierarchy()))
+        {
+            TBOX_ERROR(d_object_name << "::initializeOperatorState():\n"
+                                     << "  " << enum_to_string<TractionBcType>(*traction_type)
+                                     << " conditions for the normal velocity require the boundary interpolation type "
+                                        "\"LINEAR\"\n"
+                                     << "  set bdry_interp_type to \"LINEAR\"\n");
+        }
+    }
 
     // Setup the interpolation transaction information.
     //
