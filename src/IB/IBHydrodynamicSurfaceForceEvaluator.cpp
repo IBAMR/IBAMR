@@ -539,7 +539,6 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
     InterpolationTransactionComponent p_transaction_comp;
     if (p_ins_bc_coef)
     {
-        p_ins_bc_coef->setTargetVelocityPatchDataIndex(d_u_idx);
         // The first coarse-fine ghost layer of p enters the normal averages of the surface force, so it uses the
         // coarse-fine fix-up with refine type NONE.
         InterpolationTransactionComponent p_transaction_comp(d_p_idx,

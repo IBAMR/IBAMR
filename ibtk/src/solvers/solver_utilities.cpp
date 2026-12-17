@@ -269,6 +269,22 @@ set_fixed_iteration_ksp_defaults(GeneralSolver* solver, const SAMRAI::tbox::Poin
     return;
 } // set_fixed_iteration_ksp_defaults
 
+BdryInterpType
+get_bdry_interp_type(const SAMRAI::tbox::Pointer<SAMRAI::tbox::Database>& db,
+                     const std::string& key,
+                     const std::string& location)
+{
+    const std::string type_name = db->getString(key);
+    const BdryInterpType bdry_interp_type = string_to_enum<BdryInterpType>(type_name);
+    if (bdry_interp_type == BdryInterpType::UNKNOWN_BDRY_INTERP_TYPE)
+    {
+        TBOX_ERROR(location << ":\n"
+                            << "  unknown " << key << " \"" << type_name << "\" in " << db->getName() << "\n"
+                            << "  valid values are \"LINEAR\" and \"QUADRATIC\"\n");
+    }
+    return bdry_interp_type;
+} // get_bdry_interp_type
+
 // hypre defines HYPRE_RELEASE_NUMBER in version 2.21 and newer.
 #if HYPRE_RELEASE_NUMBER >= 22100
 namespace
