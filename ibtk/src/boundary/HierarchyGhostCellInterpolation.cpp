@@ -32,6 +32,7 @@
 
 #include <Box.h>
 #include <CartesianGridGeometry.h>
+#include <CellData.h>
 #include <CoarsenAlgorithm.h>
 #include <CoarsenOperator.h>
 #include <CoarsenPatchStrategy.h>
@@ -158,6 +159,16 @@ private:
     std::vector<detail::InterfaceFaceGhostCopy*> d_ghost_copies;
 };
 
+// Whether the component has Robin coefficients that its coarse data can be extended with.
+bool
+uses_robin_coefs(const HierarchyGhostCellInterpolation::InterpolationTransactionComponent& comp)
+{
+    return !comp.d_sc_phys_bdry_op &&
+           std::any_of(comp.d_robin_bc_coefs.begin(),
+                       comp.d_robin_bc_coefs.end(),
+                       [](const RobinBcCoefStrategy<NDIM>* coef) { return coef != nullptr; });
+} // uses_robin_coefs
+
 // The ghost width of the destination data of a component.
 IntVector<NDIM>
 destination_ghost_width(const HierarchyGhostCellInterpolation::InterpolationTransactionComponent& comp)
@@ -169,19 +180,20 @@ destination_ghost_width(const HierarchyGhostCellInterpolation::InterpolationTran
 } // destination_ghost_width
 
 // The stencil width that the refine schedule of a component must fill on its temporary coarse patches: the width of its
-// physical boundary extrapolation, at most its ghost width, and 1 for a coarse-fine interpolation.
+// physical boundary extrapolation, at most its ghost width, and for a coarse-fine interpolation 1, or 2 if its coarse
+// data are extended quadratically (no Robin coefficients and two ghost layers).
 int
 required_stencil_width(const HierarchyGhostCellInterpolation::InterpolationTransactionComponent& comp)
 {
+    const int ghost_width = destination_ghost_width(comp).min();
     int width = 0;
     if (comp.d_phys_bdry_extrap_type != "NONE")
     {
-        width = std::min(CartExtrapPhysBdryOp::getStencilWidth(comp.d_phys_bdry_extrap_type),
-                         destination_ghost_width(comp).min());
+        width = std::min(CartExtrapPhysBdryOp::getStencilWidth(comp.d_phys_bdry_extrap_type), ghost_width);
     }
     if (comp.d_use_cf_bdry_interpolation)
     {
-        width = std::max(width, 1);
+        width = std::max(width, !uses_robin_coefs(comp) && ghost_width >= 2 ? 2 : 1);
     }
     return width;
 } // required_stencil_width
@@ -223,7 +235,241 @@ group_components(const std::vector<HierarchyGhostCellInterpolation::Interpolatio
     }
     return groups;
 } // group_components
+
+// Determine whether the coarse data of the components comp_idxs of a schedule are extended by quadratic extrapolation,
+// and the stencil width that getRefineOpStencilWidth() returns.
+void
+determine_extension(const std::vector<HierarchyGhostCellInterpolation::InterpolationTransactionComponent>& comps,
+                    const std::vector<unsigned int>& comp_idxs,
+                    bool& extrapolate_quadratically,
+                    int& stencil_width)
+{
+    // Quadratic extrapolation uses three layers next to a boundary and requires stencil width 2, which the schedule
+    // supports only if all destination data of the schedule have that many ghost cells.
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    bool has_extrapolated_component = false;
+    bool wide_data = true;
+    for (const unsigned int comp_idx : comp_idxs)
+    {
+        const auto& comp = comps[comp_idx];
+        has_extrapolated_component =
+            has_extrapolated_component || (comp.d_use_cf_bdry_interpolation && !uses_robin_coefs(comp));
+        wide_data =
+            wide_data &&
+            var_db->getPatchDescriptor()->getPatchDataFactory(comp.d_dst_data_idx)->getGhostCellWidth().min() >= 2;
+    }
+    extrapolate_quadratically = has_extrapolated_component && wide_data;
+    stencil_width = extrapolate_quadratically ? 2 : 1;
+    return;
+} // determine_extension
 } // namespace
+
+// Extends the temporary coarse data of the coarse-fine interpolation beyond physical boundaries with the Robin ghost
+// value, or with linear or quadratic extrapolation, as each component requires.
+class HierarchyGhostCellInterpolation::CoarseDataExtension : public RefinePatchStrategy<NDIM>
+{
+public:
+    CoarseDataExtension(const HierarchyGhostCellInterpolation& ghost_fill, std::vector<unsigned int> comp_idxs);
+
+    void setFillTime(const double fill_time)
+    {
+        d_fill_time = fill_time;
+        for (auto& ops : d_comp_ops)
+        {
+            if (ops.cell_robin) ops.cell_robin->setHomogeneousBc(d_ghost_fill.d_homogeneous_bc);
+            if (ops.side_robin) ops.side_robin->setHomogeneousBc(d_ghost_fill.d_homogeneous_bc);
+        }
+    }
+
+    void setPhysicalBoundaryConditions(Patch<NDIM>& patch,
+                                       double fill_time,
+                                       const IntVector<NDIM>& ghost_width_to_fill) override;
+
+    IntVector<NDIM> getRefineOpStencilWidth() const override;
+
+    void preprocessRefine(Patch<NDIM>& fine,
+                          const Patch<NDIM>& coarse,
+                          const Box<NDIM>& fine_box,
+                          const IntVector<NDIM>& ratio) override;
+
+    void postprocessRefine(Patch<NDIM>& fine,
+                           const Patch<NDIM>& coarse,
+                           const Box<NDIM>& fine_box,
+                           const IntVector<NDIM>& ratio) override;
+
+    // Stop if the extension that the components determine differs from the one made at set-up. Otherwise, make the
+    // operators of the extension for the new components.
+    void checkReset(const std::vector<InterpolationTransactionComponent>& comps);
+
+private:
+    // The operators that extend the coarse data of one component beyond physical boundaries: with the Robin ghost value
+    // (cell- or side-centered data) or linearly. They are null for a component whose coarse data are not extended with
+    // them.
+    struct ComponentOps
+    {
+        std::unique_ptr<CartCellRobinPhysBdryOp> cell_robin;
+        std::unique_ptr<CartSideRobinPhysBdryOp> side_robin;
+        std::unique_ptr<CartExtrapPhysBdryOp> linear;
+    };
+
+    void makeOperators(const std::vector<InterpolationTransactionComponent>& comps);
+
+    const HierarchyGhostCellInterpolation& d_ghost_fill;
+    // The components of the schedule that uses this object.
+    std::vector<unsigned int> d_comp_idxs;
+    std::vector<ComponentOps> d_comp_ops;
+    CartExtrapPhysBdryOp d_extrap_op;
+    int d_stencil_width = 1;
+    bool d_extrapolate_quadratically = false;
+    double d_fill_time = 0.0;
+};
+
+HierarchyGhostCellInterpolation::CoarseDataExtension::CoarseDataExtension(
+    const HierarchyGhostCellInterpolation& ghost_fill,
+    std::vector<unsigned int> comp_idxs)
+    : d_ghost_fill(ghost_fill), d_comp_idxs(std::move(comp_idxs))
+{
+    d_extrap_op.setExtrapolationType("QUADRATIC");
+    determine_extension(d_ghost_fill.d_transaction_comps, d_comp_idxs, d_extrapolate_quadratically, d_stencil_width);
+    makeOperators(d_ghost_fill.d_transaction_comps);
+    return;
+} // CoarseDataExtension
+
+void
+HierarchyGhostCellInterpolation::CoarseDataExtension::makeOperators(
+    const std::vector<InterpolationTransactionComponent>& comps)
+{
+    d_comp_ops.clear();
+    d_comp_ops.resize(comps.size());
+    for (const unsigned int comp_idx : d_comp_idxs)
+    {
+        const InterpolationTransactionComponent& comp = comps[comp_idx];
+        if (!uses_robin_coefs(comp)) continue;
+        const int dst_data_idx = comp.d_dst_data_idx;
+        if (comp.d_extend_coarse_data_linearly)
+        {
+            d_comp_ops[comp_idx].linear = std::make_unique<CartExtrapPhysBdryOp>(dst_data_idx, "LINEAR");
+        }
+        else if (detail::get_centering_and_depth(dst_data_idx).centering == detail::DataCentering::CELL)
+        {
+            d_comp_ops[comp_idx].cell_robin = std::make_unique<CartCellRobinPhysBdryOp>(
+                dst_data_idx, comp.d_robin_bc_coefs, d_ghost_fill.d_homogeneous_bc, "QUADRATIC");
+        }
+        else
+        {
+            d_comp_ops[comp_idx].side_robin = std::make_unique<CartSideRobinPhysBdryOp>(
+                dst_data_idx, comp.d_robin_bc_coefs, d_ghost_fill.d_homogeneous_bc, "QUADRATIC");
+        }
+    }
+    return;
+} // makeOperators
+
+void
+HierarchyGhostCellInterpolation::CoarseDataExtension::checkReset(
+    const std::vector<InterpolationTransactionComponent>& comps)
+{
+    bool extrapolate_quadratically = false;
+    int stencil_width = 1;
+    determine_extension(comps, d_comp_idxs, extrapolate_quadratically, stencil_width);
+    if (extrapolate_quadratically != d_extrapolate_quadratically || stencil_width != d_stencil_width)
+    {
+        TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                   << "  the new transaction components require a different extension of the coarse data beyond "
+                      "physical boundaries\n"
+                   << "  call initializeOperatorState() with the new transaction components instead\n");
+    }
+    makeOperators(comps);
+    return;
+} // checkReset
+
+void
+HierarchyGhostCellInterpolation::CoarseDataExtension::setPhysicalBoundaryConditions(
+    Patch<NDIM>& /*patch*/,
+    const double /*fill_time*/,
+    const IntVector<NDIM>& /*ghost_width_to_fill*/)
+{
+    // intentionally blank
+    return;
+} // setPhysicalBoundaryConditions
+
+IntVector<NDIM>
+HierarchyGhostCellInterpolation::CoarseDataExtension::getRefineOpStencilWidth() const
+{
+    return d_stencil_width;
+} // getRefineOpStencilWidth
+
+void
+HierarchyGhostCellInterpolation::CoarseDataExtension::preprocessRefine(Patch<NDIM>& /*fine*/,
+                                                                       const Patch<NDIM>& /*coarse*/,
+                                                                       const Box<NDIM>& /*fine_box*/,
+                                                                       const IntVector<NDIM>& /*ratio*/)
+{
+    // intentionally blank
+    return;
+} // preprocessRefine
+
+void
+HierarchyGhostCellInterpolation::CoarseDataExtension::postprocessRefine(Patch<NDIM>& fine,
+                                                                        const Patch<NDIM>& coarse,
+                                                                        const Box<NDIM>& /*fine_box*/,
+                                                                        const IntVector<NDIM>& /*ratio*/)
+{
+    // Interpolation from coarse data occurs only on patches of the hierarchy.
+    if (!fine.inHierarchy())
+    {
+        return;
+    }
+
+    Pointer<PatchGeometry<NDIM>> pgeom = coarse.getPatchGeometry();
+    if (!pgeom->getTouchesRegularBoundary())
+    {
+        return;
+    }
+
+    // The data of the temporary coarse patch, which SAMRAI passes as const, are scratch data of the schedule.
+    Patch<NDIM>& coarse_patch = const_cast<Patch<NDIM>&>(coarse);
+    for (const unsigned int comp_idx : d_comp_idxs)
+    {
+        if (!d_ghost_fill.d_coarse_fine_fills[comp_idx])
+        {
+            continue;
+        }
+        const InterpolationTransactionComponent& comp = d_ghost_fill.d_transaction_comps[comp_idx];
+        const int dst_data_idx = comp.d_dst_data_idx;
+        Pointer<PatchData<NDIM>> coarse_data = coarse.getPatchData(dst_data_idx);
+        ComponentOps& ops = d_comp_ops[comp_idx];
+        if (ops.cell_robin || ops.side_robin)
+        {
+            // Computing the Robin value uses layers 0 and 1, which exist on every temporary patch next to a boundary.
+            IntVector<NDIM> width = coarse_data->getGhostCellWidth();
+            width.min(IntVector<NDIM>(1));
+            if (ops.cell_robin)
+            {
+                ops.cell_robin->setPhysicalBoundaryConditions(coarse_patch, d_fill_time, width);
+            }
+            else
+            {
+                // Set the data at Dirichlet boundaries here: if the source differs from the destination, the pre-step
+                // of fillData() sets these values only in the destination data.
+                ops.side_robin->setDataAtDirichletBoundaries(coarse_patch, d_fill_time);
+                ops.side_robin->setPhysicalBoundaryConditions(coarse_patch, d_fill_time, width);
+            }
+        }
+        else if (ops.linear)
+        {
+            // Linear extrapolation, like the computation of the Robin value, uses layers 0 and 1.
+            IntVector<NDIM> width = coarse_data->getGhostCellWidth();
+            width.min(IntVector<NDIM>(1));
+            ops.linear->setPhysicalBoundaryConditions(coarse_patch, d_fill_time, width);
+        }
+        else if (d_extrapolate_quadratically)
+        {
+            d_extrap_op.setPatchDataIndex(dst_data_idx);
+            d_extrap_op.setPhysicalBoundaryConditions(coarse_patch, 0.0, coarse_data->getGhostCellWidth());
+        }
+    }
+    return;
+} // postprocessRefine
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
@@ -373,6 +619,13 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         Pointer<SideVariable<NDIM, double>> sc_var = var;
         Pointer<EdgeVariable<NDIM, double>> ec_var = var;
         Pointer<FaceVariable<NDIM, double>> fc_var = var;
+        if (d_transaction_comps[comp_idx].d_extend_coarse_data_linearly && !cc_var)
+        {
+            TBOX_ERROR("HierarchyGhostCellInterpolation::initializeOperatorState():\n"
+                       << "  d_extend_coarse_data_linearly is true for transaction component " << comp_idx
+                       << ", whose data are not cell-centered\n"
+                       << "  set d_extend_coarse_data_linearly only for cell-centered data\n");
+        }
         Pointer<RefineOperator<NDIM>> refine_op = nullptr;
         Pointer<VariableFillPattern<NDIM>> fill_pattern = d_transaction_comps[comp_idx].d_fill_pattern;
         check_in_place_fill_of_patch_boundary_data(d_transaction_comps[comp_idx], var, d_finest_ln);
@@ -391,7 +644,8 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
                     dst_data_idx,
                     src_data_idx,
                     fill_pattern,
-                    d_transaction_comps[comp_idx].d_refine_op_name != "NONE");
+                    d_transaction_comps[comp_idx].d_refine_op_name != "NONE",
+                    !uses_robin_coefs(d_transaction_comps[comp_idx]));
                 comp_strategies[comp_idx].push_back(d_coarse_fine_fills[comp_idx].get());
             }
         }
@@ -431,7 +685,8 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
                     dst_data_idx,
                     src_data_idx,
                     fill_pattern,
-                    d_transaction_comps[comp_idx].d_refine_op_name != "NONE");
+                    d_transaction_comps[comp_idx].d_refine_op_name != "NONE",
+                    !uses_robin_coefs(d_transaction_comps[comp_idx]));
                 comp_strategies[comp_idx].push_back(d_coarse_fine_fills[comp_idx].get());
             }
         }
@@ -503,6 +758,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         group.refine_alg = new RefineAlgorithm<NDIM>();
         std::vector<RefinePatchStrategy<NDIM>*> refine_patch_strategies;
         std::vector<detail::InterfaceFaceGhostCopy*> ghost_copies;
+        bool has_coarse_fine_fill = false;
         for (const unsigned int comp_idx : group.comp_idxs)
         {
             const InterpolationTransactionComponent& comp = d_transaction_comps[comp_idx];
@@ -514,6 +770,14 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             refine_patch_strategies.insert(
                 refine_patch_strategies.end(), comp_strategies[comp_idx].begin(), comp_strategies[comp_idx].end());
             if (d_face_ghost_copies[comp_idx]) ghost_copies.push_back(d_face_ghost_copies[comp_idx].get());
+            has_coarse_fine_fill = has_coarse_fine_fill || d_coarse_fine_fills[comp_idx];
+        }
+
+        // Extend the coarse data before the coarse-fine interpolations use them.
+        if (has_coarse_fine_fill)
+        {
+            group.coarse_extension = std::make_unique<CoarseDataExtension>(*this, group.comp_idxs);
+            refine_patch_strategies.insert(refine_patch_strategies.begin(), group.coarse_extension.get());
         }
         group.refine_strategy = std::make_unique<RefineStrategies>(
             refine_patch_strategies.begin(), refine_patch_strategies.end(), std::move(ghost_copies));
@@ -596,7 +860,9 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                       "interpolation transaction components.\n");
     }
 
-    // The data and the coarse-fine fills are set up once, in initializeOperatorState().
+    // The data and the coarse-fine fills are set up once, in initializeOperatorState(). A reset that adds or removes
+    // the Robin coefficients of a component keeps its choice of one-sided stencils, which stays valid: only the order
+    // of the values at the ends of the interface differs.
     for (unsigned int comp_idx = 0; comp_idx < transaction_comps.size(); ++comp_idx)
     {
         if (transaction_comps[comp_idx].d_consistent_type_2_bdry)
@@ -655,6 +921,15 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                    << "  call initializeOperatorState() with the new transaction components instead\n");
     }
 
+    // The extension of the coarse data is set up once, in initializeOperatorState().
+    for (const ScheduleGroup& group : d_schedule_groups)
+    {
+        if (group.coarse_extension)
+        {
+            group.coarse_extension->checkReset(transaction_comps);
+        }
+    }
+
     // Reset the transaction components.
     d_transaction_comps = transaction_comps;
 
@@ -702,6 +977,13 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         Pointer<NodeVariable<NDIM, double>> nc_var = var;
         Pointer<SideVariable<NDIM, double>> sc_var = var;
         Pointer<EdgeVariable<NDIM, double>> ec_var = var;
+        if (d_transaction_comps[comp_idx].d_extend_coarse_data_linearly && !cc_var)
+        {
+            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                       << "  d_extend_coarse_data_linearly is true for transaction component " << comp_idx
+                       << ", whose data are not cell-centered\n"
+                       << "  set d_extend_coarse_data_linearly only for cell-centered data\n");
+        }
         Pointer<RefineOperator<NDIM>> refine_op = nullptr;
         Pointer<VariableFillPattern<NDIM>> fill_pattern = d_transaction_comps[comp_idx].d_fill_pattern;
         check_in_place_fill_of_patch_boundary_data(d_transaction_comps[comp_idx], var, d_finest_ln);
@@ -879,6 +1161,13 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
 void
 HierarchyGhostCellInterpolation::fillData(double fill_time)
 {
+    for (const ScheduleGroup& group : d_schedule_groups)
+    {
+        if (group.coarse_extension)
+        {
+            group.coarse_extension->setFillTime(fill_time);
+        }
+    }
     IBTK_TIMER_START(t_fill_data);
 
 #if !defined(NDEBUG)

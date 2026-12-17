@@ -388,6 +388,18 @@ public:
     }
 
     /*!
+     * \brief Get the patch data index of the interpolated viscosity on the temporary coarse patches of the velocity
+     * ghost fill of fillVelocityGhostValues(), or IBTK::invalid_index if the viscosity is constant.
+     *
+     * The data exist only during that fill, which copies the interpolated viscosity of the linear operator to the
+     * temporary coarse patches, so that the velocity boundary conditions can use the viscosity there.
+     */
+    inline int getCoarseFillMuPatchDataIndex() const
+    {
+        return d_mu_interp_coarse_fill_idx;
+    }
+
+    /*!
      * \brief Get the scaling factor used for A, p and u_rhs.
      */
     inline const SAMRAI::tbox::Array<double>& getScalingFactor() const
@@ -435,6 +447,13 @@ protected:
      * regridding.
      */
     void initializeLinearOperatorMu(double time);
+
+    /*!
+     * \brief Fill the ghost values of d_U_scratch_idx at the fill time with d_U_bdry_bc_fill_op. Unless the viscosity
+     * is constant, the fill also copies the interpolated viscosity of the linear operator to its temporary coarse
+     * patches, where the velocity boundary conditions use it, so d_mu_interp_linear_op_idx must be set.
+     */
+    void fillVelocityGhostValues(double fill_time);
 
     /*!
      * L1 norm of the discrete divergence of the fluid velocity before regridding.
@@ -569,6 +588,13 @@ protected:
 
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_rho_bdry_bc_fill_op, d_mu_bdry_bc_fill_op,
         d_mu_interp_ghost_fill_op;
+
+    /*
+     * The velocity ghost fill of fillVelocityGhostValues() with a variable viscosity, and the interpolated viscosity
+     * that it copies to its temporary coarse patches.
+     */
+    SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_U_mu_bdry_bc_fill_op;
+    int d_mu_interp_coarse_fill_idx = IBTK::invalid_index;
 
     /*!
      * Double precision values are (optional) factors used to rescale the

@@ -16,6 +16,7 @@
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/VCStaggeredStokesOperator.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/staggered_pressure_extension.h>
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -112,7 +113,8 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                                                              /*consistent_type_2_bdry*/ false,
                                                              d_P_bc_coef,
                                                              d_P_fill_pattern,
-                                                             IBTK::enum_to_string(d_bdry_interp_type));
+                                                             IBTK::enum_to_string(d_bdry_interp_type),
+                                                             detail::EXTEND_P_COARSE_DATA_LINEARLY);
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(d_homogeneous_bc);
     StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
