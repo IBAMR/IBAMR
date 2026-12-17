@@ -1,0 +1,10 @@
+
+IIMethod: mesh part 0 is using FIRST order LAGRANGE finite elements.
+
+
+IIMethod: mesh part 1 is using FIRST order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+t = 1.2500000000e-02 u_L2 = 3.3119471296e-05 u_Linf = 9.3672942241e-05 eps_X = 3.5646202233e-05

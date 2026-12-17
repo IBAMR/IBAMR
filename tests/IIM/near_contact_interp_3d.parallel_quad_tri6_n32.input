@@ -1,0 +1,66 @@
+CASE = "PARALLEL_QUAD"
+ELEM_TYPE_0 = "TRI6"
+ELEM_TYPE_1 = "TRI6"
+N = 32
+N_ELEMS_0 = 6
+N_ELEMS_1 = 12
+GAP = 0.01
+ANGLE_Y_DEG = 15.0
+ANGLE_X_DEG = 10.0
+N2_SIGN = -1
+ALPHA_X = 0.02
+ALPHA_Y = -0.01
+ALPHA_Z = 0.015
+EXPECT_EXACT = FALSE
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu             = 1.0
+   rho            = 1.0
+   enable_logging = FALSE
+}
+
+IBHierarchyIntegrator {
+   enable_logging = FALSE
+}
+
+IIMethod {
+   IB_delta_fcn                         = "IB_4"
+   use_consistent_mass_matrix           = TRUE
+   IB_point_density                     = 2.0
+   min_ghost_cell_width                 = 6
+   wss_calc_width                       = 1.05
+   use_velocity_jump_conditions         = TRUE
+   use_pressure_jump_conditions         = FALSE
+   use_u_interp_correction              = TRUE
+   use_near_contact_u_interp_correction = TRUE
+   perturb_fe_mesh_nodes                = FALSE
+   enable_logging                       = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0, 0, 0), (N - 1, N - 1, N - 1) ]
+   x_lo               = -1.0, -1.0, -1.0
+   x_up               = 1.0, 1.0, 1.0
+   periodic_dimension = 0, 0, 0
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 8, 8, 8
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {}
