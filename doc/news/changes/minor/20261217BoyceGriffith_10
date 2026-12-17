@@ -1,0 +1,3 @@
+Fixed: IBTK::LDataManager::spread() no longer loses the contributions of points that have moved since the last redistribution to the sides, nodes, and edges that patches share, for the spreading kernels PIECEWISE_CONSTANT, COMPOSITE_BSPLINE_45, COMPOSITE_BSPLINE_54, and USER_DEFINED with an odd stencil size. The ghost width of the Lagrangian index data is at least the new IBTK::LEInteractor::getMinimumIndexGhostWidth() of the spreading kernel and no longer depends on the interpolation kernel; the Eulerian ghost width does not change.
+<br>
+(Boyce Griffith, 2026/12/17)
