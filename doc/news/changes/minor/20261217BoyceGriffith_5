@@ -1,0 +1,3 @@
+Improved: IBTK::MarkerPatchHierarchy reassigns markers to patches only in reinit(), for example at a regrid, and no longer after every time step.
+<br>
+(Boyce Griffith, 2026/12/17)
