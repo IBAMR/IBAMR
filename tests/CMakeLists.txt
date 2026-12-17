@@ -251,6 +251,7 @@ ENDIF()
 # IMP:
 IF(${IBAMR_HAVE_LIBMESH})
   SETUP_2D(IMP explicit_ex0.cpp)
+  SETUP_2D(IMP spread_periodic.cpp)
 ENDIF()
 
 # IIM:

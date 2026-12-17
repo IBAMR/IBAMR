@@ -1,0 +1,11 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+WARNING: IMPMethod implementation currently requires that the initial velocity is *zero*.
+IMPInitializer:  Deallocating initialization data.
+patches on the level = 4
+number of face pairs compared = 256
+max |f| = 58.2742
+integral of |f|: 17.5824
+max face difference relative to max |f| is below 1e-12
+net force relative to the integral of |f| is below 1e-12
