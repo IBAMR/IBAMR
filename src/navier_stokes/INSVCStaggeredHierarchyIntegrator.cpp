@@ -816,6 +816,62 @@ INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const d
 } // setLinearOperatorMu
 
 void
+INSVCStaggeredHierarchyIntegrator::initializeLinearOperatorMu(const double time)
+{
+    if (d_mu_is_const)
+    {
+        return;
+    }
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int mu_current_idx =
+        (d_adv_diff_hier_integrators.size() > 0 && d_mu_adv_diff_var) ?
+            var_db->mapVariableAndContextToIndex(d_mu_adv_diff_var,
+                                                 d_adv_diff_hier_integrators[d_mu_adv_diff_idx]->getCurrentContext()) :
+            d_mu_current_idx;
+
+    // The scratch data exist only during the time step. The data of the linear operators persist.
+    const int coarsest_ln = 0;
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+    Pointer<PatchLevel<NDIM>> coarsest_level = d_hierarchy->getPatchLevel(coarsest_ln);
+    const bool allocate_scratch = !coarsest_level->checkAllocated(d_mu_scratch_idx);
+    const bool allocate_interp = !coarsest_level->checkAllocated(d_mu_interp_idx);
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        if (allocate_scratch)
+        {
+            level->allocatePatchData(d_mu_scratch_idx, time);
+        }
+        if (allocate_interp)
+        {
+            level->allocatePatchData(d_mu_interp_idx, time);
+        }
+        if (!level->checkAllocated(d_mu_linear_op_idx))
+        {
+            level->allocatePatchData(d_mu_linear_op_idx, time);
+        }
+        if (!level->checkAllocated(d_mu_interp_linear_op_idx))
+        {
+            level->allocatePatchData(d_mu_interp_linear_op_idx, time);
+        }
+    }
+    setLinearOperatorMu(mu_current_idx, time);
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        if (allocate_scratch)
+        {
+            level->deallocatePatchData(d_mu_scratch_idx);
+        }
+        if (allocate_interp)
+        {
+            level->deallocatePatchData(d_mu_interp_idx);
+        }
+    }
+    return;
+} // initializeLinearOperatorMu
+
+void
 INSVCStaggeredHierarchyIntegrator::setStokesSolverNeedsInit()
 {
     d_stokes_solver_needs_init = true;
@@ -1753,9 +1809,13 @@ INSVCStaggeredHierarchyIntegrator::regridHierarchyEndSpecialized()
 } // regridHierarchyEndSpecialized
 
 void
-INSVCStaggeredHierarchyIntegrator::initializeCompositeHierarchyDataSpecialized(const double /*init_data_time*/,
+INSVCStaggeredHierarchyIntegrator::initializeCompositeHierarchyDataSpecialized(const double init_data_time,
                                                                                const bool initial_time)
 {
+    // The velocity ghost fill reads the interpolated viscosity, which is not set before the first time step. Levels
+    // created by regridding have no such data.
+    initializeLinearOperatorMu(init_data_time);
+
     if (initial_time && d_Q_fcn) return;
 
     // Project the interpolated velocity if needed.

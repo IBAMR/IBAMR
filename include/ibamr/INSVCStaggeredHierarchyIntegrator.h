@@ -420,6 +420,13 @@ protected:
     void setLinearOperatorMu(int mu_idx, double time);
 
     /*!
+     * Allocate the viscosity data of the linear operators on the levels that lack them and set them from the current
+     * viscosity, unless it is constant. The integrator calls this function when the hierarchy is initialized and after
+     * regridding.
+     */
+    void initializeLinearOperatorMu(double time);
+
+    /*!
      * L1 norm of the discrete divergence of the fluid velocity before regridding.
      */
     double d_div_U_norm_1_pre = 0.0;
