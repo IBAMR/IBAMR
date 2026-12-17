@@ -1,0 +1,3 @@
+Improved: IBTK::LEInteractor computes kernel weights from each point's offset from the data point below it, so interpolated values are bitwise independent of the patch layout and the periodic image if the ghost values are. Interpolated values change in the last bits.
+<br>
+(Boyce Griffith, 2026/11/20)
