@@ -422,6 +422,17 @@ public:
 
 protected:
     /*!
+     * \brief Set d_mu_linear_op_idx and d_mu_interp_linear_op_idx from the viscosity with patch data index mu_idx.
+     *
+     * d_mu_scratch_idx and d_mu_interp_idx must be allocated.
+     *
+     * The viscosity ghost values outside physical boundaries are at least half their reference values, as defined by
+     * IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent::d_bound_ghost_values_below_by_half_reference.
+     * They are positive if the viscosity in the domain is positive and the Dirichlet viscosity data are positive.
+     */
+    void setLinearOperatorMu(int mu_idx, double time);
+
+    /*!
      * L1 norm of the discrete divergence of the fluid velocity before regridding.
      */
     double d_div_U_norm_1_pre = 0.0;

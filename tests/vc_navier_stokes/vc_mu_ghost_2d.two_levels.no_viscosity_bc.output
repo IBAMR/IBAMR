@@ -1,0 +1,6 @@
+INSVCStaggeredNonConservativeHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSVCStaggeredNonConservativeHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+smallest viscosity in the cells, including ghost cells = 10.2656
+smallest viscosity at the nodes, including ghost nodes = 10.2656
+smallest viscosity in the coarse-fine ghost cells of the finest level = 15.3984
