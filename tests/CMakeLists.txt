@@ -105,6 +105,7 @@ SETUP_3D(adv_diff adv_diff_convec_opers.cpp)
 
 # advect:
 SETUP_2D(advect advect_01.cpp)
+SETUP_2D(advect advect_registration_order.cpp)
 SETUP_3D(advect advect_01.cpp)
 
 # coarsen:
