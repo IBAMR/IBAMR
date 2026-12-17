@@ -20,6 +20,7 @@
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 #include <ibamr/INSProjectionBcCoef.h>
 #include <ibamr/INSStaggeredConvectiveOperatorManager.h>
+#include <ibamr/INSStaggeredDivergenceFreePhysBdryOp.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredPressureBcCoef.h>
 #include <ibamr/INSVCStaggeredVelocityBcCoef.h>
@@ -530,6 +531,9 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
     d_F_div_var = new SideVariable<NDIM, double>(d_object_name + "::F_div");
     d_EE_var = new CellVariable<NDIM, double>(d_object_name + "::EE", NDIM * NDIM);
 
+    d_divergence_free_velocity_phys_bdry_op =
+        std::make_unique<INSStaggeredDivergenceFreePhysBdryOp>(this, /*homogeneous_bc*/ false);
+
     return;
 } // INSVCStaggeredHierarchyIntegrator
 
@@ -637,6 +641,12 @@ INSVCStaggeredHierarchyIntegrator::getStokesSolver()
     }
     return d_stokes_solver;
 } // getStokesSolver
+
+IBTK::RobinPhysBdryPatchStrategy*
+INSVCStaggeredHierarchyIntegrator::getDivergenceFreeVelocityPhysBdryOp()
+{
+    return d_divergence_free_velocity_phys_bdry_op.get();
+} // getDivergenceFreeVelocityPhysBdryOp
 
 void
 INSVCStaggeredHierarchyIntegrator::limitMuGhostCells(const double fill_time)
@@ -1411,6 +1421,9 @@ INSVCStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(const double cur
 {
     INSHierarchyIntegrator::preprocessIntegrateHierarchy(current_time, new_time, num_cycles);
 
+    // The types of the boundary conditions may change other than with the fill time.
+    d_divergence_free_velocity_phys_bdry_op->checkBoundaryConditionTypes();
+
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 
@@ -1957,6 +1970,9 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
     NULL_USE(finest_level);
 #endif
     const int finest_hier_level = hierarchy->getFinestLevelNumber();
+
+    // Discard the cached data of the divergence-free velocity boundary operator.
+    d_divergence_free_velocity_phys_bdry_op->clearCache();
 
     // Reset the hierarchy operations objects for the new hierarchy configuration.
     d_hier_cc_data_ops->setPatchHierarchy(hierarchy);
