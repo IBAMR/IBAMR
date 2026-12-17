@@ -17,6 +17,7 @@
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
+#include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -419,6 +420,28 @@ compute_tangential_extension(const Box<NDIM>& box, const int data_axis)
     extended_box.upper()(data_axis) += 1;
     return extended_box;
 } // compute_tangential_extension
+
+// Stop with an error if the patch and its filled ghost cells contain fewer than min_inward_layers cells inward from the
+// boundary along axis. If opposite_face_is_set, the face on the opposite boundary of the patch is not one of them.
+void
+check_inward_layers_available(const Box<NDIM>& patch_box,
+                              const unsigned int axis,
+                              const int min_inward_layers,
+                              const int filled_width,
+                              const bool opposite_face_is_set = false)
+{
+    const int opposite_width = opposite_face_is_set ? 1 : 0;
+    if (patch_box.numberCells(axis) + filled_width - opposite_width < min_inward_layers)
+    {
+        TBOX_ERROR("CartSideRobinPhysBdryOp::setPhysicalBoundaryConditions():\n"
+                   << "  QUADRATIC interpolation along axis " << axis << " uses " << min_inward_layers
+                   << " cells inward from the boundary, more than the patch width (" << patch_box.numberCells(axis)
+                   << ") plus the filled ghost width (" << filled_width << ")"
+                   << (opposite_face_is_set ? ", less the Dirichlet face of the opposite boundary" : "") << "\n"
+                   << "  the domain must be at least " << min_inward_layers + opposite_width
+                   << " cells wide along axis " << axis << "\n");
+    }
+}
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -655,6 +678,58 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
+    // Set the boundary condition coefficients of depth d on a boundary box.
+    auto set_bc_coefs = [&](const BoundaryBox<NDIM>& trimmed_bdry_box,
+                            const int d,
+                            Pointer<ArrayData<NDIM, double>> acoef_data,
+                            Pointer<ArrayData<NDIM, double>> bcoef_data,
+                            Pointer<ArrayData<NDIM, double>> gcoef_data)
+    {
+        RobinBcCoefStrategy<NDIM>* bc_coef = d_bc_coefs[NDIM * d + trimmed_bdry_box.getLocationIndex() / 2];
+        auto const extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
+        if (extended_bc_coef)
+        {
+            extended_bc_coef->setTargetPatchDataIndex(patch_data_idx);
+            extended_bc_coef->setHomogeneousBc(d_homogeneous_bc);
+        }
+        bc_coef->setBcCoefs(acoef_data, bcoef_data, gcoef_data, var, patch, trimmed_bdry_box, fill_time);
+        if (d_homogeneous_bc && !extended_bc_coef)
+        {
+            gcoef_data->fillAll(0.0);
+        }
+        if (extended_bc_coef)
+        {
+            extended_bc_coef->clearTargetPatchDataIndex();
+        }
+    };
+    auto trim_bdry_box = [&](const BoundaryBox<NDIM>& bdry_box)
+    {
+        const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
+        return BoundaryBox<NDIM>(
+            bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), bdry_box.getLocationIndex());
+    };
+    // Return whether the patch touches the boundary with location index opposite_location_index and the boundary
+    // condition of depth d is Dirichlet on one of its faces.
+    auto opposite_has_dirichlet_face = [&](const int opposite_location_index, const int d)
+    {
+        for (int n = 0; n < n_physical_codim1_boxes; ++n)
+        {
+            if (physical_codim1_boxes[n].getLocationIndex() == opposite_location_index)
+            {
+                const BoundaryBox<NDIM> trimmed_bdry_box = trim_bdry_box(physical_codim1_boxes[n]);
+                const Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+                Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> gcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                set_bc_coefs(trimmed_bdry_box, d, acoef_data, bcoef_data, gcoef_data);
+                const double* const b = bcoef_data->getPointer();
+                const double* const b_end = b + bcoef_data->getBox().size();
+                return std::find(b, b_end, 0.0) != b_end;
+            }
+        }
+        return false;
+    };
+
     // Set the boundary condition coefficients and then set the ghost cell
     // values.
     for (int n = 0; n < n_physical_codim1_boxes; ++n)
@@ -662,25 +737,39 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
         const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
         const unsigned int location_index = bdry_box.getLocationIndex();
         const unsigned int bdry_normal_axis = location_index / 2;
-        const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
-        const BoundaryBox<NDIM> trimmed_bdry_box(
-            bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), location_index);
+        const int opposite_location_index = location_index % 2 == 0 ? location_index + 1 : location_index - 1;
+        const bool touches_opposite_bdry = detail::touches_opposite_boundary(physical_codim1_boxes, location_index);
+        const int filled_width = touches_opposite_bdry ? 0 : gcw_to_fill(bdry_normal_axis);
+        const BoundaryBox<NDIM> trimmed_bdry_box = trim_bdry_box(bdry_box);
         const Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
         Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
         Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
         Pointer<ArrayData<NDIM, double>> gcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
         for (int d = 0; d < patch_data_depth; ++d)
         {
-            RobinBcCoefStrategy<NDIM>* bc_coef = d_bc_coefs[NDIM * d + bdry_normal_axis];
-            auto const extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
-            if (extended_bc_coef)
+            set_bc_coefs(trimmed_bdry_box, d, acoef_data, bcoef_data, gcoef_data);
+            // The check can stop only if the patch and its filled ghost cells have fewer than gcw + 1 cells
+            // inward. It runs in the fill, not at set-up, because SAMRAI's temporary coarse patches are private to
+            // the refine schedule and exist only during the fill, and because it depends on the boundary
+            // coefficients, which are evaluated in the fill.
+            if (d_type == "QUADRATIC" &&
+                patch_box.numberCells(bdry_normal_axis) + filled_width - 1 < patch_data_gcw + 1)
             {
-                extended_bc_coef->setTargetPatchDataIndex(patch_data_idx);
-                extended_bc_coef->setHomogeneousBc(d_homogeneous_bc);
+                // The interpolation uses g + 1 faces inward from the boundary where b = 0 (Dirichlet), because ghost
+                // layer k reads the faces k and k + 1, and g faces elsewhere.
+                const double* const b = bcoef_data->getPointer();
+                const double* const b_end = b + bcoef_data->getBox().size();
+                const bool has_dirichlet = std::find(b, b_end, 0.0) != b_end;
+
+                // The face on the opposite boundary is not an interior value if the opposite boundary has a
+                // Dirichlet face, because the fill of that boundary sets it.
+                const bool opposite_face_is_set = opposite_has_dirichlet_face(opposite_location_index, d);
+                check_inward_layers_available(patch_box,
+                                              bdry_normal_axis,
+                                              has_dirichlet ? patch_data_gcw + 1 : patch_data_gcw,
+                                              filled_width,
+                                              opposite_face_is_set);
             }
-            bc_coef->setBcCoefs(acoef_data, bcoef_data, gcoef_data, var, patch, trimmed_bdry_box, fill_time);
-            if (d_homogeneous_bc && !extended_bc_coef) gcoef_data->fillAll(0.0);
-            if (extended_bc_coef) extended_bc_coef->clearTargetPatchDataIndex();
             if (location_index == 0 || location_index == 1)
             {
                 if (d_type == "LINEAR")
@@ -898,6 +987,17 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
         const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
         const unsigned int location_index = bdry_box.getLocationIndex();
         const unsigned int bdry_normal_axis = location_index / 2;
+        if (d_type == "QUADRATIC")
+        {
+            // The check runs in the fill, not at set-up, because SAMRAI's temporary coarse patches are private to the
+            // refine schedule and exist only during the fill.
+            check_inward_layers_available(patch_box,
+                                          bdry_normal_axis,
+                                          patch_data_gcw + 1,
+                                          detail::touches_opposite_boundary(physical_codim1_boxes, location_index) ?
+                                              0 :
+                                              gcw_to_fill(bdry_normal_axis));
+        }
         const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw_to_fill);
         const BoundaryBox<NDIM> trimmed_bdry_box(
             bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), location_index);
