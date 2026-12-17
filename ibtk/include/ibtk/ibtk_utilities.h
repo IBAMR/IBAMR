@@ -27,6 +27,7 @@
 #include <tbox/Pointer.h>
 #include <tbox/Utilities.h>
 
+#include <CartesianGridGeometry.h>
 #include <PatchHierarchy.h>
 #include <SAMRAIVectorReal.h>
 
@@ -41,6 +42,15 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <sstream>
 #include <string>
 #include <utility>
+
+namespace SAMRAI
+{
+namespace xfer
+{
+template <int DIM>
+class Geometry;
+} // namespace xfer
+} // namespace SAMRAI
 
 /////////////////////////////// MACRO DEFINITIONS ////////////////////////////
 
@@ -175,6 +185,14 @@ double get_min_patch_dx(const SAMRAI::hier::PatchLevel<NDIM>& patch_level);
  * the depths differ, only the common components are copied.
  */
 void copy_ghost_region(const SAMRAI::hier::PatchLevel<NDIM>& patch_level, int dst_idx, int src_idx);
+
+/*!
+ * \brief Register the IBTK coarsen and refine operators (cubic cell and side coarsening, RT0 side coarsening, and RT0
+ * side refinement) with \a geometry.
+ *
+ * Further calls on the same geometry do nothing.
+ */
+void register_ibtk_transfer_operators(SAMRAI::geom::CartesianGridGeometry<NDIM>& geometry);
 
 namespace detail
 {
