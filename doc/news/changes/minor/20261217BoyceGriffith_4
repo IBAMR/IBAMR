@@ -1,0 +1,3 @@
+Fixed: IBAMR::IMPMethod::spreadForce() no longer loses force from material points within the kernel width of a periodic boundary.
+<br>
+(Boyce Griffith, 2026/12/17)
