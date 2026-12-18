@@ -1,0 +1,3 @@
+Fixed: IBAMR::IBFESurfaceMethod no longer uses stale pressure jumps at nodes owned by another process: the ghost values of the pressure jumps are now updated before the jumps are imposed.
+<br>
+(Boyce Griffith, 2026/12/18)
