@@ -430,17 +430,19 @@ AllenCahnHierarchyIntegrator::preprocessIntegrateHierarchy(const double current_
         if (d_lf_convective_op_needs_init)
         {
             d_lf_convective_op->initializeOperatorState(*d_lf_sol, *d_lf_rhs);
+            d_H_convective_op->initializeOperatorState(*d_lf_sol, *d_lf_rhs);
             d_lf_convective_op_needs_init = false;
         }
         d_lf_convective_op->setAdvectionVelocity(d_u_adv_current_idx);
         d_lf_convective_op->setSolutionTime(current_time);
+        d_H_convective_op->setSolutionTime(current_time);
         d_hier_cc_data_ops->copyData(d_lf_scratch_idx, d_lf_current_idx);
         d_hier_cc_data_ops->copyData(H_scratch_idx, H_current_idx);
 
         // Checking whether the CellConvectiveOperator can be used for div (H lf u)
         d_lf_convective_op->interpolateToFaceOnHierarchy(
             d_lf_interp_idx, d_lf_scratch_idx, d_u_adv_current_idx, /*synch_cf_bdry*/ false);
-        d_lf_convective_op->interpolateToFaceOnHierarchy(
+        d_H_convective_op->interpolateToFaceOnHierarchy(
             d_H_interp_idx, H_scratch_idx, d_u_adv_current_idx, /*synch_cf_bdry*/ false);
         d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_interp_idx, d_H_interp_idx);
         d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_flux_idx, d_u_adv_current_idx);
@@ -757,11 +759,12 @@ AllenCahnHierarchyIntegrator::integrateHierarchySpecialized(const double current
                 // H_pre_idx is used to use the same flux used in the advection of H.
                 d_hier_cc_data_ops->linearSum(H_scratch_idx, 0.5, H_current_idx, 0.5, d_H_pre_idx);
                 d_lf_convective_op->setSolutionTime(half_time);
+                d_H_convective_op->setSolutionTime(half_time);
 
                 // Checking whether the CellConvectiveOperator can be used for div (H lf u)
                 d_lf_convective_op->interpolateToFaceOnHierarchy(
                     d_lf_interp_idx, d_lf_scratch_idx, d_u_adv_scratch_idx, /*synch_cf_bdry*/ false);
-                d_lf_convective_op->interpolateToFaceOnHierarchy(
+                d_H_convective_op->interpolateToFaceOnHierarchy(
                     d_H_interp_idx, H_scratch_idx, d_u_adv_scratch_idx, /*synch_cf_bdry*/ false);
                 d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_interp_idx, d_H_interp_idx);
                 d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_flux_idx, d_u_adv_scratch_idx);
@@ -775,11 +778,12 @@ AllenCahnHierarchyIntegrator::integrateHierarchySpecialized(const double current
                 // H_pre_idx is used to use the same flux used in the advection of H.
                 d_hier_cc_data_ops->copyData(H_scratch_idx, d_H_pre_idx);
                 d_lf_convective_op->setSolutionTime(new_time);
+                d_H_convective_op->setSolutionTime(new_time);
 
                 // Checking whether the CellConvectiveOperator can be used for div (H lf u)
                 d_lf_convective_op->interpolateToFaceOnHierarchy(
                     d_lf_interp_idx, d_lf_scratch_idx, d_u_adv_new_idx, /*synch_cf_bdry*/ false);
-                d_lf_convective_op->interpolateToFaceOnHierarchy(
+                d_H_convective_op->interpolateToFaceOnHierarchy(
                     d_H_interp_idx, H_scratch_idx, d_u_adv_new_idx, /*synch_cf_bdry*/ false);
                 d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_interp_idx, d_H_interp_idx);
                 d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_flux_idx, d_u_adv_new_idx);
@@ -1242,6 +1246,13 @@ AllenCahnHierarchyIntegrator::getAllenCahnEquationConvectiveOperator(Pointer<Cel
                                                               d_lf_convective_op_input_db,
                                                               d_lf_convective_difference_form,
                                                               lf_bc_coef);
+
+        // The Heaviside function is interpolated with its own boundary condition.
+        d_H_convective_op = new AdvDiffCUIConvectiveOperator(d_object_name + "::HConvectiveOperator",
+                                                             H_var,
+                                                             d_lf_convective_op_input_db,
+                                                             d_lf_convective_difference_form,
+                                                             H_bc_coef);
         d_lf_convective_op_needs_init = true;
     }
     return d_lf_convective_op;

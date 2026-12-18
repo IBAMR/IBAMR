@@ -291,6 +291,7 @@ private:
     std::string d_lf_convective_op_type = d_default_convective_op_type;
     SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> d_lf_convective_op_input_db = d_default_convective_op_input_db;
     SAMRAI::tbox::Pointer<CellConvectiveOperator> d_lf_convective_op = nullptr;
+    SAMRAI::tbox::Pointer<CellConvectiveOperator> d_H_convective_op = nullptr;
     bool d_lf_convective_op_needs_init = false;
 
     /*!
