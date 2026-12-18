@@ -377,9 +377,8 @@ main(int argc, char* argv[])
         check_fine_level_agreement(level, fine, grid_geometry, Q_idx, axes, is_cell, failures);
 
         // Check that the cells that the no-corners fill fills have the values of the default fill, to the bit: the
-        // ghost cells across the faces of each patch, as wide as the ghost width. Another patch holds each face of the
-        // fine level among them. The no-corners refine schedule sets it if a cell of that patch that touches the face
-        // is in the ghost box of the patch. It does not set the other faces of the fine level, which are not compared.
+        // ghost cells across the faces of each patch, as wide as the ghost width. These include every face of the fine
+        // level among them, also the face of a neighboring patch that bounds a gap of the width of the ghost region.
         {
             int num_compared = 0, num_differ = 0;
             std::string first_differ;
@@ -412,30 +411,16 @@ main(int argc, char* argv[])
                                                {
                                                    return;
                                                }
-                                               if (ax >= 0 && in_fine_level(fine, ax, i))
-                                               {
-                                                   // The cells above and below the face.
-                                                   hier::Index<NDIM> below = i;
-                                                   below(ax) -= 1;
-                                                   const Box<NDIM> ghost_cells =
-                                                       Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(ghost_width));
-                                                   const bool copied =
-                                                       (ghost_cells.contains(i) && in_fine_level(fine, -1, i)) ||
-                                                       (ghost_cells.contains(below) && in_fine_level(fine, -1, below));
-                                                   if (!copied)
-                                                   {
-                                                       return;
-                                                   }
-                                               }
                                                ++num_compared;
                                                const double v = get_value(patch, Q_idx, ax, i);
                                                const double v_nc = get_value(patch, Q_nc_idx, ax, i);
-                                               if (!same_bits(v, v_nc) && num_differ++ == 0)
+                                               if (!same_bits(v, v_nc) && num_differ++ < 20)
                                                {
                                                    std::ostringstream os;
-                                                   os << "axis " << ax << " index " << i << " default fill " << v
-                                                      << " no-corners fill " << v_nc;
-                                                   first_differ = os.str();
+                                                   os << "    axis " << ax << " index " << i << " patch "
+                                                      << patch->getBox() << " default fill " << v << " no-corners fill "
+                                                      << v_nc << "\n";
+                                                   first_differ += os.str();
                                                }
                                            });
                         }
@@ -450,9 +435,9 @@ main(int argc, char* argv[])
             if (num_differ_all > 0)
             {
                 failures << "  " << num_differ_all
-                         << " ghost values of the no-corners fill differ from the default fill; first on process "
-                            "with a difference: "
-                         << first_differ << "\n";
+                         << " ghost values of the no-corners fill differ from the default fill (the first ones on this "
+                            "process):\n"
+                         << first_differ;
             }
         }
 

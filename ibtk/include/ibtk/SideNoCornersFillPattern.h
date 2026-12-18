@@ -140,6 +140,16 @@ public:
                             int src_level_num) const override;
 
     /*!
+     * Return true for every stencil width. The overlaps of the refine schedule are then restricted to the data of the
+     * source patch with priority under the rule of IBSAMRAI2, so a face that several patches share comes from the
+     * patch with priority, as with the default fill pattern. Otherwise the same-level copy leaves unset the faces that
+     * a neighboring patch has on its boundary across a gap of exactly the stencil width, if the width exceeds one, and
+     * at a width of one takes the last-written copy of a shared face, which differs from the copy of the patch with
+     * priority if the copies are not synchronized.
+     */
+    bool restrictOverlapsToOwnedData() const override;
+
+    /*!
      * Set the target patch level number for the variable fill pattern.
      */
     void setTargetPatchLevelNumber(int level_num) override;
