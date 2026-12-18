@@ -391,7 +391,7 @@ AllenCahnHierarchyIntegrator::preprocessIntegrateHierarchy(const double current_
     // Initialize the RHS operator and compute the RHS vector for lf equation.
     Pointer<LaplaceOperator> lf_rhs_op = d_lf_rhs_op;
     lf_rhs_op->setPoissonSpecifications(lf_rhs_op_spec);
-    lf_rhs_op->setPhysicalBcCoef(d_lf_bc_coef);
+    lf_rhs_op->setPhysicalBcCoef(getLiquidFractionPhysicalBcCoef());
     lf_rhs_op->setHomogeneousBc(false);
     lf_rhs_op->setSolutionTime(current_time);
     lf_rhs_op->setTimeInterval(current_time, new_time);
@@ -685,7 +685,7 @@ AllenCahnHierarchyIntegrator::integrateHierarchySpecialized(const double current
     // Initialize the linear solver for lf equation.
     Pointer<PoissonSolver> lf_solver = d_lf_solver;
     lf_solver->setPoissonSpecifications(lf_solver_spec);
-    lf_solver->setPhysicalBcCoef(d_lf_bc_coef);
+    lf_solver->setPhysicalBcCoef(getLiquidFractionPhysicalBcCoef());
     lf_solver->setHomogeneousBc(false);
     lf_solver->setSolutionTime(new_time);
     lf_solver->setTimeInterval(current_time, new_time);
@@ -1228,7 +1228,7 @@ AllenCahnHierarchyIntegrator::getAllenCahnEquationConvectiveOperator(Pointer<Cel
 #endif
     if (!d_lf_convective_op)
     {
-        std::vector<RobinBcCoefStrategy<NDIM>*> lf_bc_coef(1, d_lf_bc_coef);
+        std::vector<RobinBcCoefStrategy<NDIM>*> lf_bc_coef(1, getLiquidFractionPhysicalBcCoef());
         std::vector<RobinBcCoefStrategy<NDIM>*> H_bc_coef = getPhysicalBcCoefs(H_var);
 
         // Since the Allen-Cahn equation requires the convective derivative div(lf*H*u),
@@ -1409,7 +1409,7 @@ AllenCahnHierarchyIntegrator::resetHierarchyConfigurationSpecialized(const Point
                                                                 "CONSERVATIVE_COARSEN",
                                                                 "LINEAR",
                                                                 false,
-                                                                d_lf_bc_coef);
+                                                                getLiquidFractionPhysicalBcCoef());
     d_lf_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_lf_bdry_bc_fill_op->initializeOperatorState(lf_transaction_comps, d_hierarchy);
 

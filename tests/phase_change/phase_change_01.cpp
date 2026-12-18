@@ -326,7 +326,7 @@ main(int argc, char* argv[])
         time_integrator->setTemperaturePhysicalBcCoef(T_var, T_bc_coef);
 
         RobinBcCoefStrategy<NDIM>* lf_bc_coef = nullptr;
-        if (allen_cahn_integrator)
+        if (allen_cahn_integrator && input_db->keyExists("LiquidFractionBcCoefs"))
         {
             lf_bc_coef = new muParserRobinBcCoefs(
                 "lf_bc_coef", app_initializer->getComponentDatabase("LiquidFractionBcCoefs"), grid_geometry);
