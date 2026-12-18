@@ -1,0 +1,36 @@
+// Two boxes that touch only along an edge, with their x extents equal. No ghost cell of the second box lies outside
+// the domain without a boundary box, so gridding must complete.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(2,0,0), (13,15,7)], [(2,16,8), (13,31,15)]
+   x_lo         = 0, 0, 0
+   x_up         = 0.75, 2, 1
+   periodic_dimension = 0, 0, 0
+}
+
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4, 4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
