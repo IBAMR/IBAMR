@@ -210,6 +210,8 @@ SETUP_2D(refine side_no_corners_fill_pattern.cpp)
 SETUP_3D(refine side_no_corners_fill_pattern.cpp)
 SETUP_2D(refine variable_fill_pattern.cpp)
 SETUP_3D(refine variable_fill_pattern.cpp)
+SETUP_2D(refine tag_buffer_layout.cpp)
+SETUP_3D(refine tag_buffer_layout.cpp)
 
 # spread:
 IF(${IBAMR_HAVE_LIBMESH})
