@@ -430,6 +430,13 @@ main(int argc, char* argv[])
         std::vector<std::pair<std::string, Pointer<Variable<NDIM>>>> variables = { { "T", T_var },
                                                                                    { "lf", lf_var },
                                                                                    { "lf_gradient", lf_gradient_var } };
+        if (allen_cahn_integrator)
+        {
+            // The chemical potential is computed by every Allen-Cahn step.
+            Pointer<Variable<NDIM>> zeta_var = var_db->getVariable("chemical_potential_var");
+            TBOX_ASSERT(zeta_var);
+            variables.emplace_back("zeta", zeta_var);
+        }
         for (const auto& name_and_var : variables)
         {
             const int idx =

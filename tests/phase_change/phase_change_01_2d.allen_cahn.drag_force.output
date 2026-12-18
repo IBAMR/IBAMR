@@ -11,6 +11,10 @@ lf_gradient norms:
   L1-norm:  0.2505206558
   L2-norm:  1.170074463
   max-norm: 8.069538835
+zeta norms:
+  L1-norm:  0.007369901864
+  L2-norm:  0.03867591551
+  max-norm: 0.3208244204
 drag coefficient norms on the finest level:
   L1-norm:  26065.11583
   L2-norm:  97513.26227
