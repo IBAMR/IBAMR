@@ -47,7 +47,7 @@
 // Set up application namespace declarations
 #include <ibtk/app_namespaces.h>
 
-double
+static double
 linear_f(const double* const x)
 {
     double val = 0.0;
@@ -58,7 +58,7 @@ linear_f(const double* const x)
     return val;
 }
 
-double
+static double
 quadratic_f(const double* const x)
 {
     double val = 0.0;
@@ -169,6 +169,21 @@ check_ghost_value_weights(Patch<NDIM>& patch,
     }
 } // check_ghost_value_weights
 
+// A quadratic function with the cross terms x[d] * x[e].
+static double
+quadratic_mixed_f(const double* const x)
+{
+    double val = quadratic_f(x);
+    for (int d = 0; d < NDIM; ++d)
+    {
+        for (int e = d + 1; e < NDIM; ++e)
+        {
+            val += x[d] * x[e];
+        }
+    }
+    return val;
+}
+
 /*******************************************************************************
  * For each run, the input filename must be given on the command line.  In all *
  * cases, the command line is:                                                 *
@@ -246,7 +261,7 @@ main(int argc, char* argv[])
         using fcn_type = double (*)(const double* const);
         std::map<std::string, fcn_type> fcn_map;
         fcn_map["LINEAR"] = &linear_f;
-        fcn_map["QUADRATIC"] = &quadratic_f;
+        fcn_map["QUADRATIC"] = test_db->getBoolWithDefault("MIXED_TERMS", false) ? &quadratic_mixed_f : &quadratic_f;
 
         // Create cell-centered data and extrapolate that data at physical
         // boundaries to obtain ghost cell values.
@@ -337,42 +352,20 @@ main(int argc, char* argv[])
                     bc_fill_op.setPhysicalBoundaryConditions(*patch, 0.0, data->getGhostCellWidth());
 
                     warning = false;
-                    std::vector<Box<NDIM>> ghost_boxes;
-                    if (extrap_type == "LINEAR")
+                    for (CellIterator<NDIM> ci(data->getGhostBox()); ci; ci++)
                     {
-                        ghost_boxes.push_back(data->getGhostBox());
-                    }
-                    else if (extrap_type == "QUADRATIC")
-                    {
-                        ghost_boxes.push_back(patch->getBox());
-                        const tbox::Array<BoundaryBox<NDIM>>& codim1_boxes =
-                            PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
-                        if (codim1_boxes.size() != 0)
+                        const CellIndex<NDIM>& i = ci();
+                        double X[NDIM];
+                        for (unsigned int d = 0; d < NDIM; ++d)
                         {
-                            for (int n = 0; n < codim1_boxes.size(); ++n)
-                            {
-                                const BoundaryBox<NDIM>& bdry_box = codim1_boxes[n];
-                                ghost_boxes.push_back(pgeom->getBoundaryFillBox(bdry_box, patch->getBox(), gcw));
-                            }
+                            X[d] = x_lower[d] + dx[d] * (static_cast<double>(i(d) - patch_lower(d)) + 0.5);
                         }
-                    }
-                    for (const auto& box : ghost_boxes)
-                    {
-                        for (CellIterator<NDIM> ci(box); ci; ci++)
+                        double val = fcn_map[function_type](X);
+                        if (!IBTK::rel_equal_eps(val, (*data)(i)))
                         {
-                            const CellIndex<NDIM>& i = ci();
-                            double X[NDIM];
-                            for (unsigned int d = 0; d < NDIM; ++d)
-                            {
-                                X[d] = x_lower[d] + dx[d] * (static_cast<double>(i(d) - patch_lower(d)) + 0.5);
-                            }
-                            double val = fcn_map[function_type](X);
-                            if (!IBTK::rel_equal_eps(val, (*data)(i)))
-                            {
-                                warning = true;
-                                pout << "warning: value at location " << i << " is not correct\n";
-                                pout << "  expected value = " << val << "   computed value = " << (*data)(i) << "\n";
-                            }
+                            warning = true;
+                            pout << "warning: value at location " << i << " is not correct\n";
+                            pout << "  expected value = " << val << "   computed value = " << (*data)(i) << "\n";
                         }
                     }
                 }
@@ -383,50 +376,28 @@ main(int argc, char* argv[])
                     bc_fill_op.setPhysicalBoundaryConditions(*patch, 0.0, data->getGhostCellWidth());
 
                     warning = false;
-                    std::vector<Box<NDIM>> ghost_boxes;
-                    if (extrap_type == "LINEAR")
+                    for (unsigned int axis = 0; axis < NDIM; ++axis)
                     {
-                        ghost_boxes.push_back(data->getGhostBox());
-                    }
-                    else if (extrap_type == "QUADRATIC")
-                    {
-                        ghost_boxes.push_back(patch->getBox());
-                        const tbox::Array<BoundaryBox<NDIM>>& codim1_boxes =
-                            PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
-                        if (codim1_boxes.size() != 0)
+                        for (SideIterator<NDIM> si(data->getGhostBox(), axis); si; si++)
                         {
-                            for (int n = 0; n < codim1_boxes.size(); ++n)
+                            const SideIndex<NDIM>& i = si();
+                            double X[NDIM];
+                            for (unsigned int d = 0; d < NDIM; ++d)
                             {
-                                const BoundaryBox<NDIM>& bdry_box = codim1_boxes[n];
-                                ghost_boxes.push_back(pgeom->getBoundaryFillBox(bdry_box, patch->getBox(), gcw));
+                                X[d] = x_lower[d] +
+                                       dx[d] * (static_cast<double>(i(d) - patch_lower(d)) + (axis == d ? 0.0 : 0.5));
                             }
-                        }
-                    }
-                    for (const auto& box : ghost_boxes)
-                    {
-                        for (unsigned int axis = 0; axis < NDIM; ++axis)
-                        {
-                            for (SideIterator<NDIM> si(box, axis); si; si++)
+                            for (int comp = 0; comp < depth; ++comp)
                             {
-                                const SideIndex<NDIM>& i = si();
-                                double X[NDIM];
-                                for (unsigned int d = 0; d < NDIM; ++d)
-                                {
-                                    X[d] = x_lower[d] + dx[d] * (static_cast<double>(i(d) - patch_lower(d)) +
-                                                                 (axis == d ? 0.0 : 0.5));
-                                }
-                                for (int comp = 0; comp < depth; ++comp)
-                                {
-                                    const double val = static_cast<double>(comp + 1) * fcn_map[function_type](X);
+                                const double val = static_cast<double>(comp + 1) * fcn_map[function_type](X);
 
-                                    if (!IBTK::rel_equal_eps(val, (*data)(i, comp)))
-                                    {
-                                        warning = true;
-                                        pout << "warning: value at location " << i << " depth " << comp
-                                             << " is not correct\n";
-                                        pout << "  expected value = " << val
-                                             << "   computed value = " << (*data)(i, comp) << "\n";
-                                    }
+                                if (!IBTK::rel_equal_eps(val, (*data)(i, comp)))
+                                {
+                                    warning = true;
+                                    pout << "warning: value at location " << i << " depth " << comp
+                                         << " is not correct\n";
+                                    pout << "  expected value = " << val << "   computed value = " << (*data)(i, comp)
+                                         << "\n";
                                 }
                             }
                         }

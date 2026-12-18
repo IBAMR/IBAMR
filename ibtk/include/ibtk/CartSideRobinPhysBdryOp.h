@@ -73,9 +73,11 @@ namespace IBTK
  * (Robin) boundary conditions are \em not supported in the normal direction.
  *
  * "QUADRATIC" interpolation with ghost cell width g uses the g + 1 cells inward from a physical boundary for the
- * tangential components, and for the normal component two cells where the boundary condition is Dirichlet and g
- * cells elsewhere. These cells must lie in the patch or in the ghost cells filled before this operator runs. The fill
- * at the opposite boundary does not use the faces on a Dirichlet boundary.
+ * tangential components, and for the normal component two cells where the boundary condition is Dirichlet and g cells
+ * elsewhere. These cells must lie in the patch or in the ghost cells filled before this operator runs. The fill at the
+ * opposite boundary does not use the faces on a Dirichlet boundary. At corners and edges, "QUADRATIC" interpolation is
+ * exact for quadratic functions and uses only the ghost values at the adjacent boundaries and the two cells nearest to
+ * the corner along each boundary normal.
  */
 class CartSideRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {
