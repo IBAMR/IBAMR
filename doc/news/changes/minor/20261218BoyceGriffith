@@ -1,0 +1,3 @@
+Fixed: IBAMR::IBFEMethod and IBAMR::IBFESurfaceMethod no longer count a pressure jump twice at faces near patch boundaries on multi-patch levels, and IBFEMethod no longer writes past the end of an internal array there. Exactly one patch now adds each jump.
+<br>
+(Boyce Griffith, 2026/12/18)
