@@ -1,0 +1,6 @@
+touching, top into below: coalesced, [(0,0,2147483628),(9,9,2147483647)]
+touching, below into top: coalesced, [(0,0,2147483628),(9,9,2147483647)]
+nested, top into around: coalesced, [(0,0,2147483628),(9,9,2147483647)]
+nested, around into top: coalesced, [(0,0,2147483628),(9,9,2147483647)]
+apart, top into apart: not coalesced, [(0,0,2147483627),(9,9,2147483636)]
+apart, apart into top: not coalesced, [(0,0,2147483638),(9,9,2147483647)]
