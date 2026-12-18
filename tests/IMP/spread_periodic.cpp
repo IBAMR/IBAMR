@@ -27,7 +27,7 @@
 
 #include <libmesh/elem.h>
 #include <libmesh/mesh.h>
-#include <libmesh/mesh_triangle_interface.h>
+#include <libmesh/mesh_generation.h>
 #include <libmesh/tensor_value.h>
 
 #include <petscsys.h>
@@ -69,19 +69,11 @@ PK1_stress_function(TensorValue<double>& PP,
 void
 make_disc(Mesh& mesh, const double cx, const double cy, const double R, const double ds)
 {
-    const int num_circum_nodes = static_cast<int>(std::ceil(2.0 * M_PI * R / ds));
-    for (int k = 0; k < num_circum_nodes; ++k)
-    {
-        const double theta = 2.0 * M_PI * static_cast<double>(k) / static_cast<double>(num_circum_nodes);
-        mesh.add_point(libMesh::Point(R * std::cos(theta), R * std::sin(theta)));
-    }
-    TriangleInterface triangle(mesh);
-    triangle.triangulation_type() = TriangleInterface::GENERATE_CONVEX_HULL;
-    triangle.elem_type() = TRI3;
-    triangle.desired_area() = 1.5 * std::sqrt(3.0) / 4.0 * ds * ds;
-    triangle.insert_extra_points() = true;
-    triangle.smooth_after_generating() = true;
-    triangle.triangulate();
+    // The mesh from Triangle depends on the libMesh version, so use MeshTools::Generation, which builds the same
+    // mesh everywhere. The number of segments along the boundary is 4*2^r.
+    const double num_circum_segments = 2.0 * M_PI * R / ds;
+    const int r = static_cast<int>(std::log2(0.25 * num_circum_segments));
+    MeshTools::Generation::build_sphere(mesh, R, r, TRI3);
     for (MeshBase::node_iterator it = mesh.nodes_begin(); it != mesh.nodes_end(); ++it)
     {
         Node& n = **it;

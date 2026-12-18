@@ -5,7 +5,7 @@ WARNING: IMPMethod implementation currently requires that the initial velocity i
 IMPInitializer:  Deallocating initialization data.
 patches on the level = 4
 number of face pairs compared = 256
-max |f| = 58.2742
-integral of |f|: 17.5824
+max |f| = 58.0348
+integral of |f|: 17.0899
 max face difference relative to max |f| is below 1e-12
 net force relative to the integral of |f| is below 1e-12
