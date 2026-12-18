@@ -1,0 +1,3 @@
+Fixed: With a tag buffer larger than 1, the refined region no longer depends on the patch layout or the number of MPI processes.
+<br>
+(Boyce Griffith, 2026/12/10)

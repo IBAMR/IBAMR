@@ -1,0 +1,18 @@
+// An L-shaped domain and a level 1 patch that touches the physical boundary only along the domain's inner edge, which
+// runs in z. The patch touches a regular boundary on its upper x and upper y sides and on no z side.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0,0), (31,15,15)], [(0,16,0), (27,31,15)]
+   x_lo         = 0, 0, 0
+   x_up         = 1, 1, 1
+   periodic_dimension = 0, 0, 0
+}
+
+test {
+   ghost_width   = 4
+   level_1_boxes = [(48,24,8), (55,31,15)]
+}

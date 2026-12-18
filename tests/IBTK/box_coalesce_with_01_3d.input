@@ -1,0 +1,5 @@
+// Coalesce pairs of boxes that end at INT_MAX in 3D.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
