@@ -107,6 +107,12 @@ SideNoCornersFillPattern::calculateOverlapOnLevel(const BoxGeometry<NDIM>& dst_g
     }
 } // calculateOverlapOnLevel
 
+bool
+SideNoCornersFillPattern::restrictOverlapsToOwnedData() const
+{
+    return true;
+} // restrictOverlapsToOwnedData
+
 void
 SideNoCornersFillPattern::setTargetPatchLevelNumber(const int level_num)
 {
