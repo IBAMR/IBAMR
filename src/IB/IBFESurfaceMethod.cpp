@@ -983,7 +983,7 @@ IBFESurfaceMethod::spreadForce(const int f_data_idx,
             DP_vecs,
         },
         { X_IB_ghost_vecs, F_IB_ghost_vecs, DP_IB_ghost_vecs });
-    batch_vec_ghost_update({ X_IB_ghost_vecs, F_IB_ghost_vecs }, INSERT_VALUES, SCATTER_FORWARD);
+    batch_vec_ghost_update({ X_IB_ghost_vecs, F_IB_ghost_vecs, DP_IB_ghost_vecs }, INSERT_VALUES, SCATTER_FORWARD);
 
     const int ln = d_hierarchy->getFinestLevelNumber();
     const auto f_scratch_data_idx = d_eulerian_data_cache->getCachedPatchDataIndex(f_data_idx);
