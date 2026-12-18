@@ -208,10 +208,11 @@ jobs:
         run: |
           mkdir -p ~/unpack-samrai
           cd ~/unpack-samrai
-          export SAMRAI_VERSION=2026.12.16
-          curl -LO "https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/$SAMRAI_VERSION.tar.gz"
-          tar xf "$SAMRAI_VERSION.tar.gz"
-          cd "IBSAMRAI2-$SAMRAI_VERSION"
+          # TEMPORARY (restore the release tag before this PR is ready for review)
+          curl -L -o ibsamrai2.tar.gz \
+            "https://github.com/IBAMR/IBSAMRAI2/archive/refs/tags/2026.12.17-preview1.tar.gz"
+          tar xf ibsamrai2.tar.gz
+          cd IBSAMRAI2-2026.12.17-preview1
           mkdir -p build
           cd build
 
