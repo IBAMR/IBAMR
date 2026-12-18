@@ -1,0 +1,3 @@
+Changed: Every fill pattern used in a refine algorithm must implement SAMRAI::xfer::VariableFillPattern::isSamePatternAs(), which IBSAMRAI2 uses to decide which refine items can share overlaps. A fill pattern derived directly from VariableFillPattern that does not implement it stops with an error when a refine algorithm compares it with the fill pattern of another item. A fill pattern derived from IBTK's or IBSAMRAI2's patterns inherits their comparison, and must implement the function again if it adds parameters that change its overlaps.
+<br>
+(Boyce Griffith, 2026/12/16)
