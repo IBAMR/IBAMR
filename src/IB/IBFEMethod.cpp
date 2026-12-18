@@ -19,6 +19,7 @@
 #include <ibamr/IBHierarchyIntegrator.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/jump_condition_faces.h>
 
 #include <ibtk/BoxPartitioner.h>
 #include <ibtk/CartSideDoubleRT0Refine.h>
@@ -94,6 +95,7 @@
 #include <BasePatchHierarchy.h>
 #include <BasePatchLevel.h>
 #include <Box.h>
+#include <BoxArray.h>
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <CellData.h>
@@ -2592,6 +2594,11 @@ IBFEMethod::imposeJumpConditions(const int f_data_idx,
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_num);
     const IntVector<NDIM>& ratio = level->getRatio();
     const Pointer<CartesianGridGeometry<NDIM>> grid_geom = level->getGridGeometry();
+    // Level coordinates, so that neighboring patches find the same face for each intersection.
+    const double* const x_level_lower = grid_geom->getXLower();
+    const hier::Index<NDIM> level_lower =
+        Box<NDIM>::refine(grid_geom->getPhysicalDomain().getBoundingBox(), ratio).lower();
+    const BoxArray<NDIM>& level_boxes = level->getBoxes();
     int local_patch_num = 0;
     for (PatchLevel<NDIM>::Iterator p(level); p; p++, ++local_patch_num)
     {
@@ -2607,9 +2614,6 @@ IBFEMethod::imposeJumpConditions(const int f_data_idx,
         const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
         const double* const x_lower = patch_geom->getXLower();
         const double* const dx = patch_geom->getDx();
-
-        SideData<NDIM, int> num_intersections(patch_box, 1, IntVector<NDIM>(0));
-        num_intersections.fillAll(0);
 
         // Loop over the elements.
         for (size_t e_idx = 0; e_idx < num_active_patch_elems; ++e_idx)
@@ -2687,9 +2691,9 @@ IBFEMethod::imposeJumpConditions(const int f_data_idx,
                         libMesh::Point r;
                         for (unsigned int d = 0; d < NDIM; ++d)
                         {
-                            r(d) =
-                                (d == axis ? 0.0 :
-                                             x_lower[d] + dx[d] * (static_cast<double>(i_c(d) - patch_lower[d]) + 0.5));
+                            r(d) = (d == axis ? 0.0 :
+                                                x_level_lower[d] +
+                                                    dx[d] * (static_cast<double>(i_c(d) - level_lower(d)) + 0.5));
                         }
 #if (NDIM == 2)
                         intersect_line_with_edge(intersections, static_cast<Edge*>(side_elem.get()), r, q);
@@ -2701,10 +2705,16 @@ IBFEMethod::imposeJumpConditions(const int f_data_idx,
                         {
                             const libMesh::Point x = r + intersection.first * q;
                             SideIndex<NDIM> i_s(i_c, axis, 0);
-                            i_s(axis) = std::floor((x(axis) - x_lower[axis]) / dx[axis] + 0.5) + patch_lower[axis];
+                            i_s(axis) =
+                                std::floor((x(axis) - x_level_lower[axis]) / dx[axis] + 0.5) + level_lower(axis);
+                            // The ghost summation adds every copy of a face, so exactly one patch adds each jump.
+                            if (!f_data->getArrayData(axis).getBox().contains(i_s) ||
+                                !detail::patch_adds_jump_at_face(i_s, *patch, level_boxes))
+                            {
+                                continue;
+                            }
                             intersection_ref_coords.push_back(intersection.second);
                             intersection_indices.push_back(i_s);
-                            num_intersections(i_s) += 1;
                         }
                     }
                 }
