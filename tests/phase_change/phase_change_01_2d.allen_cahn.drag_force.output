@@ -16,9 +16,9 @@ zeta norms:
   L2-norm:  0.03867591551
   max-norm: 0.3208244204
 drag coefficient norms on the finest level:
-  L1-norm:  26065.11583
-  L2-norm:  97513.26227
-  max-norm: 407461.6953
+  L1-norm:  26064.23929
+  L2-norm:  97509.59995
+  max-norm: 407371.9326
 sums of the liquid fraction ghost values read by the drag force on the finest level:
   outside the domain: 24.01804365
-  inside the domain:  32.05320544
+  inside the domain:  32.05320081

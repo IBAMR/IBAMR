@@ -84,8 +84,9 @@ public:
     /*!
      * \brief Constructor of the class.
      *
-     * @deprecated This constructor fills the liquid fraction ghost cells with the Heaviside boundary condition.
-     * Use the constructor that takes a PhaseChangeHierarchyIntegrator reference instead.
+     * @deprecated This constructor fills the liquid fraction ghost cells with the Heaviside boundary condition. Both
+     * constructors use the coarse-fine fix-up for the Heaviside function and the liquid fraction. Use the constructor
+     * that takes a PhaseChangeHierarchyIntegrator reference instead.
      */
     IBTK_DEPRECATED(
         "This constructor fills the liquid fraction ghost cells with the Heaviside boundary condition. Use "

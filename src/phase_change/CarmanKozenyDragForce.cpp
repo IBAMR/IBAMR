@@ -58,6 +58,16 @@
 
 namespace IBAMR
 {
+/////////////////////////////// STATIC ///////////////////////////////////////
+
+namespace
+{
+// The drag coefficient averages the Heaviside function and the liquid fraction through the first ghost layer, so the
+// fills use the coarse-fine fix-up with refine type NONE.
+static const std::string DATA_REFINE_TYPE = "NONE";
+static const bool USE_CF_INTERPOLATION = true;
+} // namespace
+
 /////////////////////////////// PUBLIC //////////////////////////////////////
 CarmanKozenyDragForce::CarmanKozenyDragForce(std::string object_name,
                                              Pointer<CellVariable<NDIM, double>> H_var,
@@ -134,8 +144,8 @@ CarmanKozenyDragForce::computeBrinkmanVelocity(int u_idx, double time, int /*cyc
     std::vector<InterpolationTransactionComponent> phi_transaction_comps(2);
     phi_transaction_comps[0] = InterpolationTransactionComponent(H_scratch_idx,
                                                                  H_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
+                                                                 DATA_REFINE_TYPE,
+                                                                 USE_CF_INTERPOLATION,
                                                                  "CONSERVATIVE_COARSEN",
                                                                  "LINEAR",
                                                                  false,
@@ -143,8 +153,8 @@ CarmanKozenyDragForce::computeBrinkmanVelocity(int u_idx, double time, int /*cyc
 
     phi_transaction_comps[1] = InterpolationTransactionComponent(lf_scratch_idx,
                                                                  lf_new_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
+                                                                 DATA_REFINE_TYPE,
+                                                                 USE_CF_INTERPOLATION,
                                                                  "CONSERVATIVE_COARSEN",
                                                                  "LINEAR",
                                                                  false,
@@ -242,8 +252,8 @@ CarmanKozenyDragForce::demarcateBrinkmanZone(int u_idx, double time, int /*cycle
     std::vector<InterpolationTransactionComponent> phi_transaction_comps(2);
     phi_transaction_comps[0] = InterpolationTransactionComponent(H_scratch_idx,
                                                                  H_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
+                                                                 DATA_REFINE_TYPE,
+                                                                 USE_CF_INTERPOLATION,
                                                                  "CONSERVATIVE_COARSEN",
                                                                  "LINEAR",
                                                                  false,
@@ -251,8 +261,8 @@ CarmanKozenyDragForce::demarcateBrinkmanZone(int u_idx, double time, int /*cycle
 
     phi_transaction_comps[1] = InterpolationTransactionComponent(lf_scratch_idx,
                                                                  lf_new_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
+                                                                 DATA_REFINE_TYPE,
+                                                                 USE_CF_INTERPOLATION,
                                                                  "CONSERVATIVE_COARSEN",
                                                                  "LINEAR",
                                                                  false,
