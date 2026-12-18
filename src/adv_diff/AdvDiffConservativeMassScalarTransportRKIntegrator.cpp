@@ -79,7 +79,6 @@ class RobinBcCoefStrategy;
 #define CUI_EXTRAPOLATE_FC IBAMR_FC_FUNC_(cui_extrapolate2d, CUI_EXTRAPOLATE2D)
 #define C_TO_F_CWISE_INTERP_2ND_FC IBAMR_FC_FUNC_(ctofcwiseinterp2nd2d, CTOFINTERP2ND2D)
 #define GODUNOV_EXTRAPOLATE_FC IBAMR_FC_FUNC_(godunov_extrapolate2d, GODUNOV_EXTRAPOLATE2D)
-#define ADVECT_FLUX_FC IBAMR_FC_FUNC_(advect_flux2d, ADVECT_FLUX2D)
 #endif
 
 #if (NDIM == 3)
@@ -89,7 +88,6 @@ class RobinBcCoefStrategy;
 #define CUI_EXTRAPOLATE_FC IBAMR_FC_FUNC_(cui_extrapolate3d, CUI_EXTRAPOLATE3D)
 #define C_TO_F_CWISE_INTERP_2ND_FC IBAMR_FC_FUNC_(ctofcwiseinterp2nd3d, CTOFINTERP2ND3D)
 #define GODUNOV_EXTRAPOLATE_FC IBAMR_FC_FUNC_(godunov_extrapolate3d, GODUNOV_EXTRAPOLATE3D)
-#define ADVECT_FLUX_FC IBAMR_FC_FUNC_(advect_flux3d, ADVECT_FLUX3D)
 #endif
 
 extern "C"
@@ -391,53 +389,6 @@ extern "C"
         double*
 #endif
     );
-
-    void ADVECT_FLUX_FC(const double&,
-#if (NDIM == 2)
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const double*,
-                        const double*,
-                        const double*,
-                        const double*,
-                        double*,
-                        double*
-#endif
-#if (NDIM == 3)
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const int&,
-                        const double*,
-                        const double*,
-                        const double*,
-                        const double*,
-                        const double*,
-                        const double*,
-                        double*,
-                        double*,
-                        double*
-#endif
-    );
 }
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
@@ -468,73 +419,29 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::AdvDiffConservativeMassScala
     Pointer<Database> input_db)
     : STSMassFluxIntegrator(object_name, input_db)
 {
-    if (input_db)
-    {
-        if (input_db->keyExists("bdry_extrap_type"))
-        {
-            d_transport_quantity_bdry_extrap_type = input_db->getString("bdry_extrap_type");
-            d_material_property_bdry_extrap_type = input_db->getString("bdry_extrap_type");
-        }
-        if (input_db->keyExists("transport_quantity_bdry_extrap_type"))
-        {
-            d_transport_quantity_bdry_extrap_type = input_db->getString("transport_quantity_bdry_extrap_type");
-        }
-        if (input_db->keyExists("material_property_bdry_extrap_type"))
-        {
-            d_material_property_bdry_extrap_type = input_db->getString("material_property_bdry_extrap_type");
-        }
-        if (input_db->keyExists("convective_limiter"))
-        {
-            d_transport_quantity_convective_limiter =
-                IBAMR::string_to_enum<LimiterType>(input_db->getString("convective_limiter"));
-            d_material_property_convective_limiter =
-                IBAMR::string_to_enum<LimiterType>(input_db->getString("convective_limiter"));
-        }
-        if (input_db->keyExists("transport_quantity_convective_limiter"))
-        {
-            d_transport_quantity_convective_limiter =
-                IBAMR::string_to_enum<LimiterType>(input_db->getString("transport_quantity_convective_limiter"));
-        }
-        if (input_db->keyExists("material_property_convective_limiter"))
-        {
-            d_material_property_convective_limiter =
-                IBAMR::string_to_enum<LimiterType>(input_db->getString("material_property_convective_limiter"));
-        }
-    }
-
-    switch (d_transport_quantity_convective_limiter)
+    // The density, gamma, and Q are all limited with the density's limiter (density_convective_limiter or
+    // convective_limiter): the conserved quantity rho*gamma*Q is limited with the same limiter as the density, so that
+    // the face values of rho and rho*gamma*Q are consistent.
+    switch (d_density_convective_limiter)
     {
     case PPM:
-        d_transport_quantity_limiter_gcw = GPPMG;
+        d_density_limiter_gcw = GPPMG;
         break;
     case CUI:
-        d_transport_quantity_limiter_gcw = GCUIG;
+        d_density_limiter_gcw = GCUIG;
         break;
     default:
         TBOX_ERROR(
             "AdvDiffConservativeMassScalarTransportRKIntegrator::"
             "AdvDiffConservativeMassScalarTransportRKIntegrator():\n"
-            << "  unsupported transport_quantity convective limiter: "
-            << IBAMR::enum_to_string<LimiterType>(d_transport_quantity_convective_limiter) << " \n"
+            << "  unsupported density convective limiter: "
+            << IBAMR::enum_to_string<LimiterType>(d_density_convective_limiter) << " \n"
             << "  valid choices are: PPM, CUI\n");
     }
 
-    switch (d_material_property_convective_limiter)
-    {
-    case PPM:
-        d_material_property_limiter_gcw = GPPMG;
-        break;
-    case CUI:
-        d_material_property_limiter_gcw = GCUIG;
-        break;
-    default:
-        TBOX_ERROR(
-            "AdvDiffConservativeMassScalarTransportRKIntegrator::"
-            "AdvDiffConservativeMassScalarTransportRKIntegrator():\n"
-            << "  unsupported specific heat convective limiter: "
-            << IBAMR::enum_to_string<LimiterType>(d_material_property_convective_limiter) << " \n"
-            << "  valid choices are: PPM, CUI\n");
-    }
+    // The ghost cells of rho, gamma, and Q at physical boundaries are all filled with the density's boundary
+    // extrapolation type (density_bdry_extrap_type or bdry_extrap_type), so that the product rho*gamma*Q formed in the
+    // ghost cells is consistent with the interior.
 
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     Pointer<VariableContext> context =
@@ -597,7 +504,7 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::AdvDiffConservativeMassScala
     {
         d_Q_cc_var = new CellVariable<NDIM, double>(Q_cc_name);
         d_Q_cc_scratch_idx = var_db->registerVariableAndContext(
-            d_Q_cc_var, var_db->getContext(Q_cc_name + "::SCRATCH"), IntVector<NDIM>(d_transport_quantity_limiter_gcw));
+            d_Q_cc_var, var_db->getContext(Q_cc_name + "::SCRATCH"), IntVector<NDIM>(d_density_limiter_gcw));
         d_Q_cc_composite_idx = var_db->registerVariableAndContext(
             d_Q_cc_var, var_db->getContext(Q_cc_name + "::COMPOSITE"), IntVector<NDIM>(NOGHOSTS));
     }
@@ -790,9 +697,7 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::integrate(double dt)
     d_hier_Q_bdry_fill->fillData(eval_time);
     d_hier_Q_bdry_fill->resetTransactionComponents(d_Q_transaction_comps);
 
-    // Fill ghost cells for the velocity used to compute the density update
-    // Note, enforce divergence free condition on all physical boundaries to
-    // ensure boundedness of density update
+    // Advection velocity at the evaluation time. It is used only on patch faces, so no ghost cells are needed.
     d_hier_fc_data_ops->copyData(d_V_composite_idx,
                                  d_V_current_idx,
                                  /*interior_only*/ true);
@@ -826,8 +731,42 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::integrate(double dt)
                                                                             false,
                                                                             d_rho_bc_coefs);
 
-        d_hier_cc_data_ops->linearSum(
-            d_Q_cc_composite_idx, 0.5, d_Q_cc_new_idx, 0.5, d_Q_cc_current_idx, /*interior_only*/ true);
+        // Q at the midpoint is the mass-weighted average of Q at the two time levels, so that the product
+        // rho^(n+1/2)*gamma^(n+1/2)*Q^(n+1/2) formed below is the average of the conserved quantity rho*gamma*Q at
+        // the two time levels. (The arithmetic average of Q does not have this property when rho jumps in time, e.g.,
+        // when the interface crosses a cell.)
+        for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                const Box<NDIM>& patch_box = patch->getBox();
+                Pointer<CellData<NDIM, double>> R_cur_data = patch->getPatchData(d_rho_current_idx);
+                Pointer<CellData<NDIM, double>> R_new_data = patch->getPatchData(d_rho_new_idx);
+                Pointer<CellData<NDIM, double>> Q_cur_data = patch->getPatchData(d_Q_cc_current_idx);
+                Pointer<CellData<NDIM, double>> Q_new_data = patch->getPatchData(d_Q_cc_new_idx);
+                Pointer<CellData<NDIM, double>> Q_composite_data = patch->getPatchData(d_Q_cc_composite_idx);
+                Pointer<CellData<NDIM, double>> C_cur_data, C_new_data;
+                if (d_gamma_cc_var)
+                {
+                    C_cur_data = patch->getPatchData(d_gamma_cc_current_idx);
+                    C_new_data = patch->getPatchData(d_gamma_cc_new_idx);
+                }
+                for (Box<NDIM>::Iterator it(patch_box); it; it++)
+                {
+                    CellIndex<NDIM> ci(it());
+                    const double R_cur = (*R_cur_data)(ci);
+                    const double R_new = (*R_new_data)(ci);
+                    const double C_cur = d_gamma_cc_var ? (*C_cur_data)(ci) : 1.0;
+                    const double C_new = d_gamma_cc_var ? (*C_new_data)(ci) : 1.0;
+                    const double RC_half = 0.25 * (R_cur + R_new) * (C_cur + C_new);
+                    const double RCQ_half =
+                        0.5 * (R_cur * C_cur * (*Q_cur_data)(ci) + R_new * C_new * (*Q_new_data)(ci));
+                    (*Q_composite_data)(ci) = RCQ_half / RC_half;
+                }
+            }
+        }
         std::vector<InterpolationTransactionComponent> update_Q_transaction_comps(1);
         update_Q_transaction_comps[0] = InterpolationTransactionComponent(d_Q_cc_scratch_idx,
                                                                           d_Q_cc_composite_idx,
@@ -911,8 +850,6 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::integrate(double dt)
             // volumes centered about side-centered staggered velocity
             // components
             const IntVector<NDIM> ghosts = IntVector<NDIM>(1);
-            Pointer<FaceData<NDIM, double>> C_half_data = new FaceData<NDIM, double>(patch_box, 1, ghosts);
-            Pointer<FaceData<NDIM, double>> Q_half_data = new FaceData<NDIM, double>(patch_box, 1, ghosts);
             Pointer<FaceData<NDIM, double>> R_half_data = new FaceData<NDIM, double>(patch_box, 1, ghosts);
             Pointer<FaceData<NDIM, double>> P_half_data = new FaceData<NDIM, double>(patch_box, 1, ghosts);
 
@@ -932,10 +869,10 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::integrate(double dt)
             interpolateCellQuantity(
                 R_half_data, V_adv_data, R_pre_data, patch_lower, patch_upper, patch_box, d_density_convective_limiter);
 
+            Pointer<CellData<NDIM, double>> C_pre_data;
             if (d_gamma_cc_var)
             {
-                Pointer<CellData<NDIM, double>> C_pre_data = patch->getPatchData(d_gamma_cc_scratch_idx);
-                Pointer<CellData<NDIM, double>> C_new_data = patch->getPatchData(d_gamma_cc_new_idx);
+                C_pre_data = patch->getPatchData(d_gamma_cc_scratch_idx);
 
                 std::vector<RobinBcCoefStrategy<NDIM>*> gamma_cc_bc_coefs(1, d_gamma_cc_bc_coefs);
 
@@ -946,16 +883,8 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::integrate(double dt)
                     patch,
                     gamma_cc_bc_coefs,
                     d_solution_time,
-                    /*inflow_boundary_only*/ d_material_property_bdry_extrap_type != "NONE",
+                    /*inflow_boundary_only*/ d_density_bdry_extrap_type != "NONE",
                     homogeneous_bc);
-
-                interpolateCellQuantity(C_half_data,
-                                        V_adv_data,
-                                        C_pre_data,
-                                        patch_lower,
-                                        patch_upper,
-                                        patch_box,
-                                        d_material_property_convective_limiter);
             }
 
             std::vector<RobinBcCoefStrategy<NDIM>*> Q_cc_bc_coefs(1, d_Q_cc_bc_coefs);
@@ -967,23 +896,34 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::integrate(double dt)
                 patch,
                 Q_cc_bc_coefs,
                 d_solution_time,
-                /*inflow_boundary_only*/ d_transport_quantity_bdry_extrap_type != "NONE",
+                /*inflow_boundary_only*/ d_density_bdry_extrap_type != "NONE",
                 homogeneous_bc);
 
-            interpolateCellQuantity(Q_half_data,
+            // Form the conserved quantity rho*gamma*Q (rho*Q if gamma is not registered) in the cells and the ghost
+            // cells used by the limiter, and limit it onto the faces. The face density R_half and the face value of
+            // rho*gamma*Q are limited separately with the same limiter; the mass flux is R_half*u_adv in both the mass
+            // and the transport equations.
+            Pointer<CellData<NDIM, double>> RGQ_pre_data =
+                new CellData<NDIM, double>(patch_box, 1, IntVector<NDIM>(d_density_limiter_gcw));
+            for (Box<NDIM>::Iterator it(RGQ_pre_data->getGhostBox()); it; it++)
+            {
+                CellIndex<NDIM> ci(it());
+                (*RGQ_pre_data)(ci) = (*R_pre_data)(ci) * (*Q_pre_data)(ci);
+                if (d_gamma_cc_var) (*RGQ_pre_data)(ci) *= (*C_pre_data)(ci);
+            }
+            interpolateCellQuantity(P_half_data,
                                     V_adv_data,
-                                    Q_pre_data,
+                                    RGQ_pre_data,
                                     patch_lower,
                                     patch_upper,
                                     patch_box,
-                                    d_transport_quantity_convective_limiter);
+                                    d_density_convective_limiter);
 
             IBAMR_TIMER_START(t_apply_convective_operator);
 
             // Compute the convective derivative with the penultimate density and
             // velocity, if necessary
-            computeConvectiveDerivative(
-                N_data, P_half_data, V_adv_data, R_half_data, Q_half_data, C_half_data, patch_box, dx);
+            computeConvectiveDerivative(N_data, P_half_data, V_adv_data, patch_box, dx);
 
             IBAMR_TIMER_STOP(t_apply_convective_operator);
 
@@ -1085,7 +1025,7 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::initializeSTSIntegrator(
         d_gamma_cc_scratch_idx =
             var_db->registerVariableAndContext(d_gamma_cc_var,
                                                var_db->getContext(d_gamma_cc_var->getName() + "::SCRATCH"),
-                                               IntVector<NDIM>(d_material_property_limiter_gcw));
+                                               IntVector<NDIM>(d_density_limiter_gcw));
         d_gamma_cc_composite_idx = var_db->registerVariableAndContext(
             d_gamma_cc_var, var_db->getContext(d_gamma_cc_var->getName() + "::COMPOSITE"), IntVector<NDIM>(NOGHOSTS));
     }
@@ -1466,126 +1406,14 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::interpolateCellQuantity(
 void
 AdvDiffConservativeMassScalarTransportRKIntegrator::computeConvectiveDerivative(
     Pointer<CellData<NDIM, double>> N_data,
-    Pointer<FaceData<NDIM, double>> P_half_data,
+    const Pointer<FaceData<NDIM, double>> P_half_data,
     const Pointer<FaceData<NDIM, double>> U_adv_data,
-    const Pointer<FaceData<NDIM, double>> R_half_data,
-    const Pointer<FaceData<NDIM, double>> Q_half_data,
-    const Pointer<FaceData<NDIM, double>> G_half_data,
     const Box<NDIM>& patch_box,
     const double* const dx)
 {
-    static const double dt = 1.0;
-    Pointer<FaceData<NDIM, double>> GQ_half_data = new FaceData<NDIM, double>(patch_box, 1, 1); // to store (G*Q)^n+half
     const IntVector<NDIM>& U_adv_data_gcw = U_adv_data->getGhostCellWidth();
     const IntVector<NDIM>& P_half_data_gcw = P_half_data->getGhostCellWidth();
-    const IntVector<NDIM>& R_half_data_gcw = R_half_data->getGhostCellWidth();
-    const IntVector<NDIM>& Q_half_data_gcw = Q_half_data->getGhostCellWidth();
-    const IntVector<NDIM>& G_half_data_gcw = G_half_data->getGhostCellWidth();
-    const IntVector<NDIM>& GQ_half_data_gcw = GQ_half_data->getGhostCellWidth();
     const IntVector<NDIM>& N_data_gcw = N_data->getGhostCellWidth();
-
-    if (d_gamma_cc_var)
-    {
-        // compute GQ^(n+half) = G^(n+half) * Q^(n+half).
-        ADVECT_FLUX_FC(dt,
-#if (NDIM == 2)
-                       patch_box.lower(0),
-                       patch_box.upper(0),
-                       patch_box.lower(1),
-                       patch_box.upper(1),
-                       G_half_data_gcw(0),
-                       G_half_data_gcw(1),
-                       Q_half_data_gcw(0),
-                       Q_half_data_gcw(1),
-                       GQ_half_data_gcw(0),
-                       GQ_half_data_gcw(1),
-                       G_half_data->getPointer(0),
-                       G_half_data->getPointer(1),
-                       Q_half_data->getPointer(0),
-                       Q_half_data->getPointer(1),
-                       GQ_half_data->getPointer(0),
-                       GQ_half_data
-                           ->getPointer(1)
-#endif
-#if (NDIM == 3)
-                               patch_box.lower(0),
-                       patch_box.upper(0),
-                       patch_box.lower(1),
-                       patch_box.upper(1),
-                       patch_box.lower(2),
-                       patch_box.upper(2),
-                       G_half_data_gcw(0),
-                       G_half_data_gcw(1),
-                       G_half_data_gcw(2),
-                       Q_half_data_gcw(0),
-                       Q_half_data_gcw(1),
-                       Q_half_data_gcw(2),
-                       GQ_half_data_gcw(0),
-                       GQ_half_data_gcw(1),
-                       GQ_half_data_gcw(2),
-                       G_half_data->getPointer(0),
-                       G_half_data->getPointer(1),
-                       G_half_data->getPointer(2),
-                       Q_half_data->getPointer(0),
-                       Q_half_data->getPointer(1),
-                       Q_half_data->getPointer(2),
-                       GQ_half_data->getPointer(0),
-                       GQ_half_data->getPointer(1),
-                       GQ_half_data->getPointer(2)
-#endif
-        );
-    }
-    else
-        GQ_half_data->copy(*Q_half_data); // When gamma is not registered, copy Q_half_data into GQ_half_data.
-
-    // compute RGQ^(n+half) = R^(n+half) * GQ^(n+half).
-    ADVECT_FLUX_FC(dt,
-#if (NDIM == 2)
-                   patch_box.lower(0),
-                   patch_box.upper(0),
-                   patch_box.lower(1),
-                   patch_box.upper(1),
-                   GQ_half_data_gcw(0),
-                   GQ_half_data_gcw(1),
-                   R_half_data_gcw(0),
-                   R_half_data_gcw(1),
-                   P_half_data_gcw(0),
-                   P_half_data_gcw(1),
-                   GQ_half_data->getPointer(0),
-                   GQ_half_data->getPointer(1),
-                   R_half_data->getPointer(0),
-                   R_half_data->getPointer(1),
-                   P_half_data->getPointer(0),
-                   P_half_data
-                       ->getPointer(1)
-#endif
-#if (NDIM == 3)
-                           patch_box.lower(0),
-                   patch_box.upper(0),
-                   patch_box.lower(1),
-                   patch_box.upper(1),
-                   patch_box.lower(2),
-                   patch_box.upper(2),
-                   GQ_half_data_gcw(0),
-                   GQ_half_data_gcw(1),
-                   GQ_half_data_gcw(2),
-                   R_half_data_gcw(0),
-                   R_half_data_gcw(1),
-                   R_half_data_gcw(2),
-                   P_half_data_gcw(0),
-                   P_half_data_gcw(1),
-                   P_half_data_gcw(2),
-                   GQ_half_data->getPointer(0),
-                   GQ_half_data->getPointer(1),
-                   GQ_half_data->getPointer(2),
-                   R_half_data->getPointer(0),
-                   R_half_data->getPointer(1),
-                   R_half_data->getPointer(2),
-                   P_half_data->getPointer(0),
-                   P_half_data->getPointer(1),
-                   P_half_data->getPointer(2)
-#endif
-    );
 
     // compute div (rho Q gamma u)
 #if (NDIM == 2)

@@ -67,9 +67,11 @@ namespace IBAMR
  *
  * \note This class is specialized in that it computes a conservative discretization of the form
  * \f$N = \nabla \cdot (u \rho \gamma Q)\f$, where the density \f$\rho\f$ can vary in space and time.
- * This operator is to be used in conjuction with the conservative form of the variable coefficient
+ * This operator is to be used in conjunction with the conservative form of the variable coefficient
  * energy equations.
  *
+ * The face values of \f$\rho\f$ and of the conserved quantity \f$\rho \gamma Q\f$ are limited separately with
+ * the same limiter.
  */
 class AdvDiffConservativeMassScalarTransportRKIntegrator : public STSMassFluxIntegrator
 {
@@ -211,15 +213,12 @@ private:
                                  const LimiterType& convective_limiter);
 
     /*!
-     * \brief Compute div[rho_lim * gamma_lim * u_adv * Q_lim]. Here, rho_lim * u_adv is obtained from
-     * integrating the mass balance equation.
+     * \brief Compute div[u_adv * P_half], where P_half is the face value of rho*gamma*Q limited with the same limiter
+     * as the density.
      */
     void computeConvectiveDerivative(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> N_data,
-                                     SAMRAI::tbox::Pointer<SAMRAI::pdat::FaceData<NDIM, double>> P_half_data,
+                                     const SAMRAI::tbox::Pointer<SAMRAI::pdat::FaceData<NDIM, double>> P_half_data,
                                      const SAMRAI::tbox::Pointer<SAMRAI::pdat::FaceData<NDIM, double>> U_adv_data,
-                                     const SAMRAI::tbox::Pointer<SAMRAI::pdat::FaceData<NDIM, double>> R_half_data,
-                                     const SAMRAI::tbox::Pointer<SAMRAI::pdat::FaceData<NDIM, double>> Q_half_data,
-                                     const SAMRAI::tbox::Pointer<SAMRAI::pdat::FaceData<NDIM, double>> G_half_data,
                                      const SAMRAI::hier::Box<NDIM>& patch_box,
                                      const double* const dx);
 
@@ -255,8 +254,6 @@ private:
 
     // Book keeping
     std::string d_object_name;
-
-    std::string d_transport_quantity_bdry_extrap_type = "CONSTANT", d_material_property_bdry_extrap_type = "CONSTANT";
 
     // Cached communications operators.
     std::vector<IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent> d_Q_transaction_comps,
@@ -297,13 +294,6 @@ private:
      */
     int d_gamma_cc_composite_idx = IBTK::invalid_index;
     int d_Q_cc_composite_idx = IBTK::invalid_index;
-
-    // The limiter type for interpolation onto faces.
-    LimiterType d_transport_quantity_convective_limiter = CUI;
-    LimiterType d_material_property_convective_limiter = CUI;
-
-    // The required number of ghost cells for the chosen interpolation.
-    int d_transport_quantity_limiter_gcw = 1, d_material_property_limiter_gcw = 1;
 };
 } // namespace IBAMR
 

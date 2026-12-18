@@ -145,6 +145,12 @@ protected:
     void integrateHierarchySpecialized(double current_time, double new_time, int cycle_num = 0) override;
 
     /*!
+     * Make h, T, and lf consistent after regridding. By default, lf and T are recomputed from h. With the
+     * mass-consistent inversion, lf and h are recomputed from T.
+     */
+    void regridHierarchyEndSpecialized() override;
+
+    /*!
      * Reset cached hierarchy dependent data for solvers and operators.
      */
     void resetHierarchyConfigurationSpecialized(SAMRAI::tbox::Pointer<SAMRAI::hier::BasePatchHierarchy<NDIM>> hierarchy,
@@ -220,6 +226,18 @@ private:
     void computeLiquidFractionBasedOnEnthalpy(int lf_idx, int h_idx, int H_idx);
 
     /*!
+     * \brief Replace the PCM volume fraction H of cells with H < 1 by the value \f$ \alpha_p^* \f$ consistent with the
+     * transported density and enthalpy.
+     *
+     * In every cell with \f$ H < 1 \f$, \f$ \alpha_p^* \f$ and the liquid volume fraction in the PCM are found such
+     * that the mixture density equals the transported density \f$ \breve{\rho} \f$ and the mixture volumetric enthalpy
+     * equals \f$ \breve{\rho} h \f$. Cells with \f$ H \ge 1 \f$ are not modified.
+     *
+     * \note Used only when use_mass_consistent_inversion = TRUE.
+     */
+    void computeMassConsistentVolumeFraction(int H_idx, int rho_idx, int h_idx);
+
+    /*!
      * \brief The surface tension force is multiplied by a liquid fraction to zero out the surface tension
      * contribution in the liquid-solid and gas-solid interfaces. However, the liquid fraction is arbitrary in the gas
      * phase. so extrapolation of liquid fraction from PCM into the gas is necessary to get the correct results. Forward
@@ -237,6 +255,12 @@ private:
      * \brief Boolean to control which formulation, non-isothermal or isothermal to use.
      */
     bool d_use_non_isothermal_formulation = true;
+
+    /*!
+     * \brief Boolean to replace the level set VOF H of cells cut by the gas--PCM interface by the PCM volume fraction
+     * consistent with the transported density and enthalpy. Default is true.
+     */
+    bool d_use_mass_consistent_inversion = true;
 
     /*!
      * Get the convective operator for solving lf extrapolation equation.
