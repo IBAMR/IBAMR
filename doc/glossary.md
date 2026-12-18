@@ -66,7 +66,9 @@ ghost width, stencil width, schedule, transaction, and equivalence class.
 - <a name="robin-boundary-condition"></a>**Robin boundary condition**: The
   condition \f$ a u + b \partial u / \partial n = g \f$ on the physical
   boundary, with \f$ n \f$ the outward normal.
-  `SAMRAI::solv::RobinBcCoefStrategy::setBcCoefs()` sets the coefficients.
+  `SAMRAI::solv::RobinBcCoefStrategy::setBcCoefs()` sets these boundary
+  condition coefficients. A coefficient of the operator, such as the viscosity,
+  is an operator coefficient.
 
 - <a name="open-boundary"></a>**open boundary**: A part of the physical boundary
   through which fluid can enter or leave the domain. In IBAMR, the normal
