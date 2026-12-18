@@ -1214,9 +1214,9 @@ AllenCahnHierarchyIntegrator::setLiquidFractionPhysicalBcCoef(Pointer<CellVariab
 } // setLiquidFractionPhysicalBcCoef
 
 RobinBcCoefStrategy<NDIM>*
-AllenCahnHierarchyIntegrator::getLiquidFractionPhysicalBcCoef()
+AllenCahnHierarchyIntegrator::getLiquidFractionPhysicalBcCoef() const
 {
-    return d_lf_bc_coef;
+    return d_lf_bc_coef ? d_lf_bc_coef : PhaseChangeHierarchyIntegrator::getLiquidFractionPhysicalBcCoef();
 } // getLiquidFractionPhysicalBcCoef
 
 Pointer<CellConvectiveOperator>

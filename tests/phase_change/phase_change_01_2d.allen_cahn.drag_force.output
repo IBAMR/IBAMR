@@ -1,0 +1,20 @@
+Number of levels at time 0.006: 2
+T norms:
+  L1-norm:  0.3287313206
+  L2-norm:  0.6644238772
+  max-norm: 1.529999881
+lf norms:
+  L1-norm:  0.1250352441
+  L2-norm:  0.3428703918
+  max-norm: 0.9999998367
+lf_gradient norms:
+  L1-norm:  0.2505206558
+  L2-norm:  1.170074463
+  max-norm: 8.069538835
+drag coefficient norms on the finest level:
+  L1-norm:  26065.11583
+  L2-norm:  97513.26227
+  max-norm: 407461.6953
+sums of the liquid fraction ghost values read by the drag force on the finest level:
+  outside the domain: 24.01804365
+  inside the domain:  32.05320544

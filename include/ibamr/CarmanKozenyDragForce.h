@@ -22,12 +22,15 @@
 
 #include <ibamr/BrinkmanPenalizationStrategy.h>
 
+#include <ibtk/ibtk_utilities.h>
+
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 
 namespace IBAMR
 {
-class INSVCStaggeredHierarchyIntegrator;
 class AdvDiffHierarchyIntegrator;
+class INSVCStaggeredHierarchyIntegrator;
+class PhaseChangeHierarchyIntegrator;
 } // namespace IBAMR
 namespace SAMRAI
 {
@@ -36,6 +39,11 @@ namespace pdat
 template <int DIM, class TYPE>
 class CellVariable;
 } // namespace pdat
+namespace solv
+{
+template <int DIM>
+class RobinBcCoefStrategy;
+} // namespace solv
 } // namespace SAMRAI
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
@@ -59,9 +67,29 @@ namespace IBAMR
 class CarmanKozenyDragForce : public BrinkmanPenalizationStrategy
 {
 public:
-    /*
+    /*!
      * \brief Constructor of the class.
+     *
+     * The liquid fraction ghost cells are filled with the liquid fraction boundary condition of the phase change
+     * solver, which must outlive this object.
      */
+    CarmanKozenyDragForce(std::string object_name,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> H_var,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> lf_var,
+                          IBAMR::PhaseChangeHierarchyIntegrator& phase_change_solver,
+                          SAMRAI::tbox::Pointer<IBAMR::INSVCStaggeredHierarchyIntegrator> fluid_solver,
+                          SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                          bool register_for_restart = true);
+
+    /*!
+     * \brief Constructor of the class.
+     *
+     * @deprecated This constructor fills the liquid fraction ghost cells with the Heaviside boundary condition.
+     * Use the constructor that takes a PhaseChangeHierarchyIntegrator reference instead.
+     */
+    IBTK_DEPRECATED(
+        "This constructor fills the liquid fraction ghost cells with the Heaviside boundary condition. Use "
+        "the constructor that takes a PhaseChangeHierarchyIntegrator reference instead.")
     CarmanKozenyDragForce(std::string object_name,
                           SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> H_var,
                           SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> lf_var,
@@ -70,7 +98,7 @@ public:
                           SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
                           bool register_for_restart = true);
 
-    /*
+    /*!
      * \brief Destructor of the class.
      */
     ~CarmanKozenyDragForce() = default;
@@ -83,7 +111,7 @@ public:
 
     /*!
      * \brief Compute the desired rigid body velocity in the Brinkman penalized (solid) zone. The present
-+    * implementation sets rigid body velocity to be zero.
+     * implementation sets rigid body velocity to be zero.
      */
     void computeBrinkmanVelocity(int u_idx, double time, int cycle_num) override;
 
@@ -104,9 +132,12 @@ public:
 
 protected:
     /*!
-     * \brief Pointers to solvers.
+     * \brief Pointers to solvers. Both constructors set the advection-diffusion solver, which maintains the Heaviside
+     * and liquid fraction variables; it is the only solver the deprecated constructor provides. Only the constructor
+     * that takes a PhaseChangeHierarchyIntegrator sets the phase change solver, which is then the same object.
      */
     SAMRAI::tbox::Pointer<IBAMR::AdvDiffHierarchyIntegrator> d_adv_diff_solver;
+    IBAMR::PhaseChangeHierarchyIntegrator* d_phase_change_solver = nullptr;
     SAMRAI::tbox::Pointer<IBAMR::INSVCStaggeredHierarchyIntegrator> d_fluid_solver;
 
     /*!
@@ -120,6 +151,24 @@ protected:
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_lf_var;
 
 private:
+    /*!
+     * \brief Constructor shared by the public constructors. A null phase change solver selects the Heaviside
+     * boundary condition for the liquid fraction ghost cells.
+     */
+    CarmanKozenyDragForce(std::string object_name,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> H_var,
+                          SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> lf_var,
+                          SAMRAI::tbox::Pointer<IBAMR::AdvDiffHierarchyIntegrator> adv_diff_solver,
+                          IBAMR::PhaseChangeHierarchyIntegrator* phase_change_solver,
+                          SAMRAI::tbox::Pointer<IBAMR::INSVCStaggeredHierarchyIntegrator> fluid_solver,
+                          SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                          bool register_for_restart);
+
+    /*!
+     * \brief Return the boundary condition object for the liquid fraction ghost cells.
+     */
+    SAMRAI::solv::RobinBcCoefStrategy<NDIM>* getLiquidFractionBcCoef() const;
+
     /*!
      * \brief Copy constructor.
      *

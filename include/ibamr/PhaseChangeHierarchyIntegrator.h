@@ -178,6 +178,13 @@ public:
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> getLiquidFractionVariable() const;
 
     /*!
+     * \brief Return the boundary condition object for the liquid fraction at physical boundaries.
+     *
+     * By default, this is the boundary condition object of the Heaviside variable.
+     */
+    virtual SAMRAI::solv::RobinBcCoefStrategy<NDIM>* getLiquidFractionPhysicalBcCoef() const;
+
+    /*!
      * \brief Register liquid fraction variable \f$ \varphi \f$.
      */
     virtual void registerLiquidFractionVariable(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> lf_var,

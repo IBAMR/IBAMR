@@ -21,11 +21,15 @@
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
 #include <LoadBalancer.h>
+#include <SideGeometry.h>
+#include <SideIndex.h>
 #include <StandardTagAndInitialize.h>
 
 // Headers for application-specific algorithm/data structure objects
 #include <ibamr/AllenCahnHierarchyIntegrator.h>
+#include <ibamr/CarmanKozenyDragForce.h>
 #include <ibamr/EnthalpyHierarchyIntegrator.h>
+#include <ibamr/INSVCStaggeredNonConservativeHierarchyIntegrator.h>
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -34,6 +38,9 @@
 #include <ibtk/muParserCartGridFunction.h>
 #include <ibtk/muParserRobinBcCoefs.h>
 
+#include <HierarchySideDataOpsReal.h>
+
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -135,6 +142,66 @@ tag_mushy_region(const Pointer<BasePatchHierarchy<NDIM>> hierarchy,
         }
     }
 }
+
+// Carman-Kozeny drag force evaluated after each Navier-Stokes cycle. At the last evaluation, it records the norms of
+// the drag coefficient on the finest level and the sums of the liquid fraction ghost values that the coefficient reads
+// there, outside and inside the physical domain.
+struct DragForceProbe
+{
+    Pointer<CarmanKozenyDragForce> drag_force;
+    Pointer<INSVCStaggeredHierarchyIntegrator> ins_integrator;
+    Pointer<AdvDiffHierarchyIntegrator> phase_change_integrator;
+    Pointer<CellVariable<NDIM, double>> lf_var;
+    int coef_idx;
+    std::array<double, 3> coef_norms = {};
+    std::array<double, 2> lf_ghost_sums = {};
+};
+
+void
+probe_drag_force(const double current_time, const double new_time, const int cycle_num, void* ctx)
+{
+    DragForceProbe* probe = static_cast<DragForceProbe*>(ctx);
+    Pointer<PatchHierarchy<NDIM>> hierarchy = probe->ins_integrator->getPatchHierarchy();
+    const int ln = hierarchy->getFinestLevelNumber();
+    Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+    level->allocatePatchData(probe->coef_idx, new_time);
+    probe->drag_force->setTimeInterval(current_time, new_time);
+    probe->drag_force->demarcateBrinkmanZone(probe->coef_idx, new_time, cycle_num);
+
+    const int wgt_sc_idx = probe->ins_integrator->getHierarchyMathOps()->getSideWeightPatchDescriptorIndex();
+    HierarchySideDataOpsReal<NDIM, double> hier_sc_data_ops(hierarchy, ln, ln);
+    probe->coef_norms = { hier_sc_data_ops.L1Norm(probe->coef_idx, wgt_sc_idx),
+                          hier_sc_data_ops.L2Norm(probe->coef_idx, wgt_sc_idx),
+                          hier_sc_data_ops.maxNorm(probe->coef_idx, wgt_sc_idx) };
+
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int lf_idx =
+        var_db->mapVariableAndContextToIndex(probe->lf_var, probe->phase_change_integrator->getScratchContext());
+    const Box<NDIM> domain_box = level->getPhysicalDomain()[0];
+    probe->lf_ghost_sums = { 0.0, 0.0 };
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        const Box<NDIM>& patch_box = patch->getBox();
+        Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(lf_idx);
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            for (Box<NDIM>::Iterator it(SideGeometry<NDIM>::toSideBox(patch_box, axis)); it; it++)
+            {
+                const SideIndex<NDIM> s_i(it(), axis, SideIndex<NDIM>::Lower);
+                for (int side = 0; side < 2; ++side)
+                {
+                    const CellIndex<NDIM> ci = s_i.toCell(side);
+                    if (!patch_box.contains(ci))
+                        probe->lf_ghost_sums[domain_box.contains(ci) ? 1 : 0] += (*lf_data)(ci);
+                }
+            }
+        }
+    }
+    IBTK_MPI::sumReduction(probe->lf_ghost_sums.data(), 2);
+
+    level->deallocatePatchData(probe->coef_idx);
+}
 } // namespace
 
 /*******************************************************************************
@@ -183,12 +250,27 @@ main(int argc, char* argv[])
             TBOX_ERROR("unknown INTEGRATOR_TYPE: " << integrator_type << "\n");
         }
 
+        // With the test key drag_force, a Navier-Stokes integrator drives the phase change integrator and applies a
+        // Carman-Kozeny drag force.
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        const bool use_drag_force = test_db && test_db->getBoolWithDefault("drag_force", false);
+        Pointer<HierarchyIntegrator> top_integrator = time_integrator;
+        Pointer<INSVCStaggeredHierarchyIntegrator> ins_integrator;
+        if (use_drag_force)
+        {
+            ins_integrator = new INSVCStaggeredNonConservativeHierarchyIntegrator(
+                "INSVCStaggeredNonConservativeHierarchyIntegrator",
+                app_initializer->getComponentDatabase("INSVCStaggeredNonConservativeHierarchyIntegrator"));
+            ins_integrator->registerAdvDiffHierarchyIntegrator(time_integrator);
+            top_integrator = ins_integrator;
+        }
+
         Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
             "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
         Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
         Pointer<StandardTagAndInitialize<NDIM>> error_detector =
             new StandardTagAndInitialize<NDIM>("StandardTagAndInitialize",
-                                               time_integrator,
+                                               top_integrator,
                                                app_initializer->getComponentDatabase("StandardTagAndInitialize"));
         Pointer<BergerRigoutsos<NDIM>> box_generator = new BergerRigoutsos<NDIM>();
         Pointer<LoadBalancer<NDIM>> load_balancer =
@@ -274,24 +356,55 @@ main(int argc, char* argv[])
         };
         time_integrator->registerApplyGradientDetectorCallback(&tag_mushy_region, static_cast<void*>(&tagger));
 
+        // The viscosity varies linearly with the liquid fraction, with the homogeneous Neumann condition of the thermal
+        // conductivity. The drag force scales with it.
+        LiquidFractionProperty mu{ time_integrator,
+                                   lf_var,
+                                   input_db->getDoubleWithDefault("MU_S", 0.0),
+                                   input_db->getDoubleWithDefault("MU_L", 0.0) };
+        DragForceProbe drag_force_probe;
+        if (use_drag_force)
+        {
+            Pointer<CellVariable<NDIM, double>> mu_var = new CellVariable<NDIM, double>("mu_var");
+            ins_integrator->registerViscosityVariable(mu_var);
+            ins_integrator->registerResetFluidViscosityFcn(&set_property_from_liquid_fraction, static_cast<void*>(&mu));
+            ins_integrator->registerViscosityBoundaryConditions(k_bc_coef);
+
+            Pointer<SideVariable<NDIM, double>> coef_var = new SideVariable<NDIM, double>("drag_coefficient");
+            VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+            drag_force_probe.coef_idx = var_db->registerVariableAndContext(coef_var, var_db->getContext("probe"));
+            drag_force_probe.drag_force =
+                new CarmanKozenyDragForce("CarmanKozenyDragForce",
+                                          H_var,
+                                          lf_var,
+                                          *time_integrator,
+                                          ins_integrator,
+                                          app_initializer->getComponentDatabase("CarmanKozenyDragForce"));
+            drag_force_probe.ins_integrator = ins_integrator;
+            drag_force_probe.phase_change_integrator = time_integrator;
+            drag_force_probe.lf_var = lf_var;
+            ins_integrator->registerIntegrateHierarchyCallback(&probe_drag_force,
+                                                               static_cast<void*>(&drag_force_probe));
+        }
+
         // Initialize hierarchy configuration and data on all patches.
-        time_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
+        top_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
 
         // Deallocate initialization objects.
         app_initializer.setNull();
 
         // Main time step loop.
-        double loop_time = time_integrator->getIntegratorTime();
-        const double loop_time_end = time_integrator->getEndTime();
-        while (!IBTK::rel_equal_eps(loop_time, loop_time_end) && time_integrator->stepsRemaining())
+        double loop_time = top_integrator->getIntegratorTime();
+        const double loop_time_end = top_integrator->getEndTime();
+        while (!IBTK::rel_equal_eps(loop_time, loop_time_end) && top_integrator->stepsRemaining())
         {
-            const int iteration_num = time_integrator->getIntegratorStep();
-            loop_time = time_integrator->getIntegratorTime();
+            const int iteration_num = top_integrator->getIntegratorStep();
+            loop_time = top_integrator->getIntegratorTime();
 
             pout << "At beginning of timestep # " << iteration_num << ", simulation time is " << loop_time << "\n";
 
-            const double dt = time_integrator->getMaximumTimeStepSize();
-            time_integrator->advanceHierarchy(dt);
+            const double dt = top_integrator->getMaximumTimeStepSize();
+            top_integrator->advanceHierarchy(dt);
             loop_time += dt;
 
             if (dump_restart_data && (iteration_num + 1) % restart_dump_interval == 0)
@@ -314,8 +427,9 @@ main(int argc, char* argv[])
             out.open("output");
         }
         out << "Number of levels at time " << loop_time << ": " << finest_ln + 1 << "\n";
-        const std::vector<std::pair<std::string, Pointer<CellVariable<NDIM, double>>>> variables = { { "T", T_var },
-                                                                                                     { "lf", lf_var } };
+        std::vector<std::pair<std::string, Pointer<Variable<NDIM>>>> variables = { { "T", T_var },
+                                                                                   { "lf", lf_var },
+                                                                                   { "lf_gradient", lf_gradient_var } };
         for (const auto& name_and_var : variables)
         {
             const int idx =
@@ -331,6 +445,16 @@ main(int argc, char* argv[])
                 << "  L1-norm:  " << L1_norm << "\n"
                 << "  L2-norm:  " << L2_norm << "\n"
                 << "  max-norm: " << max_norm << "\n";
+        }
+        if (use_drag_force)
+        {
+            out << "drag coefficient norms on the finest level:\n"
+                << "  L1-norm:  " << drag_force_probe.coef_norms[0] << "\n"
+                << "  L2-norm:  " << drag_force_probe.coef_norms[1] << "\n"
+                << "  max-norm: " << drag_force_probe.coef_norms[2] << "\n"
+                << "sums of the liquid fraction ghost values read by the drag force on the finest level:\n"
+                << "  outside the domain: " << drag_force_probe.lf_ghost_sums[0] << "\n"
+                << "  inside the domain:  " << drag_force_probe.lf_ghost_sums[1] << "\n";
         }
 
         delete H_bc_coef;

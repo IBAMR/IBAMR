@@ -7,3 +7,7 @@ lf norms:
   L1-norm:  0.1250352441
   L2-norm:  0.3428703918
   max-norm: 0.9999998367
+lf_gradient norms:
+  L1-norm:  0.2505206558
+  L2-norm:  1.170074463
+  max-norm: 8.069538835

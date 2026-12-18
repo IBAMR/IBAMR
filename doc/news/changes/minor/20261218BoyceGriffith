@@ -1,0 +1,3 @@
+Changed: The IBAMR::CarmanKozenyDragForce constructor that takes a SAMRAI::tbox::Pointer<IBAMR::AdvDiffHierarchyIntegrator> is deprecated. It fills the liquid fraction ghost cells with the Heaviside boundary condition. Use the constructor that takes an IBAMR::PhaseChangeHierarchyIntegrator reference instead.
+<br>
+(Boyce Griffith, 2026/12/18)
