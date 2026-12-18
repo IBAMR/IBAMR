@@ -1,0 +1,3 @@
+Fixed: IBAMR::PhaseChangeHierarchyIntegrator, IBAMR::AllenCahnHierarchyIntegrator, and IBAMR::CarmanKozenyDragForce fill liquid fraction ghost cells with the liquid fraction boundary condition, which is the Heaviside boundary condition unless one is set. The Allen-Cahn liquid fraction, enthalpy temperature, and drag force fills use the coarse-fine fix-up, and IBAMR::AllenCahnHierarchyIntegrator interpolates the Heaviside function with its own boundary condition.
+<br>
+(Boyce Griffith, 2026/12/01)

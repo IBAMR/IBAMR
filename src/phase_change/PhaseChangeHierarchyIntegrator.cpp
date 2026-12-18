@@ -741,6 +741,12 @@ PhaseChangeHierarchyIntegrator::getTemperaturePhysicalBcCoef()
     return d_T_bc_coef;
 } // getTemperaturePhysicalBcCoef
 
+RobinBcCoefStrategy<NDIM>*
+PhaseChangeHierarchyIntegrator::getLiquidFractionPhysicalBcCoef() const
+{
+    return getPhysicalBcCoefs(d_H_var).front();
+} // getLiquidFractionPhysicalBcCoef
+
 void
 PhaseChangeHierarchyIntegrator::setEnergyEquationSourceTermFunction(Pointer<IBTK::CartGridFunction> T_F_fcn)
 {
@@ -879,8 +885,7 @@ PhaseChangeHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
 
     if (d_lf_gradient_var)
     {
-        // Use the Heaviside function boundary conditions for the liquid fraction.
-        std::vector<RobinBcCoefStrategy<NDIM>*> H_bc_coef = getPhysicalBcCoefs(d_H_var);
+        std::vector<RobinBcCoefStrategy<NDIM>*> lf_bc_coef(1, getLiquidFractionPhysicalBcCoef());
         InterpolationTransactionComponent lf_bc_component(d_lf_scratch_idx,
                                                           d_lf_new_idx,
                                                           DATA_REFINE_TYPE,
@@ -888,7 +893,7 @@ PhaseChangeHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                           DATA_COARSEN_TYPE,
                                                           d_bdry_extrap_type, // TODO: update variable name
                                                           CONSISTENT_TYPE_2_BDRY,
-                                                          H_bc_coef);
+                                                          lf_bc_coef);
         d_lf_gradient_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
         d_lf_gradient_bdry_bc_fill_op->initializeOperatorState(lf_bc_component, d_hierarchy);
     }

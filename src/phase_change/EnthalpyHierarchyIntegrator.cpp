@@ -93,6 +93,10 @@ static const int CELLG = 1;
 static const int NOGHOSTS = 0;
 
 static const double H_LIM = 0.5;
+
+// Type of refining to perform prior to setting coarse-fine boundary ghost cell values.
+static const std::string DATA_REFINE_TYPE = "NONE";
+static const bool USE_CF_INTERPOLATION = true;
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -638,13 +642,14 @@ EnthalpyHierarchyIntegrator::resetHierarchyConfigurationSpecialized(const Pointe
 {
     PhaseChangeHierarchyIntegrator::resetHierarchyConfigurationSpecialized(hierarchy, coarsest_level, finest_level);
 
-    // Set up the patch boundary filling object.
+    // Set up the patch boundary filling object. Only computeDivergenceVelocitySourceTerm uses it; its gradient
+    // differences through the first ghost layer, so the fill uses the coarse-fine fix-up with refine type NONE.
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
     std::vector<InterpolationTransactionComponent> T_transaction_comps(1);
     T_transaction_comps[0] = InterpolationTransactionComponent(d_T_scratch_idx,
                                                                d_T_new_idx,
-                                                               "CONSERVATIVE_LINEAR_REFINE",
-                                                               false,
+                                                               DATA_REFINE_TYPE,
+                                                               USE_CF_INTERPOLATION,
                                                                "CONSERVATIVE_COARSEN",
                                                                "LINEAR",
                                                                false,

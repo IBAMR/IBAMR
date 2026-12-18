@@ -132,15 +132,17 @@ public:
 
     /*!
      * Set an object to provide boundary conditions for  \f$ \varphi \f$ variable,
-     * that has been registered with the hierarchy integrator.
+     * that has been registered with the hierarchy integrator. A null object selects the boundary condition object of
+     * the Heaviside variable.
      */
     void setLiquidFractionPhysicalBcCoef(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> lf_var,
                                          SAMRAI::solv::RobinBcCoefStrategy<NDIM>* lf_bc_coef);
 
     /*!
-     * Return a \f$ \varphi \f$ boundary condition object.
+     * Return a \f$ \varphi \f$ boundary condition object. If none has been set, or the object set is null, return the
+     * boundary condition object of the Heaviside variable.
      */
-    SAMRAI::solv::RobinBcCoefStrategy<NDIM>* getLiquidFractionPhysicalBcCoef();
+    SAMRAI::solv::RobinBcCoefStrategy<NDIM>* getLiquidFractionPhysicalBcCoef() const override;
 
     /*!
      * Get the convective operator being used by this solver class for Allen-Cahn equation.
@@ -289,6 +291,7 @@ private:
     std::string d_lf_convective_op_type = d_default_convective_op_type;
     SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> d_lf_convective_op_input_db = d_default_convective_op_input_db;
     SAMRAI::tbox::Pointer<CellConvectiveOperator> d_lf_convective_op = nullptr;
+    SAMRAI::tbox::Pointer<CellConvectiveOperator> d_H_convective_op = nullptr;
     bool d_lf_convective_op_needs_init = false;
 
     /*!

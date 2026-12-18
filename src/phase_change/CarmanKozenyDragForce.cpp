@@ -17,6 +17,7 @@
 #include <ibamr/BrinkmanPenalizationStrategy.h>
 #include <ibamr/CarmanKozenyDragForce.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
+#include <ibamr/PhaseChangeHierarchyIntegrator.h>
 
 #include <ibtk/IndexUtilities.h>
 #include <ibtk/ibtk_utilities.h>
@@ -39,6 +40,7 @@
 #include <RefineAlgorithm.h>
 #include <RefineOperator.h>
 #include <RefineSchedule.h>
+#include <RobinBcCoefStrategy.h>
 #include <SideData.h>
 #include <SideGeometry.h>
 #include <SideIndex.h>
@@ -56,7 +58,36 @@
 
 namespace IBAMR
 {
+/////////////////////////////// STATIC ///////////////////////////////////////
+
+namespace
+{
+// The drag coefficient averages the Heaviside function and the liquid fraction through the first ghost layer, so the
+// fills use the coarse-fine fix-up with refine type NONE.
+static const std::string DATA_REFINE_TYPE = "NONE";
+static const bool USE_CF_INTERPOLATION = true;
+} // namespace
+
 /////////////////////////////// PUBLIC //////////////////////////////////////
+CarmanKozenyDragForce::CarmanKozenyDragForce(std::string object_name,
+                                             Pointer<CellVariable<NDIM, double>> H_var,
+                                             Pointer<CellVariable<NDIM, double>> lf_var,
+                                             PhaseChangeHierarchyIntegrator& phase_change_solver,
+                                             Pointer<INSVCStaggeredHierarchyIntegrator> fluid_solver,
+                                             Pointer<Database> input_db,
+                                             bool register_for_restart)
+    : CarmanKozenyDragForce(std::move(object_name),
+                            H_var,
+                            lf_var,
+                            Pointer<AdvDiffHierarchyIntegrator>(&phase_change_solver, /*managed*/ false),
+                            &phase_change_solver,
+                            fluid_solver,
+                            input_db,
+                            register_for_restart)
+{
+    // intentionally blank
+} // CarmanKozenyDragForce
+
 CarmanKozenyDragForce::CarmanKozenyDragForce(std::string object_name,
                                              Pointer<CellVariable<NDIM, double>> H_var,
                                              Pointer<CellVariable<NDIM, double>> lf_var,
@@ -64,18 +95,16 @@ CarmanKozenyDragForce::CarmanKozenyDragForce(std::string object_name,
                                              Pointer<INSVCStaggeredHierarchyIntegrator> fluid_solver,
                                              Pointer<Database> input_db,
                                              bool register_for_restart)
-    : BrinkmanPenalizationStrategy(std::move(object_name), register_for_restart),
-      d_adv_diff_solver(adv_diff_solver),
-      d_fluid_solver(fluid_solver),
-      d_H_var(H_var),
-      d_lf_var(lf_var)
+    : CarmanKozenyDragForce(std::move(object_name),
+                            H_var,
+                            lf_var,
+                            adv_diff_solver,
+                            nullptr,
+                            fluid_solver,
+                            input_db,
+                            register_for_restart)
 {
-    // Initialize object with data read from the input and restart databases.
-    bool from_restart = RestartManager::getManager()->isFromRestart();
-    if (from_restart) getFromRestart();
-    if (input_db) getFromInput(input_db, from_restart);
-
-    return;
+    // intentionally blank
 } // CarmanKozenyDragForce
 
 void
@@ -115,22 +144,21 @@ CarmanKozenyDragForce::computeBrinkmanVelocity(int u_idx, double time, int /*cyc
     std::vector<InterpolationTransactionComponent> phi_transaction_comps(2);
     phi_transaction_comps[0] = InterpolationTransactionComponent(H_scratch_idx,
                                                                  H_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
+                                                                 DATA_REFINE_TYPE,
+                                                                 USE_CF_INTERPOLATION,
                                                                  "CONSERVATIVE_COARSEN",
                                                                  "LINEAR",
                                                                  false,
                                                                  d_adv_diff_solver->getPhysicalBcCoefs(d_H_var));
 
-    // Using levelset bc for liquid fraction.
     phi_transaction_comps[1] = InterpolationTransactionComponent(lf_scratch_idx,
                                                                  lf_new_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
+                                                                 DATA_REFINE_TYPE,
+                                                                 USE_CF_INTERPOLATION,
                                                                  "CONSERVATIVE_COARSEN",
                                                                  "LINEAR",
                                                                  false,
-                                                                 d_adv_diff_solver->getPhysicalBcCoefs(d_H_var));
+                                                                 getLiquidFractionBcCoef());
 
     Pointer<HierarchyGhostCellInterpolation> hier_bdry_fill = new HierarchyGhostCellInterpolation();
     hier_bdry_fill->initializeOperatorState(phi_transaction_comps, patch_hierarchy);
@@ -224,22 +252,21 @@ CarmanKozenyDragForce::demarcateBrinkmanZone(int u_idx, double time, int /*cycle
     std::vector<InterpolationTransactionComponent> phi_transaction_comps(2);
     phi_transaction_comps[0] = InterpolationTransactionComponent(H_scratch_idx,
                                                                  H_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
+                                                                 DATA_REFINE_TYPE,
+                                                                 USE_CF_INTERPOLATION,
                                                                  "CONSERVATIVE_COARSEN",
                                                                  "LINEAR",
                                                                  false,
                                                                  d_adv_diff_solver->getPhysicalBcCoefs(d_H_var));
 
-    // Using levelset bc for liquid fraction.
     phi_transaction_comps[1] = InterpolationTransactionComponent(lf_scratch_idx,
                                                                  lf_new_idx,
-                                                                 "CONSERVATIVE_LINEAR_REFINE",
-                                                                 false,
+                                                                 DATA_REFINE_TYPE,
+                                                                 USE_CF_INTERPOLATION,
                                                                  "CONSERVATIVE_COARSEN",
                                                                  "LINEAR",
                                                                  false,
-                                                                 d_adv_diff_solver->getPhysicalBcCoefs(d_H_var));
+                                                                 getLiquidFractionBcCoef());
 
     Pointer<HierarchyGhostCellInterpolation> hier_bdry_fill = new HierarchyGhostCellInterpolation();
     hier_bdry_fill->initializeOperatorState(phi_transaction_comps, patch_hierarchy);
@@ -318,6 +345,36 @@ CarmanKozenyDragForce::putToDatabase(Pointer<Database> db)
 } // putToDatabase
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+CarmanKozenyDragForce::CarmanKozenyDragForce(std::string object_name,
+                                             Pointer<CellVariable<NDIM, double>> H_var,
+                                             Pointer<CellVariable<NDIM, double>> lf_var,
+                                             Pointer<AdvDiffHierarchyIntegrator> adv_diff_solver,
+                                             PhaseChangeHierarchyIntegrator* phase_change_solver,
+                                             Pointer<INSVCStaggeredHierarchyIntegrator> fluid_solver,
+                                             Pointer<Database> input_db,
+                                             bool register_for_restart)
+    : BrinkmanPenalizationStrategy(std::move(object_name), register_for_restart),
+      d_adv_diff_solver(adv_diff_solver),
+      d_phase_change_solver(phase_change_solver),
+      d_fluid_solver(fluid_solver),
+      d_H_var(H_var),
+      d_lf_var(lf_var)
+{
+    // Initialize object with data read from the input and restart databases.
+    bool from_restart = RestartManager::getManager()->isFromRestart();
+    if (from_restart) getFromRestart();
+    if (input_db) getFromInput(input_db, from_restart);
+} // CarmanKozenyDragForce
+
+RobinBcCoefStrategy<NDIM>*
+CarmanKozenyDragForce::getLiquidFractionBcCoef() const
+{
+    // The deprecated constructor sets no phase change solver; it uses the boundary condition of the Heaviside
+    // variable.
+    if (d_phase_change_solver) return d_phase_change_solver->getLiquidFractionPhysicalBcCoef();
+    return d_adv_diff_solver->getPhysicalBcCoefs(d_H_var).front();
+} // getLiquidFractionBcCoef
 
 void
 CarmanKozenyDragForce::getFromInput(Pointer<Database> input_db, bool is_from_restart)
