@@ -1,0 +1,57 @@
+// An L-shaped domain with many small tagged regions. At the regrid, new boxes overlap after growth, and overlap removal
+// trims some pairs and merges another.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0,0), (15,8,15)], [(0,9,0), (8,15,15)]
+   x_lo         = 0, 0, 0
+   x_up         = 1, 1, 1
+   periodic_dimension = 0, 0, 0
+}
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 3
+   ratio_to_coarser {
+      level_1 = 2, 2, 2
+      level_2 = 2, 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 6, 6, 6
+   }
+   efficiency_tolerance = 0.95
+   combine_efficiency   = 0.95
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR", "REFINE_BOXES"
+   RefineBoxes {
+      level_0 {
+         times   = 0.0, 0.5
+         boxes_0 = [(4,7,10), (7,12,12)], [(11,3,5), (13,5,6)], [(4,7,2), (6,11,6)], [(9,5,12), (14,7,14)],
+                   [(1,9,6), (5,14,11)]
+         boxes_1 = [(4,7,10), (7,12,12)], [(11,3,5), (13,5,6)], [(4,7,2), (6,11,6)], [(9,5,12), (14,7,14)],
+                   [(1,9,6), (5,14,11)]
+      }
+      level_1 {
+         times   = 0.0, 0.5
+         boxes_0 = [(9,6,4), (10,7,9)], [(4,23,4), (4,27,7)], [(23,6,24), (26,11,28)], [(19,12,27), (22,15,31)],
+                   [(8,28,23), (10,28,27)]
+         boxes_1 = [(9,6,4), (10,7,9)], [(4,23,4), (4,27,7)], [(23,6,24), (26,11,28)], [(19,12,27), (22,15,31)],
+                   [(8,28,23), (10,28,27)]
+      }
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
