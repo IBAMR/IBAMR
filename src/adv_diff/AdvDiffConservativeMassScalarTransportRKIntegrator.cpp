@@ -36,6 +36,8 @@
 #include <CartesianPatchGeometry.h>
 #include <CoarseFineBoundary.h>
 #include <FaceData.h>
+#include <FaceIndex.h>
+#include <FaceIterator.h>
 #include <HierarchyDataOpsManager.h>
 #include <HierarchySideDataOpsReal.h>
 #include <Index.h>
@@ -52,6 +54,7 @@
 #include <VariableContext.h>
 #include <VariableDatabase.h>
 
+#include <algorithm>
 #include <array>
 #include <limits>
 #include <memory>
@@ -918,6 +921,41 @@ AdvDiffConservativeMassScalarTransportRKIntegrator::integrate(double dt)
                                     patch_upper,
                                     patch_box,
                                     d_density_convective_limiter);
+
+            // The face values of rho and rho*gamma*Q are limited separately, so the value of gamma*Q carried by the
+            // mass flux, (rho*gamma*Q)_f/rho_f, can lie outside the range of gamma*Q in the cells used by the limiter
+            // when Q varies near a large density jump. A small amount of mass would then carry an unbounded amount of
+            // the transported quantity (e.g., gas next to a metal with a temperature gradient receives the enthalpy of
+            // the metal). Clip (rho*gamma*Q)_f/rho_f to the range of gamma*Q over the upwind, upwind-upwind, and
+            // downwind cells of the face. This leaves the mass flux and conservation unchanged, and does nothing
+            // where the value is already within this range (e.g., at uniform Q).
+            for (int axis = 0; axis < NDIM; ++axis)
+            {
+                IntVector<NDIM> unit(0);
+                unit(axis) = 1;
+                for (FaceIterator<NDIM> it(patch_box, axis); it; it++)
+                {
+                    const FaceIndex<NDIM>& fi = it();
+                    const double rho_f = (*R_half_data)(fi);
+                    if (rho_f <= 0.0) continue;
+
+                    const CellIndex<NDIM> c_lower(fi.toCell(0));
+                    const CellIndex<NDIM> c_upper(fi.toCell(1));
+                    const bool from_lower = (*V_adv_data)(fi) >= 0.0;
+                    const CellIndex<NDIM> c_up = from_lower ? c_lower : c_upper;
+                    const CellIndex<NDIM> c_down = from_lower ? c_upper : c_lower;
+                    const CellIndex<NDIM> c_upup =
+                        from_lower ? CellIndex<NDIM>(c_lower - unit) : CellIndex<NDIM>(c_upper + unit);
+
+                    const double q_up = (*RGQ_pre_data)(c_up) / (*R_pre_data)(c_up);
+                    const double q_down = (*RGQ_pre_data)(c_down) / (*R_pre_data)(c_down);
+                    const double q_upup = (*RGQ_pre_data)(c_upup) / (*R_pre_data)(c_upup);
+                    const double q_min = std::min(q_up, std::min(q_down, q_upup));
+                    const double q_max = std::max(q_up, std::max(q_down, q_upup));
+                    const double q_f = (*P_half_data)(fi) / rho_f;
+                    (*P_half_data)(fi) = rho_f * std::min(std::max(q_f, q_min), q_max);
+                }
+            }
 
             IBAMR_TIMER_START(t_apply_convective_operator);
 
