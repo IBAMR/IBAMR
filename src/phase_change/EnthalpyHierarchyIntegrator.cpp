@@ -179,7 +179,7 @@ const auto clamp = [](const double x, const double x_min, const double x_max)
 { return std::max(x_min, std::min(x, x_max)); };
 
 /*!
- * Compute the PCM volume fraction alpha_p* of a gas--PCM cell that is consistent with the transported
+ * Compute the PCM volume fraction alpha_p* of a gas--PCM cell that is consistent with the
  * mixture density rho and volumetric enthalpy E = rho*h, i.e., find (alpha_p*, phi) such that
  *
  *     rho = (1 - alpha_p*) rho_g + alpha_p* rho_p(phi),     rho_p(phi) = rho_s + (rho_l - rho_s) phi,
@@ -202,7 +202,7 @@ compute_mass_consistent_pcm_volume_fraction(const double rho,
                                             const double p0,
                                             const double p1)
 {
-    // Cells whose transported density is that of the gas contain no PCM.
+    // Cells whose density is that of the gas contain no PCM.
     static const double GAS_DENSITY_TOL = 1.0e-12;
     const double m = rho - rho_g;
     if (m <= GAS_DENSITY_TOL * rho_g) return 0.0;
@@ -465,16 +465,6 @@ EnthalpyHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarch
     d_h_residual_var = new CellVariable<NDIM, double>(d_object_name + "::h_residual_var");
     d_h_residual_idx = var_db->registerVariableAndContext(d_h_residual_var, getScratchContext(), no_ghosts);
 
-    if (d_use_mass_consistent_inversion)
-    {
-        if (!d_solve_mass_conservation)
-        {
-            TBOX_ERROR(
-                d_object_name << "::initializeHierarchyIntegrator():\n"
-                              << "  use_mass_consistent_inversion = TRUE requires solve_mass_conservation = TRUE.\n");
-        }
-    }
-
     if (d_solve_mass_conservation && d_u_adv_var)
     {
         Pointer<AdvDiffConservativeMassScalarTransportRKIntegrator> rho_integrator = d_rho_p_integrator;
@@ -717,18 +707,16 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
         }
     };
 
-    // With the mass-consistent inversion, the PCM volume fraction H_new of cells with H_new < 1 (computed above from
-    // the level set) is replaced by the value consistent with the transported density and enthalpy before every
-    // enthalpy-to-temperature conversion. H_new is then used unchanged by all other routines in this time step. At the
-    // end of the time step, H is restored to the level set VOF and the density is reset from it, keeping the
-    // temperature (see postprocessIntegrateHierarchy()).
-    const auto update_pcm_volume_fraction = [&]()
-    {
-        if (d_use_mass_consistent_inversion) computeMassConsistentVolumeFraction(H_new_idx, d_rho_new_idx, d_h_new_idx);
-    };
+    // Mass-consistent inversion: the PCM volume fraction H_new of cells with H_new < 1 (computed above from the level
+    // set) is replaced by the value consistent with the density and the volumetric enthalpy of the cell before every
+    // enthalpy-to-temperature conversion. The density is the transported one when the mass conservation equation is
+    // solved; otherwise it is the density reset at the start of the time step, which is held fixed during the time
+    // step, so that the inversion keeps the PCM mass of each cell. H_new is then used unchanged by all other routines
+    // in this time step. At the end of the time step, H is restored to the level set VOF and the density is reset
+    // from it, keeping the temperature (see postprocessIntegrateHierarchy()).
 
     // H_new may differ from H_current. Construct a consistent initial iterate.
-    update_pcm_volume_fraction();
+    computeMassConsistentVolumeFraction(H_new_idx, d_rho_new_idx, d_h_new_idx);
     computeTemperatureBasedOnEnthalpy(d_T_new_idx, d_h_new_idx, H_new_idx);
     computeLiquidFractionBasedOnEnthalpy(d_lf_new_idx, d_h_new_idx, H_new_idx);
     update_material_properties();
@@ -849,7 +837,7 @@ EnthalpyHierarchyIntegrator::integrateHierarchySpecialized(const double current_
 
         // Update enthalpy, then enforce the nonlinear constitutive relation.
         d_hier_cc_data_ops->axpy(d_h_new_idx, damping, d_delta_h_idx, d_h_new_idx);
-        update_pcm_volume_fraction();
+        computeMassConsistentVolumeFraction(H_new_idx, d_rho_new_idx, d_h_new_idx);
         computeTemperatureBasedOnEnthalpy(d_T_new_idx, d_h_new_idx, H_new_idx);
         computeLiquidFractionBasedOnEnthalpy(d_lf_new_idx, d_h_new_idx, H_new_idx);
         update_material_properties();
@@ -925,104 +913,102 @@ EnthalpyHierarchyIntegrator::postprocessIntegrateHierarchy(const double current_
         }
     }
 
-    // With the mass-consistent inversion, H_new holds the PCM volume fraction consistent with the transported density.
+    // During the time step, H_new holds the PCM volume fraction of the mass-consistent inversion.
     // At the end of the time step, it is restored to the level set VOF, lf_new is set to H_new*phi, and the density is
     // reset from them. The specific enthalpy is recomputed from the temperature, so that the reset keeps the
     // temperature of every cell; keeping h instead would give the material of a cell whose composition changes the
     // specific enthalpy of its previous composition (e.g., gas with the specific enthalpy of water). This is done here,
     // and not at the start of the next time step, so that the densities reset at the start of the next time step by
     // this integrator and by the Navier-Stokes integrator are both computed from the level set VOF.
-    if (d_use_mass_consistent_inversion)
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int H_new_idx = var_db->mapVariableAndContextToIndex(d_H_var, getNewContext());
+    const int wgt_cc_idx = d_hier_math_ops->getCellWeightPatchDescriptorIndex();
+    const double E_before = d_hier_cc_data_ops->dot(d_rho_new_idx, d_h_new_idx, wgt_cc_idx);
+    const double delta_T = d_liquidus_temperature - d_solidus_temperature;
+
+    // PCM mass rho_s*H + (rho_l - rho_s)*lf of the initial state, conserved by conservePCMMass(). It is computed at
+    // the first time step (or read from the restart file).
+    if (d_conserve_pcm_mass && std::isnan(d_pcm_mass_init))
     {
-        VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
-        const int H_new_idx = var_db->mapVariableAndContextToIndex(d_H_var, getNewContext());
-        const int wgt_cc_idx = d_hier_math_ops->getCellWeightPatchDescriptorIndex();
-        const double E_before = d_hier_cc_data_ops->dot(d_rho_new_idx, d_h_new_idx, wgt_cc_idx);
-        const double delta_T = d_liquidus_temperature - d_solidus_temperature;
+        const int H_current_idx = var_db->mapVariableAndContextToIndex(d_H_var, getCurrentContext());
+        d_pcm_mass_init = d_rho_solid * d_hier_cc_data_ops->integral(H_current_idx, wgt_cc_idx) +
+                          (d_rho_liquid - d_rho_solid) * d_hier_cc_data_ops->integral(d_lf_current_idx, wgt_cc_idx);
+    }
 
-        // PCM mass rho_s*H + (rho_l - rho_s)*lf of the initial state, conserved by conservePCMMass(). It is computed at
-        // the first time step (or read from the restart file).
-        if (d_conserve_pcm_mass && std::isnan(d_pcm_mass_init))
+    // Liquid fraction within the PCM, phi = lf/H, stored temporarily in lf. In cells that hold no PCM by mass,
+    // phi is set from the temperature.
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
         {
-            const int H_current_idx = var_db->mapVariableAndContextToIndex(d_H_var, getCurrentContext());
-            d_pcm_mass_init = d_rho_solid * d_hier_cc_data_ops->integral(H_current_idx, wgt_cc_idx) +
-                              (d_rho_liquid - d_rho_solid) * d_hier_cc_data_ops->integral(d_lf_current_idx, wgt_cc_idx);
-        }
-
-        // Liquid fraction within the PCM, phi = lf/H, stored temporarily in lf. In cells that hold no PCM by mass,
-        // phi is set from the temperature.
-        for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-        {
-            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            const Box<NDIM>& patch_box = patch->getBox();
+            Pointer<CellData<NDIM, double>> H_data = patch->getPatchData(H_new_idx);
+            Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(d_lf_new_idx);
+            Pointer<CellData<NDIM, double>> T_data = patch->getPatchData(d_T_new_idx);
+            for (Box<NDIM>::Iterator it(patch_box); it; it++)
             {
-                Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                const Box<NDIM>& patch_box = patch->getBox();
-                Pointer<CellData<NDIM, double>> H_data = patch->getPatchData(H_new_idx);
-                Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(d_lf_new_idx);
-                Pointer<CellData<NDIM, double>> T_data = patch->getPatchData(d_T_new_idx);
-                for (Box<NDIM>::Iterator it(patch_box); it; it++)
+                CellIndex<NDIM> ci(it());
+                const double H = (*H_data)(ci);
+                const double T = (*T_data)(ci);
+                if (H > 0.0)
                 {
-                    CellIndex<NDIM> ci(it());
-                    const double H = (*H_data)(ci);
-                    const double T = (*T_data)(ci);
-                    if (H > 0.0)
-                    {
-                        // The cell holds PCM by mass. Here H is the mass-consistent PCM volume fraction and
-                        // lf = H*phi, so phi = lf/H recovers the liquid fraction within the PCM computed in the step.
-                        (*lf_data)(ci) = clamp((*lf_data)(ci) / H, 0.0, 1.0);
-                    }
-                    else if (delta_T > 0.0)
-                    {
-                        // The cell holds no PCM by mass (H = lf = 0), but the level set may place PCM in it. In the
-                        // non-isothermal formulation, T = T_solidus + delta_T*phi in the mushy region, so phi is
-                        // obtained from the temperature: 0 below the solidus and 1 above the liquidus.
-                        (*lf_data)(ci) = clamp((T - d_solidus_temperature) / delta_T, 0.0, 1.0);
-                    }
-                    else
-                    {
-                        // As above, but for the isothermal formulation. T alone does not determine phi at the melting
-                        // temperature, so the PCM is taken as liquid above it and solid otherwise.
-                        (*lf_data)(ci) = (T > d_solidus_temperature) ? 1.0 : 0.0;
-                    }
+                    // The cell holds PCM by mass. Here H is the mass-consistent PCM volume fraction and
+                    // lf = H*phi, so phi = lf/H recovers the liquid fraction within the PCM computed in the step.
+                    (*lf_data)(ci) = clamp((*lf_data)(ci) / H, 0.0, 1.0);
+                }
+                else if (delta_T > 0.0)
+                {
+                    // The cell holds no PCM by mass (H = lf = 0), but the level set may place PCM in it. In the
+                    // non-isothermal formulation, T = T_solidus + delta_T*phi in the mushy region, so phi is
+                    // obtained from the temperature: 0 below the solidus and 1 above the liquidus.
+                    (*lf_data)(ci) = clamp((T - d_solidus_temperature) / delta_T, 0.0, 1.0);
+                }
+                else
+                {
+                    // As above, but for the isothermal formulation. T alone does not determine phi at the melting
+                    // temperature, so the PCM is taken as liquid above it and solid otherwise.
+                    (*lf_data)(ci) = (T > d_solidus_temperature) ? 1.0 : 0.0;
                 }
             }
         }
+    }
 
-        // Restore the level set VOF, after shifting the level set so that the PCM mass is conserved if requested,
-        // and set lf = H*phi.
-        if (d_conserve_pcm_mass)
-        {
-            conservePCMMass(current_time, new_time);
-        }
-        else
-        {
-            d_ls_to_vof_converter->computeVOFFromLevelSet(new_time, current_time, new_time);
-        }
-        d_hier_cc_data_ops->multiply(d_lf_new_idx, d_lf_new_idx, H_new_idx);
+    // Restore the level set VOF, after shifting the level set so that the PCM mass is conserved if requested,
+    // and set lf = H*phi.
+    if (d_conserve_pcm_mass)
+    {
+        conservePCMMass(current_time, new_time);
+    }
+    else
+    {
+        d_ls_to_vof_converter->computeVOFFromLevelSet(new_time, current_time, new_time);
+    }
+    d_hier_cc_data_ops->multiply(d_lf_new_idx, d_lf_new_idx, H_new_idx);
 
-        // Reset the density from the level set VOF.
-        for (unsigned k = 0; k < d_reset_rho_fcns.size(); ++k)
-        {
-            d_reset_rho_fcns[k](d_rho_new_idx,
-                                d_rho_var,
-                                d_hier_math_ops,
-                                -1 /*cycle_num*/,
-                                new_time,
-                                current_time,
-                                new_time,
-                                d_reset_rho_fcns_ctx[k]);
-        }
+    // Reset the density from the level set VOF.
+    for (unsigned k = 0; k < d_reset_rho_fcns.size(); ++k)
+    {
+        d_reset_rho_fcns[k](d_rho_new_idx,
+                            d_rho_var,
+                            d_hier_math_ops,
+                            -1 /*cycle_num*/,
+                            new_time,
+                            current_time,
+                            new_time,
+                            d_reset_rho_fcns_ctx[k]);
+    }
 
-        // Keep the temperature: recompute the specific enthalpy of the reset composition.
-        computeEnthalpyBasedOnTemperature(d_h_new_idx, d_T_new_idx, H_new_idx, d_lf_new_idx);
+    // Keep the temperature: recompute the specific enthalpy of the reset composition.
+    computeEnthalpyBasedOnTemperature(d_h_new_idx, d_T_new_idx, H_new_idx, d_lf_new_idx);
 
-        if (d_enable_logging)
-        {
-            const double E_after = d_hier_cc_data_ops->dot(d_rho_new_idx, d_h_new_idx, wgt_cc_idx);
-            plog << d_object_name << "::postprocessIntegrateHierarchy(): change in rho*h due to the density reset = "
-                 << E_after - E_before << "\n";
-        }
+    if (d_enable_logging)
+    {
+        const double E_after = d_hier_cc_data_ops->dot(d_rho_new_idx, d_h_new_idx, wgt_cc_idx);
+        plog << d_object_name
+             << "::postprocessIntegrateHierarchy(): change in rho*h due to the density reset = " << E_after - E_before
+             << "\n";
     }
 
     // Suppress any postprocess callback functions at this stage in the base classes
@@ -1053,15 +1039,7 @@ EnthalpyHierarchyIntegrator::regridHierarchyEndSpecialized()
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     const int H_current_idx = var_db->mapVariableAndContextToIndex(d_H_var, getCurrentContext());
 
-    if (!d_use_mass_consistent_inversion)
-    {
-        // The specific enthalpy is the primary variable. Keep the refined h and recompute lf and T from it.
-        computeLiquidFractionBasedOnEnthalpy(d_lf_current_idx, d_h_current_idx, H_current_idx);
-        computeTemperatureBasedOnEnthalpy(d_T_current_idx, d_h_current_idx, H_current_idx);
-        return;
-    }
-
-    // With the mass-consistent inversion, the temperature is held fixed. Recompute lf and then h from T.
+    // As in the end-of-step reset, the temperature is held fixed: lf and then h are recomputed from T.
     const double delta_T = d_liquidus_temperature - d_solidus_temperature;
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
@@ -1614,7 +1592,7 @@ EnthalpyHierarchyIntegrator::computeMassConsistentVolumeFraction(const int H_idx
                 if (!valid_gas_density)
                 {
                     TBOX_ERROR(d_object_name << "::computeMassConsistentVolumeFraction():\n"
-                                             << "  use_mass_consistent_inversion = TRUE requires rho_gas < rho_solid "
+                                             << "  the mass-consistent inversion requires rho_gas < rho_solid "
                                                 "and rho_gas < rho_liquid in cases with a gas--PCM interface.\n");
                 }
 
@@ -2088,10 +2066,8 @@ EnthalpyHierarchyIntegrator::getFromInput(Pointer<Database> input_db, bool is_fr
 #if !defined(NDEBUG)
     TBOX_ASSERT(input_db);
 #endif
-    // The mass-consistent inversion is read from the input database also when restarting, so that it can be
-    // switched on or off for a restarted run.
-    d_use_mass_consistent_inversion =
-        input_db->getBoolWithDefault("use_mass_consistent_inversion", d_use_mass_consistent_inversion);
+    // The PCM mass correction is read from the input database also when restarting, so that it can be switched on or
+    // off for a restarted run.
     d_conserve_pcm_mass = input_db->getBoolWithDefault("conserve_pcm_mass", d_conserve_pcm_mass);
     d_mass_correction_max_iterations =
         input_db->getIntegerWithDefault("mass_correction_max_iterations", d_mass_correction_max_iterations);

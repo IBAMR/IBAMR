@@ -147,8 +147,7 @@ protected:
     void integrateHierarchySpecialized(double current_time, double new_time, int cycle_num = 0) override;
 
     /*!
-     * Make h, T, and lf consistent after regridding. By default, lf and T are recomputed from h. With the
-     * mass-consistent inversion, lf and h are recomputed from T.
+     * Make h, T, and lf consistent after regridding: lf and h are recomputed from T, which is held fixed.
      */
     void regridHierarchyEndSpecialized() override;
 
@@ -229,13 +228,13 @@ private:
 
     /*!
      * \brief Replace the PCM volume fraction H of cells with H < 1 by the value \f$ \alpha_p^* \f$ consistent with the
-     * transported density and enthalpy.
+     * density and the volumetric enthalpy of the cell.
      *
      * In every cell with \f$ H < 1 \f$, \f$ \alpha_p^* \f$ and the liquid volume fraction in the PCM are found such
-     * that the mixture density equals the transported density \f$ \breve{\rho} \f$ and the mixture volumetric enthalpy
-     * equals \f$ \breve{\rho} h \f$. Cells with \f$ H \ge 1 \f$ are not modified.
-     *
-     * \note Used only when use_mass_consistent_inversion = TRUE.
+     * that the mixture density equals the cell density \f$ \breve{\rho} \f$ and the mixture volumetric enthalpy
+     * equals \f$ \breve{\rho} h \f$. The cell density is the transported density when the mass conservation equation
+     * is solved, and the density reset at the start of the time step otherwise. Cells with \f$ H \ge 1 \f$ are not
+     * modified.
      */
     void computeMassConsistentVolumeFraction(int H_idx, int rho_idx, int h_idx);
 
@@ -248,7 +247,7 @@ private:
      * initial time. It is found with Newton's method, with the derivative approximated by the smoothed delta function.
      *
      * \note The liquid fraction within the PCM must be stored in the new liquid fraction patch data index when this
-     * function is called. Used only when use_mass_consistent_inversion = TRUE.
+     * function is called.
      */
     void conservePCMMass(double current_time, double new_time);
 
@@ -272,14 +271,8 @@ private:
     bool d_use_non_isothermal_formulation = true;
 
     /*!
-     * \brief Boolean to replace the level set VOF H of cells cut by the gas--PCM interface by the PCM volume fraction
-     * consistent with the transported density and enthalpy. Default is true.
-     */
-    bool d_use_mass_consistent_inversion = true;
-
-    /*!
      * \brief Boolean to shift the level set at the end of each time step so that the PCM mass is conserved (see
-     * conservePCMMass()). Used only when use_mass_consistent_inversion = TRUE. Default is false.
+     * conservePCMMass()). Default is false.
      */
     bool d_conserve_pcm_mass = false;
 
