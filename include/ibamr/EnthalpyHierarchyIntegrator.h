@@ -24,6 +24,8 @@
 #include <ibamr/PhaseChangeHierarchyIntegrator.h>
 #include <ibamr/vc_ins_vof_utilities.h>
 
+#include <limits>
+
 namespace IBTK
 {
 class CartGridFunction;
@@ -238,6 +240,19 @@ private:
     void computeMassConsistentVolumeFraction(int H_idx, int rho_idx, int h_idx);
 
     /*!
+     * \brief Compute the level set VOF H at the new time, after shifting the level set by a constant so that the PCM
+     * mass is conserved.
+     *
+     * The shift \f$ q \f$ solves \f$ \sum_i H_i(\phi_i + q) (\rho_s + \Delta\rho\,\varphi_i) V_i = M^0 \f$, where
+     * \f$ \varphi_i \f$ is the liquid fraction within the PCM, held fixed, and \f$ M^0 \f$ is the PCM mass at the
+     * initial time. It is found with Newton's method, with the derivative approximated by the smoothed delta function.
+     *
+     * \note The liquid fraction within the PCM must be stored in the new liquid fraction patch data index when this
+     * function is called. Used only when use_mass_consistent_inversion = TRUE.
+     */
+    void conservePCMMass(double current_time, double new_time);
+
+    /*!
      * \brief The surface tension force is multiplied by a liquid fraction to zero out the surface tension
      * contribution in the liquid-solid and gas-solid interfaces. However, the liquid fraction is arbitrary in the gas
      * phase. so extrapolation of liquid fraction from PCM into the gas is necessary to get the correct results. Forward
@@ -261,6 +276,25 @@ private:
      * consistent with the transported density and enthalpy. Default is true.
      */
     bool d_use_mass_consistent_inversion = true;
+
+    /*!
+     * \brief Boolean to shift the level set at the end of each time step so that the PCM mass is conserved (see
+     * conservePCMMass()). Used only when use_mass_consistent_inversion = TRUE. Default is false.
+     */
+    bool d_conserve_pcm_mass = false;
+
+    /*!
+     * \brief PCM mass at the initial time, conserved by conservePCMMass().
+     */
+    double d_pcm_mass_init = std::numeric_limits<double>::quiet_NaN();
+
+    /*!
+     * \brief Parameters of the Newton iterations in conservePCMMass(): maximum number of iterations, relative
+     * tolerance of the PCM mass, and the half width of the smoothed delta function in number of cells.
+     */
+    int d_mass_correction_max_iterations = 4;
+    double d_mass_correction_rel_tol = 1.0e-12;
+    double d_mass_correction_half_width = 2.0;
 
     /*!
      * Get the convective operator for solving lf extrapolation equation.

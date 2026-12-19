@@ -28,6 +28,7 @@
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PETScKrylovPoissonSolver.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Database.h>
 #include <tbox/MathUtilities.h>
@@ -241,7 +242,15 @@ compute_mass_consistent_pcm_volume_fraction(const double rho,
         }
         else
         {
-            // Numerically stable form of the quadratic formula.
+            // Numerically stable form of the quadratic formula. The textbook form
+            //     phi = (-c1 +/- sqrt(c1^2 - 4 c2 c0)) / (2 c2)
+            // loses accuracy in one of the two roots when c1^2 >> |4 c2 c0|: sqrt(disc) is then close to |c1|, and for
+            // the sign that subtracts them most significant digits cancel. Here c2 = -g1*delta_rho is small (it comes
+            // from the gas heat capacity), so this is the usual case, and the root of interest is the one near
+            // -c0/c1 that the textbook form computes badly. Instead, q = -(c1 + sign(c1) sqrt(disc))/2 adds two
+            // numbers of the same sign, so it has no cancellation, and the two roots are
+            //     r1 = q/c2 and r2 = c0/q,
+            // where r2 follows from r1*r2 = c0/c2 (Vieta's formula). Both are then accurate to round-off.
             const double disc = std::max(c1 * c1 - 4.0 * c2 * c0, 0.0);
             const double q = -0.5 * (c1 + std::copysign(std::sqrt(disc), c1));
             const double r1 = q / c2;
@@ -463,13 +472,6 @@ EnthalpyHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarch
             TBOX_ERROR(
                 d_object_name << "::initializeHierarchyIntegrator():\n"
                               << "  use_mass_consistent_inversion = TRUE requires solve_mass_conservation = TRUE.\n");
-        }
-        if (d_rho_gas >= d_rho_solid || d_rho_gas >= d_rho_liquid)
-        {
-            TBOX_ERROR(
-                d_object_name << "::initializeHierarchyIntegrator():\n"
-                              << "  use_mass_consistent_inversion = TRUE requires rho_gas < rho_solid and rho_gas "
-                                 "< rho_liquid.\n");
         }
     }
 
@@ -938,6 +940,15 @@ EnthalpyHierarchyIntegrator::postprocessIntegrateHierarchy(const double current_
         const double E_before = d_hier_cc_data_ops->dot(d_rho_new_idx, d_h_new_idx, wgt_cc_idx);
         const double delta_T = d_liquidus_temperature - d_solidus_temperature;
 
+        // PCM mass rho_s*H + (rho_l - rho_s)*lf of the initial state, conserved by conservePCMMass(). It is computed at
+        // the first time step (or read from the restart file).
+        if (d_conserve_pcm_mass && std::isnan(d_pcm_mass_init))
+        {
+            const int H_current_idx = var_db->mapVariableAndContextToIndex(d_H_var, getCurrentContext());
+            d_pcm_mass_init = d_rho_solid * d_hier_cc_data_ops->integral(H_current_idx, wgt_cc_idx) +
+                              (d_rho_liquid - d_rho_solid) * d_hier_cc_data_ops->integral(d_lf_current_idx, wgt_cc_idx);
+        }
+
         // Liquid fraction within the PCM, phi = lf/H, stored temporarily in lf. In cells that hold no PCM by mass,
         // phi is set from the temperature.
         for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
@@ -978,8 +989,16 @@ EnthalpyHierarchyIntegrator::postprocessIntegrateHierarchy(const double current_
             }
         }
 
-        // Restore the level set VOF and set lf = H*phi.
-        d_ls_to_vof_converter->computeVOFFromLevelSet(new_time, current_time, new_time);
+        // Restore the level set VOF, after shifting the level set so that the PCM mass is conserved if requested,
+        // and set lf = H*phi.
+        if (d_conserve_pcm_mass)
+        {
+            conservePCMMass(current_time, new_time);
+        }
+        else
+        {
+            d_ls_to_vof_converter->computeVOFFromLevelSet(new_time, current_time, new_time);
+        }
         d_hier_cc_data_ops->multiply(d_lf_new_idx, d_lf_new_idx, H_new_idx);
 
         // Reset the density from the level set VOF.
@@ -1023,6 +1042,12 @@ void
 EnthalpyHierarchyIntegrator::regridHierarchyEndSpecialized()
 {
     PhaseChangeHierarchyIntegrator::regridHierarchyEndSpecialized();
+
+    // The hierarchy is also regridded before the first time step. At that point h has not been computed yet: it is
+    // computed from the initial temperature in preprocessIntegrateHierarchy(), which is called after this regrid. So
+    // there is nothing to make consistent at the initial time.
+    const bool initial_time = MathUtilities<double>::equalEps(d_integrator_time, d_start_time);
+    if (initial_time) return;
 
     // Regridding refines h, T, H, and lf separately, so these are not consistent with each other in new fine cells.
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
@@ -1105,6 +1130,7 @@ EnthalpyHierarchyIntegrator::putToDatabaseSpecialized(Pointer<Database> db)
     db->putDouble("newton_error_tolerance", d_newton_error_tolerance);
     db->putBool("require_lf_extrapolation", d_require_lf_extrapolation);
     db->putBool("use_non_isothermal_formulation", d_use_non_isothermal_formulation);
+    if (!std::isnan(d_pcm_mass_init)) db->putDouble("pcm_mass_init", d_pcm_mass_init);
     if (d_require_lf_extrapolation)
     {
         db->putInteger("lf_extrap_max_num_time_steps", d_lf_extrap_max_num_time_steps);
@@ -1560,6 +1586,10 @@ EnthalpyHierarchyIntegrator::computeMassConsistentVolumeFraction(const int H_idx
     const double p0 = d_rho_solid * hp_s;
     const double p1 = delta_rho * hp_s + d_rho_liquid * B;
 
+    // The inversion distinguishes gas from PCM by density, so it needs a gas density below the PCM densities. This is
+    // checked only in cells cut by the gas--PCM interface, so cases without gas do not need a valid gas density.
+    const bool valid_gas_density = d_rho_gas < d_rho_solid && d_rho_gas < d_rho_liquid;
+
     const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
@@ -1581,6 +1611,13 @@ EnthalpyHierarchyIntegrator::computeMassConsistentVolumeFraction(const int H_idx
                 // Cells that are entirely PCM keep H = 1.
                 if ((*H_data)(ci) >= 1.0) continue;
 
+                if (!valid_gas_density)
+                {
+                    TBOX_ERROR(d_object_name << "::computeMassConsistentVolumeFraction():\n"
+                                             << "  use_mass_consistent_inversion = TRUE requires rho_gas < rho_solid "
+                                                "and rho_gas < rho_liquid in cases with a gas--PCM interface.\n");
+                }
+
                 const double rho = (*rho_data)(ci);
                 const double E = rho * (*h_data)(ci);
                 (*H_data)(ci) = compute_mass_consistent_pcm_volume_fraction(
@@ -1590,6 +1627,79 @@ EnthalpyHierarchyIntegrator::computeMassConsistentVolumeFraction(const int H_idx
     }
     return;
 } // computeMassConsistentVolumeFraction
+
+void
+EnthalpyHierarchyIntegrator::conservePCMMass(const double current_time, const double new_time)
+{
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int H_new_idx = var_db->mapVariableAndContextToIndex(d_H_var, getNewContext());
+    const int ls_new_idx = var_db->mapVariableAndContextToIndex(d_ls_var, getNewContext());
+    const int wgt_cc_idx = d_hier_math_ops->getCellWeightPatchDescriptorIndex();
+    const double delta_rho = d_rho_liquid - d_rho_solid;
+    const int coarsest_ln = 0;
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+
+    d_ls_to_vof_converter->computeVOFFromLevelSet(new_time, current_time, new_time);
+    if (!(d_pcm_mass_init > 0.0)) return;
+
+    // Newton iterations for the shift q of the level set: M(q) = M0. The derivative dM/dq = sum (rho_s +
+    // delta_rho*phi) dH/dphi dV is approximated with the smoothed delta function, as in
+    // LevelSetUtilities::fixMassLoss2PhaseFlows(). The residual uses the level set VOF, so the iterations converge to
+    // the root of M(q) = M0; the approximation of the derivative only affects the convergence rate.
+    double q = 0.0;
+    for (int iter = 0; iter < d_mass_correction_max_iterations; ++iter)
+    {
+        // PCM mass of the level set VOF. The liquid fraction within the PCM, phi, is stored in lf and is held fixed.
+        const double pcm_mass = d_rho_solid * d_hier_cc_data_ops->integral(H_new_idx, wgt_cc_idx) +
+                                delta_rho * d_hier_cc_data_ops->dot(H_new_idx, d_lf_new_idx, wgt_cc_idx);
+        if (std::abs(pcm_mass - d_pcm_mass_init) <= d_mass_correction_rel_tol * d_pcm_mass_init) break;
+
+        double dM_dq = 0.0;
+        for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                const Box<NDIM>& patch_box = patch->getBox();
+                Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
+                const double* const patch_dx = patch_geom->getDx();
+                double cell_size = 1.0;
+                for (int d = 0; d < NDIM; ++d) cell_size *= patch_dx[d];
+                cell_size = std::pow(cell_size, 1.0 / static_cast<double>(NDIM));
+                const double alpha = d_mass_correction_half_width * cell_size;
+
+                Pointer<CellData<NDIM, double>> ls_data = patch->getPatchData(ls_new_idx);
+                Pointer<CellData<NDIM, double>> lf_data = patch->getPatchData(d_lf_new_idx);
+                Pointer<CellData<NDIM, double>> wgt_data = patch->getPatchData(wgt_cc_idx);
+                for (Box<NDIM>::Iterator it(patch_box); it; it++)
+                {
+                    CellIndex<NDIM> ci(it());
+                    const double rho_p = d_rho_solid + delta_rho * (*lf_data)(ci);
+                    dM_dq += rho_p * IBTK::smooth_delta((*ls_data)(ci), alpha) * (*wgt_data)(ci);
+                }
+            }
+        }
+        dM_dq = IBTK_MPI::sumReduction(dM_dq);
+
+        // No gas--PCM interface in the domain: the PCM mass does not depend on q.
+        if (dM_dq <= 0.0) break;
+
+        const double dq = -(pcm_mass - d_pcm_mass_init) / dM_dq;
+        d_hier_cc_data_ops->addScalar(ls_new_idx, ls_new_idx, dq);
+        d_ls_to_vof_converter->computeVOFFromLevelSet(new_time, current_time, new_time);
+        q += dq;
+    }
+
+    if (d_enable_logging)
+    {
+        const double pcm_mass = d_rho_solid * d_hier_cc_data_ops->integral(H_new_idx, wgt_cc_idx) +
+                                delta_rho * d_hier_cc_data_ops->dot(H_new_idx, d_lf_new_idx, wgt_cc_idx);
+        plog << d_object_name << "::conservePCMMass(): level set shift = " << q
+             << ", relative PCM mass error = " << pcm_mass / d_pcm_mass_init - 1.0 << "\n";
+    }
+    return;
+} // conservePCMMass
 
 void
 EnthalpyHierarchyIntegrator::computeEnthalpyResidual(const int residual_idx,
@@ -1982,6 +2092,12 @@ EnthalpyHierarchyIntegrator::getFromInput(Pointer<Database> input_db, bool is_fr
     // switched on or off for a restarted run.
     d_use_mass_consistent_inversion =
         input_db->getBoolWithDefault("use_mass_consistent_inversion", d_use_mass_consistent_inversion);
+    d_conserve_pcm_mass = input_db->getBoolWithDefault("conserve_pcm_mass", d_conserve_pcm_mass);
+    d_mass_correction_max_iterations =
+        input_db->getIntegerWithDefault("mass_correction_max_iterations", d_mass_correction_max_iterations);
+    d_mass_correction_rel_tol = input_db->getDoubleWithDefault("mass_correction_rel_tol", d_mass_correction_rel_tol);
+    d_mass_correction_half_width =
+        input_db->getDoubleWithDefault("mass_correction_half_width", d_mass_correction_half_width);
 
     // Read in data members from input database.
     if (!is_from_restart)
@@ -2059,6 +2175,7 @@ EnthalpyHierarchyIntegrator::getFromRestart()
     d_newton_error_tolerance = db->getDouble("newton_error_tolerance");
     d_require_lf_extrapolation = db->getBool("require_lf_extrapolation");
     d_use_non_isothermal_formulation = db->getBool("use_non_isothermal_formulation");
+    if (db->keyExists("pcm_mass_init")) d_pcm_mass_init = db->getDouble("pcm_mass_init");
     if (d_require_lf_extrapolation)
     {
         d_lf_extrap_max_num_time_steps = db->getInteger("lf_extrap_max_num_time_steps");
