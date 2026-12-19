@@ -883,8 +883,8 @@ AdvDiffSemiImplicitHierarchyIntegrator::integrateHierarchySpecialized(const doub
         }
         else
         {
-            // No solve needed for Q(n+1)
-            d_hier_cc_data_ops->scale(Q_new_idx, dt, Q_rhs_scratch_idx);
+            // No solve needed for Q(n+1): (1/dt + K*lambda) Q(n+1) = rhs.
+            d_hier_cc_data_ops->scale(Q_new_idx, dt / (1.0 + K * lambda * dt), Q_rhs_scratch_idx);
             if (d_enable_logging) plog << d_object_name << "::integrateHierarchy(): completed solution update.\n";
         }
 
