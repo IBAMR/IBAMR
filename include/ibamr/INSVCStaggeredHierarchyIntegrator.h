@@ -28,7 +28,9 @@
 
 #include <ibtk/SideDataSynchronization.h>
 #include <ibtk/ibtk_enums.h>
+#include <ibtk/ibtk_utilities.h>
 
+#include <tbox/Array.h>
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
 
@@ -106,12 +108,12 @@ namespace IBAMR
  * \f$ c \sim \frac{1}{\rho - \mu N} \f$. Here \f$ N \f$ is the number of cells for
  * a unit length of the physical domain.
  *
- * Different levels of patch hierarchy can have different scaling because
- * of the difference in the grid spacing \f$ dx \f$. Therefore, an array of scale
- * factors is read from the input file (corresponding to different levels).
- * If the scale array does not contain values for all the levels in the hierarchy,
- * it is filled by the most finest scaling factor provided by the user (for the missing
- * finer levels).
+ * A single scale factor, the input key operator_scale_factor (default 1.0), is
+ * used on every level of the patch hierarchy. The coarse-fine pressure fills
+ * combine pressure values from neighboring levels, so the pressure must be
+ * scaled by the same factor on every level. The deprecated key
+ * operator_scale_factors is still read if it has one value. An error is reported
+ * if it has more than one value or if both keys are set.
  */
 
 class INSVCStaggeredHierarchyIntegrator : public INSHierarchyIntegrator
@@ -378,12 +380,20 @@ public:
     }
 
     /*!
-     * \brief Get the scaling factor used for A, p and u_rhs.
+     * \brief Get the scale factor used for A, p and u_rhs on every level.
      */
-    inline const SAMRAI::tbox::Array<double>& getScalingFactor() const
+    inline double getOperatorScaleFactor() const
     {
-        return d_A_scale;
+        return d_operator_scale_factor;
     }
+
+    /*!
+     * \brief Get the scale factor used for A, p and u_rhs, with one entry for
+     * each level that the hierarchy can have, or one entry before the integrator
+     * is initialized.
+     */
+    IBTK_DEPRECATED("Use getOperatorScaleFactor() instead.")
+    SAMRAI::tbox::Array<double> getScalingFactor() const;
 
     /*!
      * \brief Get the viscosity boundary conditions
@@ -704,9 +714,9 @@ protected:
     IBTK::VCInterpType d_rho_vc_interp_type, d_mu_vc_interp_type;
 
     /*
-     * Variable to indicate the scaling factor used for A, p and u_rhs.
+     * The scale factor used for A, p and u_rhs on every level.
      */
-    SAMRAI::tbox::Array<double> d_A_scale;
+    double d_operator_scale_factor = 1.0;
 
     /*
      * Variable to set how often the preconditioner is reinitialized.

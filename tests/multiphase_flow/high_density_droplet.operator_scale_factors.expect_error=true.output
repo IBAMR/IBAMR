@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    INSVCStaggeredConservativeHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator():
+  operator_scale_factors has 2 values, but one scale factor is used on every level
+  the coarse-fine pressure fills combine pressure values from neighboring levels
+

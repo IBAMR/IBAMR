@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    INSVCStaggeredNonConservativeHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator():
+  the operator scale factor must be positive
+  operator_scale_factor = 0
+

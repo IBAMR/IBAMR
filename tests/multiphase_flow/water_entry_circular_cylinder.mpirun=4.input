@@ -211,7 +211,7 @@ VC_INTERPOLATION_TYPE   = "VC_HARMONIC_INTERP"
 DENSITY_CONVECTIVE_LIMITER   = "CUI"
 VELOCITY_CONVECTIVE_LIMITER  = "CUI"
 DENSITY_TS           = "SSPRK3"
-OPERATOR_SCALE_FACTORS = 1.0
+OPERATOR_SCALE_FACTOR = 1.0
 VORTICITY_REL_THRESH = 0.25
 
 EXPLICITLY_REMOVE_NULLSPACE = FALSE
@@ -300,7 +300,7 @@ INSVCStaggeredConservativeHierarchyIntegrator {
    rho_is_const                = RHO_IS_CONST
    mu_is_const                 = MU_IS_CONST
    precond_reinit_interval     = PRECOND_REINIT_INTERVAL
-   operator_scale_factors      = OPERATOR_SCALE_FACTORS
+   operator_scale_factor       = OPERATOR_SCALE_FACTOR
    vc_interpolation_type       = VC_INTERPOLATION_TYPE
    enable_logging              = ENABLE_LOGGING
    max_integrator_steps        = MAX_INTEGRATOR_STEPS
@@ -386,7 +386,7 @@ INSVCStaggeredNonConservativeHierarchyIntegrator {
    rho_is_const                       = RHO_IS_CONST
    mu_is_const                        = MU_IS_CONST
    precond_reinit_interval            = PRECOND_REINIT_INTERVAL
-   operator_scale_factors             = OPERATOR_SCALE_FACTORS
+   operator_scale_factor              = OPERATOR_SCALE_FACTOR
    vc_interpolation_type              = VC_INTERPOLATION_TYPE
    enable_logging                     = ENABLE_LOGGING
    max_integrator_steps               = MAX_INTEGRATOR_STEPS
