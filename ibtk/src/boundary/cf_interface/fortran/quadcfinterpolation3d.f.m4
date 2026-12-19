@@ -1362,11 +1362,11 @@ c
             do k = kbeg,kend
                do j = 0,jgcw-1
                   do i = ibeg,iend
-                     if (.not.(indicator1(i,bupper(1)+j+1,k).eq.1)) then
-                        U1(i,bupper(1)+j+1,k) =
-     &                       quad_wgt(+1,j)*W1(i,bupper(1)+j+1,k)+
-     &                       quad_wgt( 0,j)*W1(i,bupper(1)-1+1,k)+
-     &                       quad_wgt(-1,j)*W1(i,bupper(1)-2+1,k)
+                     if (.not.(indicator1(i,blower(1)+j+1,k).eq.1)) then
+                        U1(i,blower(1)+j+1,k) =
+     &                       quad_wgt(+1,j)*W1(i,blower(1)+j+1,k)+
+     &                       quad_wgt( 0,j)*W1(i,blower(1)-1+1,k)+
+     &                       quad_wgt(-1,j)*W1(i,blower(1)-2+1,k)
                      endif
                   enddo
                enddo
@@ -1467,11 +1467,11 @@ c
             do k = 0,kgcw-1
                do j = jbeg,jend
                   do i = ibeg,iend
-                     if (.not.(indicator2(i,j,bupper(2)+k+1).eq.1)) then
-                        U2(i,j,bupper(2)+k+1) =
-     &                       quad_wgt(+1,k)*W2(i,j,bupper(2)+k+1)+
-     &                       quad_wgt( 0,k)*W2(i,j,bupper(2)-1+1)+
-     &                       quad_wgt(-1,k)*W2(i,j,bupper(2)-2+1)
+                     if (.not.(indicator2(i,j,blower(2)+k+1).eq.1)) then
+                        U2(i,j,blower(2)+k+1) =
+     &                       quad_wgt(+1,k)*W2(i,j,blower(2)+k+1)+
+     &                       quad_wgt( 0,k)*W2(i,j,blower(2)-1+1)+
+     &                       quad_wgt(-1,k)*W2(i,j,blower(2)-2+1)
                      endif
                   enddo
                enddo
