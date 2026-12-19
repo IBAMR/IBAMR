@@ -697,7 +697,7 @@ c
      &        nugc0,nugc1,
      &        nqhalfgc0,nqhalfgc1,
      &        u0,
-     &        qhalf0)
+     &        qtemp0)
 
          call advect_predict_xsPPM7_normal_with_source2d( ! predict values on the y-faces
      &        dx(1),dt,
@@ -709,7 +709,7 @@ c
      &        nugc1,nugc0,
      &        nqhalfgc1,nqhalfgc0,
      &        u1,
-     &        qhalf1)
+     &        qtemp1)
       endif
 c
 c     Compute final predicted values on cell faces.
