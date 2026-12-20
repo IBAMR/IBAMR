@@ -30,8 +30,11 @@
 #include <ibtk/AppInitializer.h>
 #include <ibtk/CCLaplaceOperator.h>
 #include <ibtk/CCPoissonSolverManager.h>
+#include <ibtk/FACPreconditioner.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
+#include <ibtk/KrylovLinearSolver.h>
+#include <ibtk/PoissonFACPreconditionerStrategy.h>
 #include <ibtk/muParserCartGridFunction.h>
 
 #include <tbox/Logger.h>
@@ -106,6 +109,7 @@ main(int argc, char* argv[])
         // file, and enable file logging.
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "cc_poisson.log");
         Pointer<Database> input_db = app_initializer->getInputDatabase();
+        Pointer<Database> test_db = input_db->isDatabase("test") ? input_db->getDatabase("test") : nullptr;
 
         // Create major algorithm and data objects that comprise the
         // application.  These objects are configured from the input database.
@@ -271,6 +275,31 @@ main(int argc, char* argv[])
         plog << "|r|_2  = " << r_vec.L2Norm() << "\n";
         plog << "|r|_1  = " << r_vec.L1Norm() << "\n";
         if (depth > 1) print_component_norms("r", r_cc_idx, h_cc_idx, patch_hierarchy, depth);
+
+        // Re-initialize the FAC operator on the levels test::reset_levels only, and solve again. The norms equal those
+        // of the first solve.
+        if (test_db && test_db->keyExists("reset_levels"))
+        {
+            int reset_levels[2];
+            test_db->getIntegerArray("reset_levels", reset_levels, 2);
+            Pointer<KrylovLinearSolver> krylov_solver = poisson_solver;
+            if (!krylov_solver) TBOX_ERROR("test::reset_levels requires a Krylov solver" << std::endl);
+            Pointer<FACPreconditioner> fac_preconditioner = krylov_solver->getPreconditioner();
+            if (!fac_preconditioner) TBOX_ERROR("test::reset_levels requires a FAC preconditioner" << std::endl);
+            Pointer<PoissonFACPreconditionerStrategy> fac_strategy = fac_preconditioner->getFACPreconditionerStrategy();
+            fac_strategy->setResetLevels(reset_levels[0], reset_levels[1]);
+            fac_strategy->initializeOperatorState(u_vec, f_vec);
+
+            u_vec.setToScalar(0.0);
+            poisson_solver->solveSystem(u_vec, f_vec);
+            u_fcn.setDataOnPatchHierarchy(e_cc_idx, e_cc_var, patch_hierarchy, 0.0);
+            e_vec.subtract(Pointer<SAMRAIVectorReal<NDIM, double>>(&e_vec, false),
+                           Pointer<SAMRAIVectorReal<NDIM, double>>(&u_vec, false));
+            plog << "after re-initializing levels " << reset_levels[0] << " to " << reset_levels[1] << ":\n";
+            plog << "|e|_oo = " << e_vec.maxNorm() << "\n";
+            plog << "|e|_2  = " << e_vec.L2Norm() << "\n";
+            plog << "|e|_1  = " << e_vec.L1Norm() << "\n";
+        }
 
         // Set invalid values on coarse levels (i.e., coarse-grid values that
         // are covered by finer grid patches) to equal zero.
