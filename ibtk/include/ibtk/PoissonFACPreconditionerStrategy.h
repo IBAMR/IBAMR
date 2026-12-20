@@ -523,7 +523,8 @@ protected:
     //\{
 
     /*
-     * Physical boundary operators.
+     * Physical boundary operator. Subclasses create it if it is null. Re-initialization keeps it until the operator
+     * state is deallocated, because the schedules of the levels that a partial reset does not reset refer to it.
      */
     SAMRAI::tbox::Pointer<RobinPhysBdryPatchStrategy> d_bc_op;
 
