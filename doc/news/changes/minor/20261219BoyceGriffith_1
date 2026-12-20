@@ -1,0 +1,3 @@
+New: Add the input key average_reentrant_ghost_values_after_prolongation to IBTK::PoissonFACPreconditionerStrategy and IBAMR::StaggeredStokesFACPreconditionerStrategy, which requests one exchange of fine values per level after the prolongation with no pre-sweeps, so that the coarse-fine ghost values at reentrant corners and edges are averaged. By default (FALSE), those ghost values keep the values of the refine operator.
+<br>
+(Boyce Griffith, 2026/12/19)

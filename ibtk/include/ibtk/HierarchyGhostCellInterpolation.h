@@ -35,6 +35,7 @@
 #include <RefineAlgorithm.h>
 #include <VariableFillPattern.h>
 
+#include <limits>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -236,6 +237,7 @@ public:
               d_refine_op_name(from.d_refine_op_name),
               d_use_cf_bdry_interpolation(from.d_use_cf_bdry_interpolation),
               d_coarse_fine_interpolation_scheme(from.d_coarse_fine_interpolation_scheme),
+              d_coarse_fine_ghost_layers_needed(from.d_coarse_fine_ghost_layers_needed),
               d_coarsen_op_name(from.d_coarsen_op_name),
               d_phys_bdry_extrap_type(from.d_phys_bdry_extrap_type),
               d_consistent_type_2_bdry(from.d_consistent_type_2_bdry),
@@ -263,6 +265,7 @@ public:
                 d_refine_op_name = that.d_refine_op_name;
                 d_use_cf_bdry_interpolation = that.d_use_cf_bdry_interpolation;
                 d_coarse_fine_interpolation_scheme = that.d_coarse_fine_interpolation_scheme;
+                d_coarse_fine_ghost_layers_needed = that.d_coarse_fine_ghost_layers_needed;
                 d_coarsen_op_name = that.d_coarsen_op_name;
                 d_phys_bdry_extrap_type = that.d_phys_bdry_extrap_type;
                 d_consistent_type_2_bdry = that.d_consistent_type_2_bdry;
@@ -291,6 +294,11 @@ public:
          * constructors set it from use_cf_bdry_interpolation. For these data, only the scheme is used.
          */
         CoarseFineInterpolationScheme d_coarse_fine_interpolation_scheme;
+        /*!
+         * Number of layers of ghost cells next to the coarse-fine interface that the user of this component reads; the
+         * coarse-fine fill sets no more layers than this. The default sets every layer of the ghost width to fill.
+         */
+        int d_coarse_fine_ghost_layers_needed = std::numeric_limits<int>::max();
         std::string d_coarsen_op_name;
         std::string d_phys_bdry_extrap_type;
         bool d_consistent_type_2_bdry;
@@ -339,6 +347,11 @@ public:
      *
      * The coarse-fine interpolation schemes that the components had at initialization stay in effect; the schemes of
      * the new components are not used.
+     *
+     * The component must have the same data centering, depth, and fill ghost width, the same use of coarse-fine
+     * interpolation and number of coarse-fine ghost layers needed, and an equivalent fill pattern as the component
+     * given to initializeOperatorState(). Otherwise call initializeOperatorState(). The reset does not check this,
+     * because it runs for every fill; only a change of the use of coarse-fine interpolation is reported.
      */
     void resetTransactionComponent(const InterpolationTransactionComponent& transaction_comps);
 
@@ -347,6 +360,11 @@ public:
      *
      * The coarse-fine interpolation schemes that the components had at initialization stay in effect; the schemes of
      * the new components are not used.
+     *
+     * Each component must have the same data centering, depth, and fill ghost width, the same use of coarse-fine
+     * interpolation and number of coarse-fine ghost layers needed, and an equivalent fill pattern as the corresponding
+     * component given to initializeOperatorState(). Otherwise call initializeOperatorState(). The reset does not check
+     * this, because it runs for every fill; only a change of the use of coarse-fine interpolation is reported.
      */
     void resetTransactionComponents(const std::vector<InterpolationTransactionComponent>& transaction_comps);
 
@@ -413,10 +431,11 @@ private:
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_refine_scheds;
 
     // The coarse-fine ghost fill of the components whose coarse-fine interpolation scheme fills ghost values, the
-    // positions of those components in the transaction components, and their destination patch data indices.
+    // positions of those components in the transaction components, and their destination and source patch data
+    // indices.
     std::unique_ptr<detail::CoarseFineGhostFill> d_cf_fill;
     std::vector<unsigned int> d_cf_comp_idxs;
-    std::vector<int> d_cf_data_idxs;
+    std::vector<int> d_cf_data_idxs, d_cf_input_data_idxs;
 
     // Cached physical boundary condition handlers.
     std::vector<SAMRAI::tbox::Pointer<CartExtrapPhysBdryOp>> d_extrap_bc_ops;

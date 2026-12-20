@@ -1,0 +1,47 @@
+// One fine patch spans the period in x on a domain periodic in x and y, so it is its own neighbor across the
+// periodic boundary.
+MAX_LEVELS = 2
+N = 16
+REF_RATIO = 2
+
+test {
+   centering = "SIDE"
+   ghost_width = 2
+   refine_op = "NONE"
+   fine_boxes = [(0,8),(31,15)]
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (N - 1,N - 1)]
+   x_lo               = 0,0
+   x_up               = 1,1
+   periodic_dimension = 1,1
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 = 4,4
+   }
+}
+
+StandardTagAndInitialize {
+  tagging_method = "REFINE_BOXES"
+  RefineBoxes {
+    level_0 = [(0,0),(N - 1,N - 1)]
+  }
+}
+
+LoadBalancer {
+}
