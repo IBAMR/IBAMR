@@ -15,7 +15,6 @@
 
 #include <ibtk/CCPoissonBoxRelaxationFACOperator.h>
 #include <ibtk/CCPoissonSolverManager.h>
-#include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -571,9 +570,6 @@ CCPoissonBoxRelaxationFACOperator::initializeOperatorStateSpecialized(const SAMR
     // Setup specialized transfer operators.
     Pointer<CartesianGridGeometry<NDIM>> geometry = d_hierarchy->getGridGeometry();
     detail::register_ibtk_transfer_operators(*geometry);
-
-    // Setup the physical boundary operator, which re-initialization keeps (see d_bc_op).
-    if (!d_bc_op) d_bc_op = new CartCellRobinPhysBdryOp(d_scratch_idx, d_bc_coefs, false);
 
     // Setup fill pattern spec objects.
     if (d_poisson_spec.dIsConstant())
