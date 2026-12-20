@@ -1,0 +1,5 @@
+Program abort called with error message
+
+    CIBStaggeredStokesSolver:
+  the residual norm is not finite (KSP_DIVERGED_NANORINF)
+

@@ -406,13 +406,22 @@ setup_hierarchy(SAMRAI::tbox::Pointer<IBTK::AppInitializer> app_initializer,
 class TestAppender : public SAMRAI::tbox::Logger::Appender
 {
 public:
+    /**
+     * Write abort messages to @p os, which is SAMRAI::tbox::pout by default.
+     */
+    explicit TestAppender(std::ostream& os = SAMRAI::tbox::pout) : d_os(os)
+    {
+    }
+
     virtual void logMessage(const std::string& message, const std::string&, const int) override
     {
         // SAMRAI appends an extra NUL to the message string so we have to
         // convert it to a C string to prevent it from being printed
-        SAMRAI::tbox::pout << "Program abort called with error message\n\n    " << message.c_str() << std::endl
-                           << std::flush;
+        d_os << "Program abort called with error message\n\n    " << message.c_str() << '\n' << std::flush;
     }
+
+private:
+    std::ostream& d_os;
 };
 
 #endif // define included_ibamr_tests_h

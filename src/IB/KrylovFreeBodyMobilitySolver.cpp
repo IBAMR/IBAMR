@@ -186,6 +186,7 @@ KrylovFreeBodyMobilitySolver::solveSystem(Vec x, Vec b)
     KSPGetConvergedReason(d_petsc_ksp, &reason);
     const bool converged = (static_cast<int>(reason) > 0);
     if (d_enable_logging) reportPETScKSPConvergedReason(d_object_name, reason, plog);
+    checkPETScKSPResidualNormIsFinite(d_object_name, reason);
 
     // Deallocate the solver, when necessary.
     if (deallocate_after_solve) deallocateSolverState();

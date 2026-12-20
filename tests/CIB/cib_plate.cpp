@@ -48,6 +48,9 @@
 
 #include <ibamr/app_namespaces.h>
 
+// Applications
+#include "../tests.h"
+
 //////////////////////////////////////////////////////////////////////////////
 
 // Center of mass velocity
@@ -310,6 +313,8 @@ main(int argc, char* argv[])
         // File to write the output data
         ofstream output_file;
         if (!IBTK_MPI::getRank()) output_file.open("output");
+        // Write abort messages to the output file, without file names or line numbers.
+        Logger::getInstance()->setAbortAppender(new TestAppender(output_file));
 
         // Main time step loop.
         double loop_time_end = time_integrator->getEndTime();
@@ -393,6 +398,7 @@ main(int argc, char* argv[])
 
         // Close file
         if (!IBTK_MPI::getRank()) output_file.close();
+        Logger::getInstance()->setAbortAppender(new TestAppender());
 
         // Cleanup boundary condition specification objects (when necessary).
         for (unsigned int d = 0; d < NDIM; ++d) delete u_bc_coefs[d];
