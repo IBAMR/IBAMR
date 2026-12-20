@@ -1,0 +1,47 @@
+// Four fine patches with different values in the copies of shared faces that the patch with priority does not have; the fill must not use them.
+MAX_LEVELS = 2
+N = 16
+REF_RATIO = 2
+
+test {
+   centering = "SIDE"
+   ghost_width = 2
+   refine_op = "NONE"
+   fine_boxes = [(8,8),(15,15)], [(16,8),(23,15)], [(16,16),(23,23)], [(8,18),(15,25)]
+   perturb_unprioritized_shared_faces = TRUE
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (N - 1,N - 1)]
+   x_lo               = 0,0
+   x_up               = 1,1
+   periodic_dimension = 0,0
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 = 4,4
+   }
+}
+
+StandardTagAndInitialize {
+  tagging_method = "REFINE_BOXES"
+  RefineBoxes {
+    level_0 = [(0,0),(N - 1,N - 1)]
+  }
+}
+
+LoadBalancer {
+}

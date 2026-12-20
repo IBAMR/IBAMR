@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/box_utilities.h>
+#include <ibtk/private/periodic_image_offsets.h>
 
 #include <tbox/ReferenceCounter.h>
 #include <tbox/Utilities.h>
@@ -258,6 +259,33 @@ merge_boxes_by_longest_edge(const std::vector<Box<NDIM>>& input_boxes)
 
     return result;
 }
+
+namespace detail
+{
+std::vector<IntVector<NDIM>>
+periodic_image_offsets(const IntVector<NDIM>& periodic_shift)
+{
+    std::vector<IntVector<NDIM>> offsets(1, IntVector<NDIM>(0));
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        if (periodic_shift(d) == 0)
+        {
+            continue;
+        }
+        const auto n = offsets.size();
+        for (int image = -1; image <= 1; image += 2)
+        {
+            for (std::size_t k = 0; k < n; ++k)
+            {
+                IntVector<NDIM> offset = offsets[k];
+                offset(d) = image * periodic_shift(d);
+                offsets.push_back(offset);
+            }
+        }
+    }
+    return offsets;
+} // periodic_image_offsets
+} // namespace detail
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 
