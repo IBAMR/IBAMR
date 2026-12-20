@@ -58,6 +58,13 @@ class GeneralSolver;
 void reportPETScKSPConvergedReason(const std::string& object_name, const KSPConvergedReason& reason, std::ostream& os);
 
 /*!
+ * \brief Stop with an error if \p reason is KSP_DIVERGED_NANORINF, i.e., the
+ * residual norm of the solver named \p object_name is NaN or infinite. Other
+ * reasons are left to the caller.
+ */
+void checkPETScKSPResidualNormIsFinite(const std::string& object_name, const KSPConvergedReason& reason);
+
+/*!
  * \brief Report the SNESConvergedReason.
  */
 void
