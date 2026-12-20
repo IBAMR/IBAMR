@@ -22,7 +22,6 @@
 
 #include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/FACPreconditionerStrategy.h>
-#include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
@@ -50,6 +49,7 @@ class HierarchyMathOps;
 namespace detail
 {
 class CoarseFineGhostFill;
+class PhysicalBoundaryGhostFill;
 } // namespace detail
 } // namespace IBTK
 namespace SAMRAI
@@ -523,10 +523,10 @@ protected:
     //\{
 
     /*
-     * Physical boundary operator. Subclasses create it if it is null. Re-initialization keeps it until the operator
-     * state is deallocated, because the schedules of the levels that a partial reset does not reset refer to it.
+     * Physical boundary fill object. Re-initialization keeps it until the operator state is deallocated, because the
+     * schedules of the levels that a partial reset does not reset refer to it.
      */
-    SAMRAI::tbox::Pointer<RobinPhysBdryPatchStrategy> d_bc_op;
+    std::unique_ptr<detail::PhysicalBoundaryGhostFill> d_bc_fill;
 
     /*
      * Coarse-fine interface ghost fill object of the prolongation and ghost fill schedules.

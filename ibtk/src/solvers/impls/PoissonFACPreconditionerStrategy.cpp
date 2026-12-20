@@ -20,9 +20,9 @@
 #include <ibtk/PoissonFACPreconditionerStrategy.h>
 #include <ibtk/PoissonUtilities.h>
 #include <ibtk/RefinePatchStrategySet.h>
-#include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
+#include <ibtk/private/PhysicalBoundaryGhostFill.h>
 
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
@@ -421,9 +421,14 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
 
     // Perform implementation-specific initialization.
     initializeOperatorStateSpecialized(solution, rhs, coarsest_reset_ln, finest_reset_ln);
-#if !defined(NDEBUG)
-    TBOX_ASSERT(d_bc_op);
-#endif
+
+    // Setup physical boundary fill. Re-initialization keeps it until the operator state is deallocated, because the
+    // schedules of the levels that a partial reset does not reset refer to it.
+    if (!d_bc_fill)
+    {
+        d_bc_fill = std::make_unique<detail::PhysicalBoundaryGhostFill>(d_object_name,
+                                                                        make_linear_robin_physical_boundary_scheme());
+    }
 
     // Setup level operators.
     d_level_data_ops.resize(d_finest_ln + 1);
@@ -454,8 +459,8 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
 
     // Set up the coarse-fine ghost values of the error, whose fill ghost width is the width of the stencil of the
     // operator. The prolongation sets every ghost value. The prolongation schedules refer to the set of the coarse-fine
-    // fill and the physical boundary operator by a raw pointer, so a partial reset keeps the set with the schedules of
-    // the levels that it does not reset.
+    // fill and the physical boundary fill by a raw pointer, so a partial reset keeps the set with the schedules of the
+    // levels that it does not reset.
     if (partial_reset)
     {
         d_cf_fill->resetLevels(d_finest_ln, coarsest_reset_ln, finest_reset_ln);
@@ -470,7 +475,7 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
                 { d_scratch_idx, d_cf_scheme, d_op_stencil_fill_pattern, /*has_refine_op*/ true } });
         std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
         prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
-        prolongation_refine_patch_strategies.push_back(d_bc_op);
+        prolongation_refine_patch_strategies.push_back(d_bc_fill.get());
         d_prolongation_refine_patch_strategy = new RefinePatchStrategySet(
             prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     }
@@ -599,7 +604,7 @@ PoissonFACPreconditionerStrategy::deallocateOperatorState()
         d_ghostfill_nocoarse_refine_algorithm.setNull();
         d_ghostfill_nocoarse_refine_schedules.resize(0);
         d_cf_fill.reset();
-        d_bc_op.setNull();
+        d_bc_fill.reset();
 
         d_synch_refine_algorithm.setNull();
         d_synch_refine_schedules.resize(0);
@@ -621,9 +626,9 @@ PoissonFACPreconditionerStrategy::deallocateOperatorState()
 void
 PoissonFACPreconditionerStrategy::xeqScheduleProlongation(const int dst_idx, const int src_idx, const int dst_ln)
 {
-    d_bc_op->setPatchDataIndex(dst_idx);
-    d_bc_op->setPhysicalBcCoefs(d_bc_coefs);
-    d_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_bc_fill->setPatchDataIndex(dst_idx);
+    d_bc_fill->setPhysicalBcCoefs(d_bc_coefs);
+    d_bc_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
     for (const auto& bc_coef : d_bc_coefs)
     {
         auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
@@ -741,9 +746,9 @@ PoissonFACPreconditionerStrategy::xeqScheduleGhostFillImpl(const int dst_idx,
                                                            const int dst_ln,
                                                            const bool fill_coarse_fine)
 {
-    d_bc_op->setPatchDataIndex(dst_idx);
-    d_bc_op->setPhysicalBcCoefs(d_bc_coefs);
-    d_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_bc_fill->setPatchDataIndex(dst_idx);
+    d_bc_fill->setPhysicalBcCoefs(d_bc_coefs);
+    d_bc_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
     for (const auto& bc_coef : d_bc_coefs)
     {
         auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);
@@ -756,8 +761,8 @@ PoissonFACPreconditionerStrategy::xeqScheduleGhostFillImpl(const int dst_idx,
     Pointer<RefineSchedule<NDIM>>& schedule = d_ghostfill_nocoarse_refine_schedules[dst_ln];
     if (schedule.isNull())
     {
-        schedule = d_ghostfill_nocoarse_refine_algorithm->createSchedule(d_hierarchy->getPatchLevel(dst_ln),
-                                                                         d_bc_op.getPointer());
+        schedule =
+            d_ghostfill_nocoarse_refine_algorithm->createSchedule(d_hierarchy->getPatchLevel(dst_ln), d_bc_fill.get());
     }
     RefineAlgorithm<NDIM> refiner;
     refiner.registerRefine(dst_idx, dst_idx, dst_idx, Pointer<RefineOperator<NDIM>>(), d_op_stencil_fill_pattern);
