@@ -2113,6 +2113,13 @@ LEInteractor::getMinimumGhostWidth(const std::string& kernel_fcn)
     return static_cast<int>(floor(0.5 * getStencilSize(kernel_fcn))) + 1;
 }
 
+const std::vector<double>&
+LEInteractor::no_periodic_offsets()
+{
+    static const std::vector<double> s_empty;
+    return s_empty;
+}
+
 template <class T>
 void
 LEInteractor::interpolate(Pointer<LData> Q_data,
@@ -2573,6 +2580,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                           const int Q_depth,
                           const std::vector<double>& X_data,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<CellData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
@@ -2585,6 +2593,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                 &X_data[0],
                 static_cast<int>(X_data.size()),
                 X_depth,
+                X_shift,
                 q_data,
                 patch,
                 interp_box,
@@ -2596,6 +2605,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                           const int Q_depth,
                           const std::vector<double>& X_data,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<CellData<NDIM, double>> mask_data,
                           const Pointer<CellData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
@@ -2609,6 +2619,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                 &X_data[0],
                 static_cast<int>(X_data.size()),
                 X_depth,
+                X_shift,
                 mask_data,
                 q_data,
                 patch,
@@ -2621,6 +2632,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                           const int Q_depth,
                           const std::vector<double>& X_data,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<NodeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
@@ -2633,6 +2645,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                 &X_data[0],
                 static_cast<int>(X_data.size()),
                 X_depth,
+                X_shift,
                 q_data,
                 patch,
                 interp_box,
@@ -2644,6 +2657,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                           const int Q_depth,
                           const std::vector<double>& X_data,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<SideData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
@@ -2656,6 +2670,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                 &X_data[0],
                 static_cast<int>(X_data.size()),
                 X_depth,
+                X_shift,
                 q_data,
                 patch,
                 interp_box,
@@ -2667,6 +2682,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                           const int Q_depth,
                           const std::vector<double>& X_data,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<SideData<NDIM, double>> mask_data,
                           const Pointer<SideData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
@@ -2680,6 +2696,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                 &X_data[0],
                 static_cast<int>(X_data.size()),
                 X_depth,
+                X_shift,
                 mask_data,
                 q_data,
                 patch,
@@ -2692,6 +2709,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                           const int Q_depth,
                           const std::vector<double>& X_data,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<EdgeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
@@ -2704,6 +2722,7 @@ LEInteractor::interpolate(std::vector<double>& Q_data,
                 &X_data[0],
                 static_cast<int>(X_data.size()),
                 X_depth,
+                X_shift,
                 q_data,
                 patch,
                 interp_box,
@@ -2717,16 +2736,19 @@ LEInteractor::IndicesAndShifts::IndicesAndShifts(const Box<NDIM>& ib_box,
                                                  const Patch<NDIM>& patch,
                                                  const double* const X_data,
                                                  const int X_size,
+                                                 const std::vector<double>& X_shift,
                                                  const bool setup_extra_buffer)
     : d_use_stack(X_size / NDIM <= int(s_n_nodes)),
       d_dynamic_local_indices(d_use_stack ? 0 : X_size / NDIM),
-      d_dynamic_periodic_shifts(d_use_stack ? 0 : X_size),
+      d_dynamic_periodic_shifts(d_use_stack && X_shift.empty() ? 0 : X_size),
       d_dynamic_buffer(d_use_stack ? 0 : (setup_extra_buffer ? X_size / NDIM : 0)),
       d_local_indices(d_use_stack ? d_stack_local_indices.data() : d_dynamic_local_indices.getPointer(), X_size / NDIM),
-      d_periodic_shifts(d_use_stack ? s_stack_periodic_shifts_0.data() : d_dynamic_periodic_shifts.getPointer(),
+      d_periodic_shifts(d_use_stack && X_shift.empty() ? s_stack_periodic_shifts_0.data() :
+                                                         d_dynamic_periodic_shifts.getPointer(),
                         X_size),
       d_buffer(nullptr, 0)
 {
+    TBOX_ASSERT(X_shift.empty() || static_cast<int>(X_shift.size()) == X_size);
     if (d_use_stack)
     {
 #ifndef NDEBUG
@@ -2759,12 +2781,16 @@ LEInteractor::IndicesAndShifts::IndicesAndShifts(const Box<NDIM>& ib_box,
                       std::numeric_limits<double>::signaling_NaN());
         }
 #endif
+    }
+    if (!d_use_stack || !X_shift.empty())
+    {
         std::fill(d_dynamic_periodic_shifts.getPointer(),
                   d_dynamic_periodic_shifts.getPointer() + d_dynamic_periodic_shifts.size(),
                   0);
     }
 
-    const int num_local_indices = LEInteractor::buildLocalIndices(d_local_indices, ib_box, patch, X_data, X_size, NDIM);
+    const int num_local_indices =
+        LEInteractor::buildLocalIndices(d_local_indices, ib_box, patch, X_data, X_size, NDIM, X_shift);
 
     // Eigen::Map cannot be resized, so, now that we have num_local_indices,
     // create new objects in-place:
@@ -2772,9 +2798,19 @@ LEInteractor::IndicesAndShifts::IndicesAndShifts(const Box<NDIM>& ib_box,
     new (&d_local_indices) Eigen::Map<Eigen::VectorXi>(
         d_use_stack ? d_stack_local_indices.data() : d_dynamic_local_indices.getPointer(), num_local_indices);
     d_periodic_shifts.~Map();
-    new (&d_periodic_shifts) Eigen::Map<Eigen::VectorXd>(d_use_stack ? s_stack_periodic_shifts_0.data() :
-                                                                       d_dynamic_periodic_shifts.getPointer(),
-                                                         num_local_indices * NDIM);
+    new (&d_periodic_shifts) Eigen::Map<Eigen::VectorXd>(
+        d_use_stack && X_shift.empty() ? s_stack_periodic_shifts_0.data() : d_dynamic_periodic_shifts.getPointer(),
+        num_local_indices * NDIM);
+    if (!X_shift.empty())
+    {
+        for (int n = 0; n < num_local_indices; ++n)
+        {
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                d_periodic_shifts[NDIM * n + d] = X_shift[NDIM * d_local_indices[n] + d];
+            }
+        }
+    }
 
     if (setup_extra_buffer)
     {
@@ -2796,6 +2832,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const double* const X_data,
                           const int X_size,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<CellData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
@@ -2826,7 +2863,7 @@ LEInteractor::interpolate(double* const Q_data,
         patch_touches_upper_physical_bdry[axis] = pgeom->getTouchesRegularBoundary(axis, upper);
     }
 
-    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size);
+    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size, X_shift);
 
     // Interpolate.
     if (indices_and_shifts.d_local_indices.size() > 0)
@@ -2857,6 +2894,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const double* const X_data,
                           const int X_size,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<CellData<NDIM, double>> mask_data,
                           const Pointer<CellData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
@@ -2922,7 +2960,7 @@ LEInteractor::interpolate(double* const Q_data,
 
     // Generate a list of local indices which lie in the specified box and set
     // all periodic offsets to zero.
-    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size);
+    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size, X_shift);
 
     // Interpolate.
     const auto nindices = static_cast<int>(indices_and_shifts.d_local_indices.size());
@@ -2970,6 +3008,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const double* const X_data,
                           const int X_size,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<NodeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
@@ -3002,7 +3041,7 @@ LEInteractor::interpolate(double* const Q_data,
 
     // Generate a list of local indices which lie in the specified box and set
     // all periodic offsets to zero.
-    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size);
+    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size, X_shift);
 
     // Interpolate.
     if (indices_and_shifts.d_local_indices.size() > 0)
@@ -3039,6 +3078,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const double* const X_data,
                           const int X_size,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<SideData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
@@ -3078,7 +3118,7 @@ LEInteractor::interpolate(double* const Q_data,
 
     // Generate a list of local indices which lie in the specified box and set
     // all periodic offsets to zero.
-    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size, true);
+    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size, X_shift, true);
 
     // Interpolate.
     if (indices_and_shifts.d_local_indices.size() > 0)
@@ -3125,6 +3165,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const double* const X_data,
                           const int X_size,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<SideData<NDIM, double>> mask_data,
                           const Pointer<SideData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
@@ -3189,7 +3230,7 @@ LEInteractor::interpolate(double* const Q_data,
 
     // Generate a list of local indices which lie in the specified box and set
     // all periodic offsets to zero.
-    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size);
+    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size, X_shift);
 
     // Interpolate.
     const int nindices = static_cast<int>(indices_and_shifts.d_local_indices.size());
@@ -3250,6 +3291,7 @@ LEInteractor::interpolate(double* const Q_data,
                           const double* const X_data,
                           const int X_size,
                           const int X_depth,
+                          const std::vector<double>& X_shift,
                           const Pointer<EdgeData<NDIM, double>> q_data,
                           const Pointer<Patch<NDIM>> patch,
                           const Box<NDIM>& interp_box,
@@ -3289,7 +3331,7 @@ LEInteractor::interpolate(double* const Q_data,
 
     // Generate a list of local indices which lie in the specified box and set
     // all periodic offsets to zero.
-    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size, true);
+    IndicesAndShifts indices_and_shifts(interp_box, *patch, X_data, X_size, X_shift, true);
 
     // Interpolate.
     if (indices_and_shifts.d_local_indices.size() > 0)
@@ -3793,6 +3835,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
                      const int Q_depth,
                      const std::vector<double>& X_data,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -3805,6 +3848,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
            &X_data[0],
            static_cast<int>(X_data.size()),
            X_depth,
+           X_shift,
            patch,
            spread_box,
            spread_fcn);
@@ -3817,6 +3861,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> mask_data,
                      const int Q_depth,
                      const std::vector<double>& X_data,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -3830,6 +3875,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> mask_data,
            &X_data[0],
            static_cast<int>(X_data.size()),
            X_depth,
+           X_shift,
            patch,
            spread_box,
            spread_fcn);
@@ -3841,6 +3887,7 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
                      const int Q_depth,
                      const std::vector<double>& X_data,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -3853,6 +3900,7 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
            &X_data[0],
            static_cast<int>(X_data.size()),
            X_depth,
+           X_shift,
            patch,
            spread_box,
            spread_fcn);
@@ -3864,6 +3912,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
                      const int Q_depth,
                      const std::vector<double>& X_data,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -3876,6 +3925,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
            &X_data[0],
            static_cast<int>(X_data.size()),
            X_depth,
+           X_shift,
            patch,
            spread_box,
            spread_fcn);
@@ -3888,6 +3938,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
                      const int Q_depth,
                      const std::vector<double>& X_data,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -3901,6 +3952,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
            &X_data[0],
            static_cast<int>(X_data.size()),
            X_depth,
+           X_shift,
            patch,
            spread_box,
            spread_fcn);
@@ -3912,6 +3964,7 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
                      const int Q_depth,
                      const std::vector<double>& X_data,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -3924,6 +3977,7 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
            &X_data[0],
            static_cast<int>(X_data.size()),
            X_depth,
+           X_shift,
            patch,
            spread_box,
            spread_fcn);
@@ -3937,6 +3991,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
                      const double* const X_data,
                      const int X_size,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -3966,7 +4021,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
         patch_touches_upper_physical_bdry[axis] = pgeom->getTouchesRegularBoundary(axis, upper);
     }
 
-    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size);
+    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size, X_shift);
 
     // Spread.
     if (indices_and_shifts.d_local_indices.size() > 0)
@@ -3999,6 +4054,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> mask_data,
                      const double* const X_data,
                      const int X_size,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -4060,7 +4116,7 @@ LEInteractor::spread(Pointer<CellData<NDIM, double>> mask_data,
         patch_touches_upper_physical_bdry[axis] = pgeom->getTouchesRegularBoundary(axis, upper);
     }
 
-    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size);
+    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size, X_shift);
 
     // Spread.
     const int nindices = static_cast<int>(indices_and_shifts.d_local_indices.size());
@@ -4110,6 +4166,7 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
                      const double* const X_data,
                      const int X_size,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -4139,7 +4196,7 @@ LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
         patch_touches_upper_physical_bdry[axis] = pgeom->getTouchesRegularBoundary(axis, upper);
     }
 
-    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size);
+    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size, X_shift);
 
     // Spread.
     if (indices_and_shifts.d_local_indices.size() > 0)
@@ -4177,6 +4234,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
                      const double* const X_data,
                      const int X_size,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -4209,7 +4267,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
         patch_touches_upper_physical_bdry[axis] = pgeom->getTouchesRegularBoundary(axis, upper);
     }
 
-    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size, true);
+    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size, X_shift, true);
 
     // Spread.
     if (indices_and_shifts.d_local_indices.size() > 0)
@@ -4258,6 +4316,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
                      const double* const X_data,
                      const int X_size,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -4317,7 +4376,7 @@ LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
         patch_touches_upper_physical_bdry[axis] = pgeom->getTouchesRegularBoundary(axis, upper);
     }
 
-    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size);
+    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size, X_shift);
 
     // Spread.
     const int nindices = static_cast<int>(indices_and_shifts.d_local_indices.size());
@@ -4378,6 +4437,7 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
                      const double* const X_data,
                      const int X_size,
                      const int X_depth,
+                     const std::vector<double>& X_shift,
                      const Pointer<Patch<NDIM>> patch,
                      const Box<NDIM>& spread_box,
                      const std::string& spread_fcn)
@@ -4410,7 +4470,7 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
         patch_touches_upper_physical_bdry[axis] = pgeom->getTouchesRegularBoundary(axis, upper);
     }
 
-    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size, true);
+    IndicesAndShifts indices_and_shifts(spread_box, *patch, X_data, X_size, X_shift, true);
 
     // Spread.
     if (indices_and_shifts.d_local_indices.size() > 0)
@@ -4451,6 +4511,404 @@ LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
         }
     }
     return;
+}
+
+void
+LEInteractor::interpolate(std::vector<double>& Q_data,
+                          const int Q_depth,
+                          const std::vector<double>& X_data,
+                          const int X_depth,
+                          const Pointer<CellData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(std::vector<double>& Q_data,
+                          const int Q_depth,
+                          const std::vector<double>& X_data,
+                          const int X_depth,
+                          const Pointer<CellData<NDIM, double>> mask_data,
+                          const Pointer<CellData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(
+        Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), mask_data, q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(std::vector<double>& Q_data,
+                          const int Q_depth,
+                          const std::vector<double>& X_data,
+                          const int X_depth,
+                          const Pointer<NodeData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(std::vector<double>& Q_data,
+                          const int Q_depth,
+                          const std::vector<double>& X_data,
+                          const int X_depth,
+                          const Pointer<SideData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(std::vector<double>& Q_data,
+                          const int Q_depth,
+                          const std::vector<double>& X_data,
+                          const int X_depth,
+                          const Pointer<SideData<NDIM, double>> mask_data,
+                          const Pointer<SideData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(
+        Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), mask_data, q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(std::vector<double>& Q_data,
+                          const int Q_depth,
+                          const std::vector<double>& X_data,
+                          const int X_depth,
+                          const Pointer<EdgeData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(double* const Q_data,
+                          const int Q_size,
+                          const int Q_depth,
+                          const double* const X_data,
+                          const int X_size,
+                          const int X_depth,
+                          const Pointer<CellData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(
+        Q_data, Q_size, Q_depth, X_data, X_size, X_depth, no_periodic_offsets(), q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(double* const Q_data,
+                          const int Q_size,
+                          const int Q_depth,
+                          const double* const X_data,
+                          const int X_size,
+                          const int X_depth,
+                          const Pointer<CellData<NDIM, double>> mask_data,
+                          const Pointer<CellData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data,
+                Q_size,
+                Q_depth,
+                X_data,
+                X_size,
+                X_depth,
+                no_periodic_offsets(),
+                mask_data,
+                q_data,
+                patch,
+                interp_box,
+                interp_fcn);
+}
+
+void
+LEInteractor::interpolate(double* const Q_data,
+                          const int Q_size,
+                          const int Q_depth,
+                          const double* const X_data,
+                          const int X_size,
+                          const int X_depth,
+                          const Pointer<NodeData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(
+        Q_data, Q_size, Q_depth, X_data, X_size, X_depth, no_periodic_offsets(), q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(double* const Q_data,
+                          const int Q_size,
+                          const int Q_depth,
+                          const double* const X_data,
+                          const int X_size,
+                          const int X_depth,
+                          const Pointer<SideData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(
+        Q_data, Q_size, Q_depth, X_data, X_size, X_depth, no_periodic_offsets(), q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::interpolate(double* const Q_data,
+                          const int Q_size,
+                          const int Q_depth,
+                          const double* const X_data,
+                          const int X_size,
+                          const int X_depth,
+                          const Pointer<SideData<NDIM, double>> mask_data,
+                          const Pointer<SideData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(Q_data,
+                Q_size,
+                Q_depth,
+                X_data,
+                X_size,
+                X_depth,
+                no_periodic_offsets(),
+                mask_data,
+                q_data,
+                patch,
+                interp_box,
+                interp_fcn);
+}
+
+void
+LEInteractor::interpolate(double* const Q_data,
+                          const int Q_size,
+                          const int Q_depth,
+                          const double* const X_data,
+                          const int X_size,
+                          const int X_depth,
+                          const Pointer<EdgeData<NDIM, double>> q_data,
+                          const Pointer<Patch<NDIM>> patch,
+                          const Box<NDIM>& interp_box,
+                          const std::string& interp_fcn)
+{
+    interpolate(
+        Q_data, Q_size, Q_depth, X_data, X_size, X_depth, no_periodic_offsets(), q_data, patch, interp_box, interp_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
+                     const std::vector<double>& Q_data,
+                     const int Q_depth,
+                     const std::vector<double>& X_data,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<CellData<NDIM, double>> mask_data,
+                     Pointer<CellData<NDIM, double>> q_data,
+                     const std::vector<double>& Q_data,
+                     const int Q_depth,
+                     const std::vector<double>& X_data,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(mask_data, q_data, Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
+                     const std::vector<double>& Q_data,
+                     const int Q_depth,
+                     const std::vector<double>& X_data,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
+                     const std::vector<double>& Q_data,
+                     const int Q_depth,
+                     const std::vector<double>& X_data,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
+                     Pointer<SideData<NDIM, double>> q_data,
+                     const std::vector<double>& Q_data,
+                     const int Q_depth,
+                     const std::vector<double>& X_data,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(mask_data, q_data, Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
+                     const std::vector<double>& Q_data,
+                     const int Q_depth,
+                     const std::vector<double>& X_data,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(q_data, Q_data, Q_depth, X_data, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<CellData<NDIM, double>> q_data,
+                     const double* const Q_data,
+                     const int Q_size,
+                     const int Q_depth,
+                     const double* const X_data,
+                     const int X_size,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(
+        q_data, Q_data, Q_size, Q_depth, X_data, X_size, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<CellData<NDIM, double>> mask_data,
+                     Pointer<CellData<NDIM, double>> q_data,
+                     const double* const Q_data,
+                     const int Q_size,
+                     const int Q_depth,
+                     const double* const X_data,
+                     const int X_size,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(mask_data,
+           q_data,
+           Q_data,
+           Q_size,
+           Q_depth,
+           X_data,
+           X_size,
+           X_depth,
+           no_periodic_offsets(),
+           patch,
+           spread_box,
+           spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<NodeData<NDIM, double>> q_data,
+                     const double* const Q_data,
+                     const int Q_size,
+                     const int Q_depth,
+                     const double* const X_data,
+                     const int X_size,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(
+        q_data, Q_data, Q_size, Q_depth, X_data, X_size, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<SideData<NDIM, double>> q_data,
+                     const double* const Q_data,
+                     const int Q_size,
+                     const int Q_depth,
+                     const double* const X_data,
+                     const int X_size,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(
+        q_data, Q_data, Q_size, Q_depth, X_data, X_size, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<SideData<NDIM, double>> mask_data,
+                     Pointer<SideData<NDIM, double>> q_data,
+                     const double* const Q_data,
+                     const int Q_size,
+                     const int Q_depth,
+                     const double* const X_data,
+                     const int X_size,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(mask_data,
+           q_data,
+           Q_data,
+           Q_size,
+           Q_depth,
+           X_data,
+           X_size,
+           X_depth,
+           no_periodic_offsets(),
+           patch,
+           spread_box,
+           spread_fcn);
+}
+
+void
+LEInteractor::spread(Pointer<EdgeData<NDIM, double>> q_data,
+                     const double* const Q_data,
+                     const int Q_size,
+                     const int Q_depth,
+                     const double* const X_data,
+                     const int X_size,
+                     const int X_depth,
+                     const Pointer<Patch<NDIM>> patch,
+                     const Box<NDIM>& spread_box,
+                     const std::string& spread_fcn)
+{
+    spread(
+        q_data, Q_data, Q_size, Q_depth, X_data, X_size, X_depth, no_periodic_offsets(), patch, spread_box, spread_fcn);
 }
 
 template <class T>
@@ -6311,7 +6769,8 @@ LEInteractor::buildLocalIndices(Eigen::Map<VectorXi>& local_indices,
                                 const Patch<NDIM>& patch,
                                 const double* const X_data,
                                 const int X_size,
-                                const int X_depth)
+                                const int X_depth,
+                                const std::vector<double>& X_shift)
 {
     const int upper_bound = X_size / X_depth;
     if (upper_bound == 0) return 0;
@@ -6329,7 +6788,11 @@ LEInteractor::buildLocalIndices(Eigen::Map<VectorXi>& local_indices,
     int n_indices = 0;
     for (int k = 0; k < upper_bound; ++k)
     {
-        const double* const X = &X_data[NDIM * k];
+        std::array<double, NDIM> X;
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            X[d] = X_data[NDIM * k + d] + (X_shift.empty() ? 0.0 : X_shift[NDIM * k + d]);
+        }
         const hier::Index<NDIM> i = IndexUtilities::getCellIndex(X,
                                                                  patch_geom.getXLower(),
                                                                  patch_geom.getXUpper(),

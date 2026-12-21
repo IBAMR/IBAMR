@@ -122,6 +122,12 @@ public:
     static int getMinimumGhostWidth(const std::string& kernel_fcn);
 
     /*!
+     * \brief Empty periodic offsets for the overloads that take X_shift: every
+     * position is used as given.
+     */
+    static const std::vector<double>& no_periodic_offsets();
+
+    /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
@@ -334,8 +340,23 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -357,8 +378,24 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -382,8 +419,23 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -406,8 +458,23 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -430,8 +497,24 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -455,8 +538,23 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -479,8 +577,25 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -505,8 +620,26 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -532,8 +665,25 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -558,8 +708,25 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -584,8 +751,26 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -611,8 +796,25 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -1104,8 +1306,23 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
                        int Q_depth,
@@ -1131,8 +1348,24 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
                        SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
@@ -1159,8 +1392,23 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
                        int Q_depth,
@@ -1186,8 +1434,23 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
                        int Q_depth,
@@ -1213,8 +1476,24 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
                        SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
@@ -1241,8 +1520,23 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
                        int Q_depth,
@@ -1268,8 +1562,25 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_size,
@@ -1297,8 +1608,26 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
                        SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const double* Q_data,
@@ -1327,8 +1656,25 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_size,
@@ -1356,8 +1702,25 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_size,
@@ -1385,8 +1748,26 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
                        SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const double* Q_data,
@@ -1415,8 +1796,25 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_size,
@@ -1508,6 +1906,7 @@ private:
                          const SAMRAI::hier::Patch<NDIM>& patch,
                          const double* const X_data,
                          const int X_size,
+                         const std::vector<double>& X_shift,
                          const bool setup_extra_buffer = false);
 
         /**
@@ -1610,7 +2009,8 @@ private:
                                  const SAMRAI::hier::Patch<NDIM>& patch,
                                  const double* const X_data,
                                  const int X_size,
-                                 const int X_depth);
+                                 const int X_depth,
+                                 const std::vector<double>& X_shift);
 
     /*!
      * Implementation of the IB interpolation operation for a user-defined

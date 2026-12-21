@@ -2478,7 +2478,16 @@ IBFEMethod::spreadTransmissionForceDensity(const int f_data_idx,
         Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_data_idx);
 
         FEDataManager::zeroExteriorValues(*patch_geom, x_bdry, T_bdry, NDIM);
-        LEInteractor::spread(f_data, T_bdry, NDIM, x_bdry, NDIM, patch, spread_box, spread_kernel_fcn);
+        // Points are used as given; periodic images are not supported here.
+        LEInteractor::spread(f_data,
+                             T_bdry,
+                             NDIM,
+                             x_bdry,
+                             NDIM,
+                             LEInteractor::no_periodic_offsets(),
+                             patch,
+                             spread_box,
+                             spread_kernel_fcn);
     }
 
     return;

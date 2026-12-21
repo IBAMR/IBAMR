@@ -388,7 +388,16 @@ main(int argc, char* argv[])
             Pointer<SideData<NDIM, double>> ref_data =
                 new SideData<NDIM, double>(patch_box, 1, f_data->getGhostCellWidth());
             ref_data->fillAll(0.0);
-            LEInteractor::spread(ref_data, Q_img, NDIM, X_img, NDIM, patch, idx_data->getGhostBox(), kernel);
+            // The reference points are already in their periodic images.
+            LEInteractor::spread(ref_data,
+                                 Q_img,
+                                 NDIM,
+                                 X_img,
+                                 NDIM,
+                                 LEInteractor::no_periodic_offsets(),
+                                 patch,
+                                 idx_data->getGhostBox(),
+                                 kernel);
             for (int axis = 0; axis < NDIM; ++axis)
             {
                 for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
