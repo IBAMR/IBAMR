@@ -21,6 +21,7 @@
 #include <ibtk/config.h>
 
 #include <ibtk/SCPoissonPointRelaxationFACOperator.h>
+#include <ibtk/ibtk_utilities.h>
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 
@@ -142,23 +143,6 @@ public:
                          int coarsest_level_num,
                          int finest_level_num) override;
 
-    /*!
-     * \brief Restrict the residual quantity to the specified level from the
-     * next finer level.
-     *
-     * Where level \p dst_ln is covered by level \p dst_ln + 1, \p dst is the
-     * restriction of \p src multiplied by the ratio of the level \p dst_ln and
-     * level \p dst_ln + 1 factors set by setOperatorScaling(). Elsewhere, \p dst
-     * equals \p src. The scratch data on level \p dst_ln + 1 are overwritten.
-     *
-     * \param src source residual, read on levels \p dst_ln and \p dst_ln + 1
-     * \param dst destination residual, written on level \p dst_ln
-     * \param dst_ln destination (coarser) level number
-     */
-    void restrictResidual(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& src,
-                          SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& dst,
-                          int dst_ln) override;
-
     //\}
 
     /*!
@@ -168,8 +152,13 @@ public:
     void setDPatchDataInterpolationType(IBTK::VCInterpType D_interp_type);
 
     /*!
-     * \brief Set the scaling of the viscous operator and right-hand side
+     * \brief Check the operator scale factors of the levels.
+     *
+     * The scale factor must be the same on every level, so the factors do not
+     * affect the restriction of the residual. The function reports an error if
+     * the entries of \p A_scale differ and otherwise has no effect.
      */
+    IBTK_DEPRECATED("The operator scale factor must be the same on every level and needs no setter.")
     void setOperatorScaling(const SAMRAI::tbox::Array<double>& A_scale);
 
     /*!
@@ -218,11 +207,6 @@ private:
      * The interpolation type to be used in computing the variable coefficient viscous Laplacian.
      */
     IBTK::VCInterpType d_D_interp_type;
-
-    /*
-     * Array to indicate the scaling of the viscous operator and RHS.
-     */
-    SAMRAI::tbox::Array<double> d_A_scale;
 };
 } // namespace IBTK
 

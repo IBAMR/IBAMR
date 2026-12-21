@@ -704,7 +704,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::integrateHierarchySpecialized(con
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         d_hier_sc_data_ops->resetLevels(ln, ln);
-        const double A_scale = d_A_scale[ln];
+        const double A_scale = d_operator_scale_factor;
         if (A_scale != 1.0)
         {
             d_hier_sc_data_ops->scale(d_rhs_vec->getComponentDescriptorIndex(0),
@@ -722,7 +722,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::integrateHierarchySpecialized(con
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         d_hier_sc_data_ops->resetLevels(ln, ln);
-        const double A_scale = d_A_scale[ln];
+        const double A_scale = d_operator_scale_factor;
         if (A_scale != 1.0)
         {
             d_hier_sc_data_ops->scale(d_rhs_vec->getComponentDescriptorIndex(0),
@@ -1180,7 +1180,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::updateOperatorsAndSolvers(const d
         d_hier_ec_data_ops->resetLevels(ln, ln);
 #endif
         // Get the condition number scaling on this level
-        const double A_scale = d_A_scale[ln];
+        const double A_scale = d_operator_scale_factor;
 
         // C_sc = (rho / dt) + K * lambda + L(x,t^n+1)
         d_hier_sc_data_ops->scale(d_velocity_C_idx, A_scale / dt, d_rho_sc_scratch_idx, /*interior_only*/ true);
@@ -1483,7 +1483,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::setupSolverVectors(
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         d_hier_cc_data_ops->resetLevels(ln, ln);
-        const double A_scale = d_A_scale[ln];
+        const double A_scale = d_operator_scale_factor;
         if (A_scale != 1.0)
         {
             d_hier_cc_data_ops->scale(sol_vec->getComponentDescriptorIndex(1),
@@ -1539,7 +1539,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::resetSolverVectors(
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         d_hier_cc_data_ops->resetLevels(ln, ln);
-        const double A_scale = d_A_scale[ln];
+        const double A_scale = d_operator_scale_factor;
         if (A_scale != 1.0)
         {
             d_hier_cc_data_ops->scale(d_P_new_idx,

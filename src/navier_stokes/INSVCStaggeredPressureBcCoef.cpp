@@ -22,7 +22,6 @@
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/ibtk_enums.h>
 
-#include <tbox/Array.h>
 #include <tbox/MathUtilities.h>
 #include <tbox/Pointer.h>
 #include <tbox/Utilities.h>
@@ -251,8 +250,7 @@ INSVCStaggeredPressureBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef
     // conditions are converted into Neumann conditions for the pressure, and
     // normal traction boundary conditions are converted into Dirichlet
     // conditions for the pressure.
-    const Array<double>& A_scale = d_fluid_solver->getScalingFactor();
-    const double p_scale = A_scale[patch.getPatchLevelNumber()];
+    const double p_scale = d_fluid_solver->getOperatorScaleFactor();
     double mu = d_fluid_solver->muIsConstant() ? d_problem_coefs->getMu() : -1;
     Pointer<CellData<NDIM, double>> mu_data;
     if (!d_fluid_solver->muIsConstant())

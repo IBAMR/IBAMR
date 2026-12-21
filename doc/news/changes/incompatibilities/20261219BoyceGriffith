@@ -1,0 +1,3 @@
+Changed: IBAMR::INSVCStaggeredHierarchyIntegrator now reads a single operator scale factor, the input key operator_scale_factor, and uses it on every level. The coarse-fine pressure fills combine pressure values from neighboring levels, so factors that differed between levels gave wrong results. The input key operator_scale_factors is deprecated and accepts only one value. IBAMR::INSVCStaggeredHierarchyIntegrator::getScalingFactor() and IBTK::VCSCViscousOpPointRelaxationFACOperator::setOperatorScaling() are deprecated, and getScalingFactor() now returns its array by value.
+<br>
+(Boyce Griffith, 2026/12/19)

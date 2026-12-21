@@ -1,0 +1,5 @@
+Program abort called with error message
+
+    INSVCStaggeredNonConservativeHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator():
+  operator_scale_factor and the deprecated operator_scale_factors are both set
+

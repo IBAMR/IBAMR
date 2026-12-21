@@ -30,6 +30,7 @@
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PETScKrylovPoissonSolver.h>
+#include <ibtk/PoissonFACPreconditioner.h>
 #include <ibtk/SCLaplaceOperator.h>
 #include <ibtk/SCPoissonSolverManager.h>
 #include <ibtk/VCSCViscousOpPointRelaxationFACOperator.h>
@@ -40,6 +41,9 @@
 
 // Set up application namespace declarations
 #include <ibtk/app_namespaces.h>
+
+// Applications
+#include "../tests.h"
 
 Pointer<PoissonSolver>
 allocate_vc_velocity_krylov_solver(const std::string& solver_object_name,
@@ -64,6 +68,9 @@ main(int argc, char* argv[])
 {
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+
+    // Do not print file names or line numbers to the output file.
+    Logger::getInstance()->setAbortAppender(new TestAppender());
 
     { // cleanup dynamically allocated objects prior to shutdown
 
@@ -335,6 +342,19 @@ main(int argc, char* argv[])
         poisson_solver->setPoissonSpecifications(vc_vel_spec);
         poisson_solver->setPhysicalBcCoefs(u_bc_coefs);
         poisson_solver->setSolutionTime(0.0);
+
+        // Optionally pass operator scale factors to the deprecated setter of the FAC preconditioner's operator.
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        if (test_db && test_db->keyExists("operator_scale_factors"))
+        {
+            Pointer<PETScKrylovLinearSolver> krylov_solver = poisson_solver;
+            Pointer<PoissonFACPreconditioner> fac_pc = krylov_solver->getPreconditioner();
+            Pointer<VCSCViscousOpPointRelaxationFACOperator> fac_op = fac_pc->getFACPreconditionerStrategy();
+            // Disable warnings so the deprecated function can be called.
+            IBTK_DISABLE_EXTRA_WARNINGS
+            fac_op->setOperatorScaling(test_db->getDoubleArray("operator_scale_factors"));
+            IBTK_ENABLE_EXTRA_WARNINGS
+        }
 
         // Remove nullspace from RHS
         HierarchySideDataOpsReal<NDIM, double> sc_data_ops(patch_hierarchy, 0, patch_hierarchy->getFinestLevelNumber());

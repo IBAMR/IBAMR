@@ -40,7 +40,6 @@
 #include <SideVariable.h>
 #include <VariableFillPattern.h>
 
-#include <algorithm>
 #include <map>
 #include <memory>
 
@@ -157,7 +156,6 @@ namespace IBTK
 namespace
 {
 // Timers.
-static Timer* t_restrict_residual;
 static Timer* t_smooth_error;
 static Timer* t_solve_coarsest_level;
 static Timer* t_compute_residual;
@@ -194,8 +192,6 @@ VCSCViscousOpPointRelaxationFACOperator::VCSCViscousOpPointRelaxationFACOperator
 {
     // Setup Timers.
     IBTK_DO_ONCE(
-        t_restrict_residual =
-            TimerManager::getManager()->getTimer("IBTK::VCSCViscousOpPointRelaxationFACOperator::restrictResidual()");
         t_smooth_error =
             TimerManager::getManager()->getTimer("IBTK::VCSCViscousOpPointRelaxationFACOperator::smoothError()");
         t_solve_coarsest_level =
@@ -653,41 +649,6 @@ VCSCViscousOpPointRelaxationFACOperator::computeResidual(SAMRAIVectorReal<NDIM, 
 } // computeResidual
 
 void
-VCSCViscousOpPointRelaxationFACOperator::restrictResidual(const SAMRAIVectorReal<NDIM, double>& src,
-                                                          SAMRAIVectorReal<NDIM, double>& dst,
-                                                          int dst_ln)
-{
-    IBTK_TIMER_START(t_restrict_residual);
-
-    const int src_idx = src.getComponentDescriptorIndex(0);
-    const int dst_idx = dst.getComponentDescriptorIndex(0);
-
-    // Rescale the fine-level residual in the scratch data before restricting it. An empty d_A_scale indicates no
-    // scaling. Otherwise, d_A_scale must have an entry for every level.
-    const bool A_scale_is_set = d_A_scale.size() > 0;
-    if (A_scale_is_set && dst_ln + 1 >= d_A_scale.size())
-    {
-        TBOX_ERROR(d_object_name << "::restrictResidual():\n"
-                                 << "  the operator scaling from setOperatorScaling() has " << d_A_scale.size()
-                                 << " entries, which is too few for level " << (dst_ln + 1) << "\n");
-    }
-    const double A_scale_coarse = A_scale_is_set ? d_A_scale[dst_ln] : 1.0;
-    const double A_scale_fine = A_scale_is_set ? d_A_scale[dst_ln + 1] : 1.0;
-    d_level_data_ops[dst_ln + 1]->copyData(d_scratch_idx, src_idx, /*interior_only*/ false);
-    d_level_data_ops[dst_ln + 1]->scale(
-        d_scratch_idx, A_scale_coarse / A_scale_fine, d_scratch_idx, /*interior_only*/ false);
-
-    if (src_idx != dst_idx)
-    {
-        d_level_data_ops[dst_ln]->copyData(dst_idx, src_idx, /*interior_only*/ false);
-    }
-    xeqScheduleRestriction(dst_idx, d_scratch_idx, dst_ln);
-
-    IBTK_TIMER_STOP(t_restrict_residual);
-    return;
-} // restrictResidual
-
-void
 VCSCViscousOpPointRelaxationFACOperator::setDPatchDataInterpolationType(const IBTK::VCInterpType D_interp_type)
 {
     d_D_interp_type = D_interp_type;
@@ -697,9 +658,14 @@ VCSCViscousOpPointRelaxationFACOperator::setDPatchDataInterpolationType(const IB
 void
 VCSCViscousOpPointRelaxationFACOperator::setOperatorScaling(const Array<double>& A_scale)
 {
-    // Copy the elements: the copy assignment of a tbox::Array shares them.
-    d_A_scale = Array<double>(A_scale.size());
-    std::copy(A_scale.getPointer(), A_scale.getPointer() + A_scale.size(), d_A_scale.getPointer());
+    for (int k = 1; k < A_scale.size(); ++k)
+    {
+        if (A_scale[k] != A_scale[0])
+        {
+            TBOX_ERROR(d_object_name << "::setOperatorScaling():\n"
+                                     << "  the operator scale factors must be the same on every level\n");
+        }
+    }
     return;
 } // setOperatorScaling
 

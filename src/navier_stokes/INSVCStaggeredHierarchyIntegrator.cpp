@@ -412,27 +412,36 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
                                  << "  valid choices are: VC_HARMONIC_INTERP, VC_AVERAGE_INTERP\n");
     }
 
-    // Get the scaling coefficients
-    if (input_db->keyExists("operator_scale_factors"))
+    // Get the operator scale factor, which is used on every level.
+    if (input_db->keyExists("operator_scale_factor") && input_db->keyExists("operator_scale_factors"))
     {
-        d_A_scale = input_db->getDoubleArray("operator_scale_factors");
-        for (int k = 0; k < d_A_scale.size(); ++k)
-        {
-            if (d_A_scale[k] <= 0.0)
-            {
-                TBOX_ERROR(d_object_name << "::INSVCStaggeredHierarchyIntegrator():\n"
-                                         << " scaling for improving the condition number of\n"
-                                         << " the Stokes system must be positive.\n"
-                                         << " operator_scale_factors[" << k << "] = " << d_A_scale[k] << "\n");
-            }
-        }
+        TBOX_ERROR(d_object_name << "::INSVCStaggeredHierarchyIntegrator():\n"
+                                 << "  operator_scale_factor and the deprecated operator_scale_factors are both set\n");
     }
-    else
+    if (input_db->keyExists("operator_scale_factor"))
     {
-        // The default is no scaling, which will be applied to all levels of the
-        // patch hierarchy
-        d_A_scale.resizeArray(1);
-        d_A_scale[0] = 1.0;
+        d_operator_scale_factor = input_db->getDouble("operator_scale_factor");
+    }
+    else if (input_db->keyExists("operator_scale_factors"))
+    {
+        const Array<double> operator_scale_factors = input_db->getDoubleArray("operator_scale_factors");
+        if (operator_scale_factors.size() != 1)
+        {
+            TBOX_ERROR(d_object_name << "::INSVCStaggeredHierarchyIntegrator():\n"
+                                     << "  operator_scale_factors has " << operator_scale_factors.size()
+                                     << " values, but one scale factor is used on every level\n"
+                                     << "  the coarse-fine pressure fills combine pressure values from "
+                                        "neighboring levels\n");
+        }
+        TBOX_WARNING(d_object_name << "::INSVCStaggeredHierarchyIntegrator():\n"
+                                   << "  operator_scale_factors is deprecated; use operator_scale_factor instead\n");
+        d_operator_scale_factor = operator_scale_factors[0];
+    }
+    if (d_operator_scale_factor <= 0.0)
+    {
+        TBOX_ERROR(d_object_name << "::INSVCStaggeredHierarchyIntegrator():\n"
+                                 << "  the operator scale factor must be positive\n"
+                                 << "  operator_scale_factor = " << d_operator_scale_factor << "\n");
     }
 
     // By default, reinitialize the preconditioner every time step
@@ -660,21 +669,6 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
         setSolverPhysicalBcCoefs(SolverPhysicalBcCoefs::HOMOGENEOUS);
     }
     const int max_levels = gridding_alg->getMaxLevels();
-
-    // Setup the condition number scaling array.
-    // Extra entries will be stripped, while unset values will be set to that of
-    // the next coarsest level.
-    const int orig_size = d_A_scale.size();
-    const int size_difference = max_levels - orig_size;
-    d_A_scale.resizeArray(max_levels);
-    if (size_difference > 0)
-    {
-        const double last_scale = d_A_scale[orig_size - 1];
-        for (int k = orig_size; k < max_levels; ++k)
-        {
-            d_A_scale[k] = last_scale;
-        }
-    }
 
     // Setup solvers.
     if (d_stokes_solver_type == StaggeredStokesSolverManager::UNDEFINED)
@@ -1115,7 +1109,6 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
         Pointer<VCSCViscousOpPointRelaxationFACOperator> p_vc_point_fac_op;
         if (p_poisson_fac_pc) p_vc_point_fac_op = p_poisson_fac_pc->getFACPreconditionerStrategy();
         if (p_vc_point_fac_op) p_vc_point_fac_op->setDPatchDataInterpolationType(d_mu_vc_interp_type);
-        if (p_vc_point_fac_op) p_vc_point_fac_op->setOperatorScaling(d_A_scale);
 
         Pointer<VCSCViscousOperator> p_velocity_op = p_velocity_solver->getOperator();
         if (p_velocity_op) p_velocity_op->setDPatchDataInterpolationType(d_mu_vc_interp_type);
@@ -1419,6 +1412,15 @@ INSVCStaggeredHierarchyIntegrator::getTransportedViscosityVariable() const
 {
     return d_mu_adv_diff_var;
 } // getTransportedViscosityVariable
+
+Array<double>
+INSVCStaggeredHierarchyIntegrator::getScalingFactor() const
+{
+    const int max_levels = d_gridding_alg.isNull() ? 1 : d_gridding_alg->getMaxLevels();
+    Array<double> scaling_factor(max_levels);
+    for (int ln = 0; ln < max_levels; ++ln) scaling_factor[ln] = d_operator_scale_factor;
+    return scaling_factor;
+} // getScalingFactor
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
