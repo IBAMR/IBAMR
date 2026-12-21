@@ -1,3 +1,3 @@
-New: Add IBTK::PhysicalBoundaryScheme, a copyable handle that selects how the ghost values at physical boundaries are set (LINEAR or QUADRATIC Robin interpolation, or CONSTANT, LINEAR, or QUADRATIC extrapolation) and declares the stencil widths of the scheme. IBTK::CartCellRobinPhysBdryOp, IBTK::CartSideRobinPhysBdryOp, and IBTK::CartExtrapPhysBdryOp keep their interfaces and use the schemes through one implementation.
+New: Add IBTK::PhysicalBoundaryScheme, a copyable handle that selects how the ghost values at physical boundaries are set (LINEAR or QUADRATIC Robin interpolation, or CONSTANT, LINEAR, or QUADRATIC extrapolation), declares the stencil widths of the scheme, and, for the LINEAR Robin scheme, returns its ghost-value weights. IBTK::CartCellRobinPhysBdryOp, IBTK::CartSideRobinPhysBdryOp, and IBTK::CartExtrapPhysBdryOp keep their interfaces and use the schemes through one implementation.
 <br>
 (Boyce Griffith, 2026/12/20)
