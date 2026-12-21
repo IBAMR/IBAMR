@@ -18,6 +18,7 @@
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PoissonUtilities.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/smg_supports_period.h>
 #include <ibtk/solver_utilities.h>
 
 #include <tbox/Array.h>
@@ -370,11 +371,21 @@ CCPoissonHypreLevelSolver::allocateHypreData()
         HYPRE_StructGridSetExtents(d_grid, lower.data(), upper.data());
     }
 
+    // The PFMG solver uses no preconditioner.
+    const bool uses_smg = d_solver_type == "SMG" || (d_solver_type != "PFMG" && d_precond_type == "SMG");
     std::array<HYPRE_Int, 3> hypre_periodic_shift;
     for (unsigned int d = 0; d < NDIM; ++d)
     {
         hypre_periodic_shift[d] =
             get_hypre_periodic_shift(*d_level, d_object_name, d, /*require_periodic_images*/ false);
+        if (uses_smg && !detail::smg_supports_period(hypre_periodic_shift[d]))
+        {
+            TBOX_ERROR(d_object_name << "::initializeSolverState()\n"
+                                     << "  the hypre grid of level " << d_level->getLevelNumber() << " has period "
+                                     << hypre_periodic_shift[d] << " in direction " << d
+                                     << ", which is not a power of two\n"
+                                     << "  SMG does not converge on such a grid: use PFMG\n");
+        }
     }
     for (int d = NDIM; d < 3; ++d)
     {

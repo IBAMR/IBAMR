@@ -95,7 +95,9 @@ namespace IBTK
  * coarse-fine boundary unless the level has patches adjacent to both periodic
  * boundaries.  In that case, the hypre grid of the level is periodic.  The
  * solver stops with an error unless these patches are periodic images of each
- * other.
+ * other.  If split_solver_type is "SMG", it also stops with an error unless
+ * the period of that grid is a power of two: SMG does not converge on other
+ * periodic grids.
  *
  * Sample parameters for initialization from database (and their default
  * values): \verbatim
