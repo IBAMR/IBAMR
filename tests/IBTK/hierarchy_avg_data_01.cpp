@@ -150,21 +150,30 @@ main(int argc, char* argv[])
         Pointer<Database> c_avg_manager_db = new InputDatabase("CellAvgManager");
         c_avg_manager_db->putBool("output_data", output_data);
         c_avg_manager_db->putBool("enable_logging", false);
+        // Choose the constructor that reads the time points from the input database.
+        const bool use_input_db_snapshots = test_db && test_db->getBoolWithDefault("use_input_db_snapshots", false);
+        auto make_manager = [&](const std::string& name, Pointer<Variable<NDIM>> var, Pointer<Database> db)
+        {
+            if (!use_input_db_snapshots)
+                return std::make_unique<HierarchyAveragedDataManager>(
+                    name, var, db, time_pts, t_start, t_end, 0.2, grid_geometry, true);
+            db->putDouble("period_start", t_start);
+            db->putDouble("period_end", t_end);
+            db->putDouble("threshold", 0.2);
+            db->putInteger("num_snapshots", num_snaps);
+            return std::make_unique<HierarchyAveragedDataManager>(name, var, db, grid_geometry, true);
+        };
+
         Pointer<CellVariable<NDIM, double>> c_var = new CellVariable<NDIM, double>("c_var");
-        std::unique_ptr<HierarchyAveragedDataManager> c_avg_manager(new HierarchyAveragedDataManager(
-            "CellAvgManager", c_var, c_avg_manager_db, time_pts, t_start, t_end, 0.2, grid_geometry, true));
+        auto c_avg_manager = make_manager("CellAvgManager", c_var, c_avg_manager_db);
         Pointer<NodeVariable<NDIM, double>> n_var = new NodeVariable<NDIM, double>("n_var");
-        std::unique_ptr<HierarchyAveragedDataManager> n_avg_manager(new HierarchyAveragedDataManager(
-            "NodeAvgManager", n_var, avg_manager_db, time_pts, t_start, t_end, 0.2, grid_geometry, true));
+        auto n_avg_manager = make_manager("NodeAvgManager", n_var, avg_manager_db);
         Pointer<SideVariable<NDIM, double>> s_var = new SideVariable<NDIM, double>("s_var");
-        std::unique_ptr<HierarchyAveragedDataManager> s_avg_manager(new HierarchyAveragedDataManager(
-            "SideAvgManager", s_var, avg_manager_db, time_pts, t_start, t_end, 0.2, grid_geometry, true));
+        auto s_avg_manager = make_manager("SideAvgManager", s_var, avg_manager_db);
         Pointer<EdgeVariable<NDIM, double>> e_var = new EdgeVariable<NDIM, double>("e_var");
-        std::unique_ptr<HierarchyAveragedDataManager> e_avg_manager(new HierarchyAveragedDataManager(
-            "EdgeAvgManager", e_var, avg_manager_db, time_pts, t_start, t_end, 0.2, grid_geometry, true));
+        auto e_avg_manager = make_manager("EdgeAvgManager", e_var, avg_manager_db);
         Pointer<FaceVariable<NDIM, double>> f_var = new FaceVariable<NDIM, double>("f_var");
-        std::unique_ptr<HierarchyAveragedDataManager> f_avg_manager(new HierarchyAveragedDataManager(
-            "FaceAvgManager", f_var, avg_manager_db, time_pts, t_start, t_end, 0.2, grid_geometry, true));
+        auto f_avg_manager = make_manager("FaceAvgManager", f_var, avg_manager_db);
 
         auto var_db = VariableDatabase<NDIM>::getDatabase();
         int c_idx = var_db->registerVariableAndContext(c_var, var_db->getContext("ctx"), 1);
