@@ -1,0 +1,5 @@
+Fixed: IBAMR::INSStaggeredStochasticForcing now fills the ghost values of its
+random stress at coarse-fine boundaries with the stress of the coarse cell. They
+were previously left unset.
+<br>
+(Boyce Griffith, 2026/12/21)

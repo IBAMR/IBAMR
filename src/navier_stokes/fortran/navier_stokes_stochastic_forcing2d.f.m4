@@ -1,6 +1,6 @@
 c ---------------------------------------------------------------------
 c
-c Copyright (c) 2014 - 2019 by the IBAMR developers
+c Copyright (c) 2014 - 2026 by the IBAMR developers
 c All rights reserved.
 c
 c This file is part of IBAMR.
@@ -26,7 +26,6 @@ c
      &     dx,
      &     ifirst0,ilast0,
      &     ifirst1,ilast1,
-     &     scale,
      &     n_W_cc_gc0,n_W_cc_gc1,
      &     W_cc,
      &     n_W_nc_gc0,n_W_nc_gc1,
@@ -46,8 +45,6 @@ c
       INTEGER n_divW_sc_gc0,n_divW_sc_gc1
 
       REAL dx(0:NDIM-1)
-
-      REAL scale
 
       REAL W_cc(
      &     CELL2dVECG(ifirst,ilast,n_W_cc_gc),
@@ -76,9 +73,9 @@ c     Compute divW_sc0, the x component of div W.
 c
       do i1=ifirst1,ilast1
          do i0=ifirst0,ilast0+1
-            divW_sc0(i0,i1) = scale*(
+            divW_sc0(i0,i1) =
      &           (W_cc(i0,i1  ,0)-W_cc(i0-1,i1,0))/dx(0) +
-     &           (W_nc(i0,i1+1,0)-W_nc(i0  ,i1,0))/dx(1))
+     &           (W_nc(i0,i1+1,0)-W_nc(i0  ,i1,0))/dx(1)
          enddo
       enddo
 c
@@ -86,9 +83,9 @@ c     Compute divW_sc1, the y component of div W.
 c
       do i1=ifirst1,ilast1+1
          do i0=ifirst0,ilast0
-            divW_sc1(i0,i1) = scale*(
+            divW_sc1(i0,i1) =
      &           (W_nc(i0+1,i1,1)-W_nc(i0,i1  ,1))/dx(0) +
-     &           (W_cc(i0  ,i1,1)-W_cc(i0,i1-1,1))/dx(1))
+     &           (W_cc(i0  ,i1,1)-W_cc(i0,i1-1,1))/dx(1)
          enddo
       enddo
 c
