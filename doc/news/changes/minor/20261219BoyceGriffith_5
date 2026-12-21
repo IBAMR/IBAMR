@@ -1,0 +1,3 @@
+Fixed: The two-dimensional xsPPM7 predictor with a source term, used by IBAMR::AdvDiffPredictorCorrectorHierarchyIntegrator, now computes the transverse corrections from its normal predictions. Scratch data that was never set was used in those corrections, so the results were wrong.
+<br>
+(Boyce Griffith, 2026/12/19)
