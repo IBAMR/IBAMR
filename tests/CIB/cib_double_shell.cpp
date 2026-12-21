@@ -51,6 +51,9 @@
 
 #include <ibamr/app_namespaces.h>
 
+// Applications
+#include "../tests.h"
+
 //////////////////////////////////////////////////////////////////////////////
 
 // Center of mass velocity
@@ -374,11 +377,11 @@ main(int argc, char* argv[])
         // Get velocity and pressure variables from integrator
         VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
 
-        const Pointer<Variable<NDIM>> u_var = navier_stokes_integrator->getVelocityVariable();
+        const Pointer<hier::Variable<NDIM>> u_var = navier_stokes_integrator->getVelocityVariable();
         const Pointer<VariableContext> u_ctx = navier_stokes_integrator->getCurrentContext();
         const int u_idx = var_db->mapVariableAndContextToIndex(u_var, u_ctx);
 
-        const Pointer<Variable<NDIM>> p_var = navier_stokes_integrator->getPressureVariable();
+        const Pointer<hier::Variable<NDIM>> p_var = navier_stokes_integrator->getPressureVariable();
         const Pointer<VariableContext> p_ctx = navier_stokes_integrator->getCurrentContext();
         const int p_idx = var_db->mapVariableAndContextToIndex(p_var, p_ctx);
 
@@ -405,6 +408,8 @@ main(int argc, char* argv[])
         // File to write the output data
         ofstream output_file;
         if (!IBTK_MPI::getRank()) output_file.open("output");
+        // Write abort messages to the output file, without file names or line numbers.
+        Logger::getInstance()->setAbortAppender(new TestAppender(output_file));
 
         // Main time step loop.
         double loop_time_end = time_integrator->getEndTime();
@@ -535,6 +540,7 @@ main(int argc, char* argv[])
 
         // Close file
         if (!IBTK_MPI::getRank()) output_file.close();
+        Logger::getInstance()->setAbortAppender(new TestAppender());
 
         // Cleanup boundary condition specification objects (when necessary).
         for (unsigned int d = 0; d < NDIM; ++d) delete u_bc_coefs[d];

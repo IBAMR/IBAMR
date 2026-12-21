@@ -17,6 +17,7 @@
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PETScLevelSolver.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/solver_utilities.h>
 
 #include <tbox/Database.h>
 #include <tbox/PIO.h>
@@ -238,6 +239,7 @@ PETScLevelSolver::solveSystem(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorRea
              << "iterations = " << d_current_iterations << "\n"
              << "residual norm = " << d_current_residual_norm << std::endl;
     }
+    checkPETScKSPResidualNormIsFinite(d_object_name, reason);
 
     // Deallocate the solver, when necessary.
     if (deallocate_after_solve) deallocateSolverState();

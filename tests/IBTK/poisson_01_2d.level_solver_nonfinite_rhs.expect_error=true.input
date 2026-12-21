@@ -1,0 +1,62 @@
+// Poisson problem on a uniform periodic grid, solved by the PETSc level solver with GMRES.
+// The right-hand side is NaN, so the residual norm is not finite and the solver must stop with an error.
+
+u {
+   function = "sin(2*PI*X_0)*sin(2*PI*X_1)"
+}
+
+f {
+   function = "sqrt(-1)"   // NaN
+}
+
+solver_type = "PETSC_LEVEL_SOLVER"
+solver_db {
+   ksp_type = "gmres"
+}
+
+precond_type = ""   // no preconditioner for a level solver
+precond_db {
+   // intentionally blank
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+N = 16
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (N - 1,N - 1)]
+   x_lo               = 0, 0      // lower end of computational domain.
+   x_up               = 1, 1      // upper end of computational domain.
+   periodic_dimension = 1, 1
+}
+
+GriddingAlgorithm {
+   max_levels = 1                 // Maximum number of levels in hierarchy.
+
+   largest_patch_size {
+      level_0 = 512, 512          // largest patch allowed in hierarchy
+   }
+
+   smallest_patch_size {
+      level_0 =   4,   4          // smallest patch allowed in hierarchy
+   }
+
+   efficiency_tolerance = 0.70e0  // min % of tag cells in new patch level
+   combine_efficiency   = 0.85e0  // chop box if sum of volumes of smaller
+                                  // boxes < efficiency * vol of large box
+}
+
+StandardTagAndInitialize {
+   tagging_method = "REFINE_BOXES"
+   RefineBoxes {
+      level_0 = [( N/4 , N/4 ),( N/2 - 1 , N/2 - 1 )] , [( N/2 , N/4 ),( 3*N/4 - 1 , N/2 - 1 )] , [( N/4 , N/2 ),( N/2 - 1 , 3*N/4 - 1 )]
+   }
+}
+
+LoadBalancer {
+   bin_pack_method = "SPATIAL"
+   max_workload_factor = 1
+}
