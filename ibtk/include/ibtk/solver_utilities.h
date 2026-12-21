@@ -106,6 +106,15 @@ int get_hypre_periodic_shift(const SAMRAI::hier::PatchLevel<NDIM>& level,
                              bool require_periodic_images);
 
 /*!
+ * \brief Throw an error naming \a object_name if \a periodic_shift, the periodic shift given to hypre in direction \a d
+ * for the grid of \a level, is nonzero and not a power of two: SMG does not converge on such a grid.
+ */
+void check_hypre_smg_periodic_shift(const SAMRAI::hier::PatchLevel<NDIM>& level,
+                                    const std::string& object_name,
+                                    unsigned int d,
+                                    int periodic_shift);
+
+/*!
  * \brief Copy data from a vector of Hypre vectors to SAMRAI cell centered data with depth equal to number of Hypre
  * vectors.
  *

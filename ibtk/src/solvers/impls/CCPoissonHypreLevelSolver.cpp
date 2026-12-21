@@ -370,11 +370,14 @@ CCPoissonHypreLevelSolver::allocateHypreData()
         HYPRE_StructGridSetExtents(d_grid, lower.data(), upper.data());
     }
 
+    // The PFMG solver uses no preconditioner.
+    const bool uses_smg = d_solver_type == "SMG" || (d_solver_type != "PFMG" && d_precond_type == "SMG");
     std::array<HYPRE_Int, 3> hypre_periodic_shift;
     for (unsigned int d = 0; d < NDIM; ++d)
     {
         hypre_periodic_shift[d] =
             get_hypre_periodic_shift(*d_level, d_object_name, d, /*require_periodic_images*/ false);
+        if (uses_smg) check_hypre_smg_periodic_shift(*d_level, d_object_name, d, hypre_periodic_shift[d]);
     }
     for (int d = NDIM; d < 3; ++d)
     {

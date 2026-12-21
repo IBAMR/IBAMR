@@ -392,6 +392,30 @@ get_hypre_periodic_shift(const SAMRAI::hier::PatchLevel<NDIM>& level,
 } // get_hypre_periodic_shift
 
 void
+check_hypre_smg_periodic_shift(const SAMRAI::hier::PatchLevel<NDIM>& level,
+                               const std::string& object_name,
+                               const unsigned int d,
+                               const int periodic_shift)
+{
+    if (periodic_shift == 0)
+    {
+        return;
+    }
+    int odd_factor = periodic_shift;
+    while (odd_factor % 2 == 0)
+    {
+        odd_factor /= 2;
+    }
+    if (odd_factor != 1)
+    {
+        TBOX_ERROR(object_name << "::initializeSolverState()\n"
+                               << "  the hypre grid of level " << level.getLevelNumber() << " has period "
+                               << periodic_shift << " in direction " << d << ", which is not a power of two\n"
+                               << "  SMG does not converge on such a grid: use PFMG\n");
+    }
+} // check_hypre_smg_periodic_shift
+
+void
 copyFromHypre(SAMRAI::pdat::CellData<NDIM, double>& dst_data,
               const std::vector<HYPRE_StructVector>& vectors,
               const SAMRAI::hier::Box<NDIM>& box)

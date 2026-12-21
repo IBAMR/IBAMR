@@ -290,11 +290,13 @@ SCPoissonHypreLevelSolver::allocateHypreData()
         HYPRE_SStructGridSetExtents(d_grid, PART, lower.data(), upper.data());
     }
 
+    const bool uses_smg = (d_solver_type == "Split" || d_precond_type == "Split") && d_split_solver_type == "SMG";
     std::array<HYPRE_Int, 3> hypre_periodic_shift;
     for (unsigned int d = 0; d < NDIM; ++d)
     {
         hypre_periodic_shift[d] =
             get_hypre_periodic_shift(*d_level, d_object_name, d, /*require_periodic_images*/ true);
+        if (uses_smg) check_hypre_smg_periodic_shift(*d_level, d_object_name, d, hypre_periodic_shift[d]);
     }
     for (int d = NDIM; d < 3; ++d)
     {

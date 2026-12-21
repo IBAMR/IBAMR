@@ -91,6 +91,12 @@ namespace IBTK
  * set with setNullSpace() has no effect, and the caller must remove the
  * null-space component of the solution.
  *
+ * In a periodic direction, the hypre grid of the level is periodic if the
+ * level has patches adjacent to both periodic boundaries.  If SMG is the
+ * solver or the preconditioner, the solver stops with an error unless the
+ * period of that grid is a power of two: SMG does not converge on other
+ * periodic grids.
+ *
  * Sample parameters for initialization from database (and their default
  * values): \verbatim
 
