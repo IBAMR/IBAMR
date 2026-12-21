@@ -1,0 +1,12 @@
+FIRST_ORDER, RK1, 3 iterations: largest change = 0.179248328229, L1 norm of change = 0.031441742956
+FIRST_ORDER, TVD_RK2, 3 iterations: largest change = 0.174992500769, L1 norm of change = 0.0304859547578
+FIRST_ORDER, one TVD_RK2 iteration minus the average of the initial field and two RK1 iterations: -0
+THIRD_ORDER_ENO, RK1, 3 iterations: largest change = 0.159499574242, L1 norm of change = 0.0287358449932
+THIRD_ORDER_ENO, TVD_RK2, 3 iterations: largest change = 0.156290103304, L1 norm of change = 0.028045986296
+THIRD_ORDER_ENO, one TVD_RK2 iteration minus the average of the initial field and two RK1 iterations: -0
+THIRD_ORDER_WENO, RK1, 3 iterations: largest change = 0.159569616693, L1 norm of change = 0.0288481540886
+THIRD_ORDER_WENO, TVD_RK2, 3 iterations: largest change = 0.155989476329, L1 norm of change = 0.0281518558017
+THIRD_ORDER_WENO, one TVD_RK2 iteration minus the average of the initial field and two RK1 iterations: -0
+FIFTH_ORDER_WENO, RK1, 3 iterations: largest change = 0.157593756503, L1 norm of change = 0.0288916622874
+FIFTH_ORDER_WENO, TVD_RK2, 3 iterations: largest change = 0.153827559761, L1 norm of change = 0.0282100634501
+FIFTH_ORDER_WENO, one TVD_RK2 iteration minus the average of the initial field and two RK1 iterations: -0

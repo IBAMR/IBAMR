@@ -71,6 +71,11 @@ namespace IBAMR
  * constraint assumes that \f$Q^0\f$ is already close to a signed distance function and
  * is hence, by default, disabled at initial time.
  *
+ * \note The input key time_stepping_scheme selects GAUSS_SEIDEL (the default),
+ * RK1, or TVD_RK2. GAUSS_SEIDEL updates the level set in place, so its result
+ * depends on the patch layout unless the iterations converge. RK1 and TVD_RK2
+ * read only values from before each sweep, so their results do not depend on the
+ * patch layout.
  *
  * References
  * Min, C., <A HREF="http://www.sciencedirect.com/science/article/pii/S0021999109007189">
@@ -163,14 +168,17 @@ private:
                int dist_idx,
                int dist_init_idx,
                int dist_copy_idx,
+               int dist_prev_idx,
                int dt_idx,
                const int iter,
                const double time) const;
 
     /*!
-     * \brief Do one relaxation step over a patch.
+     * \brief Do one relaxation step over a patch. If dist_read_data is null, update
+     * dist_data in place; otherwise, read dist_read_data and write dist_data.
      */
     void relax(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> dist_data,
+               const SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> dist_read_data,
                const SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> dist_init_data,
                SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> dt_data,
                const SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,

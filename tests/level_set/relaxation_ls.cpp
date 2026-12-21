@@ -44,6 +44,7 @@
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <sstream>
 #include <vector>
 
 // Set up application namespace declarations
@@ -305,6 +306,76 @@ check_redistribution(Pointer<PatchHierarchy<NDIM>> hierarchy,
     var_db->removePatchDataIndex(control_idx);
     var_db->removePatchDataIndex(source_idx);
 }
+
+// For RK1 and TVD_RK2 with each spatial order, report the largest change and the L1 norm of the change made by a fixed
+// number of iterations; these do not depend on the patch layout. Also report the largest difference between one TVD_RK2
+// iteration and the average of the initial field and two RK1 iterations, which is zero.
+void
+check_explicit_schemes(Pointer<PatchHierarchy<NDIM>> hierarchy,
+                       Pointer<CellVariable<NDIM, double>> variable,
+                       Pointer<VariableContext> context,
+                       Pointer<Database> input)
+{
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int phi_idx = var_db->mapVariableAndContextToIndex(variable, context);
+    const int initial_idx = var_db->registerClonedPatchDataIndex(variable, phi_idx);
+    const int difference_idx = var_db->registerClonedPatchDataIndex(variable, phi_idx);
+    const int finest_ln = hierarchy->getFinestLevelNumber();
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        hierarchy->getPatchLevel(ln)->allocatePatchData(initial_idx, 0.0);
+        hierarchy->getPatchLevel(ln)->allocatePatchData(difference_idx, 0.0);
+    }
+    Pointer<HierarchyMathOps> ops = new HierarchyMathOps("ExplicitSchemeMath", hierarchy, 0, finest_ln);
+    const int weight_idx = ops->getCellWeightPatchDescriptorIndex();
+    HierarchyCellDataOpsReal<NDIM, double> data_ops(hierarchy, 0, finest_ln);
+    circular_interface_neighborhood(initial_idx, ops, 0.0, true, nullptr);
+    const int num_iterations = input->getInteger("num_iterations");
+    LocationIndexRobinBcCoefs<NDIM> bc;
+    for (int face = 0; face < 2 * NDIM; ++face)
+    {
+        bc.setBoundarySlope(face, 0.0);
+    }
+    const auto reinitialize = [&](const std::string& order, const std::string& scheme, const int iterations)
+    {
+        Pointer<Database> db = new MemoryDatabase("ExplicitSchemeInput");
+        db->putInteger("max_iterations", iterations);
+        db->putDouble("abs_tol", 0.0);
+        db->putString("order", order);
+        db->putString("time_stepping_scheme", scheme);
+        RelaxationLSMethod relaxation("ExplicitScheme", db, false);
+        relaxation.registerInterfaceNeighborhoodLocatingFcn(circular_interface_neighborhood, nullptr);
+        relaxation.registerPhysicalBoundaryCondition(&bc);
+        relaxation.initializeLSData(phi_idx, ops, 0, 0.0, true);
+    };
+    std::ostringstream out;
+    out << std::setprecision(12);
+    for (const std::string order : { "FIRST_ORDER", "THIRD_ORDER_ENO", "THIRD_ORDER_WENO", "FIFTH_ORDER_WENO" })
+    {
+        for (const std::string scheme : { "RK1", "TVD_RK2" })
+        {
+            reinitialize(order, scheme, num_iterations);
+            data_ops.subtract(difference_idx, phi_idx, initial_idx);
+            out << order << ", " << scheme << ", " << num_iterations
+                << " iterations: largest change = " << data_ops.maxNorm(difference_idx)
+                << ", L1 norm of change = " << data_ops.L1Norm(difference_idx, weight_idx) << '\n';
+        }
+        reinitialize(order, "RK1", 2);
+        data_ops.linearSum(difference_idx, 0.5, phi_idx, 0.5, initial_idx);
+        reinitialize(order, "TVD_RK2", 1);
+        data_ops.subtract(difference_idx, phi_idx, difference_idx);
+        out << order << ", one TVD_RK2 iteration minus the average of the initial field and two RK1 iterations: "
+            << data_ops.maxNorm(difference_idx) << '\n';
+    }
+    if (IBTK_MPI::getRank() == 0) std::ofstream("output") << out.str();
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        hierarchy->getPatchLevel(ln)->deallocatePatchData(difference_idx);
+        hierarchy->getPatchLevel(ln)->deallocatePatchData(initial_idx);
+    }
+    var_db->removePatchDataIndex(difference_idx);
+    var_db->removePatchDataIndex(initial_idx);
+}
 } // namespace
 
 /*******************************************************************************
@@ -450,6 +521,15 @@ main(int argc, char* argv[])
                                  Q_var,
                                  hyp_level_integrator->getCurrentContext(),
                                  input_db->getDatabase("RedistributionTests"));
+            return 0;
+        }
+
+        if (input_db->isDatabase("ExplicitSchemeTests"))
+        {
+            check_explicit_schemes(patch_hierarchy,
+                                   Q_var,
+                                   hyp_level_integrator->getCurrentContext(),
+                                   input_db->getDatabase("ExplicitSchemeTests"));
             return 0;
         }
 
