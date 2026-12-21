@@ -57,14 +57,16 @@ struct PhysicalBoundaryStencilWidths
     int min_inward_layers = 0;
 
     /*!
-     * The fewest layers inward from the boundary that the rule needs for the normal component of side-centered data at
-     * faces on which the coefficient b is not zero. Zero means that there is no check.
+     * The fewest layers inward from the boundary that the rule needs for the normal component of side-centered data in
+     * a boundary box with no face on which the coefficient b is exactly zero. A box with faces of both kinds needs the
+     * larger of this number and min_normal_dirichlet_inward_layers. Zero means that there is no check.
      */
     int min_normal_inward_layers = 0;
 
     /*!
-     * The fewest layers inward from the boundary that the rule needs for the normal component of side-centered data at
-     * faces on which the coefficient b is exactly zero (Dirichlet faces). Zero means that there is no check.
+     * The fewest layers inward from the boundary that the rule needs for the normal component of side-centered data in
+     * a boundary box whose faces all have the coefficient b exactly zero (Dirichlet faces). Zero means that there is no
+     * check.
      */
     int min_normal_dirichlet_inward_layers = 0;
 

@@ -1099,7 +1099,8 @@ public:
 };
 
 // Quadratic interpolation of the Robin boundary condition, which uses g cells beyond the first, in which g is the ghost
-// cell width of the data, and g + 1 faces inward of the normal component of side-centered data where b = 0.
+// cell width of the data, and for the normal component of side-centered data two faces inward where b = 0 and g faces
+// elsewhere.
 class QuadraticRobinScheme
 {
 public:
@@ -1114,7 +1115,7 @@ public:
         widths.refine_op_stencil_width = std::max(1, largest_ghost_width);
         widths.min_inward_layers = largest_ghost_width + 1;
         widths.min_normal_inward_layers = largest_ghost_width;
-        widths.min_normal_dirichlet_inward_layers = largest_ghost_width + 1;
+        widths.min_normal_dirichlet_inward_layers = 2;
         return widths;
     }
 
