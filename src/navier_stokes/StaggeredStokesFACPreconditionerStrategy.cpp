@@ -694,6 +694,20 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
 {
     IBAMR_TIMER_START(t_initialize_operator_state);
 
+    // The residual, the smoothers, and the coarse solver require constant C and D.
+    if (d_U_problem_coefs.cIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::initializeOperatorState():\n"
+                                 << "  the patch data for C cannot be used in the Stokes FAC preconditioner\n"
+                                 << "  C must be zero or constant, and D must be constant\n");
+    }
+    if (d_U_problem_coefs.dIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::initializeOperatorState():\n"
+                                 << "  the patch data for D cannot be used in the Stokes FAC preconditioner\n"
+                                 << "  C must be zero or constant, and D must be constant\n");
+    }
+
     d_in_initialize_operator_state = true;
 
     // Cache the level range to be reset.

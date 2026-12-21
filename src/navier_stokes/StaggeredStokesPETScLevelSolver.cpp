@@ -438,6 +438,20 @@ void
 StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVectorReal<NDIM, double>& x,
                                                                   const SAMRAIVectorReal<NDIM, double>& b)
 {
+    // The matrix requires constant C and D.
+    if (d_U_problem_coefs.cIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::initializeSolverStateSpecialized():\n"
+                                 << "  the patch data for C cannot be used in StaggeredStokesPETScLevelSolver\n"
+                                 << "  C must be zero or constant, and D must be constant\n");
+    }
+    if (d_U_problem_coefs.dIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::initializeSolverStateSpecialized():\n"
+                                 << "  the patch data for D cannot be used in StaggeredStokesPETScLevelSolver\n"
+                                 << "  C must be zero or constant, and D must be constant\n");
+    }
+
     // Physical boundary DOFs need the boundary helper. Fully periodic hierarchies
     // do not require a boundary helper.
     if (!d_bc_helper)
