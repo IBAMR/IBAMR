@@ -250,6 +250,9 @@ public:
      *
      * \return \p true if the solver converged to the specified tolerances, \p
      * false otherwise
+     *
+     * \note The solver stops with an error if the residual norm is not finite
+     * (KSP_DIVERGED_NANORINF), because the solution is then not usable.
      */
     bool solveSystem(SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
                      SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;

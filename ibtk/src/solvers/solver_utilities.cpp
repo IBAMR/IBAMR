@@ -199,6 +199,16 @@ reportPETScKSPConvergedReason(const std::string& object_name, const KSPConverged
 } // reportPETScKSPConvergedReason
 
 void
+checkPETScKSPResidualNormIsFinite(const std::string& object_name, const KSPConvergedReason& reason)
+{
+    if (reason == KSP_DIVERGED_NANORINF)
+    {
+        TBOX_ERROR(object_name << ":\n"
+                               << "  the residual norm is not finite (KSP_DIVERGED_NANORINF)\n");
+    }
+} // checkPETScKSPResidualNormIsFinite
+
+void
 reportPETScSNESConvergedReason(const std::string& object_name, const SNESConvergedReason& reason, std::ostream& os)
 {
     switch (static_cast<int>(reason))

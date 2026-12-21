@@ -254,6 +254,7 @@ PETScKrylovLinearSolver::solveSystem(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVe
     IBTK_CHKERRQ(ierr);
     const bool converged = (static_cast<int>(reason) > 0);
     if (d_enable_logging) reportPETScKSPConvergedReason(d_object_name, reason, plog);
+    checkPETScKSPResidualNormIsFinite(d_object_name, reason);
 
     if (d_check_preconditioner_linearity && !d_checked_preconditioner_linearity)
     {
