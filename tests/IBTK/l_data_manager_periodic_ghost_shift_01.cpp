@@ -16,6 +16,10 @@
 // each patch with the reference: the force spread from the points and from all their periodic images. All points lie
 // in a patch that touches the boundary, so the test does not depend on how IBSAMRAI2 fills ghost cells from a patch
 // that ends near a periodic boundary without touching it.
+//
+// With the test key compare_position_array_overloads, the test also interpolates and spreads the nodes on each patch
+// through the position-array overloads of LEInteractor, with the periodic offsets of the index set, and reports whether
+// the results equal those of the LIndexSetData overloads bitwise.
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/IBTKInit.h>
@@ -50,6 +54,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <string>
 #include <utility>
@@ -431,6 +436,81 @@ main(int argc, char* argv[])
                            << level->getBoxes()[pn] << ": largest difference " << max_diff[pn]
                            << ", largest reference value " << max_ref[pn] << "\n");
             }
+        }
+
+        Pointer<Database> test_db = app_initializer->getInputDatabase()->isDatabase("test") ?
+                                        app_initializer->getInputDatabase()->getDatabase("test") :
+                                        Pointer<Database>(nullptr);
+        if (test_db && test_db->getBoolWithDefault("compare_position_array_overloads", false))
+        {
+            // The nodes of each patch, with the periodic offset of each node taken from the index set, go through
+            // the position-array overloads. The LIndexSetData overloads read the same nodes from the ghosted arrays.
+            boost::multi_array_ref<double, 2>& X_ghosted = *X_data->getGhostedLocalFormVecArray();
+            boost::multi_array_ref<double, 2>& F_ghosted = *F_data->getGhostedLocalFormVecArray();
+            std::vector<double> mismatches(2, 0.0);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<LNodeSetData> idx_data = patch->getPatchData(lnode_idx);
+                Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_idx);
+                const Box<NDIM>& box = idx_data->getGhostBox();
+                const std::vector<int>& local_indices = idx_data->getLocalPETScIndices();
+                const std::vector<double>& X_shift = idx_data->getPeriodicShifts();
+                const std::size_t n_nodes = local_indices.size();
+                TBOX_ASSERT(X_shift.size() == NDIM * n_nodes);
+                std::vector<double> X_pos(NDIM * n_nodes), Q_pos(NDIM * n_nodes);
+                for (std::size_t k = 0; k < n_nodes; ++k)
+                {
+                    for (int d = 0; d < NDIM; ++d)
+                    {
+                        X_pos[NDIM * k + d] = X_ghosted.data()[NDIM * local_indices[k] + d];
+                        Q_pos[NDIM * k + d] = F_ghosted.data()[NDIM * local_indices[k] + d];
+                    }
+                }
+
+                // Interpolation.
+                std::vector<double> Q_local(X_ghosted.num_elements(), 0.0);
+                LEInteractor::interpolate(
+                    Q_local.data(), NDIM, X_ghosted.data(), NDIM, idx_data, f_data, patch, box, kernel);
+                std::vector<double> Q_interp(NDIM * n_nodes, 0.0);
+                LEInteractor::interpolate(Q_interp, NDIM, X_pos, NDIM, X_shift, f_data, patch, box, kernel);
+                for (std::size_t k = 0; k < n_nodes; ++k)
+                {
+                    for (int d = 0; d < NDIM; ++d)
+                    {
+                        if (std::memcmp(&Q_interp[NDIM * k + d], &Q_local[NDIM * local_indices[k] + d], sizeof(double)))
+                        {
+                            mismatches[0] += 1.0;
+                        }
+                    }
+                }
+
+                // Spreading.
+                Pointer<SideData<NDIM, double>> spread_idx =
+                    new SideData<NDIM, double>(patch->getBox(), 1, f_data->getGhostCellWidth());
+                Pointer<SideData<NDIM, double>> spread_pos =
+                    new SideData<NDIM, double>(patch->getBox(), 1, f_data->getGhostCellWidth());
+                spread_idx->fillAll(0.0);
+                spread_pos->fillAll(0.0);
+                LEInteractor::spread(
+                    spread_idx, F_ghosted.data(), NDIM, X_ghosted.data(), NDIM, idx_data, patch, box, kernel);
+                LEInteractor::spread(spread_pos, Q_pos, NDIM, X_pos, NDIM, X_shift, patch, box, kernel);
+                for (int axis = 0; axis < NDIM; ++axis)
+                {
+                    const std::size_t n_values = SideGeometry<NDIM>::toSideBox(spread_idx->getGhostBox(), axis).size();
+                    if (std::memcmp(
+                            spread_idx->getPointer(axis), spread_pos->getPointer(axis), n_values * sizeof(double)))
+                    {
+                        mismatches[1] += 1.0;
+                    }
+                }
+            }
+            X_data->restoreArrays();
+            F_data->restoreArrays();
+            IBTK_MPI::sumReduction(mismatches.data(), 2);
+            plog << "position array overloads: interpolation " << (mismatches[0] == 0.0 ? "equal" : "different")
+                 << ", spreading " << (mismatches[1] == 0.0 ? "equal" : "different") << '\n';
+            plog.flush();
         }
     }
 } // main
