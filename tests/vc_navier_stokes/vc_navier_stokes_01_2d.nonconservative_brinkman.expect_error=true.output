@@ -1,0 +1,5 @@
+Program abort called with error message
+
+    INSVCStaggeredNonConservativeHierarchyIntegrator::registerBrinkmanPenalizationStrategy():
+  Brinkman penalization requires the conservative form; use INSVCStaggeredConservativeHierarchyIntegrator.
+
