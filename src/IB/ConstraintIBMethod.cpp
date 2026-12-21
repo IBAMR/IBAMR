@@ -706,6 +706,7 @@ void
 ConstraintIBMethod::preprocessIntegrateData(double current_time, double new_time, int num_cycles)
 {
     IBMethod::preprocessIntegrateData(current_time, new_time, num_cycles);
+    d_X_half_Euler_filled = false;
 
     // Allocate memory for Lagrangian data.
     const int coarsest_ln = 0;
@@ -945,7 +946,7 @@ ConstraintIBMethod::calculateCOMandMOIOfStructures()
         }
         else
         {
-            ptr_x_lag_data_new = d_l_data_X_half_Euler[ln];
+            ptr_x_lag_data_new = getHalfStepPositionData(ln);
         }
 
         const boost::multi_array_ref<double, 2>& X_data_current = *ptr_x_lag_data_current->getLocalFormVecArray();
@@ -1071,7 +1072,7 @@ ConstraintIBMethod::calculateCOMandMOIOfStructures()
         }
         else
         {
-            ptr_x_lag_data_new = d_l_data_X_half_Euler[ln];
+            ptr_x_lag_data_new = getHalfStepPositionData(ln);
         }
 
         const boost::multi_array_ref<double, 2>& X_data_current = *ptr_x_lag_data_current->getLocalFormVecArray();
@@ -1326,7 +1327,7 @@ ConstraintIBMethod::calculateMomentumOfKinematicsVelocity(const int position_han
             }
             else
             {
-                ptr_x_lag_data = d_l_data_X_half_Euler[ln];
+                ptr_x_lag_data = getHalfStepPositionData(ln);
             }
 
             const boost::multi_array_ref<double, 2>& X_data = *ptr_x_lag_data->getLocalFormVecArray();
@@ -1644,7 +1645,8 @@ ConstraintIBMethod::calculateRigidRotationalMomentum()
 
         // Get ponter to LData.
         const boost::multi_array_ref<double, 2>& U_interp_data = *d_l_data_U_interp[ln]->getLocalFormVecArray();
-        const boost::multi_array_ref<double, 2>& X_data = *d_l_data_X_half_Euler[ln]->getLocalFormVecArray();
+        const Pointer<LData> X_half_data = getHalfStepPositionData(ln);
+        const boost::multi_array_ref<double, 2>& X_data = *X_half_data->getLocalFormVecArray();
         const Pointer<LMesh> mesh = d_l_data_manager->getLMesh(ln);
         const std::vector<LNode*>& local_nodes = mesh->getLocalNodes();
 
@@ -1693,7 +1695,7 @@ ConstraintIBMethod::calculateRigidRotationalMomentum()
             for (int d = 0; d < 3; ++d) d_rigid_rot_vel_new[location_struct_handle][d] += Omega_rigid[d];
         } // all structs
         d_l_data_U_interp[ln]->restoreArrays();
-        d_l_data_X_half_Euler[ln]->restoreArrays();
+        X_half_data->restoreArrays();
     } // all levels
 
     for (int struct_no = 0; struct_no < d_no_structures; ++struct_no)
@@ -1852,7 +1854,8 @@ ConstraintIBMethod::correctVelocityOnLagrangianMesh()
         const boost::multi_array_ref<double, 2>& U_interp_data = *d_l_data_U_interp[ln]->getLocalFormVecArray();
         boost::multi_array_ref<double, 2>& U_corr_data = *d_l_data_U_correction[ln]->getLocalFormVecArray();
         boost::multi_array_ref<double, 2>& U_new_data = *d_l_data_U_new[ln]->getLocalFormVecArray();
-        const boost::multi_array_ref<double, 2>& X_data = *d_l_data_X_half_Euler[ln]->getLocalFormVecArray();
+        const Pointer<LData> X_half_data = getHalfStepPositionData(ln);
+        const boost::multi_array_ref<double, 2>& X_data = *X_half_data->getLocalFormVecArray();
 
         const Pointer<LMesh> mesh = d_l_data_manager->getLMesh(ln);
         const std::vector<LNode*>& local_nodes = mesh->getLocalNodes();
@@ -1940,7 +1943,7 @@ ConstraintIBMethod::correctVelocityOnLagrangianMesh()
         d_l_data_U_interp[ln]->restoreArrays();
         d_l_data_U_correction[ln]->restoreArrays();
         d_l_data_U_new[ln]->restoreArrays();
-        d_l_data_X_half_Euler[ln]->restoreArrays();
+        X_half_data->restoreArrays();
     } // all levels
 
     return;
@@ -2128,6 +2131,13 @@ ConstraintIBMethod::applyProjection()
 
 } // applyProjection
 
+Pointer<LData>
+ConstraintIBMethod::getHalfStepPositionData(const int ln) const
+{
+    // Until the first forward Euler step, the current positions stand in for the half-step ones.
+    return d_X_half_Euler_filled ? d_l_data_X_half_Euler[ln] : d_l_data_manager->getLData("X", ln);
+} // getHalfStepPositionData
+
 void
 ConstraintIBMethod::updateStructurePositionEulerStep()
 {
@@ -2226,6 +2236,7 @@ ConstraintIBMethod::forwardEulerStep(double current_time, double new_time)
 
     IBTK_TIMER_START(t_eulerStep);
     updateStructurePositionEulerStep();
+    d_X_half_Euler_filled = true;
     IBTK_TIMER_STOP(t_eulerStep);
 
     return;
@@ -2443,7 +2454,7 @@ ConstraintIBMethod::interpolateFluidSolveVelocity()
     {
         if (!d_l_data_manager->levelContainsLagrangianData(ln)) continue;
         F_data[ln] = d_l_data_U_interp[ln];
-        X_data[ln] = d_l_data_X_half_Euler[ln];
+        X_data[ln] = getHalfStepPositionData(ln);
     }
 
     d_l_data_manager->interp(d_u_fluidSolve_cib_idx, F_data, X_data);
@@ -2464,7 +2475,7 @@ ConstraintIBMethod::spreadCorrectedLagrangianVelocity()
     {
         if (!d_l_data_manager->levelContainsLagrangianData(ln)) continue;
         F_data[ln] = d_l_data_U_correction[ln];
-        X_data[ln] = d_l_data_X_half_Euler[ln];
+        X_data[ln] = getHalfStepPositionData(ln);
     }
 
     // Since we do not want to mess up the boundary values of u_ins, we
