@@ -1,0 +1,3 @@
+Changed: IBAMR::INSVCStaggeredConservativeHierarchyIntegrator now stops with an error at start-up if creeping flow is requested, because it updates the density only together with the convective momentum; with creeping flow, the new density was never set. Use IBAMR::INSVCStaggeredNonConservativeHierarchyIntegrator for creeping flow.
+<br>
+(Boyce Griffith, 2026/12/21)

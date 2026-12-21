@@ -161,6 +161,14 @@ INSVCStaggeredConservativeHierarchyIntegrator::initializeHierarchyIntegrator(
 {
     if (d_integrator_is_initialized) return;
 
+    if (d_creeping_flow)
+    {
+        TBOX_ERROR(d_object_name << "::initializeHierarchyIntegrator():\n"
+                                 << "  creeping flow is not supported: the conservative form updates the density only\n"
+                                 << "  together with the convective momentum. Use "
+                                    "INSVCStaggeredNonConservativeHierarchyIntegrator.\n");
+    }
+
     INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(hierarchy, gridding_alg);
 
     // Get the density variable, which must be side-centered and maintained by the
@@ -326,13 +334,10 @@ INSVCStaggeredConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(cons
     d_U_rhs_vec->setToScalar(0.0);
     d_P_rhs_vec->allocateVectorData(current_time);
     d_P_rhs_vec->setToScalar(0.0);
-    if (!d_creeping_flow)
-    {
-        d_U_adv_vec->allocateVectorData(current_time);
-        d_U_adv_vec->setToScalar(0.0);
-        d_N_vec->allocateVectorData(current_time);
-        d_N_vec->setToScalar(0.0);
-    }
+    d_U_adv_vec->allocateVectorData(current_time);
+    d_U_adv_vec->setToScalar(0.0);
+    d_N_vec->allocateVectorData(current_time);
+    d_N_vec->setToScalar(0.0);
 
     // Cache BC data.
     d_bc_helper->cacheBcCoefData(d_bc_coefs, new_time, d_hierarchy);
@@ -477,43 +482,40 @@ INSVCStaggeredConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(cons
     }
 
     // Account for the convective acceleration term.
-    if (!d_creeping_flow)
+    d_rho_p_integrator->setSolutionTime(current_time);
+    d_rho_p_integrator->setTimeInterval(current_time, new_time);
+
+    // For conservative momentum discretization, an approximation to rho^{n+1}
+    // will be computed from rho^{n}, which requires additional options to be
+    // set.
+
+    // Set the rho^{n} density
+    d_rho_p_integrator->setDensityPatchDataIndex(d_rho_sc_current_idx);
+
+    // Set the convective derivative patch data index.
+    const int N_idx = d_N_vec->getComponentDescriptorIndex(0);
+    d_rho_p_integrator->setConvectiveDerivativePatchDataIndex(N_idx);
+
+    // Data for the conservative time integrator is for cycle 0
+    const int ins_cycle_num = 0;
+    d_rho_p_integrator->setCycleNumber(ins_cycle_num);
+
+    // Set the velocities used to update the density and the previous time step
+    // size
+    if (d_integrator_step == 0)
     {
-        d_rho_p_integrator->setSolutionTime(current_time);
-        d_rho_p_integrator->setTimeInterval(current_time, new_time);
-
-        // For conservative momentum discretization, an approximation to rho^{n+1}
-        // will be computed from rho^{n}, which requires additional options to be
-        // set.
-
-        // Set the rho^{n} density
-        d_rho_p_integrator->setDensityPatchDataIndex(d_rho_sc_current_idx);
-
-        // Set the convective derivative patch data index.
-        const int N_idx = d_N_vec->getComponentDescriptorIndex(0);
-        d_rho_p_integrator->setConvectiveDerivativePatchDataIndex(N_idx);
-
-        // Data for the conservative time integrator is for cycle 0
-        const int ins_cycle_num = 0;
-        d_rho_p_integrator->setCycleNumber(ins_cycle_num);
-
-        // Set the velocities used to update the density and the previous time step
-        // size
-        if (d_integrator_step == 0)
-        {
-            d_rho_p_integrator->setFluidVelocityPatchDataIndices(
-                /*old*/ -1, /*current*/ d_U_current_idx, /*new*/ -1);
-        }
-        else
-        {
-            d_rho_p_integrator->setFluidVelocityPatchDataIndices(
-                /*old*/ d_U_old_current_idx, /*current*/ d_U_current_idx, /*new*/ -1);
-            d_rho_p_integrator->setPreviousTimeStepSize(d_dt_previous[0]);
-        }
-
-        // Integrate density and convective momentum.
-        d_rho_p_integrator->integrate(dt);
+        d_rho_p_integrator->setFluidVelocityPatchDataIndices(
+            /*old*/ -1, /*current*/ d_U_current_idx, /*new*/ -1);
     }
+    else
+    {
+        d_rho_p_integrator->setFluidVelocityPatchDataIndices(
+            /*old*/ d_U_old_current_idx, /*current*/ d_U_current_idx, /*new*/ -1);
+        d_rho_p_integrator->setPreviousTimeStepSize(d_dt_previous[0]);
+    }
+
+    // Integrate density and convective momentum.
+    d_rho_p_integrator->integrate(dt);
 
     // Execute any registered callbacks.
     executePreprocessIntegrateHierarchyCallbackFcns(current_time, new_time, num_cycles);
@@ -607,46 +609,43 @@ INSVCStaggeredConservativeHierarchyIntegrator::integrateHierarchySpecialized(con
     // In the special case of a conservative discretization form, the updated
     // density is calculated by application of the mass and convective
     // momentum integrator.
-    if (!d_creeping_flow)
+    const int N_idx = d_N_vec->getComponentDescriptorIndex(0);
+    // Update N_idx if necessary
+    if (cycle_num > 0)
     {
-        const int N_idx = d_N_vec->getComponentDescriptorIndex(0);
-        // Update N_idx if necessary
-        if (cycle_num > 0)
+        const double dt = new_time - current_time;
+        const double half_time = current_time + 0.5 * dt;
+        d_rho_p_integrator->setSolutionTime(half_time);
+
+        // Set the cycle number
+        d_rho_p_integrator->setCycleNumber(cycle_num);
+
+        // Set the patch data index for convective derivative.
+        d_rho_p_integrator->setConvectiveDerivativePatchDataIndex(N_idx);
+
+        // Always set to current because we want to update rho^{n} to rho^{n+1}
+        d_rho_p_integrator->setDensityPatchDataIndex(d_rho_sc_current_idx);
+
+        // Set the velocities used to update the density
+        if (d_integrator_step == 0)
         {
-            const double dt = new_time - current_time;
-            const double half_time = current_time + 0.5 * dt;
-            d_rho_p_integrator->setSolutionTime(half_time);
-
-            // Set the cycle number
-            d_rho_p_integrator->setCycleNumber(cycle_num);
-
-            // Set the patch data index for convective derivative.
-            d_rho_p_integrator->setConvectiveDerivativePatchDataIndex(N_idx);
-
-            // Always set to current because we want to update rho^{n} to rho^{n+1}
-            d_rho_p_integrator->setDensityPatchDataIndex(d_rho_sc_current_idx);
-
-            // Set the velocities used to update the density
-            if (d_integrator_step == 0)
-            {
-                d_rho_p_integrator->setFluidVelocityPatchDataIndices(
-                    /*old*/ -1, /*current*/ d_U_current_idx, /*new*/ d_U_new_idx);
-            }
-            else
-            {
-                d_rho_p_integrator->setFluidVelocityPatchDataIndices(
-                    /*old*/ d_U_old_current_idx,
-                    /*current*/ d_U_current_idx,
-                    /*new*/ d_U_new_idx);
-                d_rho_p_integrator->setPreviousTimeStepSize(d_dt_previous[0]);
-            }
-
-            d_rho_p_integrator->integrate(dt);
+            d_rho_p_integrator->setFluidVelocityPatchDataIndices(
+                /*old*/ -1, /*current*/ d_U_current_idx, /*new*/ d_U_new_idx);
+        }
+        else
+        {
+            d_rho_p_integrator->setFluidVelocityPatchDataIndices(
+                /*old*/ d_U_old_current_idx,
+                /*current*/ d_U_current_idx,
+                /*new*/ d_U_new_idx);
+            d_rho_p_integrator->setPreviousTimeStepSize(d_dt_previous[0]);
         }
 
-        // Set the full convective term depending on the time stepping type
-        d_hier_sc_data_ops->copyData(d_N_full_idx, N_idx, /*interior_only*/ true);
+        d_rho_p_integrator->integrate(dt);
     }
+
+    // Set the full convective term depending on the time stepping type
+    d_hier_sc_data_ops->copyData(d_N_full_idx, N_idx, /*interior_only*/ true);
     const int rho_sc_new_idx = d_rho_p_integrator->getUpdatedDensityPatchDataIndex();
     d_hier_sc_data_ops->copyData(d_rho_sc_new_idx,
                                  rho_sc_new_idx,
@@ -1436,11 +1435,8 @@ INSVCStaggeredConservativeHierarchyIntegrator::setupSolverVectors(
 
     // Account for the convective acceleration term N_full, which will contain the
     // rho scaling factor.
-    if (!d_creeping_flow)
-    {
-        d_hier_sc_data_ops->axpy(
-            rhs_vec->getComponentDescriptorIndex(0), -1.0, d_N_full_idx, rhs_vec->getComponentDescriptorIndex(0));
-    }
+    d_hier_sc_data_ops->axpy(
+        rhs_vec->getComponentDescriptorIndex(0), -1.0, d_N_full_idx, rhs_vec->getComponentDescriptorIndex(0));
 
     // Account for body forcing terms.
     if (d_F_fcn)
@@ -1551,11 +1547,8 @@ INSVCStaggeredConservativeHierarchyIntegrator::resetSolverVectors(
     }
 
     // Reset the right-hand side vector.
-    if (!d_creeping_flow)
-    {
-        d_hier_sc_data_ops->axpy(
-            rhs_vec->getComponentDescriptorIndex(0), +1.0, d_N_full_idx, rhs_vec->getComponentDescriptorIndex(0));
-    }
+    d_hier_sc_data_ops->axpy(
+        rhs_vec->getComponentDescriptorIndex(0), +1.0, d_N_full_idx, rhs_vec->getComponentDescriptorIndex(0));
 
     if (d_F_fcn)
     {

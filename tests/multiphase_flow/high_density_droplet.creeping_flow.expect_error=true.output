@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    INSVCStaggeredConservativeHierarchyIntegrator::initializeHierarchyIntegrator():
+  creeping flow is not supported: the conservative form updates the density only
+  together with the convective momentum. Use INSVCStaggeredNonConservativeHierarchyIntegrator.
+
