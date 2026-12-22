@@ -605,7 +605,7 @@ INSVCStaggeredHierarchyIntegrator::getConvectiveOperator()
                                                                   d_object_name + "::ConvectiveOperator",
                                                                   d_convective_op_input_db,
                                                                   d_convective_difference_form,
-                                                                  d_U_bc_coefs);
+                                                                  getDivergenceFreeVelocityPhysBdryOp());
         d_convective_op_needs_init = true;
     }
     return d_convective_op;
@@ -679,20 +679,19 @@ INSVCStaggeredHierarchyIntegrator::getStokesSolver()
 IBTK::RobinPhysBdryPatchStrategy*
 INSVCStaggeredHierarchyIntegrator::getDivergenceFreeVelocityPhysBdryOp()
 {
-    if (!d_integrator_is_initialized)
-    {
-        TBOX_ERROR(d_object_name << "::getDivergenceFreeVelocityPhysBdryOp():\n"
-                                 << "  the integrator is not initialized\n");
-    }
     if (!d_divergence_free_velocity_phys_bdry_op)
     {
         d_divergence_free_velocity_phys_bdry_op =
             std::make_unique<INSStaggeredDivergenceFreePhysBdryOp>(this, /*homogeneous_bc*/ false);
-        d_divergence_free_velocity_phys_bdry_op->initializeOperatorState(d_mu_is_const ? invalid_index :
-                                                                                         d_mu_interp_linear_op_idx);
     }
     return d_divergence_free_velocity_phys_bdry_op.get();
 } // getDivergenceFreeVelocityPhysBdryOp
+
+IntVector<NDIM>
+INSVCStaggeredHierarchyIntegrator::getConvectiveVelocityGhostWidth() const
+{
+    return d_convective_op ? d_convective_op->getVelocityGhostWidth() : IntVector<NDIM>(0);
+} // getConvectiveVelocityGhostWidth
 
 void
 INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const double time)
@@ -1286,13 +1285,20 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     d_fill_after_regrid_phys_bdry_bc_op =
         std::make_unique<CartSideRobinPhysBdryOp>(d_U_scratch_idx, d_U_bc_coefs, false);
 
-    // Register the interpolated viscosity with the widest ghost width of the registered velocity data, which is the
-    // widest fill that INSStaggeredDivergenceFreePhysBdryOp serves, because the operator reads the viscosity over the
-    // whole region that it fills. The IB integrator registers velocity data with the ghost width of its kernel.
-    d_mu_interp_linear_op_idx =
-        var_db->registerVariableAndContext(d_mu_interp_var,
-                                           var_db->getContext(d_object_name + "::mu_interp_linear_op"),
-                                           IntVector<NDIM>::max(side_ghosts, get_widest_ghost_width(d_U_var)));
+    // Register the interpolated viscosity with the widest ghost width of the registered velocity data and of the
+    // convective velocity fill, which is the widest fill that INSStaggeredDivergenceFreePhysBdryOp serves, because the
+    // operator reads the viscosity over the whole region that it fills. The IB integrator registers velocity data with
+    // the ghost width of its kernel.
+    d_mu_interp_linear_op_idx = var_db->registerVariableAndContext(
+        d_mu_interp_var,
+        var_db->getContext(d_object_name + "::mu_interp_linear_op"),
+        IntVector<NDIM>::max(IntVector<NDIM>::max(side_ghosts, get_widest_ghost_width(d_U_var)),
+                             getConvectiveVelocityGhostWidth()));
+
+    // The viscosity data complete the divergence-free operator that the convective operator uses.
+    getDivergenceFreeVelocityPhysBdryOp();
+    d_divergence_free_velocity_phys_bdry_op->initializeOperatorState(d_mu_is_const ? invalid_index :
+                                                                                     d_mu_interp_linear_op_idx);
 
     // Indicate that the integrator has been initialized.
     d_integrator_is_initialized = true;

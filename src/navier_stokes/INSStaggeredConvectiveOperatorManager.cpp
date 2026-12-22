@@ -37,15 +37,6 @@
 
 #include <ibamr/namespaces.h> // IWYU pragma: keep
 
-namespace SAMRAI
-{
-namespace solv
-{
-template <int DIM>
-class RobinBcCoefStrategy;
-} // namespace solv
-} // namespace SAMRAI
-
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 
 namespace IBAMR
@@ -94,42 +85,88 @@ INSStaggeredConvectiveOperatorManager::allocateOperator(const std::string& opera
                                                         const std::string& operator_object_name,
                                                         Pointer<Database> input_db,
                                                         const ConvectiveDifferencingType difference_form,
-                                                        const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs) const
+                                                        RobinPhysBdryPatchStrategy* const u_phys_bdry_op) const
 {
     auto it = d_operator_maker_map.find(operator_type);
     if (it == d_operator_maker_map.end())
     {
         TBOX_ERROR("INSStaggeredConvectiveOperatorManager::allocateOperator():\n"
-                   << "  unrecognized operator type: " << operator_type << "\n");
+                   << "  unrecognized operator type, or a type that only a factory function with Robin coefficients "
+                      "constructs: "
+                   << operator_type << "\n");
+    }
+    return (it->second)(operator_object_name, input_db, difference_form, u_phys_bdry_op);
+} // allocateOperator
+
+Pointer<ConvectiveOperator>
+INSStaggeredConvectiveOperatorManager::allocateOperator(const std::string& operator_type,
+                                                        const std::string& operator_object_name,
+                                                        Pointer<Database> input_db,
+                                                        const ConvectiveDifferencingType difference_form,
+                                                        const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs) const
+{
+    auto it = d_bc_coefs_operator_maker_map.find(operator_type);
+    if (it == d_bc_coefs_operator_maker_map.end())
+    {
+        TBOX_ERROR("INSStaggeredConvectiveOperatorManager::allocateOperator():\n"
+                   << "  unrecognized operator type, or a type that only a factory function with the velocity "
+                      "boundary operator constructs: "
+                   << operator_type << "\n");
     }
     return (it->second)(operator_object_name, input_db, difference_form, bc_coefs);
 } // allocateOperator
 
 void
 INSStaggeredConvectiveOperatorManager::registerOperatorFactoryFunction(const std::string& operator_type,
-                                                                       OperatorMaker operator_maker)
+                                                                       PhysBdryOpOperatorMaker operator_maker)
 {
-    if (d_operator_maker_map.find(operator_type) != d_operator_maker_map.end())
+    if (d_operator_maker_map.find(operator_type) != d_operator_maker_map.end() ||
+        d_bc_coefs_operator_maker_map.find(operator_type) != d_bc_coefs_operator_maker_map.end())
     {
         pout << "INSStaggeredConvectiveOperatorManager::"
                 "registerOperatorFactoryFunction():\n"
              << "  NOTICE: overriding initialization function for operator_type = " << operator_type << "\n";
     }
     d_operator_maker_map[operator_type] = operator_maker;
+    d_bc_coefs_operator_maker_map.erase(operator_type);
+    return;
+} // registerOperatorFactoryFunction
+
+void
+INSStaggeredConvectiveOperatorManager::registerOperatorFactoryFunction(const std::string& operator_type,
+                                                                       OperatorMaker operator_maker)
+{
+    if (d_operator_maker_map.find(operator_type) != d_operator_maker_map.end() ||
+        d_bc_coefs_operator_maker_map.find(operator_type) != d_bc_coefs_operator_maker_map.end())
+    {
+        pout << "INSStaggeredConvectiveOperatorManager::"
+                "registerOperatorFactoryFunction():\n"
+             << "  NOTICE: overriding initialization function for operator_type = " << operator_type << "\n";
+    }
+    d_bc_coefs_operator_maker_map[operator_type] = operator_maker;
+    d_operator_maker_map.erase(operator_type);
     return;
 } // registerOperatorFactoryFunction
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
-INSStaggeredConvectiveOperatorManager::INSStaggeredConvectiveOperatorManager() : d_operator_maker_map()
+INSStaggeredConvectiveOperatorManager::INSStaggeredConvectiveOperatorManager()
 {
-    registerOperatorFactoryFunction(DEFAULT, INSStaggeredPPMConvectiveOperator::allocate_operator);
-    registerOperatorFactoryFunction(CENTERED, INSStaggeredCenteredConvectiveOperator::allocate_operator);
-    registerOperatorFactoryFunction(PPM, INSStaggeredPPMConvectiveOperator::allocate_operator);
-    registerOperatorFactoryFunction(UPWIND, INSStaggeredUpwindConvectiveOperator::allocate_operator);
-    registerOperatorFactoryFunction(STABILIZED_PPM, INSStaggeredStabilizedPPMConvectiveOperator::allocate_operator);
-    registerOperatorFactoryFunction(WAVE_PROP, INSStaggeredWavePropConvectiveOperator::allocate_operator);
-    registerOperatorFactoryFunction(CUI, INSStaggeredCUIConvectiveOperator::allocate_operator);
+    // Each default operator has both factory functions. The deprecated one stays until the Robin-coefficient
+    // overloads are removed.
+    IBTK_DISABLE_EXTRA_WARNINGS
+#define REGISTER_DEFAULT_OPERATOR(TYPE, CLASS)                                                                         \
+    d_operator_maker_map[TYPE] = static_cast<PhysBdryOpOperatorMaker>(CLASS::allocate_operator);                       \
+    d_bc_coefs_operator_maker_map[TYPE] = static_cast<OperatorMaker>(CLASS::allocate_operator)
+    REGISTER_DEFAULT_OPERATOR(DEFAULT, INSStaggeredPPMConvectiveOperator);
+    REGISTER_DEFAULT_OPERATOR(CENTERED, INSStaggeredCenteredConvectiveOperator);
+    REGISTER_DEFAULT_OPERATOR(PPM, INSStaggeredPPMConvectiveOperator);
+    REGISTER_DEFAULT_OPERATOR(UPWIND, INSStaggeredUpwindConvectiveOperator);
+    REGISTER_DEFAULT_OPERATOR(STABILIZED_PPM, INSStaggeredStabilizedPPMConvectiveOperator);
+    REGISTER_DEFAULT_OPERATOR(WAVE_PROP, INSStaggeredWavePropConvectiveOperator);
+    REGISTER_DEFAULT_OPERATOR(CUI, INSStaggeredCUIConvectiveOperator);
+#undef REGISTER_DEFAULT_OPERATOR
+    IBTK_ENABLE_EXTRA_WARNINGS
     return;
 } // INSStaggeredConvectiveOperatorManager
 
