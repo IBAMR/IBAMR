@@ -20,6 +20,7 @@
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
+#include <ibtk/RobinPhysBdryPatchStrategy.h>
 
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
@@ -49,15 +50,6 @@
 #include <vector>
 
 #include <ibamr/namespaces.h> // IWYU pragma: keep
-
-namespace SAMRAI
-{
-namespace solv
-{
-template <int DIM>
-class RobinBcCoefStrategy;
-} // namespace solv
-} // namespace SAMRAI
 
 #if (NDIM == 2)
 #define ADV_DIFF_WP_CONVECTIVE_OP_FC IBAMR_FC_FUNC_(adv_diff_wp_convective_op2d, ADV_DIFF_WP_CONVECTIVE_OP2D)
@@ -185,14 +177,62 @@ extern "C"
 
 namespace IBAMR
 {
+namespace
+{
+static RobinPhysBdryPatchStrategy*
+require_phys_bdry_op(RobinPhysBdryPatchStrategy* const u_phys_bdry_op)
+{
+    if (!u_phys_bdry_op)
+    {
+        TBOX_ERROR("INSStaggeredWavePropConvectiveOperator::INSStaggeredWavePropConvectiveOperator():\n"
+                   << "  the velocity boundary operator is null\n"
+                   << "  use INSHierarchyIntegrator::getDivergenceFreeVelocityPhysBdryOp()\n");
+    }
+    return u_phys_bdry_op;
+}
+} // namespace
+
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
 INSStaggeredWavePropConvectiveOperator::INSStaggeredWavePropConvectiveOperator(
     std::string object_name,
     Pointer<Database> input_db,
     const ConvectiveDifferencingType difference_form,
+    RobinPhysBdryPatchStrategy* u_phys_bdry_op)
+    : INSStaggeredWavePropConvectiveOperator(std::move(object_name),
+                                             input_db,
+                                             difference_form,
+                                             require_phys_bdry_op(u_phys_bdry_op),
+                                             {})
+{
+    // intentionally blank
+    return;
+}
+
+INSStaggeredWavePropConvectiveOperator::INSStaggeredWavePropConvectiveOperator(
+    std::string object_name,
+    Pointer<Database> input_db,
+    const ConvectiveDifferencingType difference_form,
     std::vector<RobinBcCoefStrategy<NDIM>*> bc_coefs)
-    : ConvectiveOperator(std::move(object_name), difference_form), d_bc_coefs(std::move(bc_coefs))
+    : INSStaggeredWavePropConvectiveOperator(std::move(object_name),
+                                             input_db,
+                                             difference_form,
+                                             nullptr,
+                                             std::move(bc_coefs))
+{
+    // intentionally blank
+    return;
+}
+
+INSStaggeredWavePropConvectiveOperator::INSStaggeredWavePropConvectiveOperator(
+    std::string object_name,
+    Pointer<Database> input_db,
+    const ConvectiveDifferencingType difference_form,
+    RobinPhysBdryPatchStrategy* u_phys_bdry_op,
+    std::vector<RobinBcCoefStrategy<NDIM>*> bc_coefs)
+    : ConvectiveOperator(std::move(object_name), difference_form),
+      d_u_phys_bdry_op(u_phys_bdry_op),
+      d_bc_coefs(std::move(bc_coefs))
 {
     if (d_difference_form != ADVECTIVE /* && d_difference_form != CONSERVATIVE && d_difference_form != SKEW_SYMMETRIC*/)
     {
@@ -268,12 +308,22 @@ INSStaggeredWavePropConvectiveOperator::applyConvectiveOperator(const int U_idx,
                                                              "CONSERVATIVE_COARSEN",
                                                              d_bdry_extrap_type,
                                                              false,
-                                                             d_bc_coefs);
+                                                             d_bc_coefs,
+                                                             /*fill_pattern*/ nullptr,
+                                                             "LINEAR",
+                                                             d_u_phys_bdry_op);
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(homogeneous_bc);
-    StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(d_bc_coefs, nullptr, d_U_scratch_idx, -1, homogeneous_bc);
+    if (!d_u_phys_bdry_op)
+    {
+        StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
+            d_bc_coefs, nullptr, d_U_scratch_idx, -1, homogeneous_bc);
+    }
     d_hier_bdry_fill->fillData(d_solution_time);
-    StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_bc_coefs, nullptr);
+    if (!d_u_phys_bdry_op)
+    {
+        StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_bc_coefs, nullptr);
+    }
     d_hier_bdry_fill->resetTransactionComponents(d_transaction_comps);
 
     // Compute the convective derivative.
@@ -431,6 +481,12 @@ INSStaggeredWavePropConvectiveOperator::applyConvectiveOperator(const int U_idx,
     return;
 } // applyConvectiveOperator
 
+IntVector<NDIM>
+INSStaggeredWavePropConvectiveOperator::getVelocityGhostWidth() const
+{
+    return IntVector<NDIM>(d_k + 1);
+} // getVelocityGhostWidth
+
 void
 INSStaggeredWavePropConvectiveOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, double>& in,
                                                                 const SAMRAIVectorReal<NDIM, double>& out)
@@ -459,15 +515,14 @@ INSStaggeredWavePropConvectiveOperator::initializeOperatorState(const SAMRAIVect
                                                                "CONSERVATIVE_COARSEN",
                                                                d_bdry_extrap_type,
                                                                false,
-                                                               d_bc_coefs);
+                                                               d_bc_coefs,
+                                                               /*fill_pattern*/ nullptr,
+                                                               "LINEAR",
+                                                               d_u_phys_bdry_op);
 
     // Initialize the interpolation operators.
     d_hier_bdry_fill = new HierarchyGhostCellInterpolation();
     d_hier_bdry_fill->initializeOperatorState(d_transaction_comps, d_hierarchy);
-
-    // Initialize the BC helper.
-    d_bc_helper = new StaggeredStokesPhysicalBoundaryHelper();
-    d_bc_helper->cacheBcCoefData(d_bc_coefs, d_solution_time, d_hierarchy);
 
     d_is_initialized = true;
 
@@ -479,9 +534,8 @@ INSStaggeredWavePropConvectiveOperator::deallocateOperatorState()
 {
     if (!d_is_initialized) return;
 
-    // Deallocate the communications operators and BC helpers.
+    // Deallocate the communications operators.
     d_hier_bdry_fill.setNull();
-    d_bc_helper.setNull();
 
     d_is_initialized = false;
 

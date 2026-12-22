@@ -1,0 +1,3 @@
+New: IBAMR::ConvectiveOperator::getVelocityGhostWidth() returns the ghost width of the velocity that an operator fills with the divergence-free velocity boundary operator, zero by default. IBAMR::INSVCStaggeredHierarchyIntegrator registers the interpolated viscosity with at least this width.
+<br>
+(Boyce Griffith, 2026/11/23)
