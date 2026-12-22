@@ -1,1 +1,5 @@
-01_3d.side.dirichlet.linear.output
+checking robin bc handling . . .
+boundary data appears to be correct.
+ghost values agree with the ghost-value weights (864 values checked)
+(f, E u)   = -2.4311260339
+(E^T f, u) = -2.4311260339

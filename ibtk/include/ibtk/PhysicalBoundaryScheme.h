@@ -340,7 +340,7 @@ PhysicalBoundaryScheme make_linear_robin_physical_boundary_scheme();
  * \brief Return the scheme that sets the ghost values by quadratic interpolation of the Robin boundary condition.
  *
  * With ghost width g, the scheme uses up to g + 1 cells inward from the boundary, which must lie in the patch or in the
- * ghost cells filled before the scheme runs. It has no transposes.
+ * ghost cells filled before the scheme runs. It provides the transposes.
  */
 PhysicalBoundaryScheme make_quadratic_robin_physical_boundary_scheme();
 
