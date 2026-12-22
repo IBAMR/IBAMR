@@ -1,3 +1,5 @@
 checking robin bc handling . . .
 boundary data appears to be correct.
 ghost values agree with the ghost-value weights (72 values checked)
+(f, E u)   = 5.5609898559
+(E^T f, u) = 5.5609898559
