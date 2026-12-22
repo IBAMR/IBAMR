@@ -17,6 +17,7 @@
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/private/PhysicalBoundaryGhostFill.h>
 #include <ibtk/private/ScopedShiftedPatchGeometry.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 #include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/Array.h>
@@ -369,6 +370,9 @@ PhysicalBoundaryGhostFill::accumulateFromPhysicalBoundaryData(Patch<NDIM>& patch
                                  << " interpolation\n");
     }
     checkPatchData("accumulateFromPhysicalBoundaryData", patch);
+    // The kernels transpose the fill with boundary data that do not depend on the patch data.
+    check_boundary_data_do_not_depend_on_patch_data(
+        d_bc_coefs, patch, fill_time, d_object_name + "::accumulateFromPhysicalBoundaryData()");
     fillUsingCoefficients(patch, fill_time, ghost_width_to_fill, /*transpose*/ true);
     return;
 } // accumulateFromPhysicalBoundaryData
