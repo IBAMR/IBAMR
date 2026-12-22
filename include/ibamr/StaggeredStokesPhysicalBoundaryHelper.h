@@ -37,15 +37,8 @@ namespace SAMRAI
 namespace hier
 {
 template <int DIM>
-class Patch;
-template <int DIM>
 class PatchHierarchy;
 } // namespace hier
-namespace pdat
-{
-template <int DIM, class TYPE>
-class SideData;
-} // namespace pdat
 namespace solv
 {
 template <int DIM>
@@ -65,11 +58,6 @@ namespace IBAMR
 class StaggeredStokesPhysicalBoundaryHelper : public IBTK::StaggeredPhysicalBoundaryHelper
 {
 public:
-    /*!
-     * \brief Boundary tags.
-     */
-    static const short int NORMAL_TRACTION_BDRY, NORMAL_VELOCITY_BDRY, ALL_BDRY;
-
     /*!
      * \brief Default constructor.
      */
@@ -106,31 +94,6 @@ public:
                                   int u_data_idx,
                                   double fill_time,
                                   int wgt_cc_idx) const;
-
-    /*!
-     * \brief Set normal velocity ghost cell values to enforce discrete
-     * divergence-free condition in the ghost cells abutting the physical boundary.
-     *
-     * \note The default behavior is to set these values only in cells adjacent to
-     * boundary locations where normal traction conditions are imposed. Values can also
-     * be set where normal velocity boundary conditions, or both.
-     */
-    void enforceDivergenceFreeConditionAtBoundary(int u_data_idx,
-                                                  int coarsest_ln = IBTK::invalid_level_number,
-                                                  int finest_ln = IBTK::invalid_level_number,
-                                                  short int bdry_tag = NORMAL_TRACTION_BDRY) const;
-
-    /*!
-     * \brief Set normal velocity ghost cell values to enforce discrete
-     * divergence-free condition in the ghost cells abutting the physical boundary.
-     *
-     * \note The default behavior is to set these values only in cells adjacent to
-     * boundary locations where normal traction conditions are imposed. Values can also
-     * be set where normal velocity boundary conditions, or both.
-     */
-    void enforceDivergenceFreeConditionAtBoundary(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> u_data,
-                                                  SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
-                                                  short int bdry_tag = NORMAL_TRACTION_BDRY) const;
 
     /*!
      * \brief Setup physical boundary condition specification objects for
