@@ -82,8 +82,8 @@ void set_fixed_iteration_ksp_defaults(GeneralSolver* solver,
 /*!
  * \brief Initialize Hypre if it is not already initialized, and then finalize it when PETSc is finalized.
  *
- * Call this function before creating Hypre objects. This function calls HYPRE_Initialize() with Hypre 2.29 and newer
- * and HYPRE_Init() with Hypre 2.21 through 2.28, and does nothing with older versions.
+ * Call this function before creating Hypre objects. This function calls HYPRE_Initialize() with Hypre 2.29 and newer,
+ * and does nothing with older versions, which create their state on first use.
  */
 void initialize_hypre();
 
