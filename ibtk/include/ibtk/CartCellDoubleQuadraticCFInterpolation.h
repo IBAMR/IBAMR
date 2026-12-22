@@ -21,6 +21,7 @@
 #include <ibtk/config.h>
 
 #include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
+#include <ibtk/CoarseFineInterpolationScheme.h>
 
 #include <tbox/Pointer.h>
 
@@ -256,18 +257,6 @@ private:
     CartCellDoubleQuadraticCFInterpolation& operator=(const CartCellDoubleQuadraticCFInterpolation& that) = delete;
 
     /*!
-     * \brief Implementation of postprocessRefine().
-     */
-    void postprocessRefine_optimized(SAMRAI::hier::Patch<NDIM>& fine,
-                                     const SAMRAI::hier::Patch<NDIM>& coarse,
-                                     const SAMRAI::hier::IntVector<NDIM>& ratio);
-
-    /*!
-     * \brief Implementation of computeNormalExtension().
-     */
-    void computeNormalExtension_optimized(SAMRAI::hier::Patch<NDIM>& patch, const SAMRAI::hier::IntVector<NDIM>& ratio);
-
-    /*!
      * The patch data indices corresponding to the "scratch" patch data that is
      * operated on by this class.
      */
@@ -283,6 +272,11 @@ private:
      */
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineOperator<NDIM>> d_refine_op =
         new SAMRAI::geom::CartesianCellDoubleLinearRefine<NDIM>();
+
+    /*!
+     * Scheme that computes the fine ghost values.
+     */
+    CoarseFineInterpolationScheme d_scheme = make_quadratic_coarse_fine_interpolation_scheme();
 
     /*!
      * Cached hierarchy-related information.
