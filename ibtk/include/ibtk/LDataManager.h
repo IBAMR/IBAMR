@@ -1287,7 +1287,6 @@ private:
      * node IDs and the ever-changing global PETSc ordering.
      */
     std::vector<AO> d_ao;
-    static std::vector<int> s_ao_dummy;
 
     /*!
      * The total number of nodes for all processors.

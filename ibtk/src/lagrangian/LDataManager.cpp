@@ -156,7 +156,6 @@ const std::string LDataManager::VEL_DATA_NAME = "U";
 std::map<std::string, LDataManager*> LDataManager::s_data_manager_instances;
 bool LDataManager::s_registered_callback = false;
 unsigned char LDataManager::s_shutdown_priority = 200;
-std::vector<int> LDataManager::s_ao_dummy(1, -1);
 
 LDataManager*
 LDataManager::getManager(const std::string& name,
@@ -1270,10 +1269,7 @@ LDataManager::mapLagrangianToPETSc(std::vector<int>& inds, const int level_numbe
     TBOX_ASSERT(d_coarsest_ln <= level_number && d_finest_ln >= level_number);
 #endif
 
-    const int ierr =
-        AOApplicationToPetsc(d_ao[level_number],
-                             (!inds.empty() ? static_cast<int>(inds.size()) : static_cast<int>(s_ao_dummy.size())),
-                             (!inds.empty() ? &inds[0] : &s_ao_dummy[0]));
+    const int ierr = AOApplicationToPetsc(d_ao[level_number], static_cast<int>(inds.size()), inds.data());
     IBTK_CHKERRQ(ierr);
 
     IBTK_TIMER_STOP(t_map_lagrangian_to_petsc);
@@ -1289,10 +1285,7 @@ LDataManager::mapPETScToLagrangian(std::vector<int>& inds, const int level_numbe
     TBOX_ASSERT(d_coarsest_ln <= level_number && d_finest_ln >= level_number);
 #endif
 
-    const int ierr =
-        AOPetscToApplication(d_ao[level_number],
-                             (!inds.empty() ? static_cast<int>(inds.size()) : static_cast<int>(s_ao_dummy.size())),
-                             (!inds.empty() ? &inds[0] : &s_ao_dummy[0]));
+    const int ierr = AOPetscToApplication(d_ao[level_number], static_cast<int>(inds.size()), inds.data());
     IBTK_CHKERRQ(ierr);
 
     IBTK_TIMER_STOP(t_map_petsc_to_lagrangian);
@@ -1995,15 +1988,13 @@ LDataManager::endDataRedistribution(const int coarsest_ln_in, const int finest_l
 
         // Convert dst indices from the old ordering to the new ordering.
         std::vector<int> dst_inds = d_local_petsc_indices[level_number];
-        ierr = AOPetscToApplication(
-            d_ao[level_number], // the old AO
-            static_cast<int>(num_local_nodes[level_number] > 0 ? num_local_nodes[level_number] : s_ao_dummy.size()),
-            (num_local_nodes[level_number] > 0 ? &dst_inds[0] : &s_ao_dummy[0]));
+        ierr = AOPetscToApplication(d_ao[level_number], // the old AO
+                                    num_local_nodes[level_number],
+                                    dst_inds.data());
         IBTK_CHKERRQ(ierr);
-        ierr = AOApplicationToPetsc(
-            new_ao[level_number], // the new AO
-            static_cast<int>(num_local_nodes[level_number] > 0 ? num_local_nodes[level_number] : s_ao_dummy.size()),
-            (num_local_nodes[level_number] > 0 ? &dst_inds[0] : &s_ao_dummy[0]));
+        ierr = AOApplicationToPetsc(new_ao[level_number], // the new AO
+                                    num_local_nodes[level_number],
+                                    dst_inds.data());
         IBTK_CHKERRQ(ierr);
 
         // Setup VecScatter objects for each LData object and start scattering
@@ -3213,9 +3204,7 @@ LDataManager::computeNodeDistribution(AO& ao,
     // PETSc ordering.
     node_indices.reserve(node_indices.size() + nonlocal_lag_indices.size());
     node_indices.insert(node_indices.end(), nonlocal_lag_indices.begin(), nonlocal_lag_indices.end());
-    ierr = AOApplicationToPetsc(ao,
-                                (num_proc_nodes > 0 ? num_proc_nodes : static_cast<int>(s_ao_dummy.size())),
-                                (num_proc_nodes > 0 ? &node_indices[0] : &s_ao_dummy[0]));
+    ierr = AOApplicationToPetsc(ao, num_proc_nodes, node_indices.data());
     IBTK_CHKERRQ(ierr);
 
     // Keep track of the global PETSc indices of the ghost nodes.
