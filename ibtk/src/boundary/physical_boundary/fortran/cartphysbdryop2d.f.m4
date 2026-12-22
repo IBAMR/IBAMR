@@ -438,14 +438,18 @@ c
             if (b .eq. 0.d0) then
 c     Dirichlet boundary conditions
                u_b = g/a
-               u0(i_b,j) = u_b
+               if (adjoint_op .eq. 0) then
+                  u0(i_b,j) = u_b
+               else
+c     The fill sets the boundary value, so its transpose zeroes it.
+                  u0(i_b,j) = 0.d0
+               endif
                do i = 1,u_gcw
                   f_i = -1.d0
                   f_b = 2.d0
                   if (adjoint_op .eq. 1) then
                      u_g = u0(i_b+sgn*i,j)
                      u0(i_b-sgn*i,j) = u0(i_b-sgn*i,j) + f_i*u_g
-                     u0(i_b      ,j) = u0(i_b      ,j) + f_b*u_g
                   else
                      u_i = u0(i_b-sgn*i,j)
                      u0(i_b+sgn*i,j) = f_i*u_i + f_b*u_b
@@ -555,14 +559,18 @@ c
             if (b .eq. 0.d0) then
 c     Dirichlet boundary conditions
                u_b = g/a
-               u1(i,j_b) = u_b
+               if (adjoint_op .eq. 0) then
+                  u1(i,j_b) = u_b
+               else
+c     The fill sets the boundary value, so its transpose zeroes it.
+                  u1(i,j_b) = 0.d0
+               endif
                do j = 1,u_gcw
                   f_i = -1.d0
                   f_b = 2.d0
                   if (adjoint_op .eq. 1) then
                      u_g = u1(i,j_b+sgn*j)
                      u1(i,j_b-sgn*j) = u1(i,j_b-sgn*j) + f_i*u_g
-                     u1(i,j_b      ) = u1(i,j_b      ) + f_b*u_g
                   else
                      u_i = u1(i,j_b-sgn*j)
                      u1(i,j_b+sgn*j) = f_i*u_i + f_b*u_b
@@ -993,7 +1001,12 @@ c
             if (b .eq. 0.d0) then
 c     Dirichlet boundary conditions
                u_b = g/a
-               u0(i_b,j) = u_b
+               if (adjoint_op .eq. 0) then
+                  u0(i_b,j) = u_b
+               else
+c     The fill sets the boundary value, so its transpose zeroes it.
+                  u0(i_b,j) = 0.d0
+               endif
                do i = 1,u_gcw
 c     The quadratic through u_b and the two nearest interior faces.
                   f_b = 0.5d0*dble((i+1)*(i+2))
@@ -1007,7 +1020,6 @@ c     The quadratic through u_b and the two nearest interior faces.
                      u_g = u0(i_b+sgn*i,j)
                      u0(i_b-2*sgn,j) = u0(i_b-2*sgn,j) + f_i2*u_g
                      u0(i_b-sgn,j) = u0(i_b-sgn,j) + f_i*u_g
-                     u0(i_b,j) = u0(i_b,j) + f_b*u_g
                   endif
                enddo
             else
@@ -1115,7 +1127,12 @@ c
             if (b .eq. 0.d0) then
 c     Dirichlet boundary conditions
                u_b = g/a
-               u1(i,j_b) = u_b
+               if (adjoint_op .eq. 0) then
+                  u1(i,j_b) = u_b
+               else
+c     The fill sets the boundary value, so its transpose zeroes it.
+                  u1(i,j_b) = 0.d0
+               endif
                do j = 1,u_gcw
 c     The quadratic through u_b and the two nearest interior faces.
                   f_b = 0.5d0*dble((j+1)*(j+2))
@@ -1129,7 +1146,6 @@ c     The quadratic through u_b and the two nearest interior faces.
                      u_g = u1(i,j_b+sgn*j)
                      u1(i,j_b-2*sgn) = u1(i,j_b-2*sgn) + f_i2*u_g
                      u1(i,j_b-sgn) = u1(i,j_b-sgn) + f_i*u_g
-                     u1(i,j_b) = u1(i,j_b) + f_b*u_g
                   endif
                enddo
             else
