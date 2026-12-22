@@ -13,6 +13,7 @@
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/CCLaplaceOperator.h>
+#include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_CHKERRQ.h>
 #include <ibtk/IBTK_MPI.h>
@@ -307,9 +308,16 @@ main(int argc, char* argv[])
         poisson_spec.setCConstant(input_db->getDoubleWithDefault("C", 0.0));
         poisson_spec.setDConstant(-1.0);
         RobinBcCoefStrategy<NDIM>* bc_coef = nullptr;
-        CCLaplaceOperator laplace_op("laplace op");
+        Pointer<Database> laplace_db =
+            input_db->isDatabase("CCLaplaceOperator") ? input_db->getDatabase("CCLaplaceOperator") : nullptr;
+        CCLaplaceOperator laplace_op("laplace op", laplace_db);
         laplace_op.setPoissonSpecifications(poisson_spec);
         laplace_op.setPhysicalBcCoef(bc_coef);
+        if (input_db->isDatabase("test") &&
+            input_db->getDatabase("test")->getBoolWithDefault("refine_operator_only_cf_scheme", false))
+        {
+            laplace_op.setCoarseFineInterpolationScheme(make_refine_operator_only_coarse_fine_interpolation_scheme());
+        }
         laplace_op.initializeOperatorState(u_vec, f_vec);
         if (test_copied_vector)
         {
