@@ -325,24 +325,38 @@ SurfaceTensionForceFunction::setDataOnPatchHierarchy(const int data_idx,
     // applied near the interface
     convertToHeaviside(d_C_idx, coarsest_ln, finest_ln, hierarchy);
 
-    // Fill ghost cells
+    // Fill ghost cells. The normal and curvature stencils of phi read two ghost layers and corner cells, and the
+    // mollifier reads C over a 3x3 block, corners included, so phi and the C that the mollifier reads are filled with
+    // the refine operator alone. The forces read the final C only within the first ghost layer, and they difference it
+    // across each patch face, like the pressure gradient, so that fill uses the quadratic coarse-fine interpolation.
+    // SC_NORMAL also reads the second ghost layer of C, but the forces do not use those values.
     RobinBcCoefStrategy<NDIM>* phi_bc_coef = (d_adv_diff_solver->getPhysicalBcCoefs(phi_cc_var)).front();
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-    // C is read only through ghost layer 1, so it uses the quadratic coarse-fine interpolation; phi is read deeper.
+    const bool mollify_C = d_kernel_fcn != "none";
+    std::vector<InterpolationTransactionComponent> refine_transactions = { InterpolationTransactionComponent(
+        d_phi_idx, "CONSERVATIVE_LINEAR_REFINE", false, "CONSERVATIVE_COARSEN", "LINEAR", false, phi_bc_coef) };
+    if (mollify_C)
+    {
+        refine_transactions.emplace_back(
+            d_C_idx, "CONSERVATIVE_LINEAR_REFINE", false, "CONSERVATIVE_COARSEN", "LINEAR", false, phi_bc_coef);
+    }
     InterpolationTransactionComponent C_transaction(
         d_C_idx, "CONSERVATIVE_LINEAR_REFINE", true, "CONSERVATIVE_COARSEN", "LINEAR", false, phi_bc_coef);
-    InterpolationTransactionComponent phi_transaction(
-        d_phi_idx, "CONSERVATIVE_LINEAR_REFINE", false, "CONSERVATIVE_COARSEN", "LINEAR", false, phi_bc_coef);
+    Pointer<HierarchyGhostCellInterpolation> refine_fill_op = new HierarchyGhostCellInterpolation();
     Pointer<HierarchyGhostCellInterpolation> C_fill_op = new HierarchyGhostCellInterpolation();
-    Pointer<HierarchyGhostCellInterpolation> phi_fill_op = new HierarchyGhostCellInterpolation();
+    refine_fill_op->initializeOperatorState(refine_transactions, hierarchy, coarsest_ln, finest_ln);
     C_fill_op->initializeOperatorState(C_transaction, hierarchy, coarsest_ln, finest_ln);
-    phi_fill_op->initializeOperatorState(phi_transaction, hierarchy, coarsest_ln, finest_ln);
 
-    C_fill_op->fillData(data_time);
-    phi_fill_op->fillData(data_time);
-
-    // Mollify C.
-    mollifyData(d_C_idx, coarsest_ln, finest_ln, data_time, hierarchy, C_fill_op);
+    refine_fill_op->fillData(data_time);
+    if (mollify_C)
+    {
+        // Mollify C. mollifyData() fills the result with C_fill_op.
+        mollifyData(d_C_idx, coarsest_ln, finest_ln, data_time, hierarchy, C_fill_op);
+    }
+    else
+    {
+        C_fill_op->fillData(data_time);
+    }
 
     // Fill data on each patch level
     CartGridFunction::setDataOnPatchHierarchy(
@@ -500,8 +514,6 @@ SurfaceTensionForceFunction::mollifyData(int smooth_C_idx,
                                          Pointer<PatchHierarchy<NDIM>> hierarchy,
                                          Pointer<HierarchyGhostCellInterpolation> fill_op)
 {
-    if (d_kernel_fcn == "none") return;
-
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
