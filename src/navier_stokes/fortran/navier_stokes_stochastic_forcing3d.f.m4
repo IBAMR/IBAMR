@@ -1,6 +1,6 @@
 c ---------------------------------------------------------------------
 c
-c Copyright (c) 2014 - 2019 by the IBAMR developers
+c Copyright (c) 2014 - 2026 by the IBAMR developers
 c All rights reserved.
 c
 c This file is part of IBAMR.
@@ -27,7 +27,6 @@ c
      &     ifirst0,ilast0,
      &     ifirst1,ilast1,
      &     ifirst2,ilast2,
-     &     scale,
      &     n_W_cc_gc0,n_W_cc_gc1,n_W_cc_gc2,
      &     W_cc,
      &     n_W_ec_gc0,n_W_ec_gc1,n_W_ec_gc2,
@@ -48,8 +47,6 @@ c
       INTEGER n_divW_sc_gc0,n_divW_sc_gc1,n_divW_sc_gc2
 
       REAL dx(0:NDIM-1)
-
-      REAL scale
 
       REAL W_cc(
      &     CELL3dVECG(ifirst,ilast,n_W_cc_gc),
@@ -90,10 +87,10 @@ c
       do i2=ifirst2,ilast2
          do i1=ifirst1,ilast1
             do i0=ifirst0,ilast0+1
-               divW_sc0(i0,i1,i2) = scale*(
+               divW_sc0(i0,i1,i2) =
      &              (W_cc (i0,i1  ,i2  ,0)-W_cc (i0-1,i1,i2,0))/dx(0) +
      &              (W_ec2(i0,i1+1,i2  ,0)-W_ec2(i0  ,i1,i2,0))/dx(1) +
-     &              (W_ec1(i0,i1  ,i2+1,0)-W_ec1(i0  ,i1,i2,0))/dx(2))
+     &              (W_ec1(i0,i1  ,i2+1,0)-W_ec1(i0  ,i1,i2,0))/dx(2)
             enddo
          enddo
       enddo
@@ -103,10 +100,10 @@ c
       do i2=ifirst2,ilast2
          do i1=ifirst1,ilast1+1
             do i0=ifirst0,ilast0
-               divW_sc1(i0,i1,i2) = scale*(
+               divW_sc1(i0,i1,i2) =
      &              (W_ec2(i0+1,i1,i2  ,1)-W_ec2(i0,i1  ,i2,1))/dx(0) +
      &              (W_cc (i0  ,i1,i2  ,1)-W_cc (i0,i1-1,i2,1))/dx(1) +
-     &              (W_ec0(i0  ,i1,i2+1,0)-W_ec0(i0,i1  ,i2,0))/dx(2))
+     &              (W_ec0(i0  ,i1,i2+1,0)-W_ec0(i0,i1  ,i2,0))/dx(2)
             enddo
          enddo
       enddo
@@ -116,10 +113,10 @@ c
       do i2=ifirst2,ilast2+1
          do i1=ifirst1,ilast1
             do i0=ifirst0,ilast0
-               divW_sc2(i0,i1,i2) = scale*(
+               divW_sc2(i0,i1,i2) =
      &              (W_ec1(i0+1,i1  ,i2,1)-W_ec1(i0,i1,i2  ,1))/dx(0) +
      &              (W_ec0(i0  ,i1+1,i2,1)-W_ec0(i0,i1,i2  ,1))/dx(1) +
-     &              (W_cc (i0  ,i1  ,i2,2)-W_cc (i0,i1,i2-1,2))/dx(2))
+     &              (W_cc (i0  ,i1  ,i2,2)-W_cc (i0,i1,i2-1,2))/dx(2)
             enddo
          enddo
       enddo

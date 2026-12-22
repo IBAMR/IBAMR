@@ -20,19 +20,26 @@
 // Headers for basic SAMRAI objects
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
+#include <CartesianPatchGeometry.h>
 #include <CellData.h>
 #include <CellIterator.h>
 #include <HierarchyCellDataOpsReal.h>
 #include <LoadBalancer.h>
+#include <SideVariable.h>
 #include <StandardTagAndInitialize.h>
+#include <VariableDatabase.h>
 
 // Headers for application-specific algorithm/data structure objects
 #include <ibamr/AdvDiffSemiImplicitHierarchyIntegrator.h>
 #include <ibamr/AdvDiffStochasticForcing.h>
+#include <ibamr/INSStaggeredHierarchyIntegrator.h>
+#include <ibamr/INSStaggeredStochasticForcing.h>
 #include <ibamr/RNG.h>
+#include <ibamr/StokesSpecifications.h>
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/IBTKInit.h>
+#include <ibtk/IBTK_MPI.h>
 
 #include <algorithm>
 #include <cmath>
@@ -168,6 +175,180 @@ test_adv_diff_forcing(Pointer<AppInitializer> app_initializer)
     }
     return;
 } // test_adv_diff_forcing
+
+// Each fine ghost value at the coarse-fine boundary must equal the random stress of the coarse cell
+// under it, which is that cell's generated random value scaled by std * sqrt(2 mu / (dt dV_coarse)).
+// This test assumes a single process.
+void
+check_ins_ghost_stress(const int W_idx,
+                       const int W_raw_idx,
+                       const double std_dev,
+                       const double mu,
+                       const double dt,
+                       Pointer<PatchHierarchy<NDIM>> hierarchy,
+                       std::ofstream& out)
+{
+    for (int ln = 1; ln <= hierarchy->getFinestLevelNumber(); ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> fine_level = hierarchy->getPatchLevel(ln);
+        Pointer<PatchLevel<NDIM>> coarse_level = hierarchy->getPatchLevel(ln - 1);
+        const IntVector<NDIM> ratio = fine_level->getRatio() / coarse_level->getRatio();
+        const BoxArray<NDIM>& fine_boxes = fine_level->getBoxes();
+        const BoxArray<NDIM> domain_boxes = fine_level->getPhysicalDomain();
+        int num_compared[NDIM] = {};
+        double max_rel_difference[NDIM] = {};
+        double scale_coarse = 0.0;
+        for (PatchLevel<NDIM>::Iterator p(fine_level); p; p++)
+        {
+            Pointer<Patch<NDIM>> fine_patch = fine_level->getPatch(p());
+            Pointer<CellData<NDIM, double>> W_fine_data = fine_patch->getPatchData(W_idx);
+            for (CellIterator<NDIM> i(W_fine_data->getGhostBox()); i; i++)
+            {
+                const hier::Index<NDIM>& i_fine = i();
+                bool in_domain = false, in_fine_level = false;
+                for (int k = 0; k < domain_boxes.getNumberOfBoxes(); ++k)
+                {
+                    in_domain = in_domain || domain_boxes[k].contains(i_fine);
+                }
+                for (int k = 0; k < fine_boxes.getNumberOfBoxes(); ++k)
+                {
+                    in_fine_level = in_fine_level || fine_boxes[k].contains(i_fine);
+                }
+                if (!in_domain || in_fine_level)
+                {
+                    continue;
+                }
+
+                const hier::Index<NDIM> i_coarse = Box<NDIM>::coarsen(Box<NDIM>(i_fine, i_fine), ratio).lower();
+                bool found_coarse_cell = false;
+                for (PatchLevel<NDIM>::Iterator q(coarse_level); q; q++)
+                {
+                    Pointer<Patch<NDIM>> coarse_patch = coarse_level->getPatch(q());
+                    if (!coarse_patch->getBox().contains(i_coarse))
+                    {
+                        continue;
+                    }
+                    found_coarse_cell = true;
+                    Pointer<CellData<NDIM, double>> W_raw_data = coarse_patch->getPatchData(W_raw_idx);
+                    Pointer<CartesianPatchGeometry<NDIM>> coarse_pgeom = coarse_patch->getPatchGeometry();
+                    double dV_coarse = 1.0;
+                    for (int d = 0; d < NDIM; ++d)
+                    {
+                        dV_coarse *= coarse_pgeom->getDx()[d];
+                    }
+                    scale_coarse = std_dev * std::sqrt(2.0 * mu / (dt * dV_coarse));
+                    for (int depth = 0; depth < NDIM; ++depth)
+                    {
+                        const double expected = (*W_raw_data)(CellIndex<NDIM>(i_coarse), depth) * scale_coarse;
+                        const double actual = (*W_fine_data)(CellIndex<NDIM>(i_fine), depth);
+                        const double rel_difference = std::abs(actual - expected) / std::abs(expected);
+                        ++num_compared[depth];
+                        if (!(rel_difference <= max_rel_difference[depth]))
+                        {
+                            max_rel_difference[depth] = rel_difference;
+                        }
+                    }
+                }
+                if (!found_coarse_cell)
+                {
+                    TBOX_ERROR("check_ins_ghost_stress():\n"
+                               << "  no coarse cell under fine ghost cell " << i_fine << "\n");
+                }
+            }
+        }
+        out << "level " << ln << ", coarse scale " << std::setprecision(17) << scale_coarse << "\n";
+        for (int depth = 0; depth < NDIM; ++depth)
+        {
+            out << "  depth " << depth << ": " << num_compared[depth]
+                << " ghost cells compared, largest relative difference: " << max_rel_difference[depth] << "\n";
+            if (num_compared[depth] == 0 || !(max_rel_difference[depth] <= 1.0e-15))
+            {
+                out << std::flush;
+                TBOX_ERROR("check_ins_ghost_stress():\n"
+                           << "  ghost values differ from the coarse stress on level " << ln << ", depth " << depth
+                           << "\n");
+            }
+        }
+    }
+    return;
+} // check_ins_ghost_stress
+
+// Set the INS stochastic forcing on a two-level grid and check the ghost values of its random stress.
+void
+test_ins_forcing(Pointer<AppInitializer> app_initializer)
+{
+    if (IBTK_MPI::getNodes() != 1)
+    {
+        TBOX_ERROR("test_ins_forcing():\n"
+                   << "  this test must be run with one process\n");
+    }
+    Pointer<Database> input_db = app_initializer->getInputDatabase();
+
+    Pointer<INSStaggeredHierarchyIntegrator> time_integrator = new INSStaggeredHierarchyIntegrator(
+        "INSStaggeredHierarchyIntegrator", app_initializer->getComponentDatabase("INSStaggeredHierarchyIntegrator"));
+    Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
+        "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
+    Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
+    Pointer<StandardTagAndInitialize<NDIM>> error_detector = new StandardTagAndInitialize<NDIM>(
+        "StandardTagAndInitialize", time_integrator, app_initializer->getComponentDatabase("StandardTagAndInitialize"));
+    Pointer<BergerRigoutsos<NDIM>> box_generator = new BergerRigoutsos<NDIM>();
+    Pointer<LoadBalancer<NDIM>> load_balancer =
+        new LoadBalancer<NDIM>("LoadBalancer", app_initializer->getComponentDatabase("LoadBalancer"));
+    Pointer<GriddingAlgorithm<NDIM>> gridding_algorithm =
+        new GriddingAlgorithm<NDIM>("GriddingAlgorithm",
+                                    app_initializer->getComponentDatabase("GriddingAlgorithm"),
+                                    error_detector,
+                                    box_generator,
+                                    load_balancer);
+
+    const std::string forcing_name = "U_forcing";
+    Pointer<INSStaggeredStochasticForcing> U_forcing = new INSStaggeredStochasticForcing(
+        forcing_name, app_initializer->getComponentDatabase("StochasticForcingU"), time_integrator.getPointer());
+
+    time_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
+
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    Pointer<SideVariable<NDIM, double>> F_var = new SideVariable<NDIM, double>("F");
+    const int F_idx = var_db->registerVariableAndContext(F_var, var_db->getContext("test"), IntVector<NDIM>(0));
+
+    const double current_time = time_integrator->getIntegratorTime();
+    const double new_time = current_time + input_db->getDouble("DT");
+    for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
+    {
+        patch_hierarchy->getPatchLevel(ln)->allocatePatchData(F_idx, current_time);
+    }
+
+    const int num_cycles = time_integrator->getNumberOfCycles();
+    time_integrator->preprocessIntegrateHierarchy(current_time, new_time, num_cycles);
+    time_integrator->skipCycle(current_time, new_time, 0);
+    RNG::srandgen(input_db->getInteger("SEED"));
+    U_forcing->setDataOnPatchHierarchy(F_idx, F_var, patch_hierarchy, current_time);
+
+    Pointer<Variable<NDIM>> W_var = var_db->getVariable(forcing_name + "::W_cc");
+    const int W_idx = var_db->mapVariableAndContextToIndex(W_var, var_db->getContext(forcing_name + "::CONTEXT"));
+    // The generated random values are in the only other patch data index of the variable.
+    std::vector<int> W_raw_idxs;
+    for (int idx = 0; idx < var_db->getPatchDescriptor()->getMaxNumberRegisteredComponents(); ++idx)
+    {
+        Pointer<Variable<NDIM>> idx_var;
+        if (idx != W_idx && var_db->mapIndexToVariable(idx, idx_var) && idx_var.getPointer() == W_var.getPointer())
+        {
+            W_raw_idxs.push_back(idx);
+        }
+    }
+    if (W_raw_idxs.size() != 1)
+    {
+        TBOX_ERROR("test_ins_forcing():\n"
+                   << "  found " << W_raw_idxs.size() << " patch data indices for the random values\n");
+    }
+
+    const double mu = time_integrator->getStokesSpecifications()->getMu();
+    const double dt = time_integrator->getCurrentTimeStepSize();
+    const double std_dev = app_initializer->getComponentDatabase("StochasticForcingU")->getDouble("std");
+    std::ofstream out("output");
+    check_ins_ghost_stress(W_idx, W_raw_idxs[0], std_dev, mu, dt, patch_hierarchy, out);
+    return;
+} // test_ins_forcing
 } // namespace
 
 int
@@ -184,11 +365,15 @@ main(int argc, char* argv[])
         {
             test_adv_diff_forcing(app_initializer);
         }
+        else if (forcing == "INS")
+        {
+            test_ins_forcing(app_initializer);
+        }
         else
         {
             TBOX_ERROR("main():\n"
                        << "  unsupported FORCING = " << forcing << "\n"
-                       << "  valid choices are: ADV_DIFF\n");
+                       << "  valid choices are: ADV_DIFF, INS\n");
         }
 
     } // cleanup dynamically allocated objects prior to shutdown

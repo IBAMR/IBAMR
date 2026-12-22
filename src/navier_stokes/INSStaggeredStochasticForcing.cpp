@@ -92,7 +92,6 @@ extern "C"
         const int&,
         const int&,
         const int&,
-        const double&,
         const int&,
         const int&,
         const double*,
@@ -112,7 +111,6 @@ extern "C"
         const int&,
         const int&,
         const int&,
-        const double&,
         const int&,
         const int&,
         const int&,
@@ -161,6 +159,19 @@ genrandn(ArrayData<NDIM, double>& data, const Box<NDIM>& box)
     }
     return;
 } // genrandn
+
+void
+scale_data(ArrayData<NDIM, double>& data, const Box<NDIM>& box, const double scale)
+{
+    for (int depth = 0; depth < data.getDepth(); ++depth)
+    {
+        for (Box<NDIM>::Iterator i(box); i; i++)
+        {
+            data(i(), depth) *= scale;
+        }
+    }
+    return;
+} // scale_data
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -412,8 +423,27 @@ INSStaggeredStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
                 }
 
                 const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-                if (!pgeom->getTouchesRegularBoundary()) continue;
                 const double* const dx = pgeom->getDx();
+
+                // Scale the unit-variance random values to stresses using this level's cell volume.
+                double dV = 1.0;
+                for (unsigned int d = 0; d < NDIM; ++d) dV *= dx[d];
+                const double mu = d_fluid_solver->getStokesSpecifications()->getMu();
+                const double dt = d_fluid_solver->getCurrentTimeStepSize();
+                // NOTE: The forcing enters the momentum equation, not the velocity equation.
+                const double scale = d_std * std::sqrt(2.0 * mu / (dt * dV));
+                scale_data(W_cc_data->getArrayData(), patch_box, scale);
+#if (NDIM == 2)
+                scale_data(W_nc_data->getArrayData(), NodeGeometry<NDIM>::toNodeBox(patch_box), scale);
+#endif
+#if (NDIM == 3)
+                for (int d = 0; d < NDIM; ++d)
+                {
+                    scale_data(W_ec_data->getArrayData(d), EdgeGeometry<NDIM>::toEdgeBox(patch_box, d), scale);
+                }
+#endif
+
+                if (!pgeom->getTouchesRegularBoundary()) continue;
                 const double* const patch_x_lower = pgeom->getXLower();
                 const double* const patch_x_upper = pgeom->getXUpper();
                 const IntVector<NDIM>& ratio_to_level_zero = pgeom->getRatio();
@@ -605,8 +635,9 @@ INSStaggeredStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
         std::vector<RobinBcCoefStrategy<NDIM>*> bc_coefs(NDIM, &bc_coef);
         using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
         std::vector<InterpolationTransactionComponent> ghost_fill_components(1);
+        // A value copied from a coarse cell at the coarse-fine boundary is that cell's stress.
         ghost_fill_components[0] =
-            InterpolationTransactionComponent(d_W_cc_idx, "NONE", false, "NONE", "NONE", false, bc_coefs);
+            InterpolationTransactionComponent(d_W_cc_idx, "CONSTANT_REFINE", false, "NONE", "NONE", false, bc_coefs);
         HierarchyGhostCellInterpolation ghost_fill_op;
         ghost_fill_op.initializeOperatorState(ghost_fill_components, hierarchy);
         ghost_fill_op.fillData(data_time);
@@ -635,12 +666,6 @@ INSStaggeredStochasticForcing::setDataOnPatch(const int data_idx,
     const Box<NDIM>& patch_box = patch->getBox();
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const dx = pgeom->getDx();
-    double dV = 1.0;
-    for (unsigned int d = 0; d < NDIM; ++d) dV *= dx[d];
-    const double mu = d_fluid_solver->getStokesSpecifications()->getMu();
-    const double dt = d_fluid_solver->getCurrentTimeStepSize();
-    // NOTE: We are solving the momentum equation, not the velocity equation.
-    const double scale = d_std * std::sqrt(2.0 * mu / (dt * dV));
     Pointer<CellData<NDIM, double>> W_cc_data = patch->getPatchData(d_W_cc_idx);
     const IntVector<NDIM> W_cc_ghosts = W_cc_data->getGhostCellWidth();
 #if (NDIM == 2)
@@ -655,7 +680,6 @@ INSStaggeredStochasticForcing::setDataOnPatch(const int data_idx,
                                            patch_box.upper(0),
                                            patch_box.lower(1),
                                            patch_box.upper(1),
-                                           scale,
                                            W_cc_ghosts(0),
                                            W_cc_ghosts(1),
                                            W_cc,
@@ -684,7 +708,6 @@ INSStaggeredStochasticForcing::setDataOnPatch(const int data_idx,
                                            patch_box.upper(1),
                                            patch_box.lower(2),
                                            patch_box.upper(2),
-                                           scale,
                                            W_cc_ghosts(0),
                                            W_cc_ghosts(1),
                                            W_cc_ghosts(2),
