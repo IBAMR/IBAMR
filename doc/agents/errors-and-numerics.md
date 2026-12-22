@@ -67,6 +67,25 @@
   `std::shared_ptr` only for actual shared ownership. Borrowed pointers and
   references remain appropriate; preserve established SAMRAI and PETSc ownership
   conventions rather than imposing standard smart pointers on their interfaces.
+- Do not add singletons or other mutable global state to library code. Examples
+  are file-scope variables and static data members that change, function-level
+  `static` variables for per-object state, and global counters for detecting
+  outdated data. Make such state a member of the object that uses it, and pass it
+  explicitly to other code. The following are allowed: constants, timers, one-time
+  warnings, static members that an existing singleton requires, such as
+  `STREAMABLE_CLASS_ID`, and flags for initialization that can happen only once
+  per process, as in `IBTKInit`.
+- When reworking code, look for singletons and other mutable global state in that
+  code and in its callers, and replace them with objects that are passed in. Put
+  the replacement in its own PR. If users call the singleton directly, get a
+  maintainer's agreement first. Leave SAMRAI's own singletons, such as
+  `VariableDatabase`, in place.
+- If data are stored only because computing them is slow, first try to make the
+  computation fast enough that we achieve acceptable performance without caching
+  such data. Otherwise, compute them at set-up and after each regrid. If they also
+  depend on something that changes between regrids, such as time-dependent boundary
+  coefficients, the code that makes that change also has them recomputed. Store
+  communication schedules between regrids, and never rebuild them per call.
 - Preserve numerical contracts, signs, scaling, and boundary conditions unless
   intentionally correcting them. Explain and test an approved correction rather
   than preserving a known defect or silently changing an expected result.
