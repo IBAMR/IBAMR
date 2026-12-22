@@ -25,7 +25,6 @@
 
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 
@@ -44,6 +43,7 @@
 #include <VariableContext.h>
 #include <VariableFillPattern.h>
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,6 +56,10 @@ namespace IBTK
 {
 class HierarchyGhostCellInterpolation;
 class HierarchyMathOps;
+namespace detail
+{
+class CoarseFineGhostFill;
+} // namespace detail
 } // namespace IBTK
 namespace SAMRAI
 {
@@ -384,6 +388,14 @@ protected:
     void xeqScheduleGhostFillNoCoarse(const std::pair<int, int>& dst_idxs, int dst_ln);
 
     /*!
+     * \brief Execute schedule for filling ghosts on the specified level, and compute the coarse-fine ghost values from
+     * the tangential values that the last prolongation or zeroing on the level stored.
+     *
+     * \a dst_idxs refer to the scratch data or to data with the ghost cell widths of the solution vector.
+     */
+    void xeqScheduleGhostFill(const std::pair<int, int>& dst_idxs, int dst_ln);
+
+    /*!
      * \brief Execute schedule for synchronizing data on the specified level.
      *
      * \a dst_idx refers to data with the ghost cell width of the solution vector.
@@ -517,9 +529,10 @@ protected:
     SAMRAI::tbox::Pointer<IBTK::CartCellRobinPhysBdryOp> d_P_bc_op;
 
     /*
-     * Coarse-fine interface interpolation objects.
+     * Coarse-fine interface ghost fill object of the velocity and the pressure in the prolongation and ghost fill
+     * schedules.
      */
-    SAMRAI::tbox::Pointer<IBTK::CoarseFineBoundaryRefinePatchStrategy> d_U_cf_bdry_op, d_P_cf_bdry_op;
+    std::unique_ptr<IBTK::detail::CoarseFineGhostFill> d_cf_fill;
 
     /*
      * Variable fill pattern object.
@@ -556,6 +569,12 @@ private:
      * \return A reference to this object.
      */
     StaggeredStokesFACPreconditionerStrategy& operator=(const StaggeredStokesFACPreconditionerStrategy& that) = delete;
+
+    /*!
+     * \brief Execute schedule for filling ghosts on the specified level, with or without the coarse-fine interface
+     * ghost values.
+     */
+    void xeqScheduleGhostFillImpl(const std::pair<int, int>& dst_idxs, int dst_ln, bool fill_coarse_fine);
 
     /*
      * Combined U & P physical boundary operator.
