@@ -63,6 +63,29 @@
   override signatures and unchanged inherited APIs. Recognize necessary interface
   exceptions without using them to justify new inconsistencies; this is not a
   repository-wide ABI migration or a rewrite of native PETSc signatures.
+- Do not write a new matrix or matrix-like data structure, such as compressed-row
+  arrays, a map from a row to its (column, value) pairs, or a dense matrix stored
+  in a vector with hand-written index arithmetic. First check whether the matrix
+  must be stored at all.
+- Use PETSc for matrices that are distributed among processes. For a matrix on one
+  process, use a sequential PETSc matrix or an Eigen matrix, whichever suits its
+  use:
+  - PETSc suits a matrix that comes from PETSc, such as those from
+    `MatCreateSubMatrices()`, or that is used with PETSc's solvers,
+    factorizations, or matrix products, such as `MatPtAP()`.
+  - Eigen suits small matrices, large numbers of matrices, such as one for each
+    patch, and matrices whose entries are read or written in IBAMR's own loops.
+- Copy a matrix from one library to the other only if the copy makes the code
+  clearly simpler or faster. Extract values from a distributed matrix only when
+  they change, because the extraction can communicate.
+- Use `Eigen::Map` to treat an existing array, such as one that PETSc or LAPACK
+  uses, as a matrix without a copy. Many small dense matrices may share one array
+  if each is used through `Eigen::Map`.
+- For a row-major matrix, `SparseMatrix::setFromTriplets()` allocates an array
+  with one entry for each column. Number the columns locally instead of using
+  global DOF indices as columns.
+- The matrix rules do not apply to SAMRAI patch data, arrays of point data such as
+  positions, the stencil weights of one point, or libMesh's own types.
 - Prefer RAII and `std::unique_ptr` for new exclusive ownership. Use
   `std::shared_ptr` only for actual shared ownership. Borrowed pointers and
   references remain appropriate; preserve established SAMRAI and PETSc ownership
