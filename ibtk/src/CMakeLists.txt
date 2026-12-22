@@ -206,6 +206,7 @@ SET(CXX_SRC
   utilities/SideNoCornersFillPattern.cpp
   utilities/box_utilities.cpp
   utilities/patch_level_overlaps.cpp
+  utilities/transfer_operator_registration.cpp
   utilities/Streamable.cpp
   utilities/CopyToRootTransaction.cpp
   utilities/SideSynchCopyFillPattern.cpp
