@@ -18,6 +18,7 @@
 #include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StaggeredStokesSolverManager.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/FACPreconditionerStrategy.h>
@@ -29,6 +30,7 @@
 #include <ibtk/RefinePatchStrategySet.h>
 #include <ibtk/SideNoCornersFillPattern.h>
 #include <ibtk/SideSynchCopyFillPattern.h>
+#include <ibtk/ibtk_enums.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
 #include <ibtk/private/PhysicalBoundaryGhostFill.h>
@@ -669,6 +671,9 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                      1.0,
                                                      U_rhs_idx,
                                                      U_rhs_sc_var);
+    // As in StaggeredStokesOperator, compute the boundary terms from the velocity before div() synchronizes it at
+    // coarse-fine interfaces.
+    setBoundaryMomentumResidual(U_res_idx, U_sol_idx, coarsest_level_num, finest_level_num);
     d_level_math_ops[finest_level_num]->div(P_res_idx,
                                             P_res_cc_var,
                                             1.0,
@@ -734,6 +739,9 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     d_hierarchy = solution.getPatchHierarchy();
     d_coarsest_ln = solution.getCoarsestLevelNumber();
     d_finest_ln = solution.getFinestLevelNumber();
+
+    // Determine whether any velocity boundary condition object imposes TRACTION conditions.
+    d_has_normal_stress_term = detail::has_normal_stress_term(d_U_bc_coefs);
 
     // Setup boundary condition handling objects.
     d_U_bc_fill = std::make_unique<IBTK::detail::PhysicalBoundaryGhostFill>(
@@ -1199,6 +1207,29 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleGhostFillImpl(const std::pa
     algorithm->resetSchedule(schedule);
     return;
 } // xeqScheduleGhostFillImpl
+
+void
+StaggeredStokesFACPreconditionerStrategy::setBoundaryMomentumResidual(const int U_res_idx,
+                                                                      const int U_sol_idx,
+                                                                      const int coarsest_ln,
+                                                                      const int finest_ln)
+{
+    if (!d_has_normal_stress_term || !d_bc_helper)
+    {
+        return;
+    }
+
+    // Where the normal velocity is not prescribed, the helper subtracts from the residual the viscous term that
+    // StaggeredStokesOperator adds for the TRACTION condition. Where it is prescribed, the operator's row is zero.
+    d_bc_helper->addNormalTractionViscousTerm(
+        U_res_idx, U_sol_idx, -d_U_problem_coefs.getDConstant(), d_U_bc_coefs, coarsest_ln, finest_ln);
+    // As StaggeredStokesOperator does, restrict the fine residual with the term to the coarse faces at coarse-fine
+    // interfaces before setting the residual to zero at the faces at which the normal velocity is prescribed.
+    d_level_math_ops[finest_ln]->synchronizeCoarseFineBoundary({ U_res_idx });
+    d_bc_helper->setDataAtDirichletBoundaries(
+        U_res_idx, d_U_bc_coefs, d_new_time, /*homogeneous_bc*/ true, coarsest_ln, finest_ln);
+    return;
+} // setBoundaryMomentumResidual
 
 //////////////////////////////////////////////////////////////////////////////
 

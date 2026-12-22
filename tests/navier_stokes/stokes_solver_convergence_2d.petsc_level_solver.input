@@ -1,0 +1,21 @@
+// The PETSc level solver on the fine level, which covers the domain.
+// Only the solver block differs between the inputs stokes_solver_convergence_2d.*.
+
+// ---- The solver block ----
+solver_type = "PETSC_LEVEL_SOLVER"
+solver_coarsest_ln = 1
+solver_db {
+   ksp_type = "gmres"
+   pc_type = "asm"
+   subdomain_box_size = 8, 8
+   subdomain_overlap_size = 2, 2
+   rel_residual_tol = 1.0e-12
+   max_iterations = 3000
+}
+petsc_settings_solver {
+   sub_ksp_type = "preonly"
+   sub_pc_type = "svd"
+}
+// ---- End of the solver block ----
+
+#include "stokes_solver_convergence_2d.shared.opts"
