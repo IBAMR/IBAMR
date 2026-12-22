@@ -17,6 +17,7 @@
 #include <ibamr/StaggeredStokesFACPreconditionerStrategy.h>
 
 #include <ibtk/IBTK_CHKERRQ.h>
+#include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
 
@@ -32,6 +33,7 @@
 #include <petscvec.h>
 
 #include <BasePatchLevel.h>
+#include <BoundaryBox.h>
 #include <Box.h>
 #include <BoxList.h>
 #include <CartesianGridGeometry.h>
@@ -283,6 +285,7 @@ buildBoxOperator(Mat& A,
     return;
 } // buildBoxOperator
 
+// Move the contributions of the values outside the box, including ghost values, to the right-hand side.
 void
 modifyRhsForBcs(Vec& v,
                 const SideData<NDIM, double>& U_data,
@@ -354,6 +357,35 @@ modifyRhsForBcs(Vec& v,
     return;
 } // modifyRhsForBcs
 
+// Subtract the correction of the right-hand side, which is nonzero only at faces on a physical boundary, from the faces
+// of the box. The correction data cover only the cells next to the physical boundaries of the patch.
+void
+subtractBoundaryRhsCorrection(Vec& v,
+                              const SideData<NDIM, double>& boundary_rhs_correction,
+                              const Box<NDIM>& box,
+                              const Box<NDIM>& ghost_box)
+{
+    int ierr;
+    for (unsigned int axis = 0; axis < NDIM; ++axis)
+    {
+        const Box<NDIM> data_side_box = SideGeometry<NDIM>::toSideBox(boundary_rhs_correction.getBox(), axis);
+        for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(box, axis) * data_side_box); b; b++)
+        {
+            const double value = boundary_rhs_correction(SideIndex<NDIM>(b(), axis, SideIndex<NDIM>::Lower));
+            if (value != 0.0)
+            {
+                ierr = VecSetValue(v, compute_side_index(b(), ghost_box, axis), -value, ADD_VALUES);
+                IBTK_CHKERRQ(ierr);
+            }
+        }
+    }
+    ierr = VecAssemblyBegin(v);
+    IBTK_CHKERRQ(ierr);
+    ierr = VecAssemblyEnd(v);
+    IBTK_CHKERRQ(ierr);
+    return;
+} // subtractBoundaryRhsCorrection
+
 inline void
 copyToVec(Vec& v,
           const SideData<NDIM, double>& U_data,
@@ -391,12 +423,14 @@ copyToVec(Vec& v,
     return;
 } // copyToVec
 
+// Copy the damped solution of the box to the data, except at the faces with fixed values.
 inline void
 copyFromVec(Vec& v,
             SideData<NDIM, double>& U_data,
             CellData<NDIM, double>& P_data,
             const Box<NDIM>& box,
-            const Box<NDIM>& ghost_box)
+            const Box<NDIM>& ghost_box,
+            const std::vector<int>& fixed_rows)
 {
     int ierr;
 
@@ -411,6 +445,7 @@ copyFromVec(Vec& v,
             const hier::Index<NDIM>& i = b();
             const SideIndex<NDIM> s_i(i, axis, SideIndex<NDIM>::Lower);
             const int idx = compute_side_index(i, ghost_box, axis);
+            if (std::find(fixed_rows.begin(), fixed_rows.end(), idx) != fixed_rows.end()) continue;
             ierr = VecGetValues(v, 1, &idx, &U);
             IBTK_CHKERRQ(ierr);
             U_data(s_i) = (1.0 - omega) * U_data(s_i) + omega * U;
@@ -428,6 +463,71 @@ copyFromVec(Vec& v,
     }
     return;
 } // copyFromVec
+
+// Return the index of the set of fixed faces of the cell i, the faces at which mask_data is nonzero: the sum over the
+// fixed faces of 2^k, in which k = 2 * axis for the lower face and k = 2 * axis + 1 for the upper face.
+int
+get_fixed_faces_index(const SideData<NDIM, int>& mask_data, const hier::Index<NDIM>& i)
+{
+    int index = 0;
+    int weight = 1;
+    for (unsigned int axis = 0; axis < NDIM; ++axis)
+    {
+        for (int upper = 0; upper < 2; ++upper)
+        {
+            hier::Index<NDIM> i_face = i;
+            i_face(axis) += upper;
+            if (mask_data(SideIndex<NDIM>(i_face, axis, SideIndex<NDIM>::Lower))) index += weight;
+            weight *= 2;
+        }
+    }
+    return index;
+} // get_fixed_faces_index
+
+// Set data to zero at the faces of patch on the physical boundary.
+void
+zero_physical_boundary_faces(SideData<NDIM, double>& data, const Patch<NDIM>& patch)
+{
+    const Array<BoundaryBox<NDIM>> physical_codim1_boxes =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+    {
+        const unsigned int bdry_normal_axis = physical_codim1_boxes[n].getLocationIndex() / 2;
+        const Box<NDIM> side_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(
+            PhysicalBoundaryUtilities::trimBoundaryCodim1Box(physical_codim1_boxes[n], patch));
+        for (Box<NDIM>::Iterator it(side_box); it; it++)
+        {
+            data(SideIndex<NDIM>(it(), bdry_normal_axis, SideIndex<NDIM>::Lower)) = 0.0;
+        }
+    }
+    return;
+} // zero_physical_boundary_faces
+
+// Create a KSP that solves with the box operator A by LU factorization.
+KSP
+create_box_ksp(Mat& A)
+{
+    int ierr;
+    KSP ksp;
+    ierr = KSPCreate(PETSC_COMM_SELF, &ksp);
+    IBTK_CHKERRQ(ierr);
+    ierr = KSPSetOperators(ksp, A, A);
+    IBTK_CHKERRQ(ierr);
+    ierr = KSPSetReusePreconditioner(ksp, PETSC_TRUE);
+    IBTK_CHKERRQ(ierr);
+    ierr = KSPSetType(ksp, KSPPREONLY);
+    IBTK_CHKERRQ(ierr);
+    PC box_pc;
+    ierr = KSPGetPC(ksp, &box_pc);
+    IBTK_CHKERRQ(ierr);
+    ierr = PCSetType(box_pc, PCLU);
+    IBTK_CHKERRQ(ierr);
+    ierr = PCFactorReorderForNonzeroDiagonal(box_pc, std::numeric_limits<double>::epsilon());
+    IBTK_CHKERRQ(ierr);
+    ierr = KSPSetUp(ksp);
+    IBTK_CHKERRQ(ierr);
+    return ksp;
+} // create_box_ksp
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -467,6 +567,20 @@ StaggeredStokesBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, doub
     if (performing_pre_sweeps)
     {
         d_cf_fill->zero({ U_error_idx, P_error_idx }, level_num);
+    }
+
+    // Mark the faces with a prescribed normal velocity from the current data of the helper. The helper caches its data
+    // again at each time step, after initializeOperatorState(), so the mask is not set there.
+    if (d_has_normal_stress_term && d_bc_helper)
+    {
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            if (patch->getPatchGeometry()->getTouchesRegularBoundary())
+            {
+                d_bc_helper->setupMaskingFunction(d_fixed_face_mask[level_num][patch->getPatchNumber()], patch);
+            }
+        }
     }
 
     // Smooth the error by the specified number of sweeps.
@@ -518,16 +632,52 @@ StaggeredStokesBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, doub
             const Box<NDIM>& patch_box = patch->getBox();
             const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
             const double* const dx = pgeom->getDx();
+
+            // Using the error before the sweep, add the viscous term that the box operator lacks at open faces. The
+            // local solves fix the faces with a prescribed normal velocity at zero, as the operator's zero rows and
+            // columns there require.
+            Pointer<SideData<NDIM, double>> boundary_rhs_correction;
+            Pointer<SideData<NDIM, int>> fixed_face_mask;
+            if (d_has_normal_stress_term && d_bc_helper && pgeom->getTouchesRegularBoundary())
+            {
+                boundary_rhs_correction = d_boundary_rhs_correction[level_num][patch->getPatchNumber()];
+                // The faces away from the physical boundary remain zero.
+                zero_physical_boundary_faces(*boundary_rhs_correction, *patch);
+                d_bc_helper->addNormalTractionViscousTerm(
+                    boundary_rhs_correction, U_error_data, patch, d_U_problem_coefs.getDConstant(), d_U_bc_coefs);
+                fixed_face_mask = d_fixed_face_mask[level_num][patch->getPatchNumber()];
+            }
             for (Box<NDIM>::Iterator b(patch_box); b; b++)
             {
                 const hier::Index<NDIM>& i = b();
                 const Box<NDIM> box(i, i);
+                // The data cover the cells next to the physical boundaries, the only cells with fixed faces.
+                const int fixed_faces = fixed_face_mask && fixed_face_mask->getBox().contains(i) ?
+                                            get_fixed_faces_index(*fixed_face_mask, i) :
+                                            0;
+                const std::vector<int>& fixed_rows = d_fixed_rows[fixed_faces];
                 copyToVec(e, *U_error_data, *P_error_data, box, box);
                 copyToVec(r, *U_residual_data, *P_residual_data, box, box);
                 modifyRhsForBcs(r, *U_error_data, *P_error_data, d_U_problem_coefs, box, box, dx);
-                ierr = KSPSolve(ksp, r, e);
+                if (boundary_rhs_correction)
+                {
+                    subtractBoundaryRhsCorrection(r, *boundary_rhs_correction, box, box);
+                }
+                if (!fixed_rows.empty())
+                {
+                    for (const int row : fixed_rows)
+                    {
+                        ierr = VecSetValue(r, row, 0.0, INSERT_VALUES);
+                        IBTK_CHKERRQ(ierr);
+                    }
+                    ierr = VecAssemblyBegin(r);
+                    IBTK_CHKERRQ(ierr);
+                    ierr = VecAssemblyEnd(r);
+                    IBTK_CHKERRQ(ierr);
+                }
+                ierr = KSPSolve(fixed_faces == 0 ? ksp : d_fixed_face_box_ksp[level_num][fixed_faces], r, e);
                 IBTK_CHKERRQ(ierr);
-                copyFromVec(e, *U_error_data, *P_error_data, box, box);
+                copyFromVec(e, *U_error_data, *P_error_data, box, box, fixed_rows);
             }
         }
 
@@ -585,12 +735,82 @@ StaggeredStokesBoxRelaxationFACOperator::initializeOperatorStateSpecialized(cons
         }
     }
 
+    // Allocate the data that smoothError() uses next to physical boundaries with a normal stress term. They cover the
+    // cells next to the physical boundaries of each patch that touches one.
+    d_boundary_rhs_correction.resize(d_finest_ln + 1);
+    d_fixed_face_mask.resize(d_finest_ln + 1);
+    if (d_has_normal_stress_term && d_bc_helper)
+    {
+        for (int ln = std::max(d_coarsest_ln, coarsest_reset_ln); ln <= finest_reset_ln; ++ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+            d_boundary_rhs_correction[ln].clear();
+            d_boundary_rhs_correction[ln].resize(level->getNumberOfPatches());
+            d_fixed_face_mask[ln].clear();
+            d_fixed_face_mask[ln].resize(level->getNumberOfPatches());
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+                if (!pgeom->getTouchesRegularBoundary())
+                {
+                    continue;
+                }
+                // The bounding box of the layers of cells that are next to the physical boundaries of the patch.
+                const Box<NDIM>& patch_box = patch->getBox();
+                Box<NDIM> layers_box;
+                const Array<BoundaryBox<NDIM>>& codim1_boxes = pgeom->getCodimensionBoundaries(1);
+                for (int n = 0; n < codim1_boxes.size(); ++n)
+                {
+                    const unsigned int location_index = codim1_boxes[n].getLocationIndex();
+                    const unsigned int axis = location_index / 2;
+                    Box<NDIM> layer = patch_box;
+                    const int layer_index = location_index % 2 == 0 ? patch_box.lower(axis) : patch_box.upper(axis);
+                    layer.lower(axis) = layer_index;
+                    layer.upper(axis) = layer_index;
+                    layers_box += layer;
+                }
+                Pointer<SideData<NDIM, double>> correction_data =
+                    new SideData<NDIM, double>(layers_box, /*depth*/ 1, IntVector<NDIM>(0));
+                correction_data->fillAll(0.0);
+                d_boundary_rhs_correction[ln][patch->getPatchNumber()] = correction_data;
+                Pointer<SideData<NDIM, int>> mask_data =
+                    new SideData<NDIM, int>(layers_box, /*depth*/ 1, IntVector<NDIM>(0));
+                d_fixed_face_mask[ln][patch->getPatchNumber()] = mask_data;
+            }
+        }
+    }
+
     // Initialize the box relaxation data on each level of the patch hierarchy.
     d_box_op.resize(d_finest_ln + 1);
     d_box_e.resize(d_finest_ln + 1);
     d_box_r.resize(d_finest_ln + 1);
     d_box_ksp.resize(d_finest_ln + 1);
+    d_fixed_face_box_op.resize(d_finest_ln + 1);
+    d_fixed_face_box_ksp.resize(d_finest_ln + 1);
     const Box<NDIM> box(hier::Index<NDIM>(0), hier::Index<NDIM>(0));
+
+    // The rows of the box operator of each set of fixed faces, indexed as in get_fixed_faces_index().
+    int num_face_sets = 1;
+    for (unsigned int k = 0; k < 2 * NDIM; ++k) num_face_sets *= 2;
+    d_fixed_rows.assign(num_face_sets, std::vector<int>());
+    for (int fixed_faces = 0; fixed_faces < num_face_sets; ++fixed_faces)
+    {
+        int weight = 1;
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            for (int upper = 0; upper < 2; ++upper)
+            {
+                if ((fixed_faces / weight) % 2 == 1)
+                {
+                    hier::Index<NDIM> i_face(0);
+                    i_face(axis) += upper;
+                    d_fixed_rows[fixed_faces].push_back(compute_side_index(i_face, box, axis));
+                }
+                weight *= 2;
+            }
+        }
+    }
     Pointer<CartesianGridGeometry<NDIM>> geometry = d_hierarchy->getGridGeometry();
     const double* const dx_coarsest = geometry->getDx();
     std::array<double, NDIM> dx;
@@ -605,23 +825,25 @@ StaggeredStokesBoxRelaxationFACOperator::initializeOperatorStateSpecialized(cons
         int ierr;
         ierr = MatCreateVecs(d_box_op[ln], &d_box_e[ln], &d_box_r[ln]);
         IBTK_CHKERRQ(ierr);
-        ierr = KSPCreate(PETSC_COMM_SELF, &d_box_ksp[ln]);
-        IBTK_CHKERRQ(ierr);
-        ierr = KSPSetOperators(d_box_ksp[ln], d_box_op[ln], d_box_op[ln]);
-        IBTK_CHKERRQ(ierr);
-        ierr = KSPSetReusePreconditioner(d_box_ksp[ln], PETSC_TRUE);
-        IBTK_CHKERRQ(ierr);
-        ierr = KSPSetType(d_box_ksp[ln], KSPPREONLY);
-        IBTK_CHKERRQ(ierr);
-        PC box_pc;
-        ierr = KSPGetPC(d_box_ksp[ln], &box_pc);
-        IBTK_CHKERRQ(ierr);
-        ierr = PCSetType(box_pc, PCLU);
-        IBTK_CHKERRQ(ierr);
-        ierr = PCFactorReorderForNonzeroDiagonal(box_pc, std::numeric_limits<double>::epsilon());
-        IBTK_CHKERRQ(ierr);
-        ierr = KSPSetUp(d_box_ksp[ln]);
-        IBTK_CHKERRQ(ierr);
+        d_box_ksp[ln] = create_box_ksp(d_box_op[ln]);
+
+        // A fixed face of a box has an identity row, a zero column, and a zero right-hand side.
+        if (d_has_normal_stress_term && d_bc_helper)
+        {
+            d_fixed_face_box_op[ln].assign(num_face_sets, nullptr);
+            d_fixed_face_box_ksp[ln].assign(num_face_sets, nullptr);
+            for (int fixed_faces = 1; fixed_faces < num_face_sets; ++fixed_faces)
+            {
+                Mat& A = d_fixed_face_box_op[ln][fixed_faces];
+                ierr = MatDuplicate(d_box_op[ln], MAT_COPY_VALUES, &A);
+                IBTK_CHKERRQ(ierr);
+                const std::vector<int>& rows = d_fixed_rows[fixed_faces];
+                ierr = MatZeroRowsColumns(
+                    A, static_cast<PetscInt>(rows.size()), rows.data(), 1.0, /*x*/ nullptr, /*b*/ nullptr);
+                IBTK_CHKERRQ(ierr);
+                d_fixed_face_box_ksp[ln][fixed_faces] = create_box_ksp(A);
+            }
+        }
     }
     return;
 } // initializeOperatorStateSpecialized
@@ -633,6 +855,8 @@ StaggeredStokesBoxRelaxationFACOperator::deallocateOperatorStateSpecialized(cons
     if (!d_is_initialized) return;
     for (int ln = coarsest_reset_ln; ln <= std::min(d_finest_ln, finest_reset_ln); ++ln)
     {
+        if (ln < static_cast<int>(d_boundary_rhs_correction.size())) d_boundary_rhs_correction[ln].clear();
+        if (ln < static_cast<int>(d_fixed_face_mask.size())) d_fixed_face_mask[ln].clear();
         int ierr;
         ierr = MatDestroy(&d_box_op[ln]);
         IBTK_CHKERRQ(ierr);
@@ -642,6 +866,18 @@ StaggeredStokesBoxRelaxationFACOperator::deallocateOperatorStateSpecialized(cons
         IBTK_CHKERRQ(ierr);
         ierr = KSPDestroy(&d_box_ksp[ln]);
         IBTK_CHKERRQ(ierr);
+        for (KSP& fixed_face_ksp : d_fixed_face_box_ksp[ln])
+        {
+            ierr = KSPDestroy(&fixed_face_ksp);
+            IBTK_CHKERRQ(ierr);
+        }
+        d_fixed_face_box_ksp[ln].clear();
+        for (Mat& fixed_face_op : d_fixed_face_box_op[ln])
+        {
+            ierr = MatDestroy(&fixed_face_op);
+            IBTK_CHKERRQ(ierr);
+        }
+        d_fixed_face_box_op[ln].clear();
     }
     return;
 } // deallocateOperatorStateSpecialized
