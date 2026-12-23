@@ -80,11 +80,13 @@ public:
     /*!
      * \brief Computes dst = curl src.
      *
-     * Uses centered differences.
+     * Uses centered differences. With a positive \a ghost_width, it also computes dst in the ghost cells within \a
+     * ghost_width of the patch box; src then needs at least \a ghost_width + 1 ghost cells.
      */
     void curl(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> dst,
               SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> src,
-              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch) const;
+              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+              int ghost_width = 0) const;
 
     /*!
      * \brief Computes dst = curl src.
@@ -116,11 +118,13 @@ public:
     /*!
      * \brief Computes dst = curl src.
      *
-     * Uses centered differences.
+     * Uses centered differences. With a positive \a ghost_width, it also computes dst in the ghost cells within \a
+     * ghost_width of the patch box; src then needs at least \a ghost_width + 1 ghost cells.
      */
     void curl(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> dst,
               SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> src,
-              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch) const;
+              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+              int ghost_width = 0) const;
 
     /*!
      * \brief Computes dst = curl src.

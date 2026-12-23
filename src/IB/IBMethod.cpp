@@ -134,6 +134,14 @@ static const int IB_METHOD_VERSION = 1;
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
 IBMethod::IBMethod(std::string object_name, Pointer<Database> input_db, bool register_for_restart)
+    : IBMethod(std::move(object_name), input_db, register_for_restart, /*extra_ghost_width*/ 0)
+{
+} // IBMethod
+
+IBMethod::IBMethod(std::string object_name,
+                   Pointer<Database> input_db,
+                   bool register_for_restart,
+                   const int extra_ghost_width)
     : d_ghosts(std::max(LEInteractor::getMinimumGhostWidth(d_interp_kernel_fcn),
                         LEInteractor::getMinimumGhostWidth(d_spread_kernel_fcn))),
       d_object_name(std::move(object_name))
@@ -159,6 +167,17 @@ IBMethod::IBMethod(std::string object_name, Pointer<Database> input_db, bool reg
                 "force spreading.\n"
              << "         recommended usage is to employ the same kernel functions for both "
                 "interpolation and spreading.\n";
+    }
+
+    // Add the extra cells to the width that the kernel functions require. The minimum ghost cell width of the
+    // Lagrangian index data is derived from it too. Without extra cells, the widths stay as they are.
+    if (extra_ghost_width > 0)
+    {
+        d_ghosts =
+            IntVector<NDIM>::max(d_ghosts,
+                                 IntVector<NDIM>(std::max(LEInteractor::getMinimumGhostWidth(d_interp_kernel_fcn),
+                                                          LEInteractor::getMinimumGhostWidth(d_spread_kernel_fcn)))) +
+            IntVector<NDIM>(extra_ghost_width);
     }
 
     // Get the Lagrangian Data Manager.

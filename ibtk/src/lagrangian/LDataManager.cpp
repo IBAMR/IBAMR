@@ -782,9 +782,10 @@ LDataManager::spread(const int f_data_idx,
         }
     }
 
-    // Accumulate data.
+    // Accumulate data. Without a physical boundary operator, the values spread into the ghost cells are added too, for
+    // a caller that folds them into the domain itself.
     f_data_ops->swapData(f_copy_data_idx, f_data_idx);
-    f_data_ops->add(f_data_idx, f_data_idx, f_copy_data_idx);
+    f_data_ops->add(f_data_idx, f_data_idx, f_copy_data_idx, /*interior_only*/ f_phys_bdry_op != nullptr);
 
     IBTK_TIMER_STOP(t_spread);
     return;

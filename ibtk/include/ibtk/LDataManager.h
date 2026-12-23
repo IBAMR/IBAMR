@@ -293,6 +293,9 @@ public:
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
      *
+     * Without a physical boundary operator, the function also adds the values spread into the ghost cells of \a
+     * f_data_idx, for a caller that folds them into the domain itself.
+     *
      * The function spreads on level \a level_num only.
      */
     void spread(int f_data_idx,
@@ -338,6 +341,9 @@ public:
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
      *
+     * Without a physical boundary operator, the function also adds the values spread into the ghost cells of \a
+     * f_data_idx, for a caller that folds them into the domain itself.
+     *
      * The function spreads on level \a level_num only.
      */
     void spread(int f_data_idx,
@@ -384,6 +390,9 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * Without a physical boundary operator, the function also adds the values spread into the ghost cells of \a
+     * f_data_idx, for a caller that folds them into the domain itself.
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -411,6 +420,9 @@ public:
      *
      * This is the standard regularized delta function spreading operation,
      * which spreads densities, \em NOT values.
+     *
+     * Without a physical boundary operator, the function also adds the values spread into the ghost cells of \a
+     * f_data_idx, for a caller that folds them into the domain itself.
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -440,6 +452,9 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
      *
+     * Without a physical boundary operator, the function also adds the values spread into the ghost cells of \a
+     * f_data_idx, for a caller that folds them into the domain itself.
+     *
      * The function spreads on level \a level_num only.
      */
     void spread(int f_data_idx,
@@ -480,6 +495,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Without a physical boundary operator, the function also adds the values spread into the ghost cells of \a
+     * f_data_idx, for a caller that folds them into the domain itself.
      *
      * The function spreads on level \a level_num only.
      */
@@ -523,6 +541,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Without a physical boundary operator, the function also adds the values spread into the ghost cells of \a
+     * f_data_idx, for a caller that folds them into the domain itself.
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
@@ -548,6 +569,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operation spreads values, \em NOT densities.
+     *
+     * Without a physical boundary operator, the function also adds the values spread into the ghost cells of \a
+     * f_data_idx, for a caller that folds them into the domain itself.
      */
     void spread(int f_data_idx,
                 std::vector<SAMRAI::tbox::Pointer<LData>>& F_data,
