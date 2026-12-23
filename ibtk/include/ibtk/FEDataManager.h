@@ -800,7 +800,7 @@ public:
      * @note This function may spread forces from points near the physical
      * boundary into ghost cells outside the physical domain. To account for
      * these forces one should usually call
-     * IBTK::RobinPhysBdryPatchStrategy::accumulateFromPhysicalBoundaryData()
+     * IBTK::RobinPhysBdryPatchStrategy::accumulateSpreadDataFromPhysicalBoundaries()
      * after this function to move said force values into the physical domain.
      */
     void spread(int f_data_idx,
@@ -827,7 +827,7 @@ public:
      * @note This function may spread forces from points near the physical
      * boundary into ghost cells outside the physical domain. To account for
      * these forces one should usually call
-     * IBTK::RobinPhysBdryPatchStrategy::accumulateFromPhysicalBoundaryData()
+     * IBTK::RobinPhysBdryPatchStrategy::accumulateSpreadDataFromPhysicalBoundaries()
      * after this function to move said force values into the physical domain.
      */
     void spread(int f_data_idx,

@@ -434,8 +434,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04452368639
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.4889247222
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04452368526
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.4889247211
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -446,21 +446,21 @@ Simulation time is 0.021484375
 
 Writing state data...
 
- WSS_L2_norm = 0.005974795019
+ WSS_L2_norm = 0.005974796187
 
- WSS_max_norm = 0.006032316854
+ WSS_max_norm = 0.006032317137
 
- U_L2_norm = 0.01183385488
+ U_L2_norm = 0.01183376583
 
- U_max_norm = 0.01960999471
+ U_max_norm = 0.01960993003
 
  P_L2_norm = 0.1131135303
 
  P_max_norm = 0.1139681837
 
- disp_L2_norm = 0.0001295887174
+ disp_L2_norm = 0.0001295885826
 
- disp_max_norm = 8.276635368e-05
+ disp_max_norm = 8.276628743e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -475,8 +475,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.044537497
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.5334622192
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04453749331
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.5334622144
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -487,21 +487,21 @@ Simulation time is 0.0234375
 
 Writing state data...
 
- WSS_L2_norm = 0.003736600853
+ WSS_L2_norm = 0.003736616475
 
- WSS_max_norm = 0.00293716377
+ WSS_max_norm = 0.002937169934
 
- U_L2_norm = 0.01146769395
+ U_L2_norm = 0.01146776138
 
- U_max_norm = 0.01895274906
+ U_max_norm = 0.01895289601
 
- P_L2_norm = 0.1131520017
+ P_L2_norm = 0.1131520978
 
- P_max_norm = 0.1146592731
+ P_max_norm = 0.1146592631
 
- disp_L2_norm = 0.0001204042661
+ disp_L2_norm = 0.0001204036618
 
- disp_max_norm = 8.782439935e-05
+ disp_max_norm = 8.782408605e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -520,8 +520,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04455081723
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.04455081723
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04455081256
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.04455081256
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -532,21 +532,21 @@ Simulation time is 0.025390625
 
 Writing state data...
 
- WSS_L2_norm = 0.005862773785
+ WSS_L2_norm = 0.005862820755
 
- WSS_max_norm = 0.005926666847
+ WSS_max_norm = 0.005926699466
 
- U_L2_norm = 0.01084813961
+ U_L2_norm = 0.01084792589
 
- U_max_norm = 0.01877723665
+ U_max_norm = 0.01877715037
 
- P_L2_norm = 0.1128097431
+ P_L2_norm = 0.112810145
 
- P_max_norm = 0.1154267045
+ P_max_norm = 0.1154266608
 
- disp_L2_norm = 0.0001322856323
+ disp_L2_norm = 0.0001322843924
 
- disp_max_norm = 8.3224827e-05
+ disp_max_norm = 8.322418017e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -561,8 +561,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.0445636704
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.08911448762
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04456366468
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.08911447724
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -573,21 +573,21 @@ Simulation time is 0.02734375
 
 Writing state data...
 
- WSS_L2_norm = 0.003860288135
+ WSS_L2_norm = 0.003860345105
 
- WSS_max_norm = 0.002932905022
+ WSS_max_norm = 0.002932936773
 
- U_L2_norm = 0.01053281325
+ U_L2_norm = 0.01053278028
 
- U_max_norm = 0.01797593198
+ U_max_norm = 0.01797605638
 
- P_L2_norm = 0.1129266742
+ P_L2_norm = 0.1129274206
 
- P_max_norm = 0.1159941664
+ P_max_norm = 0.1159940789
 
- disp_L2_norm = 0.0001248084539
+ disp_L2_norm = 0.0001248063129
 
- disp_max_norm = 8.761170429e-05
+ disp_max_norm = 8.761071138e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -602,8 +602,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04457600144
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.1336904891
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04457599485
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.1336904721
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -614,21 +614,21 @@ Simulation time is 0.029296875
 
 Writing state data...
 
- WSS_L2_norm = 0.00578687192
+ WSS_L2_norm = 0.005786956864
 
- WSS_max_norm = 0.005827205926
+ WSS_max_norm = 0.00582726056
 
- U_L2_norm = 0.01001408389
+ U_L2_norm = 0.01001382376
 
- U_max_norm = 0.01798436102
+ U_max_norm = 0.01798428993
 
- P_L2_norm = 0.1125684242
+ P_L2_norm = 0.1125695851
 
- P_max_norm = 0.1165753509
+ P_max_norm = 0.1165752104
 
- disp_L2_norm = 0.0001355843819
+ disp_L2_norm = 0.0001355813876
 
- disp_max_norm = 8.291853587e-05
+ disp_max_norm = 8.291720214e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -643,8 +643,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04458779743
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.1782782865
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04458778994
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.178278262
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -655,21 +655,21 @@ Simulation time is 0.03125
 
 Writing state data...
 
- WSS_L2_norm = 0.003981068916
+ WSS_L2_norm = 0.003981162529
 
- WSS_max_norm = 0.002942440659
+ WSS_max_norm = 0.002942496164
 
- U_L2_norm = 0.00969837855
+ U_L2_norm = 0.009698257051
 
- U_max_norm = 0.01703654393
+ U_max_norm = 0.01703666307
 
- P_L2_norm = 0.1127358737
+ P_L2_norm = 0.1127374365
 
- P_max_norm = 0.1169936839
+ P_max_norm = 0.1169934816
 
- disp_L2_norm = 0.0001295515517
+ disp_L2_norm = 0.0001295472956
 
- disp_max_norm = 8.683634811e-05
+ disp_max_norm = 8.68346784e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -684,8 +684,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04459904364
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.2228773301
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04459903537
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.2228772974
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -696,21 +696,21 @@ Simulation time is 0.033203125
 
 Writing state data...
 
- WSS_L2_norm = 0.00573524156
+ WSS_L2_norm = 0.005735359753
 
- WSS_max_norm = 0.0057328415
+ WSS_max_norm = 0.005732913268
 
- U_L2_norm = 0.009299004572
+ U_L2_norm = 0.009298687612
 
- U_max_norm = 0.01722262772
+ U_max_norm = 0.01722255782
 
- P_L2_norm = 0.1123343957
+ P_L2_norm = 0.1123364228
 
- P_max_norm = 0.1173834965
+ P_max_norm = 0.1173832246
 
- disp_L2_norm = 0.000139427623
+ disp_L2_norm = 0.0001394222737
 
- disp_max_norm = 8.219470901e-05
+ disp_max_norm = 8.219272264e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -725,8 +725,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.0446097009
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.267487031
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04460969183
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.2674869892
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -737,21 +737,21 @@ Simulation time is 0.03515625
 
 Writing state data...
 
- WSS_L2_norm = 0.004097766665
+ WSS_L2_norm = 0.004097893079
 
- WSS_max_norm = 0.002961259879
+ WSS_max_norm = 0.002961336996
 
- U_L2_norm = 0.008955212793
+ U_L2_norm = 0.008955007101
 
- U_max_norm = 0.01613808174
+ U_max_norm = 0.01613820331
 
- P_L2_norm = 0.1125321026
+ P_L2_norm = 0.1125345306
 
- P_max_norm = 0.1176321422
+ P_max_norm = 0.1176317931
 
- disp_L2_norm = 0.0001346159343
+ disp_L2_norm = 0.0001346089181
 
- disp_max_norm = 8.578601526e-05
+ disp_max_norm = 8.578371603e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -766,8 +766,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04461978887
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.3121068199
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.0446197791
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.3121067683
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -778,21 +778,21 @@ Simulation time is 0.037109375
 
 Writing state data...
 
- WSS_L2_norm = 0.005700914633
+ WSS_L2_norm = 0.00570106238
 
- WSS_max_norm = 0.005642806301
+ WSS_max_norm = 0.005642892199
 
- U_L2_norm = 0.008679674214
+ U_L2_norm = 0.0086792942
 
- U_max_norm = 0.01648592143
+ U_max_norm = 0.01648584618
 
- P_L2_norm = 0.112070347
+ P_L2_norm = 0.1120732399
 
- P_max_norm = 0.1178233146
+ P_max_norm = 0.1178228816
 
- disp_L2_norm = 0.0001437504621
+ disp_L2_norm = 0.0001437420986
 
- disp_max_norm = 8.15379715e-05
+ disp_max_norm = 8.153447334e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -807,8 +807,8 @@ IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-S
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04462924342
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.3567360633
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.04462923294
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.3567360013
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 
@@ -819,43 +819,43 @@ Simulation time is 0.0390625
 
 Writing state data...
 
- WSS_L2_norm = 0.004209769293
+ WSS_L2_norm = 0.004209925282
 
- WSS_max_norm = 0.002986783919
+ WSS_max_norm = 0.002986880419
 
- U_L2_norm = 0.008294067131
+ U_L2_norm = 0.00829377856
 
- U_max_norm = 0.01529356909
+ U_max_norm = 0.01529369761
 
- P_L2_norm = 0.1122855938
+ P_L2_norm = 0.1122888378
 
- P_max_norm = 0.1178854403
+ P_max_norm = 0.1178849168
 
- disp_L2_norm = 0.0001399814826
+ disp_L2_norm = 0.000139971029
 
- disp_max_norm = 8.4675839e-05
+ disp_max_norm = 8.467296674e-05
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 Computing error norms.
 
- p_Eulerian_L2_norm (cropped region) = 0.02638548401
+ p_Eulerian_L2_norm (cropped region) = 0.02638254541
 
- p_Eulerian_max_norm (cropped region) = 0.03823048751
+ p_Eulerian_max_norm (cropped region) = 0.03819339477
 
- u_Eulerian_L2_norm (cropped region) = 0.002480493439
+ u_Eulerian_L2_norm (cropped region) = 0.002480778847
 
- u_Eulerian_max_norm (cropped region) = 0.004352188744
+ u_Eulerian_max_norm (cropped region) = 0.004351603247
 
 Error in u at time 0.0390625:
-  L1-norm:  0.03922960171004775
-  max-norm: 0.02530260408468628
-  L2-norm:  0.01049111289181343
+  L1-norm:  0.03921860601210499
+  max-norm: 0.02361288104370914
+  L2-norm:  0.0104879361546982
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 Error in p at time 0.0380859375:
-  L1-norm:  0.3871513947361798
-  max-norm: 0.1939806200423273
-  L2-norm:  0.1144019481411258
+  L1-norm:  0.3871738951321581
+  max-norm: 0.1939803639886909
+  L2-norm:  0.114437695237802
 +++++++++++++++++++++++++++++++++++++++++++++++++++
  MU = 0.01
   dx:  0.0390625

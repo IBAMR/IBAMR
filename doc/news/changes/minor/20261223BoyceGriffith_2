@@ -1,0 +1,3 @@
+Fixed: Spreading near a traction or pseudo-traction boundary passes the whole Lagrangian force to the fluid. The momentum equation of the normal velocity at such a boundary has half the control volume of a cell, so the spread normal force there is doubled, as are the jump conditions of IBFEMethod, IBFESurfaceMethod, and IIMethod, and the force from the torque density of GeneralizedIBMethod. The new virtual function IBTK::RobinPhysBdryPatchStrategy::scaleSpreadDataAtPhysicalBoundaries() applies the factor, and IBTK::RobinPhysBdryPatchStrategy::accumulateSpreadDataFromPhysicalBoundaries() folds and scales newly spread values.
+<br>
+(Boyce Griffith, 2026/12/23)

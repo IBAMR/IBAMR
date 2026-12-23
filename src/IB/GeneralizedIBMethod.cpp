@@ -568,8 +568,9 @@ GeneralizedIBMethod::spreadForce(const int f_data_idx,
         n_ghostfill_scheds[ln]->fillData(data_time);
     }
     // The angular velocities are interpolated from the curl of the extended velocity, so the transpose computes the
-    // curl of the torque density beyond the physical boundaries too and then folds that force into the domain. The
-    // torque density itself is not folded: its extension differs from that of the velocity.
+    // curl of the torque density beyond the physical boundaries too and then folds that force into the domain and
+    // scales it as spreading scales a force. The torque density itself is not folded: its extension differs from that
+    // of the velocity.
     compute_half_curl(d_f_idx, d_n_idx, *d_hierarchy, *d_l_data_manager, *getVelocityHierarchyDataOps());
     if (f_phys_bdry_op)
     {
@@ -582,7 +583,8 @@ GeneralizedIBMethod::spreadForce(const int f_data_idx,
             {
                 Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(d_f_idx);
-                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
+                f_phys_bdry_op->accumulateSpreadDataFromPhysicalBoundaries(
+                    *patch, data_time, f_data->getGhostCellWidth());
             }
         }
         f_phys_bdry_op->setPatchDataIndex(f_data_idx);

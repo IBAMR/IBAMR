@@ -10,78 +10,78 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): 
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 9
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.97407e-14
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.9741e-14
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): initializing velocity subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 6
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.89699e-13
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.82114e-13
 Error in u at time 0.00025:
-  L1-norm:  0.00177871875
-  L2-norm:  0.005984707791
-  max-norm: 0.09997260399
+  L1-norm:  0.001778707173
+  L2-norm:  0.005984707233
+  max-norm: 0.09997260194
 Error in p at time 0.000125:
-  L1-norm:  1.194417518
-  L2-norm:  1.847586781
-  max-norm: 11.40315371
+  L1-norm:  1.194418301
+  L2-norm:  1.847586697
+  max-norm: 11.40315142
 
 At beginning of timestep # 1
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): initializing velocity subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 8
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.47969e-14
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.55113e-14
 Error in u at time 0.0005:
-  L1-norm:  0.003538409351
-  L2-norm:  0.01179875453
-  max-norm: 0.196325591
+  L1-norm:  0.003538400707
+  L2-norm:  0.0117987545
+  max-norm: 0.1963255989
 Error in p at time 0.000375:
-  L1-norm:  1.194605219
-  L2-norm:  1.847915833
-  max-norm: 11.396213
+  L1-norm:  1.194602391
+  L2-norm:  1.847913055
+  max-norm: 11.39621069
 
 At beginning of timestep # 2
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): initializing velocity subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 8
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.85583e-14
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.87975e-14
 Error in u at time 0.00075:
-  L1-norm:  0.005280538482
-  L2-norm:  0.01744430371
-  max-norm: 0.289220612
+  L1-norm:  0.005280413011
+  L2-norm:  0.0174442994
+  max-norm: 0.2892206374
 Error in p at time 0.000625:
-  L1-norm:  1.194793887
-  L2-norm:  1.848309037
-  max-norm: 11.38460283
+  L1-norm:  1.194789085
+  L2-norm:  1.848304197
+  max-norm: 11.38459822
 
 At beginning of timestep # 3
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): initializing velocity subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 8
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.01705e-14
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.06027e-14
 Error in u at time 0.001:
-  L1-norm:  0.007003316396
-  L2-norm:  0.02292225323
-  max-norm: 0.3788361213
+  L1-norm:  0.00700318875
+  L2-norm:  0.02292223814
+  max-norm: 0.3788361717
 Error in p at time 0.000875:
-  L1-norm:  1.194621217
-  L2-norm:  1.848245267
-  max-norm: 11.3605356
+  L1-norm:  1.194614431
+  L2-norm:  1.848238114
+  max-norm: 11.36052759
 
 At beginning of timestep # 4
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): initializing velocity subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 8
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.12636e-14
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.18244e-14
 Error in u at time 0.00125:
-  L1-norm:  0.008707877468
-  L2-norm:  0.02823631348
-  max-norm: 0.4652442574
+  L1-norm:  0.008707859287
+  L2-norm:  0.02823627896
+  max-norm: 0.4652443405
 Error in p at time 0.001125:
-  L1-norm:  1.194667254
-  L2-norm:  1.848537618
-  max-norm: 11.33523142
+  L1-norm:  1.194658485
+  L2-norm:  1.84852793
+  max-norm: 11.33521897
 

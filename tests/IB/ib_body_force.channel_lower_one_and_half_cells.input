@@ -1,0 +1,138 @@
+// The channel check of ib_body_force.cpp: a channel open at both ends along x and periodic along y, with a sheet of
+// points at SHEET_X that carries the total normal force FORCE. The velocity after the first time step from rest is
+// dt FORCE / (RHO L_X L_Y) wherever the sheet lies. The Stokes solver converges far enough for the printed ratios to
+// agree to about ten digits.
+
+// physical parameters
+L_X = 1.0
+L_Y = 0.5
+MU  = 1.0e-2
+RHO = 1.0
+
+// grid spacing parameters
+MAX_LEVELS = 1
+REF_RATIO  = 2
+N = 16
+DX = L_X/N
+
+// the sheet
+SHEET_X = 1.5*DX
+FORCE   = 1.0
+
+// solver parameters
+DELTA_FUNCTION = "BSPLINE_3"
+START_TIME     = 0.0e0
+END_TIME       = 0.01
+DT             = 0.01
+
+test {
+   sheet_x = SHEET_X
+   force   = FORCE
+}
+
+VelocityBcCoefs_0 {
+   acoef_function_0 = "0.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+
+   bcoef_function_0 = "1.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+
+   gcoef_function_0 = "0.0"
+   gcoef_function_1 = "0.0"
+   gcoef_function_2 = "0.0"
+   gcoef_function_3 = "0.0"
+}
+
+VelocityBcCoefs_1 {
+   acoef_function_0 = "0.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+
+   bcoef_function_0 = "1.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+
+   gcoef_function_0 = "0.0"
+   gcoef_function_1 = "0.0"
+   gcoef_function_2 = "0.0"
+   gcoef_function_3 = "0.0"
+}
+
+IBHierarchyIntegrator {
+   start_time          = START_TIME
+   end_time            = END_TIME
+   num_cycles          = 1
+   dt_max              = DT
+   error_on_dt_change  = TRUE
+   enable_logging      = FALSE
+}
+
+IBMethod {
+   delta_fcn      = DELTA_FUNCTION
+   enable_logging = FALSE
+}
+
+IBRedundantInitializer {
+   max_levels       = MAX_LEVELS
+   base_filenames_0 = "sheet"
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu                 = MU
+   rho                = RHO
+   start_time         = START_TIME
+   end_time           = END_TIME
+   creeping_flow      = TRUE
+   normalize_pressure = FALSE
+   cfl                = 0.3
+   dt_max             = DT
+   enable_logging     = FALSE
+   stokes_solver_type = "PETSC_KRYLOV_SOLVER"
+   stokes_solver_db {
+      ksp_type         = "fgmres"
+      rel_residual_tol = 1.0e-12
+      max_iterations   = 100
+   }
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0,0),(N - 1,N/2 - 1) ]
+   x_lo               = 0,0
+   x_up               = L_X,L_Y
+   periodic_dimension = 0,1
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 = 8,8
+   }
+   efficiency_tolerance = 0.85e0
+   combine_efficiency   = 0.85e0
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}

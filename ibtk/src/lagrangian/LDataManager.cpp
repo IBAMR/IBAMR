@@ -112,6 +112,7 @@ IBTK_ENABLE_EXTRA_WARNINGS
 #include <map>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <ostream>
 #include <set>
 #include <string>
@@ -728,16 +729,38 @@ LDataManager::spread(const int f_data_idx,
 
     // Spread data from the Lagrangian mesh to the Eulerian grid.
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
+    std::optional<SAMRAIDataCache::CachedPatchDataIndex> f_prolonged_data_idx;
+    Pointer<HierarchyDataOpsReal<NDIM, double>> f_level_data_ops;
+    bool coarser_level_contains_lagrangian_data = false;
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
         // If there are coarser levels in the patch hierarchy, prolong data from
         // the coarser levels before spreading data on this level.
-        if (ln > coarsest_ln && ln < static_cast<int>(f_prolongation_scheds.size()) && f_prolongation_scheds[ln])
+        const bool prolong =
+            ln > coarsest_ln && ln < static_cast<int>(f_prolongation_scheds.size()) && f_prolongation_scheds[ln];
+        if (prolong)
         {
             f_prolongation_scheds[ln]->fillData(fill_data_time);
         }
 
         if (!levelContainsLagrangianData(ln)) continue;
+
+        // The prolonged values were folded and scaled on the coarser levels. Set them aside while this level spreads,
+        // so that the scaling acts only on the values spread on this level, and add them back afterwards. Without
+        // Lagrangian data on a coarser level, they are zero.
+        const bool set_aside_prolonged_data = prolong && coarser_level_contains_lagrangian_data && f_phys_bdry_op;
+        if (set_aside_prolonged_data)
+        {
+            if (!f_prolonged_data_idx)
+            {
+                f_prolonged_data_idx.emplace(d_cached_eulerian_data.getCachedPatchDataIndex(f_data_idx));
+                f_level_data_ops =
+                    HierarchyDataOpsManager<NDIM>::getManager()->getOperationsDouble(f_var, d_hierarchy, true);
+            }
+            f_level_data_ops->resetLevels(ln, ln);
+            f_level_data_ops->copyData(*f_prolonged_data_idx, f_data_idx, /*interior_only*/ false);
+            f_level_data_ops->setToScalar(f_data_idx, 0.0, /*interior_only*/ false);
+        }
 
         // Spread data onto the grid.
         if (F_data_ghost_node_update) F_data[ln]->endGhostUpdate();
@@ -777,9 +800,15 @@ LDataManager::spread(const int f_data_idx,
             if (f_phys_bdry_op)
             {
                 f_phys_bdry_op->setPatchDataIndex(f_data_idx);
-                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, fill_data_time, f_data->getGhostCellWidth());
+                f_phys_bdry_op->accumulateSpreadDataFromPhysicalBoundaries(
+                    *patch, fill_data_time, f_data->getGhostCellWidth());
             }
         }
+        if (set_aside_prolonged_data)
+        {
+            f_level_data_ops->add(f_data_idx, f_data_idx, *f_prolonged_data_idx, /*interior_only*/ false);
+        }
+        coarser_level_contains_lagrangian_data = true;
     }
 
     // Accumulate data. Without a physical boundary operator, the values spread into the ghost cells are added too, for

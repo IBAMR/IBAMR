@@ -907,7 +907,8 @@ IMPMethod::spreadForce(const int f_data_idx,
             if (f_phys_bdry_op)
             {
                 f_phys_bdry_op->setPatchDataIndex(f_data_idx);
-                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
+                f_phys_bdry_op->accumulateSpreadDataFromPhysicalBoundaries(
+                    *patch, data_time, f_data->getGhostCellWidth());
             }
         }
     }

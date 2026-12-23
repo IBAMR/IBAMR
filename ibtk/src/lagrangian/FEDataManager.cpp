@@ -1296,7 +1296,8 @@ FEDataManager::spread(const int f_data_idx,
                 if (d_active_patch_elem_map[ln][local_patch_num].size() == 0) continue;
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
-                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, fill_data_time, f_data->getGhostCellWidth());
+                f_phys_bdry_op->accumulateSpreadDataFromPhysicalBoundaries(
+                    *patch, fill_data_time, f_data->getGhostCellWidth());
             }
         }
     }
