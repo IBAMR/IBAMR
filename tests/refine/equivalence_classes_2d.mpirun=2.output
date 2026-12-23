@@ -1,0 +1,12 @@
+two levels, from level 0 only, linear refine registered first: interior cells set 256 of 256
+two levels, from level 0 only, constant refine registered first: interior cells set 256 of 256
+one level, side data, all directions registered first: ghost values set axis 0 52 of 52, axis 1 53 of 53
+one level, side data, axis 0 registered first: ghost values set axis 0 52 of 52, axis 1 53 of 53
+coarsen, ghost width 1 registered first, item with ghost width 1: adjacent cells equal to 7: 36 of 36, covered cells equal to 5: 64 of 64
+coarsen, ghost width 1 registered first, item with ghost width 0: adjacent cells equal to 3: 36 of 36, covered cells equal to 5: 64 of 64
+coarsen, ghost width 0 registered first, item with ghost width 1: adjacent cells equal to 7: 36 of 36, covered cells equal to 5: 64 of 64
+coarsen, ghost width 0 registered first, item with ghost width 0: adjacent cells equal to 3: 36 of 36, covered cells equal to 5: 64 of 64
+coarsen, side data, all directions registered first: covered values set axis 0 64 of 64, axis 1 60 of 60
+coarsen, side data, axis 0 registered first: covered values set axis 0 64 of 64, axis 1 60 of 60
+one level, copying schedule reset to in place: cells set 306 of 306
+one level, in-place node data after an outer node source: ghost nodes set 114 of 114

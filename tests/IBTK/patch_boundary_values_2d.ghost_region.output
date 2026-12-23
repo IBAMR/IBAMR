@@ -1,0 +1,8 @@
+gap below the destination patch, fineBoundaryRepresentsVariable() false, ghost width 2: the destination patch's ghost faces y = 12: refined refined refined refined refined refined refined refined
+gap below the destination patch, fineBoundaryRepresentsVariable() false, ghost width 3: the destination patch's ghost faces y = 12: refined refined refined refined refined refined refined refined
+gap below the destination patch, fineBoundaryRepresentsVariable() true, ghost width 2: the destination patch's ghost faces y = 12: fine fine fine fine fine fine fine fine
+gap below the destination patch, fineBoundaryRepresentsVariable() true, ghost width 3: the destination patch's ghost faces y = 12: fine fine fine fine fine fine fine fine
+gap above the destination patch, fineBoundaryRepresentsVariable() false, ghost width 2: the destination patch's ghost faces y = 14: refined refined refined refined refined refined refined refined
+gap above the destination patch, fineBoundaryRepresentsVariable() false, ghost width 3: the destination patch's ghost faces y = 14: refined refined refined refined refined refined refined refined
+gap above the destination patch, fineBoundaryRepresentsVariable() true, ghost width 2: the destination patch's ghost faces y = 14: fine fine fine fine fine fine fine fine
+gap above the destination patch, fineBoundaryRepresentsVariable() true, ghost width 3: the destination patch's ghost faces y = 14: fine fine fine fine fine fine fine fine

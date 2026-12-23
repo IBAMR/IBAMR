@@ -1,0 +1,5 @@
+// Coalesce touching and separated tiles in 2D.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
