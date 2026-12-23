@@ -20,6 +20,7 @@
 #include <ibamr/INSProjectionBcCoef.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/CartGridFunctionSet.h>
@@ -1065,6 +1066,21 @@ INSHierarchyIntegrator::getFromInput(Pointer<Database> db, const bool is_from_re
     if (db->keyExists("traction_bc_type"))
         d_traction_bc_type = string_to_enum<TractionBcType>(db->getString("traction_bc_type"));
     if (db->keyExists("use_div_sink_drag_term")) d_use_div_sink_drag_term = db->getBool("use_div_sink_drag_term");
+
+    // Reject a solver or preconditioner database given without its type key.
+    for (const std::string prefix : { "velocity_solver",
+                                      "velocity_precond",
+                                      "velocity_sub_precond",
+                                      "pressure_solver",
+                                      "pressure_precond",
+                                      "pressure_sub_precond",
+                                      "regrid_projection_solver",
+                                      "regrid_projection_precond",
+                                      "regrid_projection_sub_precond" })
+    {
+        detail::require_type_key_for_solver_database(
+            *db, prefix + "_db", { prefix + "_type" }, d_object_name + "::getFromInput()");
+    }
 
     if (db->keyExists("velocity_solver_type"))
     {

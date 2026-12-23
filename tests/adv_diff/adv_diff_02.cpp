@@ -34,6 +34,8 @@
 #include <ibtk/muParserCartGridFunction.h>
 #include <ibtk/muParserRobinBcCoefs.h>
 
+#include "../tests.h"
+
 // Set up application namespace declarations
 #include <ibamr/app_namespaces.h>
 
@@ -41,7 +43,7 @@
 class DummyCoarsen : public CoarsenOperator<NDIM>
 {
 public:
-    bool findCoarsenOperator(const Pointer<Variable<NDIM>>&, const std::string& op_name) const
+    bool findCoarsenOperator(const Pointer<hier::Variable<NDIM>>&, const std::string& op_name) const
     {
         return op_name == s_op_name;
     }
@@ -78,7 +80,7 @@ const std::string DummyCoarsen::s_op_name = "DUMMY_COARSEN";
 class DummyRefine : public RefineOperator<NDIM>
 {
 public:
-    bool findRefineOperator(const Pointer<Variable<NDIM>>&, const std::string& op_name) const
+    bool findRefineOperator(const Pointer<hier::Variable<NDIM>>&, const std::string& op_name) const
     {
         return op_name == s_op_name;
     }
@@ -116,6 +118,7 @@ main(int argc, char* argv[])
 {
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+    Logger::getInstance()->setAbortAppender(new TestAppender());
 
     { // cleanup dynamically allocated objects prior to shutdown
 
