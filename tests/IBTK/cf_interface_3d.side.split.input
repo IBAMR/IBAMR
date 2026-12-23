@@ -5,6 +5,7 @@ N = 8
 REF_RATIO = 2
 
 test {
+   ghost_width = 2
    centering = "SIDE"
 }
 

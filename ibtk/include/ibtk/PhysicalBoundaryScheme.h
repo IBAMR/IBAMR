@@ -39,7 +39,8 @@ namespace IBTK
  * \brief The stencil widths of a physical boundary scheme.
  *
  * The widths are functions of the ghost widths of the data that the scheme fills: the smallest and the largest ghost
- * width over the components of all the data.
+ * width over the components of all the data. For the layers inward from a boundary, the ghost width is the number of
+ * layers that a fill sets there, which can be less than the ghost width of the data.
  */
 struct PhysicalBoundaryStencilWidths
 {
@@ -339,8 +340,9 @@ PhysicalBoundaryScheme make_linear_robin_physical_boundary_scheme();
 /*!
  * \brief Return the scheme that sets the ghost values by quadratic interpolation of the Robin boundary condition.
  *
- * With ghost width g, the scheme uses up to g + 1 cells inward from the boundary, which must lie in the patch or in the
- * ghost cells filled before the scheme runs. It provides the transposes.
+ * A fill of w ghost layers uses up to w + 1 cells inward from the boundary, which must lie in the patch or in the ghost
+ * cells filled before the scheme runs. The stencil width of the refine operator is the ghost width of the data. It
+ * provides the transposes.
  */
 PhysicalBoundaryScheme make_quadratic_robin_physical_boundary_scheme();
 

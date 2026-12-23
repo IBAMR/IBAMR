@@ -700,9 +700,7 @@ PhysicalBoundaryGhostFill::fillCodim1Normal(const int patch_data_idx,
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     Pointer<Variable<NDIM>> var;
     var_db->mapIndexToVariable(patch_data_idx, var);
-    const int patch_data_gcw = data_gcw_vec.max();
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(data_gcw_vec, ghost_width_to_fill);
-    const PhysicalBoundaryStencilWidths widths = d_scheme.widths(patch_data_gcw, patch_data_gcw);
 
     auto trim_bdry_box = [&](const BoundaryBox<NDIM>& bdry_box)
     {
@@ -760,7 +758,10 @@ PhysicalBoundaryGhostFill::fillCodim1Normal(const int patch_data_idx,
         const unsigned int bdry_normal_axis = location_index / 2;
         const int opposite_location_index = location_index % 2 == 0 ? location_index + 1 : location_index - 1;
         const bool touches_opposite_bdry = detail::touches_opposite_boundary(physical_codim1_boxes, location_index);
-        const int filled_width = touches_opposite_bdry ? 0 : gcw_to_fill(bdry_normal_axis);
+        // The scheme sets the layers of the fill box, and the cells inward that it reads depend on their number.
+        const int n_fill = gcw_to_fill(bdry_normal_axis);
+        const PhysicalBoundaryStencilWidths widths = d_scheme.widths(n_fill, n_fill);
+        const int filled_width = touches_opposite_bdry ? 0 : n_fill;
         if (!is_side && widths.min_inward_layers > 0)
         {
             // The cells that the scheme uses must lie in the patch or in the filled ghost cells. The check runs in the
@@ -887,9 +888,7 @@ PhysicalBoundaryGhostFill::fillCodim1Transverse(const int patch_data_idx,
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     Pointer<Variable<NDIM>> var;
     var_db->mapIndexToVariable(patch_data_idx, var);
-    const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
-    const PhysicalBoundaryStencilWidths widths = d_scheme.widths(patch_data_gcw, patch_data_gcw);
 
     // Set the boundary condition coefficients and then set the ghost cell
     // values.
@@ -898,6 +897,9 @@ PhysicalBoundaryGhostFill::fillCodim1Transverse(const int patch_data_idx,
         const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
         const unsigned int location_index = bdry_box.getLocationIndex();
         const unsigned int bdry_normal_axis = location_index / 2;
+        // The scheme sets the layers of the fill box, and the cells inward that it reads depend on their number.
+        const PhysicalBoundaryStencilWidths widths =
+            d_scheme.widths(gcw_to_fill(bdry_normal_axis), gcw_to_fill(bdry_normal_axis));
         if (widths.min_inward_layers > 0)
         {
             // The check runs in the fill, not at set-up, because SAMRAI's temporary coarse patches are private to the

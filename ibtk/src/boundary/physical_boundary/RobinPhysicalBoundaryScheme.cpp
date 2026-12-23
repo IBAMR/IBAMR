@@ -78,6 +78,7 @@ extern "C"
 {
     void CC_ROBIN_PHYS_BDRY_OP_1_X_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -101,6 +102,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -124,6 +126,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_OP_1_Y_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -147,6 +150,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -171,6 +175,7 @@ extern "C"
 #if (NDIM == 3)
     void CC_ROBIN_PHYS_BDRY_OP_1_Z_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -190,6 +195,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -288,6 +294,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_OP_1_X_FC(double* u0,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -311,6 +318,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_OP_1_Y_FC(double* u1,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -335,6 +343,7 @@ extern "C"
 #if (NDIM == 3)
     void SC_ROBIN_PHYS_BDRY_OP_1_Z_FC(double* u2,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -355,6 +364,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(double* u1,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -378,6 +388,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(double* u1,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -402,6 +413,7 @@ extern "C"
 #if (NDIM == 3)
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(double* u2,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -526,6 +538,7 @@ cc_robin_codim1(const bool linear,
                 const int adjoint_op,
                 double* const U,
                 const int U_gcw,
+                const int n_fill,
                 const double* const acoef,
                 const double* const bcoef,
                 const double* const gcoef,
@@ -542,6 +555,7 @@ cc_robin_codim1(const bool linear,
         {
             CC_ROBIN_PHYS_BDRY_OP_1_X_FC(U,
                                          U_gcw,
+                                         n_fill,
                                          acoef,
                                          bcoef,
                                          gcoef,
@@ -567,6 +581,7 @@ cc_robin_codim1(const bool linear,
         {
             CC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(U,
                                               U_gcw,
+                                              n_fill,
                                               acoef,
                                               bcoef,
                                               gcoef,
@@ -595,6 +610,7 @@ cc_robin_codim1(const bool linear,
         {
             CC_ROBIN_PHYS_BDRY_OP_1_Y_FC(U,
                                          U_gcw,
+                                         n_fill,
                                          acoef,
                                          bcoef,
                                          gcoef,
@@ -620,6 +636,7 @@ cc_robin_codim1(const bool linear,
         {
             CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(U,
                                               U_gcw,
+                                              n_fill,
                                               acoef,
                                               bcoef,
                                               gcoef,
@@ -649,6 +666,7 @@ cc_robin_codim1(const bool linear,
         {
             CC_ROBIN_PHYS_BDRY_OP_1_Z_FC(U,
                                          U_gcw,
+                                         n_fill,
                                          acoef,
                                          bcoef,
                                          gcoef,
@@ -670,6 +688,7 @@ cc_robin_codim1(const bool linear,
         {
             CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(U,
                                               U_gcw,
+                                              n_fill,
                                               acoef,
                                               bcoef,
                                               gcoef,
@@ -701,6 +720,7 @@ sc_robin_codim1(const bool linear,
                 const int adjoint_op,
                 double* const u,
                 const int u_gcw,
+                const int n_fill,
                 const double* const acoef,
                 const double* const bcoef,
                 const double* const gcoef,
@@ -715,6 +735,7 @@ sc_robin_codim1(const bool linear,
         {
             SC_ROBIN_PHYS_BDRY_OP_1_X_FC(u,
                                          u_gcw,
+                                         n_fill,
                                          acoef,
                                          bcoef,
                                          gcoef,
@@ -740,6 +761,7 @@ sc_robin_codim1(const bool linear,
         {
             SC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(u,
                                               u_gcw,
+                                              n_fill,
                                               acoef,
                                               bcoef,
                                               gcoef,
@@ -768,6 +790,7 @@ sc_robin_codim1(const bool linear,
         {
             SC_ROBIN_PHYS_BDRY_OP_1_Y_FC(u,
                                          u_gcw,
+                                         n_fill,
                                          acoef,
                                          bcoef,
                                          gcoef,
@@ -793,6 +816,7 @@ sc_robin_codim1(const bool linear,
         {
             SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(u,
                                               u_gcw,
+                                              n_fill,
                                               acoef,
                                               bcoef,
                                               gcoef,
@@ -822,6 +846,7 @@ sc_robin_codim1(const bool linear,
         {
             SC_ROBIN_PHYS_BDRY_OP_1_Z_FC(u,
                                          u_gcw,
+                                         n_fill,
                                          acoef,
                                          bcoef,
                                          gcoef,
@@ -843,6 +868,7 @@ sc_robin_codim1(const bool linear,
         {
             SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(u,
                                               u_gcw,
+                                              n_fill,
                                               acoef,
                                               bcoef,
                                               gcoef,
@@ -873,10 +899,13 @@ complete_cell(const bool linear,
               const PhysicalBoundaryFillBox& boundary_fill_box)
 {
     const int data_gcw = (data.getGhostCellWidth()).max();
+    // The kernels set the layers of the fill box normal to the boundary.
+    const int n_fill = boundary_fill_box.box.numberCells(boundary_fill_box.location_index / 2);
     cc_robin_codim1(linear,
                     adjoint_op,
                     data.getPointer(depth),
                     data_gcw,
+                    n_fill,
                     coefficients->a.getPointer(),
                     coefficients->b.getPointer(),
                     coefficients->g.getPointer(),
@@ -896,6 +925,8 @@ complete_side(const bool linear,
               const PhysicalBoundaryFillBox& boundary_fill_box)
 {
     const int data_gcw = (data.getGhostCellWidth()).max();
+    // The kernels set the layers of the fill box normal to the boundary.
+    const int n_fill = boundary_fill_box.box.numberCells(boundary_fill_box.location_index / 2);
     const Box<NDIM>& bc_coef_box = coefficients->a.getBox();
     if (data_axis == boundary_fill_box.location_index / 2)
     {
@@ -903,6 +934,7 @@ complete_side(const bool linear,
                         adjoint_op,
                         data.getPointer(data_axis, depth),
                         data_gcw,
+                        n_fill,
                         coefficients->a.getPointer(),
                         coefficients->b.getPointer(),
                         coefficients->g.getPointer(),
@@ -917,6 +949,7 @@ complete_side(const bool linear,
                         adjoint_op,
                         data.getPointer(data_axis, depth),
                         data_gcw,
+                        n_fill,
                         coefficients->a.getPointer(),
                         coefficients->b.getPointer(),
                         coefficients->g.getPointer(),
@@ -1267,9 +1300,9 @@ public:
     }
 };
 
-// Quadratic interpolation of the Robin boundary condition, which uses g cells beyond the first, in which g is the ghost
-// cell width of the data, and for the normal component of side-centered data two faces inward where b = 0 and g faces
-// elsewhere.
+// Quadratic interpolation of the Robin boundary condition. A fill of w layers uses w cells beyond the first, and for
+// the normal component of side-centered data two faces inward where b = 0 and w faces elsewhere. The widths take w as
+// the ghost width.
 class QuadraticRobinScheme
 {
 public:

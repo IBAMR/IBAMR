@@ -37,6 +37,7 @@
 
 #include <limits>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -46,6 +47,7 @@ namespace IBTK
 class RobinPhysBdryPatchStrategy;
 namespace detail
 {
+struct CoarseDataExtension;
 class CoarseFineGhostFill;
 class PhysicalBoundaryGhostFill;
 } // namespace detail
@@ -82,6 +84,23 @@ namespace IBTK
  * \note In cases where physical boundary conditions are set via extrapolation
  * from interior values, setting ghost cell values may require both coarsening
  * and refining.
+ *
+ * Coarse-fine interpolation is third-order accurate within one coarse cell of
+ * a physical boundary if the coarse data are extended beyond it with the
+ * quadratic Robin ghost value of a component with Robin coefficients, or by
+ * quadratic extrapolation if the component has none and all destination data
+ * of its refine schedule have at least two ghost cells. Otherwise, as for a
+ * linear extension (d_extend_coarse_data_linearly), the interpolation is
+ * second-order accurate there.
+ *
+ * If the fill interpolates from a coarser level (the finest level of the fill is not level 0), the coarse data of
+ * side-centered data with Robin coefficients are extended two layers beyond the physical boundaries when a coefficient
+ * object requires two ghost layers on a physical boundary box of the levels that the fill interpolates from
+ * (ExtendedRobinBcCoefStrategy::requiresTwoGhostLayers(), as for the normal stress term of TRACTION conditions with a
+ * nonzero Robin coefficient b). The test runs whenever initializeOperatorState() or resetTransactionComponents() sets
+ * up the schedules, and not for each fill. The destination data must then have at least two ghost cells, and those
+ * functions stop with an error that names the variable otherwise. The width of the fill patterns is unchanged, so the
+ * values set in the ghost cells are those of the patterns.
  */
 class HierarchyGhostCellInterpolation : public SAMRAI::tbox::DescribedClass
 {
@@ -250,7 +269,8 @@ public:
               d_robin_bc_coefs(from.d_robin_bc_coefs),
               d_fill_pattern(from.d_fill_pattern),
               d_phys_bdry_type(from.d_phys_bdry_type),
-              d_sc_phys_bdry_op(from.d_sc_phys_bdry_op)
+              d_sc_phys_bdry_op(from.d_sc_phys_bdry_op),
+              d_extend_coarse_data_linearly(from.d_extend_coarse_data_linearly)
         {
             // intentionally blank
             return;
@@ -281,6 +301,7 @@ public:
                 d_fill_pattern = that.d_fill_pattern;
                 d_phys_bdry_type = that.d_phys_bdry_type;
                 d_sc_phys_bdry_op = that.d_sc_phys_bdry_op;
+                d_extend_coarse_data_linearly = that.d_extend_coarse_data_linearly;
             }
             return *this;
         } // operator=
@@ -329,6 +350,13 @@ public:
          * the Robin fill. Only the constructor that takes sc_phys_bdry_op sets it. Null selects the Robin fill.
          */
         RobinPhysBdryPatchStrategy* d_sc_phys_bdry_op = nullptr;
+
+        /*!
+         * Whether to extend the coarse data of the coarse-fine interpolation linearly beyond physical boundaries
+         * instead of with the Robin ghost value. Valid only for cell-centered data, such as the pressure, that do not
+         * satisfy the condition of their Robin coefficients. No constructor sets it.
+         */
+        bool d_extend_coarse_data_linearly = false;
     };
 
     /*!
@@ -479,6 +507,10 @@ private:
     // The stencil width of the coarse-fine ghost fill of each component at set-up, which is zero if the component has
     // none.
     std::vector<int> d_cf_stencil_widths;
+
+    // The extension of the coarse data of each component beyond physical boundaries at set-up, which is empty if the
+    // component has no coarse-fine ghost fill.
+    std::vector<std::optional<detail::CoarseDataExtension>> d_cf_coarse_data_extensions;
 
     // Cached physical boundary condition handlers.
     std::vector<std::unique_ptr<detail::PhysicalBoundaryGhostFill>> d_extrap_fills;

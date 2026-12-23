@@ -1,0 +1,67 @@
+// Compare the coarse-fine ghost values of the side-centered FAC smoother with those of the ghost cell fill of the
+// residual, with a refined region on the Dirichlet physical boundary.
+u {
+   function = "sin(2*PI*X_0)*sin(2*PI*X_1)"
+}
+
+C = 1.0
+D = -1.0
+
+test {
+   check_coarse_fine_ghost_values   = TRUE
+   compare_near_physical_boundaries = TRUE
+}
+
+solver_type = "PETSC_KRYLOV_SOLVER"
+laplace_op {
+   data_coarsen_type = "CONSERVATIVE_COARSEN"   // cubic coarsening needs a refinement ratio of 4 or larger
+}
+
+solver_db {
+   laplace_op {
+      data_coarsen_type = "CONSERVATIVE_COARSEN"   // cubic coarsening needs a refinement ratio of 4 or larger
+   }
+}
+
+precond_type = "POINT_RELAXATION_FAC_PRECONDITIONER"
+precond_db {
+   data_coarsen_type = "CONSERVATIVE_COARSEN"   // cubic coarsening needs a refinement ratio of 4 or larger
+   coarse_solver_type = "PATCH_GAUSS_SEIDEL"
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+N = 16
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (N - 1,N - 1)]
+   x_lo               = 0, 0
+   x_up               = 1, 1
+   periodic_dimension = 0, 0
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   ratio_to_coarser {
+      level_1 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "REFINE_BOXES"
+   RefineBoxes {
+      level_0 = [(0, 0), (N/2 - 1, N/4 - 1)] , [(0, N/4), (N/4 - 1, N/2 - 1)]
+   }
+}
+
+LoadBalancer {
+}

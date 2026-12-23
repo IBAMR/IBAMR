@@ -27,20 +27,29 @@
 
 // Headers for application-specific algorithm/data structure objects
 #include <ibtk/AppInitializer.h>
+#include <ibtk/FACPreconditioner.h>
 #include <ibtk/IBTKInit.h>
+#include <ibtk/KrylovLinearSolver.h>
 #include <ibtk/SCLaplaceOperator.h>
 #include <ibtk/SCPoissonSolverManager.h>
+#include <ibtk/SideNoCornersFillPattern.h>
 #include <ibtk/muParserCartGridFunction.h>
 
 #include <tbox/Logger.h>
 
+#include <LocationIndexRobinBcCoefs.h>
+
+#include "../coarse_fine_ghost_values.h"
 #include "../tests.h"
 
 // Set up application namespace declarations
 #include <ibtk/app_namespaces.h>
 
 // Solve C*u + D*Laplacian(u) = f with a side-centered solver. Because the discrete operator generates the right-hand
-// side, the error is the algebraic error of the solver.
+// side, the error is the algebraic error of the solver. With test::check_coarse_fine_ghost_values, compare instead the
+// coarse-fine ghost values of the FAC smoother with those of the ghost cell fill of the residual on a two-level
+// hierarchy, also next to the physical boundaries with test::compare_near_physical_boundaries, except on the faces on a
+// physical boundary normal to it, which the smoother masks as Dirichlet rows.
 
 int
 main(int argc, char* argv[])
@@ -60,6 +69,9 @@ main(int argc, char* argv[])
         // file, and enable file logging.
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "sc_poisson.log");
         Pointer<Database> input_db = app_initializer->getInputDatabase();
+        Pointer<Database> test_db = input_db->isDatabase("test") ? input_db->getDatabase("test") : nullptr;
+        const bool check_coarse_fine_ghost_values =
+            test_db && test_db->getBoolWithDefault("check_coarse_fine_ghost_values", false);
 
         // Create major algorithm and data objects that comprise the
         // application.  These objects are configured from the input database.
@@ -141,7 +153,14 @@ main(int argc, char* argv[])
         PoissonSpecifications poisson_spec("poisson_spec");
         poisson_spec.setCConstant(input_db->getDouble("C"));
         poisson_spec.setDConstant(input_db->getDouble("D"));
-        vector<RobinBcCoefStrategy<NDIM>*> bc_coefs(NDIM, nullptr);
+        // The comparison of ghost values needs homogeneous Dirichlet condition objects for the ghost cell fill.
+        LocationIndexRobinBcCoefs<NDIM> dirichlet_bc_coef("dirichlet_bc_coef", nullptr);
+        for (int location = 0; location < 2 * NDIM; ++location)
+        {
+            dirichlet_bc_coef.setBoundaryValue(location, 0.0);
+        }
+        const vector<RobinBcCoefStrategy<NDIM>*> bc_coefs(
+            NDIM, check_coarse_fine_ghost_values ? &dirichlet_bc_coef : nullptr);
         Pointer<Database> laplace_db =
             input_db->isDatabase("laplace_op") ? input_db->getDatabase("laplace_op") : nullptr;
         SCLaplaceOperator laplace_op("laplace_op", laplace_db);
@@ -181,6 +200,26 @@ main(int argc, char* argv[])
         poisson_solver->setPoissonSpecifications(solver_spec);
         poisson_solver->setPhysicalBcCoefs(bc_coefs);
         poisson_solver->initializeSolverState(u_vec, f_vec);
+
+        if (check_coarse_fine_ghost_values)
+        {
+            Pointer<KrylovLinearSolver> krylov_solver = poisson_solver;
+            if (!krylov_solver) TBOX_ERROR("test::check_coarse_fine_ghost_values requires a Krylov solver\n");
+            Pointer<FACPreconditioner> fac_preconditioner = krylov_solver->getPreconditioner();
+            if (!fac_preconditioner) TBOX_ERROR("test::check_coarse_fine_ghost_values requires a FAC preconditioner\n");
+            const coarse_fine_ghost_values::NearPhysicalBoundary near_boundary =
+                test_db->getBoolWithDefault("compare_near_physical_boundaries", false) ?
+                    coarse_fine_ghost_values::NearPhysicalBoundary::EXCEPT_NORMAL_FACES :
+                    coarse_fine_ghost_values::NearPhysicalBoundary::NONE;
+            coarse_fine_ghost_values::compare_fac_coarse_fine_ghost_values(
+                fac_preconditioner->getFACPreconditionerStrategy(),
+                u_vec,
+                f_vec,
+                bc_coefs,
+                new SideNoCornersFillPattern(1, /*overwrite_interior*/ false),
+                near_boundary);
+            return 0;
+        }
 
         // Solve C*u + D*Laplacian(u) = f.
         u_vec.setToScalar(0.0);

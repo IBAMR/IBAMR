@@ -475,9 +475,13 @@ has_nonzero_robin_b(RobinBcCoefStrategy<NDIM>* const comp_bc_coef,
     return false;
 } // has_nonzero_robin_b
 
+namespace
+{
+// Return whether predicate(patch, bdry_box) is true for a boundary box of a side of the coarsest-level domain of
+// grid_geom that is not periodic.
+template <class Predicate>
 bool
-has_traction_boundary(const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
-                      const CartesianGridGeometry<NDIM>& grid_geom)
+holds_on_domain_side(const CartesianGridGeometry<NDIM>& grid_geom, const Predicate& predicate)
 {
     // A patch that covers the coarsest-level domain, which is a single box, with the geometry of the grid. Its boundary
     // boxes are the layers of ghost cells outside the domain, as for a patch of the hierarchy. The hierarchy has no
@@ -514,18 +518,52 @@ has_traction_boundary(const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
             ghost_box.lower()(axis) = ghost_index;
             ghost_box.upper()(axis) = ghost_index;
             const BoundaryBox<NDIM> bdry_box(ghost_box, 1, 2 * axis + upper_lower);
-            for (const auto& u_bc_coef : u_bc_coefs)
-            {
-                const auto extended_coef = dynamic_cast<const IBTK::ExtendedRobinBcCoefStrategy*>(u_bc_coef);
-                if (extended_coef && extended_coef->requiresTwoGhostLayers(patch, bdry_box))
-                {
-                    return true;
-                }
-            }
+            if (predicate(patch, bdry_box)) return true;
         }
     }
     return false;
+} // holds_on_domain_side
+} // namespace
+
+bool
+has_traction_boundary(const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                      const CartesianGridGeometry<NDIM>& grid_geom)
+{
+    return holds_on_domain_side(grid_geom,
+                                [&](const Patch<NDIM>& patch, const BoundaryBox<NDIM>& bdry_box)
+                                {
+                                    for (const auto& u_bc_coef : u_bc_coefs)
+                                    {
+                                        const auto extended_coef =
+                                            dynamic_cast<const IBTK::ExtendedRobinBcCoefStrategy*>(u_bc_coef);
+                                        if (extended_coef && extended_coef->requiresTwoGhostLayers(patch, bdry_box))
+                                        {
+                                            return true;
+                                        }
+                                    }
+                                    return false;
+                                });
 } // has_traction_boundary
+
+bool
+has_nonzero_robin_b_on_domain_side(const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                                   const CartesianGridGeometry<NDIM>& grid_geom,
+                                   const double fill_time)
+{
+    return holds_on_domain_side(grid_geom,
+                                [&](const Patch<NDIM>& patch, const BoundaryBox<NDIM>& bdry_box)
+                                {
+                                    for (unsigned int d = 0; d < NDIM; ++d)
+                                    {
+                                        if (u_bc_coefs[d] &&
+                                            has_nonzero_robin_b(u_bc_coefs[d], d, patch, bdry_box, fill_time))
+                                        {
+                                            return true;
+                                        }
+                                    }
+                                    return false;
+                                });
+} // has_nonzero_robin_b_on_domain_side
 
 bool
 has_traction_face(const ArrayData<NDIM, double>& acoef_data, const ArrayData<NDIM, double>& bcoef_data)

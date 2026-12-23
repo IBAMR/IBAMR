@@ -76,7 +76,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine ccrobinphysbdryop1x2d(
-     &     U,U_gcw,
+     &     U,U_gcw,n_fill,
      &     acoef,bcoef,gcoef,
      &     location_index,
      &     ilower0,iupper0,
@@ -90,6 +90,7 @@ c
 c     Input.
 c
       INTEGER U_gcw
+      INTEGER n_fill
 
       INTEGER location_index
 
@@ -144,7 +145,7 @@ c
             a = acoef(j)
             b = bcoef(j)
             g = gcoef(j)
-            do i = 0,U_gcw-1
+            do i = 0,n_fill-1
                n = 1.d0+2.d0*i
                f_i = -(a*n*h-2.d0*b)/(a*n*h+2.d0*b)
                f_g = 2.d0*n*h/(a*n*h+2.d0*b)
@@ -171,7 +172,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine ccrobinphysbdryop1y2d(
-     &     U,U_gcw,
+     &     U,U_gcw,n_fill,
      &     acoef,bcoef,gcoef,
      &     location_index,
      &     ilower0,iupper0,
@@ -185,6 +186,7 @@ c
 c     Input.
 c
       INTEGER U_gcw
+      INTEGER n_fill
 
       INTEGER location_index
 
@@ -239,7 +241,7 @@ c
             a = acoef(i)
             b = bcoef(i)
             g = gcoef(i)
-            do j = 0,U_gcw-1
+            do j = 0,n_fill-1
                n = 1.d0+2.d0*j
                f_i = -(a*n*h-2.d0*b)/(a*n*h+2.d0*b)
                f_g = 2.d0*n*h/(a*n*h+2.d0*b)
@@ -367,7 +369,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scrobinphysbdryop1x2d(
-     &     u0,u_gcw,
+     &     u0,u_gcw,n_fill,
      &     acoef,bcoef,gcoef,
      &     location_index,
      &     ilower0,iupper0,
@@ -381,6 +383,7 @@ c
 c     Input.
 c
       INTEGER u_gcw
+      INTEGER n_fill
 
       INTEGER location_index
 
@@ -444,7 +447,7 @@ c     Dirichlet boundary conditions
 c     The fill sets the boundary value, so its transpose zeroes it.
                   u0(i_b,j) = 0.d0
                endif
-               do i = 1,u_gcw
+               do i = 1,n_fill
                   f_i = -1.d0
                   f_b = 2.d0
                   if (adjoint_op .eq. 1) then
@@ -458,7 +461,7 @@ c     The fill sets the boundary value, so its transpose zeroes it.
             else
 c     Robin boundary conditions
                u_b = u0(i_b,j)
-               do i = 1,u_gcw
+               do i = 1,n_fill
                   n = 2.d0*i
                   f_i = 1.d0
                   f_b = -a*n*h/b
@@ -488,7 +491,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scrobinphysbdryop1y2d(
-     &     u1,u_gcw,
+     &     u1,u_gcw,n_fill,
      &     acoef,bcoef,gcoef,
      &     location_index,
      &     ilower0,iupper0,
@@ -502,6 +505,7 @@ c
 c     Input.
 c
       INTEGER u_gcw
+      INTEGER n_fill
 
       INTEGER location_index
 
@@ -565,7 +569,7 @@ c     Dirichlet boundary conditions
 c     The fill sets the boundary value, so its transpose zeroes it.
                   u1(i,j_b) = 0.d0
                endif
-               do j = 1,u_gcw
+               do j = 1,n_fill
                   f_i = -1.d0
                   f_b = 2.d0
                   if (adjoint_op .eq. 1) then
@@ -579,7 +583,7 @@ c     The fill sets the boundary value, so its transpose zeroes it.
             else
 c     Robin boundary conditions
                u_b = u1(i,j_b)
-               do j = 1,u_gcw
+               do j = 1,n_fill
                   n = 2.d0*j
                   f_i = 1.d0
                   f_b = -a*n*h/b
@@ -729,7 +733,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine ccrobinphysbdryquadop1x2d(
-     &     U,U_gcw,
+     &     U,U_gcw,n_fill,
      &     acoef,bcoef,gcoef,
      &     location_index,
      &     ilower0,iupper0,
@@ -743,6 +747,7 @@ c
 c     Input.
 c
       INTEGER U_gcw
+      INTEGER n_fill
 
       INTEGER location_index
 
@@ -798,7 +803,7 @@ c
             a = acoef(j)
             b = bcoef(j)
             g = gcoef(j)
-            do i = 0,U_gcw-1
+            do i = 0,n_fill-1
                n = 1.d0+2.d0*i
                den = 1.d0/(4.d0*b*(1.d0+n)+a*h*n*(2.d0+n))
                f_i = den*(1.d0+n)*(4.d0*b-a*h*n*(2.d0+n))
@@ -829,7 +834,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine ccrobinphysbdryquadop1y2d(
-     &     U,U_gcw,
+     &     U,U_gcw,n_fill,
      &     acoef,bcoef,gcoef,
      &     location_index,
      &     ilower0,iupper0,
@@ -843,6 +848,7 @@ c
 c     Input.
 c
       INTEGER U_gcw
+      INTEGER n_fill
 
       INTEGER location_index
 
@@ -898,7 +904,7 @@ c
             a = acoef(i)
             b = bcoef(i)
             g = gcoef(i)
-            do j = 0,U_gcw-1
+            do j = 0,n_fill-1
                n = 1.d0+2.d0*j
                den = 1.d0/(4.d0*b*(1.d0+n)+a*h*n*(2.d0+n))
                f_i = den*(1.d0+n)*(4.d0*b-a*h*n*(2.d0+n))
@@ -929,7 +935,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scrobinphysbdryquadop1x2d(
-     &     u0,u_gcw,
+     &     u0,u_gcw,n_fill,
      &     acoef,bcoef,gcoef,
      &     location_index,
      &     ilower0,iupper0,
@@ -943,6 +949,7 @@ c
 c     Input.
 c
       INTEGER u_gcw
+      INTEGER n_fill
 
       INTEGER location_index
 
@@ -1007,7 +1014,7 @@ c     Dirichlet boundary conditions
 c     The fill sets the boundary value, so its transpose zeroes it.
                   u0(i_b,j) = 0.d0
                endif
-               do i = 1,u_gcw
+               do i = 1,n_fill
 c     The quadratic through u_b and the two nearest interior faces.
                   f_b = 0.5d0*dble((i+1)*(i+2))
                   f_i = -dble(i*(i+2))
@@ -1025,7 +1032,7 @@ c     The quadratic through u_b and the two nearest interior faces.
             else
 c     Robin boundary conditions
                u_b = u0(i_b,j)
-               do i = 1,u_gcw
+               do i = 1,n_fill
                   n = 2.d0*i
                   f_i = 1.d0
                   f_b = -a*n*h/b
@@ -1055,7 +1062,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scrobinphysbdryquadop1y2d(
-     &     u1,u_gcw,
+     &     u1,u_gcw,n_fill,
      &     acoef,bcoef,gcoef,
      &     location_index,
      &     ilower0,iupper0,
@@ -1069,6 +1076,7 @@ c
 c     Input.
 c
       INTEGER u_gcw
+      INTEGER n_fill
 
       INTEGER location_index
 
@@ -1133,7 +1141,7 @@ c     Dirichlet boundary conditions
 c     The fill sets the boundary value, so its transpose zeroes it.
                   u1(i,j_b) = 0.d0
                endif
-               do j = 1,u_gcw
+               do j = 1,n_fill
 c     The quadratic through u_b and the two nearest interior faces.
                   f_b = 0.5d0*dble((j+1)*(j+2))
                   f_i = -dble(j*(j+2))
@@ -1151,7 +1159,7 @@ c     The quadratic through u_b and the two nearest interior faces.
             else
 c     Robin boundary conditions
                u_b = u1(i,j_b)
-               do j = 1,u_gcw
+               do j = 1,n_fill
                   n = 2.d0*j
                   f_i = 1.d0
                   f_b = -a*n*h/b

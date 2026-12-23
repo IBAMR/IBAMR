@@ -136,7 +136,10 @@ main(int argc, char* argv[])
         Pointer<SideVariable<NDIM, double>> e_u_var = new SideVariable<NDIM, double>("e_u");
         Pointer<CellVariable<NDIM, double>> r_p_var = new CellVariable<NDIM, double>("r_p");
         Pointer<CellVariable<NDIM, double>> e_p_var = new CellVariable<NDIM, double>("e_p");
-        const IntVector<NDIM> ghosts(1);
+        // The inputs have TRACTION conditions on a side of the domain, whose normal stress term the coarse-fine fills
+        // of the operators and solvers read in two layers of the temporary coarse patches, so the data have two ghost
+        // cells.
+        const IntVector<NDIM> ghosts(2);
         const int u_idx = var_db->registerVariableAndContext(u_var, ctx, ghosts);
         const int f_u_idx = var_db->registerVariableAndContext(f_u_var, ctx, ghosts);
         const int u_exact_idx = var_db->registerVariableAndContext(u_exact_var, ctx, ghosts);

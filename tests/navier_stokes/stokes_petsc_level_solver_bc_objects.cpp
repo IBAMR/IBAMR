@@ -103,21 +103,26 @@ main(int argc, char* argv[])
     }
     INSStaggeredPressureBcCoef pressure_bc(integrator, physical_bcs, TRACTION);
 
-    // The integrator initializes the hierarchy after the boundary condition objects that refer to it exist.
-    integrator->initializePatchHierarchy(hierarchy, gridding_algorithm);
-    const int ln = hierarchy->getFinestLevelNumber();
-    Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     Pointer<VariableContext> context = var_db->getContext("stokes_petsc_level_solver_bc_objects");
     Pointer<SideVariable<NDIM, double>> u_var = new SideVariable<NDIM, double>("u");
     Pointer<CellVariable<NDIM, double>> p_var = new CellVariable<NDIM, double>("p");
     Pointer<SideVariable<NDIM, double>> f_var = new SideVariable<NDIM, double>("f");
     Pointer<CellVariable<NDIM, double>> h_var = new CellVariable<NDIM, double>("h");
-    const int u_idx = var_db->registerVariableAndContext(u_var, context, IntVector<NDIM>(1));
-    const int p_idx = var_db->registerVariableAndContext(p_var, context, IntVector<NDIM>(1));
-    const int f_idx = var_db->registerVariableAndContext(f_var, context, IntVector<NDIM>(1));
-    const int h_idx = var_db->registerVariableAndContext(h_var, context, IntVector<NDIM>(1));
+    // The solver fills the coarse-fine ghost cells of the level, and the normal stress term of the TRACTION conditions
+    // reads two layers of the temporary coarse patches, so the data have two ghost cells. They are registered before
+    // the integrator builds the grid, which fixes the maximum ghost width.
+    const IntVector<NDIM> ghosts(2);
+    const int u_idx = var_db->registerVariableAndContext(u_var, context, ghosts);
+    const int p_idx = var_db->registerVariableAndContext(p_var, context, ghosts);
+    const int f_idx = var_db->registerVariableAndContext(f_var, context, ghosts);
+    const int h_idx = var_db->registerVariableAndContext(h_var, context, ghosts);
+
+    // The integrator initializes the hierarchy after the boundary condition objects that refer to it exist.
+    integrator->initializePatchHierarchy(hierarchy, gridding_algorithm);
+    const int ln = hierarchy->getFinestLevelNumber();
+    Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+
     for (const int idx : { u_idx, p_idx, f_idx, h_idx })
     {
         level->allocatePatchData(idx);
