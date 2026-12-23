@@ -100,6 +100,10 @@ static const int IEP_HIERARCHY_INTEGRATOR_VERSION = 4;
 static const int CELLG = 1;
 static const int SIDEG = 1;
 static const int NOGHOSTS = 0;
+
+// Type of refining to perform prior to setting coarse-fine boundary ghost cell values.
+static const std::string DATA_REFINE_TYPE = "NONE";
+static const bool USE_CF_INTERPOLATION = true;
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -391,7 +395,7 @@ AllenCahnHierarchyIntegrator::preprocessIntegrateHierarchy(const double current_
     // Initialize the RHS operator and compute the RHS vector for lf equation.
     Pointer<LaplaceOperator> lf_rhs_op = d_lf_rhs_op;
     lf_rhs_op->setPoissonSpecifications(lf_rhs_op_spec);
-    lf_rhs_op->setPhysicalBcCoef(d_lf_bc_coef);
+    lf_rhs_op->setPhysicalBcCoef(getLiquidFractionPhysicalBcCoef());
     lf_rhs_op->setHomogeneousBc(false);
     lf_rhs_op->setSolutionTime(current_time);
     lf_rhs_op->setTimeInterval(current_time, new_time);
@@ -426,17 +430,19 @@ AllenCahnHierarchyIntegrator::preprocessIntegrateHierarchy(const double current_
         if (d_lf_convective_op_needs_init)
         {
             d_lf_convective_op->initializeOperatorState(*d_lf_sol, *d_lf_rhs);
+            d_H_convective_op->initializeOperatorState(*d_lf_sol, *d_lf_rhs);
             d_lf_convective_op_needs_init = false;
         }
         d_lf_convective_op->setAdvectionVelocity(d_u_adv_current_idx);
         d_lf_convective_op->setSolutionTime(current_time);
+        d_H_convective_op->setSolutionTime(current_time);
         d_hier_cc_data_ops->copyData(d_lf_scratch_idx, d_lf_current_idx);
         d_hier_cc_data_ops->copyData(H_scratch_idx, H_current_idx);
 
         // Checking whether the CellConvectiveOperator can be used for div (H lf u)
         d_lf_convective_op->interpolateToFaceOnHierarchy(
             d_lf_interp_idx, d_lf_scratch_idx, d_u_adv_current_idx, /*synch_cf_bdry*/ false);
-        d_lf_convective_op->interpolateToFaceOnHierarchy(
+        d_H_convective_op->interpolateToFaceOnHierarchy(
             d_H_interp_idx, H_scratch_idx, d_u_adv_current_idx, /*synch_cf_bdry*/ false);
         d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_interp_idx, d_H_interp_idx);
         d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_flux_idx, d_u_adv_current_idx);
@@ -685,7 +691,7 @@ AllenCahnHierarchyIntegrator::integrateHierarchySpecialized(const double current
     // Initialize the linear solver for lf equation.
     Pointer<PoissonSolver> lf_solver = d_lf_solver;
     lf_solver->setPoissonSpecifications(lf_solver_spec);
-    lf_solver->setPhysicalBcCoef(d_lf_bc_coef);
+    lf_solver->setPhysicalBcCoef(getLiquidFractionPhysicalBcCoef());
     lf_solver->setHomogeneousBc(false);
     lf_solver->setSolutionTime(new_time);
     lf_solver->setTimeInterval(current_time, new_time);
@@ -753,11 +759,12 @@ AllenCahnHierarchyIntegrator::integrateHierarchySpecialized(const double current
                 // H_pre_idx is used to use the same flux used in the advection of H.
                 d_hier_cc_data_ops->linearSum(H_scratch_idx, 0.5, H_current_idx, 0.5, d_H_pre_idx);
                 d_lf_convective_op->setSolutionTime(half_time);
+                d_H_convective_op->setSolutionTime(half_time);
 
                 // Checking whether the CellConvectiveOperator can be used for div (H lf u)
                 d_lf_convective_op->interpolateToFaceOnHierarchy(
                     d_lf_interp_idx, d_lf_scratch_idx, d_u_adv_scratch_idx, /*synch_cf_bdry*/ false);
-                d_lf_convective_op->interpolateToFaceOnHierarchy(
+                d_H_convective_op->interpolateToFaceOnHierarchy(
                     d_H_interp_idx, H_scratch_idx, d_u_adv_scratch_idx, /*synch_cf_bdry*/ false);
                 d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_interp_idx, d_H_interp_idx);
                 d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_flux_idx, d_u_adv_scratch_idx);
@@ -771,11 +778,12 @@ AllenCahnHierarchyIntegrator::integrateHierarchySpecialized(const double current
                 // H_pre_idx is used to use the same flux used in the advection of H.
                 d_hier_cc_data_ops->copyData(H_scratch_idx, d_H_pre_idx);
                 d_lf_convective_op->setSolutionTime(new_time);
+                d_H_convective_op->setSolutionTime(new_time);
 
                 // Checking whether the CellConvectiveOperator can be used for div (H lf u)
                 d_lf_convective_op->interpolateToFaceOnHierarchy(
                     d_lf_interp_idx, d_lf_scratch_idx, d_u_adv_new_idx, /*synch_cf_bdry*/ false);
-                d_lf_convective_op->interpolateToFaceOnHierarchy(
+                d_H_convective_op->interpolateToFaceOnHierarchy(
                     d_H_interp_idx, H_scratch_idx, d_u_adv_new_idx, /*synch_cf_bdry*/ false);
                 d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_interp_idx, d_H_interp_idx);
                 d_hier_fc_data_ops->multiply(d_lf_flux_idx, d_lf_flux_idx, d_u_adv_new_idx);
@@ -1214,9 +1222,9 @@ AllenCahnHierarchyIntegrator::setLiquidFractionPhysicalBcCoef(Pointer<CellVariab
 } // setLiquidFractionPhysicalBcCoef
 
 RobinBcCoefStrategy<NDIM>*
-AllenCahnHierarchyIntegrator::getLiquidFractionPhysicalBcCoef()
+AllenCahnHierarchyIntegrator::getLiquidFractionPhysicalBcCoef() const
 {
-    return d_lf_bc_coef;
+    return d_lf_bc_coef ? d_lf_bc_coef : PhaseChangeHierarchyIntegrator::getLiquidFractionPhysicalBcCoef();
 } // getLiquidFractionPhysicalBcCoef
 
 Pointer<CellConvectiveOperator>
@@ -1228,7 +1236,7 @@ AllenCahnHierarchyIntegrator::getAllenCahnEquationConvectiveOperator(Pointer<Cel
 #endif
     if (!d_lf_convective_op)
     {
-        std::vector<RobinBcCoefStrategy<NDIM>*> lf_bc_coef(1, d_lf_bc_coef);
+        std::vector<RobinBcCoefStrategy<NDIM>*> lf_bc_coef(1, getLiquidFractionPhysicalBcCoef());
         std::vector<RobinBcCoefStrategy<NDIM>*> H_bc_coef = getPhysicalBcCoefs(H_var);
 
         // Since the Allen-Cahn equation requires the convective derivative div(lf*H*u),
@@ -1238,6 +1246,13 @@ AllenCahnHierarchyIntegrator::getAllenCahnEquationConvectiveOperator(Pointer<Cel
                                                               d_lf_convective_op_input_db,
                                                               d_lf_convective_difference_form,
                                                               lf_bc_coef);
+
+        // The Heaviside function is interpolated with its own boundary condition.
+        d_H_convective_op = new AdvDiffCUIConvectiveOperator(d_object_name + "::HConvectiveOperator",
+                                                             H_var,
+                                                             d_lf_convective_op_input_db,
+                                                             d_lf_convective_difference_form,
+                                                             H_bc_coef);
         d_lf_convective_op_needs_init = true;
     }
     return d_lf_convective_op;
@@ -1399,17 +1414,18 @@ AllenCahnHierarchyIntegrator::resetHierarchyConfigurationSpecialized(const Point
 {
     PhaseChangeHierarchyIntegrator::resetHierarchyConfigurationSpecialized(hierarchy, coarsest_level, finest_level);
 
-    // Set up the patch boundary filling object.
+    // Set up the patch boundary filling object. Only computeDivergenceVelocitySourceTerm uses it; its gradient
+    // differences through the first ghost layer, so the fill uses the coarse-fine fix-up with refine type NONE.
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
     std::vector<InterpolationTransactionComponent> lf_transaction_comps(1);
     lf_transaction_comps[0] = InterpolationTransactionComponent(d_lf_scratch_idx,
                                                                 d_lf_new_idx,
-                                                                "CONSERVATIVE_LINEAR_REFINE",
-                                                                false,
+                                                                DATA_REFINE_TYPE,
+                                                                USE_CF_INTERPOLATION,
                                                                 "CONSERVATIVE_COARSEN",
                                                                 "LINEAR",
                                                                 false,
-                                                                d_lf_bc_coef);
+                                                                getLiquidFractionPhysicalBcCoef());
     d_lf_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_lf_bdry_bc_fill_op->initializeOperatorState(lf_transaction_comps, d_hierarchy);
 

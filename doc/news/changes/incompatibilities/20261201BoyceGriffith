@@ -1,0 +1,3 @@
+Changed: IBAMR::AllenCahnHierarchyIntegrator::getLiquidFractionPhysicalBcCoef() is const and returns the Heaviside boundary condition object when no liquid fraction boundary condition has been set, not a null pointer.
+<br>
+(Boyce Griffith, 2026/12/01)
