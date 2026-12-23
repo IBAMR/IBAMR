@@ -1,0 +1,3 @@
+Fixed: Spreading and interpolation in FEDataManager, IBFEMethod, IBFESurfaceMethod, and IIMethod now use quadrature points that lie exactly on an upper physical boundary. Before, they dropped them.
+<br>
+(Boyce Griffith, 2026/12/23)

@@ -26,6 +26,7 @@
 #include <ibtk/SAMRAIDataCache.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/libmesh_utilities.h>
+#include <ibtk/private/patch_owns_point.h>
 
 #include <tbox/Database.h>
 #include <tbox/PIO.h>
@@ -1033,11 +1034,6 @@ FEDataManager::spread(const int f_data_idx,
 
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
-                const double* const patch_x_lower = patch_geom->getXLower();
-                const double* const patch_x_upper = patch_geom->getXUpper();
-                std::array<bool, NDIM> touches_upper_regular_bdry;
-                for (unsigned int d = 0; d < NDIM; ++d)
-                    touches_upper_regular_bdry[d] = patch_geom->getTouchesRegularBoundary(d, 1);
 
                 // Store the values of F_JxW and X at the nodes inside the patch.
                 std::vector<double> F_x_dX_node, X_node;
@@ -1048,16 +1044,12 @@ FEDataManager::spread(const int f_data_idx,
                 for (unsigned int k = 0; k < num_active_patch_nodes; ++k)
                 {
                     const Node* const n = patch_nodes[k];
-                    bool inside_patch = true;
                     for (unsigned int d = 0; d < NDIM; ++d)
                     {
                         X_dof_map.dof_indices(n, X_idxs, d);
                         X[d] = X_local_soln[X_petsc_vec->map_global_to_local_index(X_idxs[0])];
-                        inside_patch =
-                            inside_patch && (X[d] >= patch_x_lower[d]) &&
-                            ((X[d] < patch_x_upper[d]) || (touches_upper_regular_bdry[d] && X[d] <= patch_x_upper[d]));
                     }
-                    if (inside_patch)
+                    if (detail::patch_owns_point(*patch_geom, X))
                     {
                         for (unsigned int i = 0; i < n_vars; ++i)
                         {
@@ -1208,8 +1200,9 @@ FEDataManager::spread(const int f_data_idx,
                 zeroExteriorValues(*patch_geom, X_qp, F_JxW_qp, n_vars);
 
                 // Spread values from the quadrature points to the Cartesian grid
-                // patch.
-                const Box<NDIM> spread_box = patch->getBox();
+                // patch. Points on an upper physical boundary lie in the first
+                // cell past the patch box, so the box is grown by one cell.
+                const Box<NDIM> spread_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(1));
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
                 if (cc_data)
                 {
@@ -1819,11 +1812,6 @@ FEDataManager::interpWeighted(const int f_data_idx,
 
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
-                const double* const patch_x_lower = patch_geom->getXLower();
-                const double* const patch_x_upper = patch_geom->getXUpper();
-                std::array<bool, NDIM> touches_upper_regular_bdry;
-                for (unsigned int d = 0; d < NDIM; ++d)
-                    touches_upper_regular_bdry[d] = patch_geom->getTouchesRegularBoundary(d, 1);
 
                 // Store the value of X at the nodes that are inside the current
                 // patch.
@@ -1837,16 +1825,12 @@ FEDataManager::interpWeighted(const int f_data_idx,
                 for (unsigned int k = 0; k < num_active_patch_nodes; ++k)
                 {
                     const Node* const n = patch_nodes[k];
-                    bool inside_patch = true;
                     for (unsigned int d = 0; d < NDIM; ++d)
                     {
                         X_dof_map.dof_indices(n, X_idxs, d);
                         X[d] = X_local_soln[X_petsc_vec->map_global_to_local_index(X_idxs[0])];
-                        inside_patch =
-                            inside_patch && (X[d] >= patch_x_lower[d]) &&
-                            ((X[d] < patch_x_upper[d]) || (touches_upper_regular_bdry[d] && X[d] <= patch_x_upper[d]));
                     }
-                    if (inside_patch)
+                    if (detail::patch_owns_point(*patch_geom, X))
                     {
                         F_node.resize(F_node.size() + n_vars, 0.0);
                         X_node.insert(X_node.end(), &X[0], &X[0] + NDIM);
@@ -1991,11 +1975,11 @@ FEDataManager::interpWeighted(const int f_data_idx,
                 }
 
                 // Interpolate values from the Cartesian grid patch to the
-                // quadrature points.
-                //
-                // NOTE: Values are interpolated only to those quadrature points
-                // that are within the patch interior.
-                const Box<NDIM>& interp_box = patch->getBox();
+                // quadrature points. Points on an upper physical boundary lie in
+                // the first cell past the patch box, so the box is grown by one
+                // cell, and zeroExteriorValues() then zeroes the values at points that
+                // belong to other patches.
+                const Box<NDIM> interp_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(1));
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
                 if (cc_data)
                 {
@@ -2009,6 +1993,7 @@ FEDataManager::interpWeighted(const int f_data_idx,
                     LEInteractor::interpolate(
                         F_qp, n_vars, X_qp, NDIM, f_sc_data, patch, interp_box, interp_spec.kernel_fcn);
                 }
+                zeroExteriorValues(*patch_geom, X_qp, F_qp, n_vars);
 
                 // Loop over the elements and accumulate the right-hand-side values.
                 qp_offset = 0;
@@ -2755,39 +2740,9 @@ FEDataManager::zeroExteriorValues(const CartesianPatchGeometry<NDIM>& patch_geom
     std::size_t n_qp = X_qp.size() / NDIM;
     TBOX_ASSERT(n_qp * NDIM == X_qp.size());
     TBOX_ASSERT(F_qp.size() == n_vars * n_qp);
-    libMesh::BoundingBox patch_box;
-
-    for (unsigned int d = 0; d < NDIM; ++d)
-    {
-        double min = patch_geom.getXLower()[d];
-        double max = patch_geom.getXUpper()[d];
-        patch_box.min()(d) = min;
-        patch_box.max()(d) = max;
-    }
-    // fill extra dimension with 0.0, which is libMesh's convention
-    for (unsigned int d = NDIM; d < LIBMESH_DIM; ++d)
-    {
-        patch_box.min()(d) = 0.0;
-        patch_box.max()(d) = 0.0;
-    }
-
     for (unsigned int i = 0; i < n_qp; ++i)
     {
-        libMesh::Point qp;
-        for (unsigned int d = 0; d < NDIM; ++d) qp(d) = X_qp[i * NDIM + d];
-
-        bool contains_point = true;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            // note that this is a half-open interval
-            if (qp(d) < patch_box.min()(d) || qp(d) >= patch_box.max()(d))
-            {
-                contains_point = false;
-                break;
-            }
-        }
-
-        if (!contains_point)
+        if (!detail::patch_owns_point(patch_geom, &X_qp[i * NDIM]))
         {
             std::fill(F_qp.begin() + i * n_vars, F_qp.begin() + (i + 1) * n_vars, 0.0);
         }

@@ -1,0 +1,10 @@
+Number of elements: 240
+
+IBFEMethod: mesh part 0 is using FIRST order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+total force, component 0: passed
+total force, component 1: passed
+interpolation of a constant: passed

@@ -413,6 +413,13 @@ private:
  * construction through the FEDataManager::WorkloadSpec object, which contains
  * reasonable defaults.
  *
+ * <h2>Points on physical boundaries</h2>
+ * Points on a physical boundary, lower or upper, are part of the domain:
+ * FEDataManager::spread() spreads their forces, and
+ * FEDataManager::interpWeighted() interpolates to them. A point on a face
+ * shared by two patches belongs to the patch above that face. A point on an
+ * upper physical boundary belongs to the patch that touches that boundary.
+ *
  * \note Multiple FEDataManager objects may be instantiated simultaneously.
  */
 class FEDataManager : public SAMRAI::tbox::Serializable
@@ -1137,13 +1144,16 @@ public:
      * two patches. Note that due to the CFL condition assumed by this class
      * and the width of the tag buffer used by IBAMR::IBFEMethod we can assume
      * that no IB point will ever lie on the boundary of the finest grid
-     * level: hence, if a point lies on the boundary of a patch, it must also
-     * lie on the boundary of a neighboring patch.
+     * level, except on a physical boundary: hence, if a point lies on any
+     * other part of the boundary of a patch, it must also lie on the boundary
+     * of a neighboring patch.
      *
      * Hence, to establish uniqueness, we zero data that lies on the 'upper'
      * face (corresponding to the unit normal vector pointing towards
      * infinity) since we are guaranteed, by the previous assumptions, that
-     * that data must also lie on the lower face of a neighboring patch.
+     * that data must also lie on the lower face of a neighboring patch. Data
+     * on an upper face that lies on a physical boundary are not zeroed, because
+     * no other patch contains those points.
      */
     static void zeroExteriorValues(const SAMRAI::geom::CartesianPatchGeometry<NDIM>& patch_geom,
                                    const std::vector<double>& X_qp,

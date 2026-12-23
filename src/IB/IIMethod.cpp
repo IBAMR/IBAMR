@@ -28,6 +28,7 @@
 #include <ibtk/SAMRAIGhostDataAccumulator.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/libmesh_utilities.h>
+#include <ibtk/private/patch_owns_point.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -1227,11 +1228,11 @@ IIMethod::interpolateVelocity(const int u_data_idx,
                 qp_offset += n_qpoints;
             }
             // Interpolate values from the Cartesian grid patch to the
-            // quadrature points.
-            //
-            // NOTE: Values are interpolated only to those quadrature points
-            // that are within the patch interior.
-            const Box<NDIM>& interp_box = patch->getBox();
+            // quadrature points. Points on an upper physical boundary lie in
+            // the first cell past the patch box, so the box is grown by one
+            // cell, and zeroExteriorValues() then zeroes the values at points that
+            // belong to other patches.
+            const Box<NDIM> interp_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(1));
             Pointer<PatchData<NDIM>> u_data = patch->getPatchData(u_data_idx);
 
             const Box<NDIM> ghost_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(u_ghost_num));
@@ -1241,12 +1242,14 @@ IIMethod::interpolateVelocity(const int u_data_idx,
             {
                 LEInteractor::interpolate(
                     U_qp, NDIM, x_qp, NDIM, u_cc_data, patch, interp_box, d_default_interp_spec.kernel_fcn);
+                FEDataManager::zeroExteriorValues(*patch_geom, x_qp, U_qp, NDIM);
             }
             Pointer<SideData<NDIM, double>> u_sc_data = u_data;
             if (u_sc_data && !d_use_u_interp_correction)
             {
                 LEInteractor::interpolate(
                     U_qp, NDIM, x_qp, NDIM, u_sc_data, patch, interp_box, d_default_interp_spec.kernel_fcn);
+                FEDataManager::zeroExteriorValues(*patch_geom, x_qp, U_qp, NDIM);
             }
             else if (u_sc_data && d_use_u_interp_correction)
             {
@@ -1260,13 +1263,11 @@ IIMethod::interpolateVelocity(const int u_data_idx,
                 const int u_depth = u_sc_data->getDepth();
                 TBOX_ASSERT(u_depth == 1);
 
-                // Keep the quadrature points that are inside the interpolation box.
+                // Select the quadrature points that belong to this patch.
                 std::vector<int> local_indices;
                 for (unsigned int k = 0; k < n_qpoints_patch; ++k)
                 {
-                    const double* const x = &x_qp[NDIM * k];
-                    const hier::Index<NDIM> i = IndexUtilities::getCellIndex(x, patch_geom, patch_box);
-                    if (interp_box.contains(i)) local_indices.push_back(k);
+                    if (IBTK::detail::patch_owns_point(*patch_geom, &x_qp[NDIM * k])) local_indices.push_back(k);
                 }
                 if (local_indices.empty()) continue;
                 hier::Index<NDIM> ic_lower, ic_upper, ic_center;
@@ -1940,7 +1941,6 @@ IIMethod::computeFluidTraction(const double data_time, unsigned int part)
             qp_offset += n_qp;
         }
 
-        const Box<NDIM>& interp_box = patch->getBox();
         std::vector<int> local_indices;
         local_indices.clear();
         const int upper_bound = n_qp_patch;
@@ -1949,9 +1949,7 @@ IIMethod::computeFluidTraction(const double data_time, unsigned int part)
         local_indices.reserve(upper_bound);
         for (unsigned int k = 0; k < n_qp_patch; ++k)
         {
-            const double* const XX = &x_qp[NDIM * k];
-            const hier::Index<NDIM> i = IndexUtilities::getCellIndex(XX, patch_geom, interp_box);
-            if (interp_box.contains(i)) local_indices.push_back(k);
+            if (IBTK::detail::patch_owns_point(*patch_geom, &x_qp[NDIM * k])) local_indices.push_back(k);
         }
 
         const unsigned int nindices = static_cast<int>(local_indices.size());
@@ -2311,12 +2309,7 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
             qp_offset += n_qp;
         }
         // Interpolate values from the Cartesian grid patch to the quadrature
-        // points.
-        // Note: Values are interpolated only to those quadrature points that
-        // are within the patch interior
-
-        const Box<NDIM>& interp_box = patch->getBox();
-
+        // points. The points that belong to this patch are selected below.
         Pointer<CellData<NDIM, double>> p_data = patch->getPatchData(p_data_idx);
 
         const Box<NDIM> ghost_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(p_ghost_num));
@@ -2334,9 +2327,7 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
         local_indices.reserve(upper_bound);
         for (unsigned int k = 0; k < n_qp_patch; ++k)
         {
-            const double* const xx = &x_qp[NDIM * k];
-            const hier::Index<NDIM> i = IndexUtilities::getCellIndex(xx, patch_geom, interp_box);
-            if (interp_box.contains(i)) local_indices.push_back(k);
+            if (IBTK::detail::patch_owns_point(*patch_geom, &x_qp[NDIM * k])) local_indices.push_back(k);
         }
 
         const unsigned int nindices = static_cast<int>(local_indices.size());
