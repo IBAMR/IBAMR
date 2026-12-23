@@ -353,7 +353,7 @@ CIBStaggeredStokesOperator::modifyRhsForBcs(Vec y)
         std::vector<InterpolationTransactionComponent> U_transaction_comps(1);
         U_transaction_comps[0] = InterpolationTransactionComponent(U_idx,
                                                                    d_refine_type,
-                                                                   d_use_cf_interpolation,
+                                                                   /*use_cf_bdry_interpolation*/ false,
                                                                    d_coarsen_type,
                                                                    d_bdry_extrap_type,
                                                                    d_consistent_type_2_bdry,

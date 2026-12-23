@@ -480,6 +480,26 @@ main(int argc, char* argv[])
             }
         }
 
+        // The body force is the surface tension force. Print its norms after the last time step.
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        if (test_db && test_db->getBoolWithDefault("print_body_force_norms", false))
+        {
+            const int finest_ln = patch_hierarchy->getFinestLevelNumber();
+            VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+            const int F_idx = var_db->mapVariableAndContextToIndex(time_integrator->getBodyForceVariable(),
+                                                                   time_integrator->getCurrentContext());
+            HierarchyMathOps hier_math_ops("HierarchyMathOps", patch_hierarchy, 0, finest_ln);
+            const int wgt_sc_idx = hier_math_ops.getSideWeightPatchDescriptorIndex();
+            HierarchySideDataOpsReal<NDIM, double> F_data_ops(patch_hierarchy, 0, finest_ln);
+            const double F_L1_norm = F_data_ops.L1Norm(F_idx, wgt_sc_idx);
+            const double F_max_norm = F_data_ops.maxNorm(F_idx, wgt_sc_idx);
+            if (!IBTK_MPI::getRank())
+            {
+                out << "body force L1 norm = " << std::setprecision(10) << F_L1_norm << '\n'
+                    << "body force max norm = " << F_max_norm << '\n';
+            }
+        }
+
         out << "+++++++++++++++++++++++++++++++++++++++++++++++++++\n";
 
         // Close file
