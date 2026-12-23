@@ -386,11 +386,48 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                       "interpolation transaction components.\n");
     }
 
+    // A reset reuses the extrapolation and Robin operators that initializeOperatorState() created for each component.
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    for (unsigned int comp_idx = 0; comp_idx < transaction_comps.size(); ++comp_idx)
+    {
+        const InterpolationTransactionComponent& transaction_comp = transaction_comps[comp_idx];
+        const bool needs_extrap_fill = transaction_comp.d_phys_bdry_extrap_type != "NONE";
+        const bool has_extrap_fill = d_extrap_bc_ops[comp_idx];
+
+        // Only cell- and side-centered data have a Robin fill.
+        Pointer<Variable<NDIM>> var;
+        var_db->mapIndexToVariable(transaction_comp.d_src_data_idx, var);
+        Pointer<CellVariable<NDIM, double>> cc_var = var;
+        Pointer<SideVariable<NDIM, double>> sc_var = var;
+        const bool has_robin_bc_coefs =
+            std::any_of(transaction_comp.d_robin_bc_coefs.begin(),
+                        transaction_comp.d_robin_bc_coefs.end(),
+                        [](const RobinBcCoefStrategy<NDIM>* const bc_coef) { return bc_coef != nullptr; });
+        const bool needs_cc_robin_fill = has_robin_bc_coefs && cc_var;
+        const bool needs_sc_robin_fill = has_robin_bc_coefs && sc_var;
+        if (needs_extrap_fill != has_extrap_fill)
+        {
+            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                       << "  transaction component " << comp_idx
+                       << " changes the physical boundary extrapolation type between NONE and "
+                       << (needs_extrap_fill ? transaction_comp.d_phys_bdry_extrap_type :
+                                               d_transaction_comps[comp_idx].d_phys_bdry_extrap_type)
+                       << "\n"
+                       << "  call initializeOperatorState() with the new transaction components instead\n");
+        }
+        if (needs_cc_robin_fill != static_cast<bool>(d_cc_robin_bc_ops[comp_idx]) ||
+            needs_sc_robin_fill != static_cast<bool>(d_sc_robin_bc_ops[comp_idx]))
+        {
+            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                       << "  transaction component " << comp_idx << " adds or removes non-null Robin coefficients\n"
+                       << "  call initializeOperatorState() with the new transaction components instead\n");
+        }
+    }
+
     // Reset the transaction components.
     d_transaction_comps = transaction_comps;
 
     // Reset cached coarsen algorithms and schedules.
-    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     bool registered_coarsen_op = false;
     d_coarsen_alg = new CoarsenAlgorithm<NDIM>();
     for (const auto& transaction_comp : d_transaction_comps)
@@ -477,41 +514,18 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         const std::string& phys_bdry_extrap_type = d_transaction_comps[comp_idx].d_phys_bdry_extrap_type;
         if (d_extrap_bc_ops[comp_idx])
         {
-#if !defined(NDEBUG)
-            TBOX_ASSERT(phys_bdry_extrap_type != "NONE");
-#endif
             d_extrap_bc_ops[comp_idx]->setPatchDataIndex(dst_data_idx);
             d_extrap_bc_ops[comp_idx]->setExtrapolationType(phys_bdry_extrap_type);
         }
-#if !defined(NDEBUG)
-        else
-        {
-            TBOX_ASSERT(phys_bdry_extrap_type == "NONE");
-        }
-
-#endif
         const std::vector<RobinBcCoefStrategy<NDIM>*>& robin_bc_coefs = d_transaction_comps[comp_idx].d_robin_bc_coefs;
-#if !defined(NDEBUG)
-        bool null_bc_coefs = true;
-        for (const auto& robin_bc_coef : robin_bc_coefs)
-        {
-            if (robin_bc_coef) null_bc_coefs = false;
-        }
-#endif
         if (d_cc_robin_bc_ops[comp_idx])
         {
-#if !defined(NDEBUG)
-            TBOX_ASSERT(!null_bc_coefs);
-            TBOX_ASSERT(cc_var);
-#endif
             d_cc_robin_bc_ops[comp_idx]->setPhysicalBcCoefs(robin_bc_coefs);
             d_cc_robin_bc_ops[comp_idx]->setPatchDataIndex(dst_data_idx);
         }
         if (d_sc_robin_bc_ops[comp_idx])
         {
 #if !defined(NDEBUG)
-            TBOX_ASSERT(!null_bc_coefs);
-            TBOX_ASSERT(sc_var);
             TBOX_ASSERT(robin_bc_coefs.size() % NDIM == 0);
 #endif
             d_sc_robin_bc_ops[comp_idx]->setPhysicalBcCoefs(robin_bc_coefs);

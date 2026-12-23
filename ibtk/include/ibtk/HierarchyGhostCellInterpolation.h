@@ -318,6 +318,9 @@ public:
 
     /*!
      * \brief Reset transaction components with the interpolation operator.
+     *
+     * A new component may not add or remove physical boundary extrapolation or non-null Robin coefficients, or move
+     * Robin coefficients between cell- and side-centered data; call initializeOperatorState() for such a change.
      */
     void resetTransactionComponents(const std::vector<InterpolationTransactionComponent>& transaction_comps);
 

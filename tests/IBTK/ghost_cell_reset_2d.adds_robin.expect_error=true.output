@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    HierarchyGhostCellInterpolation::resetTransactionComponents():
+  transaction component 0 adds or removes non-null Robin coefficients
+  call initializeOperatorState() with the new transaction components instead
+
