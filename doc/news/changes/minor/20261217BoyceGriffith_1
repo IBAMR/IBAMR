@@ -1,0 +1,3 @@
+Fixed: IBAMR::AdvectorPredictorCorrectorHyperbolicPatchOps registers its variables in the order in which they were added, so it does not depend on memory addresses.
+<br>
+(Boyce Griffith, 2026/12/17)
