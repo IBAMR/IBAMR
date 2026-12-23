@@ -22,7 +22,6 @@
 #include <ibamr/IBRedundantInitializer.h>
 #include <ibamr/IBStandardForceGen.h>
 #include <ibamr/INSStaggeredHierarchyIntegrator.h>
-#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/IBTKInit.h>
@@ -421,10 +420,9 @@ check_partition_independence(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
     const double time = ib_integrator->getIntegratorTime();
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     const Pointer<Variable<NDIM>> u_var = ins_integrator->getVelocityVariable();
-    // As IBHierarchyIntegrator does, give the velocity one more ghost cell with a TRACTION condition with b != 0.
-    const bool wide_u_ghosts =
-        IBAMR::detail::has_traction_boundary(ins_integrator->getVelocityBoundaryConditions(),
-                                             *Pointer<CartesianGridGeometry<NDIM>>(patch_hierarchy->getGridGeometry()));
+    // As IBHierarchyIntegrator does, give the velocity one more ghost cell if the INS integrator uses the ghost cell
+    // width of TRACTION conditions.
+    const bool wide_u_ghosts = ins_integrator->usesTractionGhostCellWidth();
     const IntVector<NDIM> u_ghosts = ib_method_ops->getMinimumGhostCellWidth() + IntVector<NDIM>(wide_u_ghosts ? 1 : 0);
     const int u_idx = var_db->registerVariableAndContext(u_var, var_db->getContext("partition_independence"), u_ghosts);
     const int f_idx = var_db->registerClonedPatchDataIndex(u_var, u_idx);

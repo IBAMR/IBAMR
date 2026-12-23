@@ -207,11 +207,10 @@ INSStaggeredVelocityBcCoef::dependsOnTargetPatchData(const Patch<NDIM>& patch,
 } // dependsOnTargetPatchData
 
 bool
-INSStaggeredVelocityBcCoef::requiresTwoGhostLayers(const Patch<NDIM>& patch, const BoundaryBox<NDIM>& bdry_box) const
+INSStaggeredVelocityBcCoef::requiresTwoGhostLayers(const Patch<NDIM>& /*patch*/,
+                                                   const BoundaryBox<NDIM>& /*bdry_box*/) const
 {
-    return d_traction_bc_type == TRACTION && d_bc_coefs[d_comp_idx] &&
-           detail::has_nonzero_robin_b(
-               d_bc_coefs[d_comp_idx], d_comp_idx, patch, bdry_box, d_fluid_solver->getIntegratorTime());
+    return d_fluid_solver->usesTractionGhostCellWidth();
 } // requiresTwoGhostLayers
 
 std::vector<std::vector<std::pair<SideIndex<NDIM>, double>>>

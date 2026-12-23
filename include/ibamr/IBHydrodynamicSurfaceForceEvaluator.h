@@ -91,6 +91,12 @@ class IBHydrodynamicSurfaceForceEvaluator : public virtual SAMRAI::tbox::Describ
 public:
     /*!
      * \brief Default constructor.
+     *
+     * The first evaluation of the force registers the velocity patch data, with two ghost cells if a physical boundary
+     * of \a fluid_solver has TRACTION conditions, whose normal stress term the coarse-fine interpolation reads in two
+     * layers of the temporary coarse patches, and with one ghost cell otherwise. The registration with two ghost cells
+     * requires that the maximum ghost width of the patch data be at least two, as it is with an INS integrator that has
+     * TRACTION conditions.
      */
     IBHydrodynamicSurfaceForceEvaluator(std::string object_name,
                                         SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> ls_solid_var,

@@ -30,6 +30,7 @@
 #include <PatchHierarchy.h>
 #include <RefinePatchStrategy.h>
 #include <RefineSchedule.h>
+#include <RobinBcCoefStrategy.h>
 #include <VariableFillPattern.h>
 
 #include <limits>
@@ -43,6 +44,8 @@ namespace IBTK
 {
 namespace detail
 {
+class PhysicalBoundaryGhostFill;
+
 /*!
  * \brief Throw an error if a coarse-fine interpolation scheme that fills no ghost values would leave the coarse-fine
  * ghost values of a transaction component unset.
@@ -54,6 +57,49 @@ namespace detail
 void check_coarse_fine_scheme_has_refine_operator(
     const std::string& object_name,
     const std::vector<HierarchyGhostCellInterpolation::InterpolationTransactionComponent>& transaction_comps);
+
+/*!
+ * \brief How a CoarseFineGhostFill extends the coarse data beyond physical boundaries before it computes the coarse
+ * parts of the ghost values.
+ */
+struct CoarseDataExtension
+{
+    enum class Kind
+    {
+        // The coarse data keep the ghost values that the schedule sets on its temporary coarse patches.
+        NONE,
+        // The ghost values of the Robin conditions with "QUADRATIC" interpolation, in ghost_layers layers. For
+        // side-centered data, the values on the faces with Dirichlet conditions are set first.
+        QUADRATIC_ROBIN,
+        // Linear extrapolation in one layer, for cell-centered data, such as the pressure, that do not satisfy the
+        // condition of their Robin coefficients.
+        LINEAR_EXTRAPOLATION,
+        // Quadratic extrapolation in all ghost layers, for data without Robin coefficients that have at least two ghost
+        // cells.
+        QUADRATIC_EXTRAPOLATION
+    };
+
+    Kind kind = Kind::NONE;
+
+    // The number of ghost layers that QUADRATIC_ROBIN sets: one, or two where the normal stress term of TRACTION
+    // conditions reads two layers.
+    int ghost_layers = 1;
+
+    bool operator==(const CoarseDataExtension& that) const
+    {
+        return kind == that.kind && ghost_layers == that.ghost_layers;
+    }
+};
+
+/*!
+ * \brief Return the stencil width that the coarse-fine ghost fill of a component reads on the temporary coarse patches
+ * of its schedules: the larger of the coarse stencil width of its scheme and the width that the extension of its coarse
+ * data reads.
+ *
+ * Quadratic extrapolation reads two cells beyond the first, the other extensions read as many cells beyond the first as
+ * the layers that they set, and no extension reads none.
+ */
+int coarse_fine_ghost_fill_stencil_width(const CoarseFineStencilWidths& widths, const CoarseDataExtension& extension);
 
 /*!
  * \brief Class CoarseFineGhostFill fills the ghost cells (cell data) or ghost faces (side data) of a patch level at
@@ -136,6 +182,21 @@ public:
          * sets no more layers than this. By default, every layer of the fill ghost width.
          */
         int coarse_fine_ghost_layers_needed = std::numeric_limits<int>::max();
+
+        /*!
+         * The extension of the coarse data beyond physical boundaries before the coarse parts are computed.
+         *
+         * When a fill() or prolong() interpolates from the next coarser level, the data of each temporary coarse patch
+         * that touches a physical boundary are extended as this says before the coarse parts of the patch are
+         * computed, with the boundary conditions bc_coefs for QUADRATIC_ROBIN at the time of the call. The extension
+         * adds no communication. It widens the stencil width of the object.
+         */
+        CoarseDataExtension coarse_data_extension = {};
+
+        /*!
+         * The boundary conditions of a QUADRATIC_ROBIN extension of the coarse data.
+         */
+        std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> bc_coefs = {};
     };
 
     /*!
@@ -155,6 +216,17 @@ public:
      * \brief Destructor.
      */
     ~CoarseFineGhostFill();
+
+    /*!
+     * \brief Set the boundary conditions of a QUADRATIC_ROBIN extension of the coarse data of the component at
+     * position \a comp of the constructor arguments.
+     */
+    void setPhysicalBcCoefs(unsigned int comp, const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs);
+
+    /*!
+     * \brief Set whether the QUADRATIC_ROBIN extensions of the coarse data use homogeneous boundary conditions.
+     */
+    void setHomogeneousBc(bool homogeneous_bc);
 
     /*!
      * \brief Fill the ghost values of data_idxs on level ln from the next coarser level.
@@ -259,13 +331,24 @@ private:
     class BackendImpl;
 
     /*!
-     * \brief One component: the calls to the scheme for its data layout. They are bound to the data of the call that is
-     * in progress.
+     * \brief One component: the calls to the scheme for its data layout, which are bound to the data of the call that
+     * is in progress, and the extension of the coarse data beyond physical boundaries and the fill that applies it,
+     * which is null if the component does not extend the coarse data.
      */
     struct Component
     {
         std::unique_ptr<Backend> backend;
+        CoarseDataExtension coarse_data_extension = {};
+        std::unique_ptr<PhysicalBoundaryGhostFill> coarse_data_extension_fill;
     };
+
+    /*!
+     * \brief Set the extension of the coarse data of the component beyond physical boundaries, with the boundary
+     * conditions bc_coefs for QUADRATIC_ROBIN.
+     */
+    void setCoarseDataExtension(Component& comp,
+                                const CoarseDataExtension& extension,
+                                const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs);
 
     // The components, in the order of the constructor arguments.
     std::vector<Component> d_components;

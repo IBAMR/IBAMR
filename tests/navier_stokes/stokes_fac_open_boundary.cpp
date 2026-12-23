@@ -119,12 +119,19 @@ check_fac_open_boundary(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
     std::vector<Pointer<SideVariable<NDIM, double>>> u_vars;
     std::vector<Pointer<CellVariable<NDIM, double>>> p_vars;
     std::vector<int> u_idxs, p_idxs;
+    // The data have the ghost width of the scratch velocity of the integrator: two ghost cells if a side of the domain
+    // has TRACTION conditions, whose normal stress term the coarse-fine fills read in two layers of the temporary
+    // coarse patches, and one otherwise.
+    const int u_scratch_idx = var_db->mapVariableAndContextToIndex(ins_integrator->getVelocityVariable(),
+                                                                   ins_integrator->getScratchContext());
+    const IntVector<NDIM> ghosts =
+        var_db->getPatchDescriptor()->getPatchDataFactory(u_scratch_idx)->getGhostCellWidth();
     for (const char* name : { "e", "r", "r_fac", "zero", "e_copy", "difference", "r0" })
     {
         u_vars.push_back(new SideVariable<NDIM, double>(std::string("u_") + name));
         p_vars.push_back(new CellVariable<NDIM, double>(std::string("p_") + name));
-        u_idxs.push_back(var_db->registerVariableAndContext(u_vars.back(), ctx, IntVector<NDIM>(1)));
-        p_idxs.push_back(var_db->registerVariableAndContext(p_vars.back(), ctx, IntVector<NDIM>(1)));
+        u_idxs.push_back(var_db->registerVariableAndContext(u_vars.back(), ctx, ghosts));
+        p_idxs.push_back(var_db->registerVariableAndContext(p_vars.back(), ctx, ghosts));
     }
     std::vector<Pointer<SAMRAIVectorReal<NDIM, double>>> vecs;
     for (std::size_t k = 0; k < u_vars.size(); ++k)

@@ -186,10 +186,11 @@ public:
                                   double fill_time) const override;
 
     /*!
-     * \brief Return whether the type of the traction conditions is TRACTION and the Robin coefficient b of the boundary
-     * condition object of the component is nonzero at a face of \a bdry_box of \a patch, at the current time of the
-     * fluid solver. The normal stress term of such conditions reads the normal velocity two cells beyond a patch face.
-     * The coefficients are tested exactly, and no patch data are read.
+     * \brief Return whether the fluid solver uses the ghost cell width of TRACTION conditions with b != 0
+     * (INSHierarchyIntegrator::usesTractionGhostCellWidth()), on every boundary box. The normal stress term of such
+     * conditions reads the normal velocity two cells beyond a patch face. The answer holds for the whole run, so the
+     * fills of the velocity set two ghost layers of the temporary coarse patches on every side if it is true; the
+     * other conditions have the same values with two layers as with one.
      */
     bool requiresTwoGhostLayers(const SAMRAI::hier::Patch<NDIM>& patch,
                                 const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box) const override;

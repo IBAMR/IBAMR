@@ -1,0 +1,3 @@
+Fixed: The coarse-fine ghost values of the FAC smoothers now agree with those of the FAC residual next to a physical boundary. The prolongation of the smoothers now extends the coarse data beyond physical boundaries as the residual does: quadratically with the Robin conditions, except the pressure of the Stokes smoothers, which it extends linearly.
+<br>
+(Boyce Griffith, 2026/11/30)

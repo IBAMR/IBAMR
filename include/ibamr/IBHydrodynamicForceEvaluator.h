@@ -338,6 +338,12 @@ private:
 
     /*!
      * \brief Allocate and fill velocity and pressure patch data.
+     *
+     * The first fill of the velocity registers its patch data with two ghost cells if a physical boundary of \a
+     * u_src_bc_coef has TRACTION conditions and with one otherwise. The coarse-fine interpolation reads the normal
+     * stress term of TRACTION in two layers of the temporary coarse patches. The registration requires that the maximum
+     * ghost width of the patch data be at least two, as it is if the fluid solver is an INSStaggeredHierarchyIntegrator
+     * or an INSVCStaggeredHierarchyIntegrator with TRACTION conditions.
      */
     void fillPatchData(const int u_src_idx,
                        const int p_src_idx,
@@ -375,7 +381,7 @@ private:
      */
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, double>> d_u_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_p_var;
-    int d_u_idx, d_p_idx;
+    int d_u_idx = IBTK::invalid_index, d_p_idx;
 
     /*!
      * \brief Patch data index for face weights.

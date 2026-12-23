@@ -561,6 +561,7 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
     d_Omega_var = new CellVariable<NDIM, double>(d_object_name + "::Omega", NDIM);
 #endif
     d_Div_U_var = new CellVariable<NDIM, double>(d_object_name + "::Div_U");
+    d_regrid_Phi_var = new CellVariable<NDIM, double>(d_object_name + "::regrid_Phi");
 
     d_U_regrid_var = new SideVariable<NDIM, double>(d_object_name + "::U_regrid");
     d_U_src_var = new SideVariable<NDIM, double>(d_object_name + "::U_src");
@@ -730,6 +731,27 @@ INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const d
 } // setLinearOperatorMu
 
 void
+INSVCStaggeredHierarchyIntegrator::fillVelocityGhostValues(const double fill_time)
+{
+    if (d_mu_is_const)
+    {
+        d_U_bdry_bc_fill_op->fillData(fill_time);
+        return;
+    }
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        d_hierarchy->getPatchLevel(ln)->allocatePatchData(d_mu_interp_coarse_fill_idx, fill_time);
+    }
+    d_U_mu_bdry_bc_fill_op->fillData(fill_time);
+    for (int ln = 0; ln <= finest_ln; ++ln)
+    {
+        d_hierarchy->getPatchLevel(ln)->deallocatePatchData(d_mu_interp_coarse_fill_idx);
+    }
+    return;
+} // fillVelocityGhostValues
+
+void
 INSVCStaggeredHierarchyIntegrator::initializeLinearOperatorMu(const double time)
 {
     if (d_mu_is_const)
@@ -800,6 +822,13 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
 
     d_hierarchy = hierarchy;
     d_gridding_alg = gridding_alg;
+
+    // With TRACTION conditions on a physical boundary, the coarse-fine interpolation of the velocity reads the normal
+    // stress term in two layers of the temporary coarse patches, so the scratch velocity and pressure have two ghost
+    // layers if usesTractionGhostCellWidth() decides so. The vectors of the solvers are clones of these data. The
+    // decision uses the registered conditions, so it is made before the solver coefficients are switched to
+    // homogeneous conditions below. A restarted run decides again, with the conditions at the restart time.
+    d_wide_scratch = usesTractionGhostCellWidth(*Pointer<CartesianGridGeometry<NDIM>>(d_hierarchy->getGridGeometry()));
 
     // A zero initial velocity need not satisfy the registered conditions.
     if (!usePhysicalBcCoefsBeforeFirstTimeStep())
@@ -914,6 +943,9 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     const IntVector<NDIM> no_ghosts = 0;
     const IntVector<NDIM> mu_cell_ghosts = MUCELLG;
 
+    const IntVector<NDIM> U_scratch_ghosts = d_wide_scratch ? IntVector<NDIM>(2) : side_ghosts;
+    const IntVector<NDIM> P_scratch_ghosts = d_wide_scratch ? IntVector<NDIM>(2) : cell_ghosts;
+
     registerVariable(d_U_old_current_idx,
                      d_U_old_new_idx,
                      d_U_old_scratch_idx,
@@ -927,7 +959,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
                      d_U_new_idx,
                      d_U_scratch_idx,
                      d_U_var,
-                     side_ghosts,
+                     U_scratch_ghosts,
                      d_U_coarsen_type,
                      d_U_refine_type,
                      d_U_init);
@@ -936,7 +968,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
                      d_P_new_idx,
                      d_P_scratch_idx,
                      d_P_var,
-                     cell_ghosts,
+                     P_scratch_ghosts,
                      d_P_coarsen_type,
                      d_P_refine_type,
                      d_P_init);
@@ -1093,6 +1125,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     }
     registerVariable(d_Omega_idx, d_Omega_var, no_ghosts, getCurrentContext());
     registerVariable(d_Div_U_idx, d_Div_U_var, cell_ghosts, getCurrentContext());
+    registerVariable(d_regrid_Phi_idx, d_regrid_Phi_var, cell_ghosts, getScratchContext(), false);
 
     // Register scratch variables that are maintained by the
     // INSVCStaggeredHierarchyIntegrator.
@@ -1148,7 +1181,8 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
 
     // Initialize and register variables used to compute INS coefficients
     d_pressure_D_var = new SideVariable<NDIM, double>(d_object_name + "::pressure_D");
-    d_pressure_D_idx = var_db->registerVariableAndContext(d_pressure_D_var, getCurrentContext(), side_ghosts);
+    // The data that d_side_synch_op synchronizes after the scratch velocity have its ghost cell width.
+    d_pressure_D_idx = var_db->registerVariableAndContext(d_pressure_D_var, getCurrentContext(), U_scratch_ghosts);
 
     d_pressure_rhs_D_var = new SideVariable<NDIM, double>(d_object_name + "::pressure_rhs_D");
     d_pressure_rhs_D_idx = var_db->registerVariableAndContext(d_pressure_rhs_D_var, getCurrentContext(), side_ghosts);
@@ -1157,7 +1191,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     d_velocity_C_idx = var_db->registerVariableAndContext(d_velocity_C_var, getCurrentContext(), no_ghosts);
 
     d_velocity_L_var = new SideVariable<NDIM, double>(d_object_name + "::velocity_L");
-    d_velocity_L_idx = var_db->registerVariableAndContext(d_velocity_L_var, getCurrentContext(), side_ghosts);
+    d_velocity_L_idx = var_db->registerVariableAndContext(d_velocity_L_var, getCurrentContext(), U_scratch_ghosts);
 
     d_velocity_rhs_C_var = new SideVariable<NDIM, double>(d_object_name + "::velocity_rhs_C");
     d_velocity_rhs_C_idx = var_db->registerVariableAndContext(d_velocity_rhs_C_var, getCurrentContext(), no_ghosts);
@@ -1289,11 +1323,19 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     // convective velocity fill, which is the widest fill that INSStaggeredDivergenceFreePhysBdryOp serves, because the
     // operator reads the viscosity over the whole region that it fills. The IB integrator registers velocity data with
     // the ghost width of its kernel.
+    const IntVector<NDIM> mu_interp_ghosts = IntVector<NDIM>::max(
+        IntVector<NDIM>::max(side_ghosts, get_widest_ghost_width(d_U_var)), getConvectiveVelocityGhostWidth());
     d_mu_interp_linear_op_idx = var_db->registerVariableAndContext(
-        d_mu_interp_var,
-        var_db->getContext(d_object_name + "::mu_interp_linear_op"),
-        IntVector<NDIM>::max(IntVector<NDIM>::max(side_ghosts, get_widest_ghost_width(d_U_var)),
-                             getConvectiveVelocityGhostWidth()));
+        d_mu_interp_var, var_db->getContext(d_object_name + "::mu_interp_linear_op"), mu_interp_ghosts);
+    if (!d_mu_is_const)
+    {
+        d_mu_interp_coarse_fill_idx = var_db->registerVariableAndContext(
+            d_mu_interp_var, var_db->getContext(d_object_name + "::mu_interp_coarse_fill"), mu_interp_ghosts);
+        for (const auto& U_bc_coef : d_vc_velocity_bc_coefs)
+        {
+            U_bc_coef->setCoarseFillMuPatchDataIndex(d_mu_interp_coarse_fill_idx);
+        }
+    }
 
     // The viscosity data complete the divergence-free operator that the convective operator uses.
     getDivergenceFreeVelocityPhysBdryOp();
@@ -1934,6 +1976,23 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      d_U_bc_coefs);
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
+    if (!d_mu_is_const)
+    {
+        // The boundary conditions of the velocity use the viscosity, also on the temporary coarse patches of the fill.
+        // The second component copies the interpolated viscosity of the linear operator to those patches. Nothing reads
+        // its values on the patches of the hierarchy. Values outside the domain are constant extrapolations, which are
+        // positive.
+        InterpolationTransactionComponent mu_coarse_fill_component(d_mu_interp_coarse_fill_idx,
+                                                                   d_mu_interp_linear_op_idx,
+                                                                   NDIM == 2 ? "LINEAR_REFINE" : "CONSTANT_REFINE",
+                                                                   false,
+                                                                   "NONE",
+                                                                   "CONSTANT",
+                                                                   false,
+                                                                   nullptr);
+        d_U_mu_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
+        d_U_mu_bdry_bc_fill_op->initializeOperatorState({ U_bc_component, mu_coarse_fill_component }, d_hierarchy);
+    }
 
     if (!d_mu_is_const)
     {

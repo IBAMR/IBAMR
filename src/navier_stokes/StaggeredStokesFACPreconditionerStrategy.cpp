@@ -596,6 +596,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                           d_P_bc_coef,
                                                           cc_fill_pattern);
     P_scratch_component.d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    P_scratch_component.d_extend_coarse_data_linearly = true;
     std::vector<InterpolationTransactionComponent> U_P_components(2);
     U_P_components[0] = U_scratch_component;
     U_P_components[1] = P_scratch_component;
@@ -631,6 +632,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                                   d_P_bc_coef,
                                                                   cc_fill_pattern);
     default_P_scratch_component.d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    default_P_scratch_component.d_extend_coarse_data_linearly = true;
     std::vector<InterpolationTransactionComponent> default_U_P_components(2);
     default_U_P_components[0] = default_U_scratch_component;
     default_U_P_components[1] = default_P_scratch_component;
@@ -850,13 +852,26 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     }
     else
     {
+        IBTK::detail::CoarseFineGhostFill::ComponentSettings U_cf_component{
+            d_side_scratch_idx, d_cf_scheme, d_U_op_stencil_fill_pattern, /*has_refine_op*/ true
+        };
+        // The prolongation extends the coarse data beyond physical boundaries as the ghost cell fill of the residual
+        // does, so that the coarse-fine ghost values of the smoothers and of the residuals agree there.
+        U_cf_component.coarse_data_extension = { IBTK::detail::CoarseDataExtension::Kind::QUADRATIC_ROBIN,
+                                                 /*ghost_layers*/ 1 };
+        U_cf_component.bc_coefs = d_U_bc_coefs;
+        IBTK::detail::CoarseFineGhostFill::ComponentSettings P_cf_component{
+            d_cell_scratch_idx, d_cf_scheme, d_P_op_stencil_fill_pattern, /*has_refine_op*/ true
+        };
+        // The pressure has no boundary condition where the velocity is prescribed, so its coarse data are extended
+        // linearly, as the residual fill does.
+        P_cf_component.coarse_data_extension = { IBTK::detail::CoarseDataExtension::Kind::LINEAR_EXTRAPOLATION };
         d_cf_fill = std::make_unique<IBTK::detail::CoarseFineGhostFill>(
             d_hierarchy,
             d_coarsest_ln,
             d_finest_ln,
-            std::vector<IBTK::detail::CoarseFineGhostFill::ComponentSettings>{
-                { d_side_scratch_idx, d_cf_scheme, d_U_op_stencil_fill_pattern, /*has_refine_op*/ true },
-                { d_cell_scratch_idx, d_cf_scheme, d_P_op_stencil_fill_pattern, /*has_refine_op*/ true } });
+            std::vector<IBTK::detail::CoarseFineGhostFill::ComponentSettings>{ U_cf_component, P_cf_component });
+        d_cf_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
     }
 
     var_db->mapIndexToVariable(d_side_scratch_idx, var);

@@ -604,6 +604,7 @@ INSStaggeredHierarchyIntegrator::INSStaggeredHierarchyIntegrator(const std::stri
         d_Omega_nc_var = new NodeVariable<NDIM, double>(
             d_object_name + "::Omega_nc", (NDIM == 2) ? 1 : NDIM, /*fine_boundary_represents_var*/ false);
     d_Div_U_var = new CellVariable<NDIM, double>(d_object_name + "::Div_U");
+    d_regrid_Phi_var = new CellVariable<NDIM, double>(d_object_name + "::regrid_Phi");
 
     d_U_regrid_var = new SideVariable<NDIM, double>(d_object_name + "::U_regrid");
     d_U_src_var = new SideVariable<NDIM, double>(d_object_name + "::U_src");
@@ -771,6 +772,14 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
     d_hierarchy = hierarchy;
     d_gridding_alg = gridding_alg;
 
+    // With TRACTION conditions on a physical boundary, the coarse-fine interpolation of the velocity reads the normal
+    // stress term in two layers of the temporary coarse patches, so the scratch velocity and pressure have two ghost
+    // layers if usesTractionGhostCellWidth() decides so. The vectors of the solvers are clones of these data. The
+    // decision uses the registered conditions, so it is made before the solver coefficients are switched to
+    // homogeneous conditions below. A restarted run decides again, with the conditions at the restart time.
+    const bool wide_scratch =
+        usesTractionGhostCellWidth(*Pointer<CartesianGridGeometry<NDIM>>(d_hierarchy->getGridGeometry()));
+
     // A zero initial velocity need not satisfy the registered conditions.
     if (!usePhysicalBcCoefsBeforeFirstTimeStep())
     {
@@ -878,11 +887,14 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
     const IntVector<NDIM> side_ghosts = SIDEG;
     const IntVector<NDIM> no_ghosts = 0;
 
+    const IntVector<NDIM> U_scratch_ghosts = wide_scratch ? IntVector<NDIM>(2) : side_ghosts;
+    const IntVector<NDIM> P_scratch_ghosts = wide_scratch ? IntVector<NDIM>(2) : cell_ghosts;
+
     registerVariable(d_U_current_idx,
                      d_U_new_idx,
                      d_U_scratch_idx,
                      d_U_var,
-                     side_ghosts,
+                     U_scratch_ghosts,
                      d_U_coarsen_type,
                      d_U_refine_type,
                      d_U_init);
@@ -893,7 +905,7 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
                      d_P_new_idx,
                      d_P_scratch_idx,
                      d_P_var,
-                     cell_ghosts,
+                     P_scratch_ghosts,
                      d_P_coarsen_type,
                      d_P_refine_type,
                      d_P_init);
@@ -985,6 +997,7 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
         d_plot_indices.push_back(d_Omega_nc_idx);
     }
     registerVariable(d_Div_U_idx, d_Div_U_var, cell_ghosts, getCurrentContext(), false);
+    registerVariable(d_regrid_Phi_idx, d_regrid_Phi_var, cell_ghosts, getScratchContext(), false);
 
     // Register scratch variables that are maintained by the
     // INSStaggeredHierarchyIntegrator.
@@ -2271,7 +2284,7 @@ INSStaggeredHierarchyIntegrator::regridProjection(const bool initial_time)
 
     // Setup the solver vectors.
     SAMRAIVectorReal<NDIM, double> sol_vec(d_object_name + "::sol_vec", d_hierarchy, coarsest_ln, finest_ln);
-    sol_vec.addComponent(d_P_var, d_P_scratch_idx, wgt_cc_idx, d_hier_cc_data_ops);
+    sol_vec.addComponent(d_regrid_Phi_var, d_regrid_Phi_idx, wgt_cc_idx, d_hier_cc_data_ops);
 
     SAMRAIVectorReal<NDIM, double> rhs_vec(d_object_name + "::rhs_vec", d_hierarchy, coarsest_ln, finest_ln);
     rhs_vec.addComponent(d_Div_U_var, d_Div_U_idx, wgt_cc_idx, d_hier_cc_data_ops);
@@ -2316,7 +2329,7 @@ INSStaggeredHierarchyIntegrator::regridProjection(const bool initial_time)
     bool deallocate_divergence = false;
     ComponentSelector scratch_idxs;
     scratch_idxs.setFlag(d_U_scratch_idx);
-    scratch_idxs.setFlag(d_P_scratch_idx);
+    scratch_idxs.setFlag(d_regrid_Phi_idx);
     if (d_Q_fcn)
     {
         scratch_idxs.setFlag(d_Q_scratch_idx);
@@ -2368,7 +2381,7 @@ INSStaggeredHierarchyIntegrator::regridProjection(const bool initial_time)
 
     // Fill ghost cells for Phi, compute Grad Phi, and set U := U - Grad Phi
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-    InterpolationTransactionComponent Phi_bc_component(d_P_scratch_idx,
+    InterpolationTransactionComponent Phi_bc_component(d_regrid_Phi_idx,
                                                        DATA_REFINE_TYPE,
                                                        USE_CF_INTERPOLATION,
                                                        DATA_COARSEN_TYPE,
@@ -2383,8 +2396,8 @@ INSStaggeredHierarchyIntegrator::regridProjection(const bool initial_time)
                           d_U_var,
                           /*synch_cf_bdry*/ true,
                           -1.0,
-                          d_P_scratch_idx,
-                          d_P_var,
+                          d_regrid_Phi_idx,
+                          d_regrid_Phi_var,
                           d_no_fill_op,
                           d_integrator_time,
                           +1.0,
@@ -2634,7 +2647,15 @@ INSStaggeredHierarchyIntegrator::reinitializeOperatorsAndSolvers(const double cu
                 p_pressure_solver->setInitialGuessNonzero(false);
                 if (has_pressure_nullspace) p_pressure_solver->setNullSpace(true);
             }
-            d_pressure_solver->initializeSolverState(*d_P_scratch_vec, *d_P_rhs_vec);
+            // The pressure solver of the projection preconditioner solves with data with CELLG ghost cells.
+            const int wgt_cc_idx = d_hier_math_ops->getCellWeightPatchDescriptorIndex();
+            d_pressure_solver_sol_vec = new SAMRAIVectorReal<NDIM, double>(
+                d_object_name + "::pressure_solver_sol_vec", d_hierarchy, coarsest_ln, finest_ln);
+            d_pressure_solver_sol_vec->addComponent(d_regrid_Phi_var, d_regrid_Phi_idx, wgt_cc_idx, d_hier_cc_data_ops);
+            d_pressure_solver_rhs_vec = new SAMRAIVectorReal<NDIM, double>(
+                d_object_name + "::pressure_solver_rhs_vec", d_hierarchy, coarsest_ln, finest_ln);
+            d_pressure_solver_rhs_vec->addComponent(d_Div_U_var, d_Div_U_idx, wgt_cc_idx, d_hier_cc_data_ops);
+            d_pressure_solver->initializeSolverState(*d_pressure_solver_sol_vec, *d_pressure_solver_rhs_vec);
             d_pressure_solver_needs_init = false;
         }
     }

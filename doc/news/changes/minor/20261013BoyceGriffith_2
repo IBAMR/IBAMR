@@ -1,0 +1,3 @@
+Improved: Extend the coarse data of the coarse-fine interpolation of IBTK::HierarchyGhostCellInterpolation beyond physical boundaries with the quadratic Robin ghost value, or by quadratic extrapolation for components without Robin coefficients whose data have two ghost cells, so that the ghost values within one coarse cell of a physical boundary are third-order accurate. Pass the new argument extend_coarse_data_linearly to extend the coarse data of a cell-centered component, such as the pressure, linearly instead; its ghost values remain second-order accurate there. Results change on grids with a refined region at a physical boundary.
+<br>
+(Boyce Griffith, 2026/10/13)
