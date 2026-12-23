@@ -756,8 +756,7 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
         }
         d_coarse_solver->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
         d_coarse_solver->setComponentsHaveNullSpace(d_has_velocity_nullspace, d_has_pressure_nullspace);
-        d_coarse_solver->initializeSolverState(*getLevelSAMRAIVectorReal(*d_solution, d_coarsest_ln),
-                                               *getLevelSAMRAIVectorReal(*d_rhs, d_coarsest_ln));
+        initializeLevelSolverState(*d_coarse_solver, *d_solution, *d_rhs, d_coarsest_ln);
     }
 
     // Perform implementation-specific initialization.
@@ -953,6 +952,7 @@ StaggeredStokesFACPreconditionerStrategy::deallocateOperatorState()
         if (level->checkAllocated(d_side_scratch_idx)) level->deallocatePatchData(d_side_scratch_idx);
         if (level->checkAllocated(d_cell_scratch_idx)) level->deallocatePatchData(d_cell_scratch_idx);
     }
+    releaseReplacedLevelControlVolumes(d_hierarchy);
 
     // Delete the solution and rhs vectors.
     d_solution->resetLevels(d_solution->getCoarsestLevelNumber(),

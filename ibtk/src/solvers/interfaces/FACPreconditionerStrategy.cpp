@@ -14,12 +14,19 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/FACPreconditionerStrategy.h>
+#include <ibtk/GeneralSolver.h>
+#include <ibtk/HierarchyMathOps.h>
 
 #include <tbox/ConstPointer.h>
+#include <tbox/Utilities.h>
 
 #include <Box.h>
+#include <CellVariable.h>
 #include <PatchHierarchy.h>
+#include <PatchLevel.h>
 #include <SAMRAIVectorReal.h>
+#include <SideVariable.h>
+#include <Variable.h>
 
 #include <ostream>
 #include <string>
@@ -32,6 +39,12 @@
 namespace IBTK
 {
 /////////////////////////////// STATIC ///////////////////////////////////////
+
+namespace
+{
+// The name of the variables of the level control volumes, which all strategies share.
+const std::string s_level_control_volume_name = "IBTK::FACPreconditionerStrategy::level_control_volumes";
+} // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
@@ -124,15 +137,92 @@ FACPreconditionerStrategy::deallocateScratchData()
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
+void
+FACPreconditionerStrategy::initializeLevelSolverState(GeneralSolver& solver,
+                                                      const SAMRAIVectorReal<NDIM, double>& solution,
+                                                      const SAMRAIVectorReal<NDIM, double>& rhs,
+                                                      const int ln)
+{
+    Pointer<PatchHierarchy<NDIM>> hierarchy = solution.getPatchHierarchy();
+    Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+    if (static_cast<int>(d_level_control_volume_levels.size()) <= ln)
+    {
+        d_level_control_volume_levels.resize(ln + 1);
+        d_level_control_volume_ops.resize(ln + 1);
+    }
+    if (d_level_control_volume_levels[ln].getPointer() != level.getPointer())
+    {
+        // The hierarchy has replaced the level, at a regrid, since its control volumes were computed. Weights on a
+        // one-level range are not masked by finer levels. The constructor deallocates the shared cell weights unless
+        // they are requested, so request them at once.
+        d_level_control_volume_ops[ln] = new HierarchyMathOps(s_level_control_volume_name, hierarchy, ln, ln);
+        d_level_control_volume_ops[ln]->getCellWeightPatchDescriptorIndex();
+        d_level_control_volume_levels[ln] = level;
+    }
+    Pointer<HierarchyMathOps> level_math_ops = d_level_control_volume_ops[ln];
+    for (const SAMRAIVectorReal<NDIM, double>* vec : { &solution, &rhs })
+    {
+        for (int comp = 0; comp < vec->getNumberOfComponents(); ++comp)
+        {
+            const int cvol_idx = vec->getControlVolumeIndex(comp);
+            if (cvol_idx < 0) continue;
+            Pointer<Variable<NDIM>> var = vec->getComponentVariable(comp);
+            Pointer<CellVariable<NDIM, double>> cc_var = var;
+            Pointer<SideVariable<NDIM, double>> sc_var = var;
+            if (cc_var)
+            {
+                d_level_control_volume_idx[cvol_idx] = level_math_ops->getCellWeightPatchDescriptorIndex();
+            }
+            else if (sc_var)
+            {
+                d_level_control_volume_idx[cvol_idx] = level_math_ops->getSideWeightPatchDescriptorIndex();
+            }
+            else
+            {
+                TBOX_ERROR(d_object_name << "::initializeLevelSolverState():\n"
+                                         << "  component " << comp << " of vector " << vec->getName()
+                                         << " has control volumes but is neither cell-centered nor side-centered\n");
+            }
+        }
+    }
+    solver.initializeSolverState(*getLevelSAMRAIVectorReal(solution, ln), *getLevelSAMRAIVectorReal(rhs, ln));
+    return;
+} // initializeLevelSolverState
+
+void
+FACPreconditionerStrategy::releaseReplacedLevelControlVolumes(Pointer<PatchHierarchy<NDIM>> hierarchy)
+{
+    for (int ln = 0; ln < static_cast<int>(d_level_control_volume_levels.size()); ++ln)
+    {
+        if (!d_level_control_volume_levels[ln]) continue;
+        if (ln > hierarchy->getFinestLevelNumber() ||
+            hierarchy->getPatchLevel(ln).getPointer() != d_level_control_volume_levels[ln].getPointer())
+        {
+            d_level_control_volume_levels[ln].setNull();
+            d_level_control_volume_ops[ln].setNull();
+        }
+    }
+    return;
+} // releaseReplacedLevelControlVolumes
+
 Pointer<SAMRAIVectorReal<NDIM, double>>
 FACPreconditionerStrategy::getLevelSAMRAIVectorReal(const SAMRAIVectorReal<NDIM, double>& vec, int level_num) const
 {
     Pointer<SAMRAIVectorReal<NDIM, double>> level_vec = new SAMRAIVectorReal<NDIM, double>(
         vec.getName() + "::level_" + std::to_string(level_num), vec.getPatchHierarchy(), level_num, level_num);
+    const bool has_level_control_volumes = level_num < static_cast<int>(d_level_control_volume_levels.size()) &&
+                                           d_level_control_volume_levels[level_num] &&
+                                           d_level_control_volume_levels[level_num].getPointer() ==
+                                               vec.getPatchHierarchy()->getPatchLevel(level_num).getPointer();
     for (int comp = 0; comp < vec.getNumberOfComponents(); ++comp)
     {
-        level_vec->addComponent(
-            vec.getComponentVariable(comp), vec.getComponentDescriptorIndex(comp), vec.getControlVolumeIndex(comp));
+        int cvol_idx = vec.getControlVolumeIndex(comp);
+        if (has_level_control_volumes && cvol_idx >= 0)
+        {
+            const auto it = d_level_control_volume_idx.find(cvol_idx);
+            if (it != d_level_control_volume_idx.end()) cvol_idx = it->second;
+        }
+        level_vec->addComponent(vec.getComponentVariable(comp), vec.getComponentDescriptorIndex(comp), cvol_idx);
     }
     return level_vec;
 } // getLevelSAMRAIVectorReal
