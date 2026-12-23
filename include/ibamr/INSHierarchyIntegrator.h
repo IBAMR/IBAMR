@@ -207,6 +207,13 @@ public:
     TractionBcType getTractionBoundaryConditionType() const;
 
     /*!
+     * Prepare to advance the data from current_time to new_time. If the stored answer of usesTractionGhostCellWidth()
+     * is false, stop with an error if TRACTION conditions with b != 0 hold on a physical boundary at current_time or at
+     * new_time. Each process checks the boundary boxes of its own coarsest-level patches, with no communication.
+     */
+    void preprocessIntegrateHierarchy(double current_time, double new_time, int num_cycles = 1) override;
+
+    /*!
      * \brief Return whether the scratch velocity and pressure of the fluid solver, and the data that the IB methods
      * fill with its velocity, need the ghost cell width (2) of TRACTION conditions with b != 0: whether the input key
      * use_traction_ghost_cell_width (bool, default FALSE) is set, or whether the type of the traction conditions is
@@ -216,9 +223,15 @@ public:
      *
      * The integrator stores this answer when it sets up its data, before the grid is built; the answer then holds for
      * the whole run, and the coarse-fine fills of the velocity set two ghost layers on every side if it is true.
-     * registerPhysicalBoundaryConditions() stops with an error after that. A TRACTION boundary that appears later needs
-     * the input key. A restarted run answers again, with the conditions at the restart time: if such conditions held at
-     * the start but not at the restart, the restarted run has one ghost cell, and their return needs the input key.
+     * registerPhysicalBoundaryConditions() stops with an error after that. A restarted run answers again, with the
+     * conditions at the restart time.
+     *
+     * The velocity boundary conditions may change their type in time. A TRACTION boundary with b != 0 that appears
+     * later, or that held at the start but not at a restart and returns, needs the input key: without it,
+     * preprocessIntegrateHierarchy() stops with an error. Other changes, such as between a prescribed velocity and
+     * PSEUDO_TRACTION, need no key; the preconditioners keep the types of their last set-up, which affects their
+     * convergence but not the solution. The input key normalize_pressure must fit the types at all times: TRUE only if
+     * no physical boundary ever has traction conditions, since the pressure is then determined only up to a constant.
      */
     bool usesTractionGhostCellWidth(const SAMRAI::geom::CartesianGridGeometry<NDIM>& grid_geom) const;
 

@@ -1,0 +1,11 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 3
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+At beginning of timestep # 0
+Program abort called with error message
+
+    INSStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy():
+  the velocity has TRACTION conditions with b != 0 on the physical boundary with location index 3 at time 0.000125, but its data have one ghost cell, because there were no such conditions at the start or restart of the run
+  set the input key use_traction_ghost_cell_width = TRUE so that such a boundary may appear later
+
