@@ -1,0 +1,3 @@
+Fixed: Build the null space of IBAMR::PETScKrylovStaggeredStokesSolver from the flags of setComponentsHaveNullSpace() if setNullSpace() sets none.
+<br>
+(Boyce Griffith, 2026/12/17)
