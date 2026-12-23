@@ -2181,11 +2181,7 @@ LSiloDataWriter::buildVecScatters(AO& ao, const int level_number)
     }
 
     // Map Lagrangian indices to PETSc indices.
-    std::vector<int> ao_dummy(1, -1);
-    ierr = AOApplicationToPetsc(
-        ao,
-        (!ref_is_idxs.empty() ? static_cast<int>(ref_is_idxs.size()) : static_cast<int>(ao_dummy.size())),
-        (!ref_is_idxs.empty() ? &ref_is_idxs[0] : &ao_dummy[0]));
+    ierr = AOApplicationToPetsc(ao, static_cast<int>(ref_is_idxs.size()), ref_is_idxs.data());
     IBTK_CHKERRQ(ierr);
 
     // Setup IS indices for all necessary data depths.
