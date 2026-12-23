@@ -37,6 +37,8 @@
 // Headers for application-specific algorithm/data structure objects
 #include <ibamr/IBExplicitHierarchyIntegrator.h>
 #include <ibamr/IBFEMethod.h>
+#include <ibamr/IBFESurfaceMethod.h>
+#include <ibamr/IIMethod.h>
 #include <ibamr/INSCollocatedHierarchyIntegrator.h>
 #include <ibamr/INSStaggeredHierarchyIntegrator.h>
 
@@ -157,15 +159,43 @@ main(int argc, char** argv)
 
         Pointer<Database> input_db = app_initializer->getInputDatabase();
 
+        // Optional test settings: the method that interpolates, and a surface
+        // mesh for the surface methods.
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        const std::string method = test_db ? test_db->getStringWithDefault("method", "IBFEMethod") : "IBFEMethod";
+        const bool surface_mesh = test_db && test_db->getBoolWithDefault("surface_mesh", false);
+        TBOX_ASSERT(surface_mesh == (method != "IBFEMethod"));
+
         // Create a simple FE mesh.
-        ReplicatedMesh mesh(init.comm(), NDIM);
+        ReplicatedMesh mesh(init.comm(), surface_mesh ? NDIM - 1 : NDIM);
         const double dx = input_db->getDouble("DX");
         string elem_type = input_db->getString("ELEM_TYPE");
         const double R = 0.2;
 
         // we want R/2^n_refinements = dx so that we have roughly equal spacing for both elements and cells
         const int n_refinements = int(std::log2(R / dx));
-        if (elem_type == "TET4" || elem_type == "TET10")
+        if (surface_mesh)
+        {
+            // The boundary of a rectangle in the middle of the domain.
+            TBOX_ASSERT(NDIM == 2);
+            Pointer<Database> geom_db = app_initializer->getComponentDatabase("CartesianGeometry");
+            std::array<double, NDIM> x_lo, x_up;
+            geom_db->getDoubleArray("x_lo", x_lo.data(), NDIM);
+            geom_db->getDoubleArray("x_up", x_up.data(), NDIM);
+            const double width = x_up[0] - x_lo[0];
+            const double height = x_up[1] - x_lo[1];
+            ReplicatedMesh solid_mesh(init.comm(), NDIM);
+            MeshTools::Generation::build_square(solid_mesh,
+                                                4,
+                                                4,
+                                                x_lo[0] + 0.25 * width,
+                                                x_lo[0] + 0.75 * width,
+                                                x_lo[1] + 0.25 * height,
+                                                x_lo[1] + 0.75 * height,
+                                                Utility::string_to_enum<ElemType>(elem_type));
+            solid_mesh.get_boundary_info().sync(mesh);
+        }
+        else if (elem_type == "TET4" || elem_type == "TET10")
         {
             const int n_cells = std::ceil(R / dx);
             MeshTools::Generation::build_cube(
@@ -251,12 +281,28 @@ main(int argc, char** argv)
             TBOX_ERROR("Unsupported solver type: " << solver_type << "\n"
                                                    << "Valid options are: COLLOCATED, STAGGERED");
         }
-        Pointer<IBFEMethod> ib_method_ops =
-            new IBFEMethod("IBFEMethod",
-                           app_initializer->getComponentDatabase("IBFEMethod"),
-                           &mesh,
-                           app_initializer->getComponentDatabase("GriddingAlgorithm")->getInteger("max_levels"),
-                           false);
+        const int max_levels = app_initializer->getComponentDatabase("GriddingAlgorithm")->getInteger("max_levels");
+        Pointer<Database> method_db = app_initializer->getComponentDatabase(method);
+        Pointer<IBFEMethod> ibfe_ops;
+        Pointer<IBFESurfaceMethod> surface_ops;
+        Pointer<IIMethod> iim_ops;
+        Pointer<IBStrategy> ib_method_ops;
+        if (method == "IBFEMethod")
+        {
+            ibfe_ops = new IBFEMethod(method, method_db, &mesh, max_levels, false);
+            ib_method_ops = ibfe_ops;
+        }
+        else if (method == "IBFESurfaceMethod")
+        {
+            surface_ops = new IBFESurfaceMethod(method, method_db, &mesh, max_levels, false);
+            ib_method_ops = surface_ops;
+        }
+        else
+        {
+            TBOX_ASSERT(method == "IIMethod");
+            iim_ops = new IIMethod(method, method_db, &mesh, max_levels, false);
+            ib_method_ops = iim_ops;
+        }
         Pointer<IBHierarchyIntegrator> time_integrator =
             new IBExplicitHierarchyIntegrator("IBHierarchyIntegrator",
                                               app_initializer->getComponentDatabase("IBHierarchyIntegrator"),
@@ -277,9 +323,22 @@ main(int argc, char** argv)
                                         false);
 
         // Configure the IBFE solver.
-        ib_method_ops->registerInitialCoordinateMappingFunction(coordinate_mapping_function);
-        ib_method_ops->initializeFEEquationSystems();
-        ib_method_ops->initializeFEData();
+        if (ibfe_ops)
+        {
+            ibfe_ops->registerInitialCoordinateMappingFunction(coordinate_mapping_function);
+            ibfe_ops->initializeFEEquationSystems();
+            ibfe_ops->initializeFEData();
+        }
+        else if (surface_ops)
+        {
+            surface_ops->initializeFEEquationSystems();
+            surface_ops->initializeFEData();
+        }
+        else
+        {
+            iim_ops->initializeFEEquationSystems();
+            iim_ops->initializeFEData();
+        }
         time_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
 
         Pointer<CartGridFunction> u_init = new muParserCartGridFunction(
@@ -292,9 +351,9 @@ main(int argc, char** argv)
         const Pointer<VariableContext> u_ghost_ctx = var_db->getContext("u_ghost");
 
         int n_ghosts = 3;
-        if (app_initializer->getComponentDatabase("IBFEMethod")->keyExists("min_ghost_cell_width"))
+        if (method_db->keyExists("min_ghost_cell_width"))
         {
-            n_ghosts = app_initializer->getComponentDatabase("IBFEMethod")->getInteger("min_ghost_cell_width");
+            n_ghosts = method_db->getInteger("min_ghost_cell_width");
         }
         const int u_ghost_idx = var_db->registerVariableAndContext(u_var, u_ghost_ctx, n_ghosts);
 
@@ -329,18 +388,24 @@ main(int argc, char** argv)
         ib_method_ops->interpolateVelocity(u_ghost_idx, {}, {}, 0.0);
 
         {
-            const std::string& velocity_name = ib_method_ops->getVelocitySystemName();
-            const std::string& displacement_name = ib_method_ops->getCurrentCoordinatesSystemName();
-            EquationSystems* equation_systems = ib_method_ops->getFEDataManager()->getEquationSystems();
+            const std::string velocity_name = ibfe_ops    ? ibfe_ops->getVelocitySystemName() :
+                                              surface_ops ? IBFESurfaceMethod::VELOCITY_SYSTEM_NAME :
+                                                            IIMethod::VELOCITY_SYSTEM_NAME;
+            const std::string displacement_name = ibfe_ops    ? ibfe_ops->getCurrentCoordinatesSystemName() :
+                                                  surface_ops ? IBFESurfaceMethod::COORDS_SYSTEM_NAME :
+                                                                IIMethod::COORDS_SYSTEM_NAME;
+            FEDataManager* const fe_data_manager = ibfe_ops    ? ibfe_ops->getFEDataManager() :
+                                                   surface_ops ? surface_ops->getFEDataManager() :
+                                                                 iim_ops->getFEDataManager();
+            EquationSystems* equation_systems = fe_data_manager->getEquationSystems();
             System& velocity_system = equation_systems->get_system(velocity_name);
             System& displacement_system = equation_systems->get_system(displacement_name);
 
             const unsigned int n_vars = velocity_system.n_vars();
             const DofMap& dof_map = velocity_system.get_dof_map();
-            FEDataManager::SystemDofMapCache& X_dof_map_cache =
-                *(ib_method_ops->getFEDataManager()->getDofMapCache(displacement_name));
+            FEDataManager::SystemDofMapCache& X_dof_map_cache = *(fe_data_manager->getDofMapCache(displacement_name));
             FEDataManager::SystemDofMapCache& velocity_dof_map_cache =
-                *(ib_method_ops->getFEDataManager()->getDofMapCache(velocity_name));
+                *(fe_data_manager->getDofMapCache(velocity_name));
             FEType fe_type = dof_map.variable_type(0);
 
             PetscVector<double>& current_velocity =
@@ -348,10 +413,11 @@ main(int argc, char** argv)
             PetscVector<double>& current_X =
                 *dynamic_cast<PetscVector<double>*>(displacement_system.current_local_solution.get());
 
-            std::unique_ptr<FEBase> v_fe(FEBase::build(NDIM, fe_type));
-            std::unique_ptr<FEBase> X_fe(FEBase::build(NDIM, fe_type));
-            QGauss v_qrule(NDIM, FIFTH);
-            QGauss X_qrule(NDIM, FIFTH);
+            const unsigned int dim = mesh.mesh_dimension();
+            std::unique_ptr<FEBase> v_fe(FEBase::build(dim, fe_type));
+            std::unique_ptr<FEBase> X_fe(FEBase::build(dim, fe_type));
+            QGauss v_qrule(dim, FIFTH);
+            QGauss X_qrule(dim, FIFTH);
             v_fe->attach_quadrature_rule(&v_qrule);
             X_fe->attach_quadrature_rule(&X_qrule);
             const std::vector<std::vector<Real>>& v_phi = v_fe->get_phi();
@@ -418,15 +484,39 @@ main(int argc, char** argv)
                 }
             }
 
-            plog << "max vertex distance: " << IBTK_MPI::maxReduction(max_vertex_distance) << std::endl;
-            plog << "max norm errors: ";
-            for (double& max_error : max_norm_errors) max_error = IBTK_MPI::maxReduction(max_error);
-            plog << std::setprecision(20);
-            for (unsigned int i = 0; i < n_vars - 1; ++i)
+            if (test_db && test_db->getBoolWithDefault("check_nodal_constant", false))
             {
-                plog << max_norm_errors[i] << "   ";
+                // A constant velocity must be interpolated to that constant at
+                // every node.
+                double max_nodal_error = 0.0;
+                std::vector<dof_id_type> v_node_dofs;
+                for (const Node* const node : mesh.local_node_ptr_range())
+                {
+                    for (unsigned int var_n = 0; var_n < n_vars; ++var_n)
+                    {
+                        dof_map.dof_indices(node, v_node_dofs, var_n);
+                        const double exact_value = exact_solution.value(*node, var_n);
+                        for (const dof_id_type i : v_node_dofs)
+                            max_nodal_error = std::max(max_nodal_error, std::abs(current_velocity(i) - exact_value));
+                    }
+                }
+                max_nodal_error = IBTK_MPI::maxReduction(max_nodal_error);
+                const bool passed = max_nodal_error <= 1.0e-8;
+                plog << "nodal velocity equals the constant: " << (passed ? "passed" : "failed") << std::endl;
+                if (!passed) plog << "  max error: " << max_nodal_error << std::endl;
             }
-            plog << max_norm_errors[n_vars - 1] << std::endl;
+            else
+            {
+                plog << "max vertex distance: " << IBTK_MPI::maxReduction(max_vertex_distance) << std::endl;
+                plog << "max norm errors: ";
+                for (double& max_error : max_norm_errors) max_error = IBTK_MPI::maxReduction(max_error);
+                plog << std::setprecision(20);
+                for (unsigned int i = 0; i < n_vars - 1; ++i)
+                {
+                    plog << max_norm_errors[i] << "   ";
+                }
+                plog << max_norm_errors[n_vars - 1] << std::endl;
+            }
 
             // For testing purposes its sometimes useful to look at the diagonal
             // mass matrix
