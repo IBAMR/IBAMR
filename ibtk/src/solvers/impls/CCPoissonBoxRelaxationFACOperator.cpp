@@ -15,7 +15,6 @@
 
 #include <ibtk/CCPoissonBoxRelaxationFACOperator.h>
 #include <ibtk/CCPoissonSolverManager.h>
-#include <ibtk/CartCellDoubleCubicCoarsen.h>
 #include <ibtk/CartCellDoubleQuadraticCFInterpolation.h>
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CellNoCornersFillPattern.h>
@@ -27,6 +26,7 @@
 #include <ibtk/PoissonFACPreconditionerStrategy.h>
 #include <ibtk/PoissonSolver.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/transfer_operator_registration.h>
 #include <ibtk/solver_utilities.h>
 
 #include <tbox/Array.h>
@@ -604,7 +604,7 @@ CCPoissonBoxRelaxationFACOperator::initializeOperatorStateSpecialized(const SAMR
 
     // Setup specialized transfer operators.
     Pointer<CartesianGridGeometry<NDIM>> geometry = d_hierarchy->getGridGeometry();
-    IBTK_DO_ONCE(geometry->addSpatialCoarsenOperator(new CartCellDoubleCubicCoarsen()););
+    detail::register_ibtk_transfer_operators(*geometry);
 
     // Setup coarse-fine interface and physical boundary operators.
     d_cf_bdry_op = new CartCellDoubleQuadraticCFInterpolation();
