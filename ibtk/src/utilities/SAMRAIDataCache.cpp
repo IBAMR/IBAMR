@@ -41,6 +41,7 @@
 #include <Variable.h>
 #include <VariableDatabase.h>
 
+#include <algorithm>
 #include <utility>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
@@ -164,9 +165,10 @@ SAMRAIDataCache::setPatchHierarchy(Pointer<PatchHierarchy<NDIM>> hierarchy)
         (d_finest_ln != IBTK::invalid_level_number))
     {
         // Clean up allocated patch data on the old hierarchy.
+        const int old_finest_ln = std::min(d_finest_ln, d_hierarchy->getFinestLevelNumber());
         for (auto cloned_idx : d_all_cloned_patch_data_idxs)
         {
-            for (auto ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
+            for (auto ln = d_coarsest_ln; ln <= old_finest_ln; ++ln)
             {
                 Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
                 if (level->checkAllocated(cloned_idx)) level->deallocatePatchData(cloned_idx);
@@ -189,6 +191,7 @@ SAMRAIDataCache::resetLevels(const int coarsest_ln, const int finest_ln)
     if (d_hierarchy)
     {
         // Clean up allocated patch data on the old range of levels.
+        const int old_finest_ln = std::min(d_finest_ln, d_hierarchy->getFinestLevelNumber());
         for (auto cloned_idx : d_all_cloned_patch_data_idxs)
         {
             for (auto ln = d_coarsest_ln; ln < coarsest_ln; ++ln)
@@ -196,7 +199,7 @@ SAMRAIDataCache::resetLevels(const int coarsest_ln, const int finest_ln)
                 Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
                 if (level->checkAllocated(cloned_idx)) level->deallocatePatchData(cloned_idx);
             }
-            for (auto ln = finest_ln + 1; ln <= d_finest_ln; ++ln)
+            for (auto ln = finest_ln + 1; ln <= old_finest_ln; ++ln)
             {
                 Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
                 if (level->checkAllocated(cloned_idx)) level->deallocatePatchData(cloned_idx);
