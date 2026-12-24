@@ -601,7 +601,7 @@ c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scrobinphysbdryop22d(
-     &     u0,u1,u_gcw,
+     &     u,u_gcw,axis,
      &     location_index,
      &     ilower0,iupper0,
      &     ilower1,iupper1,
@@ -615,6 +615,8 @@ c     Input.
 c
       INTEGER u_gcw
 
+      INTEGER axis
+
       INTEGER location_index
 
       INTEGER ilower0,iupper0
@@ -625,10 +627,12 @@ c
 
       INTEGER adjoint_op
 c
-c     Input/Output.
+c     Input/Output.  The side-centered component u is normal to
+c     direction axis, so it has one more index along axis.
 c
-      REAL u0(SIDE2d0(ilower,iupper,u_gcw))
-      REAL u1(SIDE2d1(ilower,iupper,u_gcw))
+      REAL u(
+     &     ilower0-u_gcw:iupper0+u_gcw+1-min(1,abs(axis-0)),
+     &     ilower1-u_gcw:iupper1+u_gcw+1-min(1,abs(axis-1)))
 c
 c     Local variables.
 c
@@ -678,37 +682,41 @@ c
 
       endif
 
-      do j = blower1,bupper1
-         do i = blower0,bupper0+1
-            if ( (i .lt. ilower0) .or. (i .gt. iupper0+1) ) then
-               del = dble(abs(j-j_bdry))
-               if (adjoint_op .eq. 1) then
-                  u_g = u0(i,j)
-                  u0(i,j_bdry) = u0(i,j_bdry) + (1.d0+del)*u_g
-                  u0(i,j_bdry+j_shift) = u0(i,j_bdry+j_shift) - del*u_g
-               else
-                  u0(i,j) = (1.d0+del)*u0(i,j_bdry)
-     &                 - del*u0(i,j_bdry+j_shift)
-               endif
-            endif
-         enddo
-      enddo
-
-      do j = blower1,bupper1+1
-         if ( (j .lt. ilower1) .or. (j .gt. iupper1+1) ) then
-            do i = blower0,bupper0
-               del = dble(abs(i-i_bdry))
-               if (adjoint_op .eq. 1) then
-                  u_g = u1(i,j)
-                  u1(i_bdry,j) = u1(i_bdry,j) + (1.d0+del)*u_g
-                  u1(i_bdry+i_shift,j) = u1(i_bdry+i_shift,j) - del*u_g
-               else
-                  u1(i,j) = (1.d0+del)*u1(i_bdry,j)
-     &                 - del*u1(i_bdry+i_shift,j)
+      if (axis .eq. 0) then
+         do j = blower1,bupper1
+            do i = blower0,bupper0+1
+               if ( (i .lt. ilower0) .or. (i .gt. iupper0+1) ) then
+                  del = dble(abs(j-j_bdry))
+                  if (adjoint_op .eq. 1) then
+                     u_g = u(i,j)
+                     u(i,j_bdry) = u(i,j_bdry) + (1.d0+del)*u_g
+                     u(i,j_bdry+j_shift) = u(i,j_bdry+j_shift) - del*u_g
+                  else
+                     u(i,j) = (1.d0+del)*u(i,j_bdry)
+     &                    - del*u(i,j_bdry+j_shift)
+                  endif
                endif
             enddo
-         endif
-      enddo
+         enddo
+      endif
+
+      if (axis .eq. 1) then
+         do j = blower1,bupper1+1
+            if ( (j .lt. ilower1) .or. (j .gt. iupper1+1) ) then
+               do i = blower0,bupper0
+                  del = dble(abs(i-i_bdry))
+                  if (adjoint_op .eq. 1) then
+                     u_g = u(i,j)
+                     u(i_bdry,j) = u(i_bdry,j) + (1.d0+del)*u_g
+                     u(i_bdry+i_shift,j) = u(i_bdry+i_shift,j) - del*u_g
+                  else
+                     u(i,j) = (1.d0+del)*u(i_bdry,j)
+     &                    - del*u(i_bdry+i_shift,j)
+                  endif
+               enddo
+            endif
+         enddo
+      endif
 c
       return
       end
