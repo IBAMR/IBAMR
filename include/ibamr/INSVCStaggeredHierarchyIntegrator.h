@@ -283,6 +283,9 @@ public:
     /*!
      * \brief Register BrinkmanPenalizationStrategy objects to add Brinkman penalization term
      * in the momentum equation.
+     *
+     * \note INSVCStaggeredNonConservativeHierarchyIntegrator does not apply Brinkman
+     * penalization and stops with an error.
      */
     virtual void
     registerBrinkmanPenalizationStrategy(SAMRAI::tbox::Pointer<IBAMR::BrinkmanPenalizationStrategy> brinkman_force);

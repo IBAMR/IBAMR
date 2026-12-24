@@ -28,6 +28,7 @@
 #include <StandardTagAndInitialize.h>
 
 // Headers for application-specific algorithm/data structure objects
+#include <ibamr/BrinkmanPenalizationStrategy.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredNonConservativeHierarchyIntegrator.h>
 
@@ -82,6 +83,23 @@ public:
 
 private:
     CellDoubleConstantRefine<NDIM> d_constant_refine;
+};
+
+// A Brinkman penalization strategy that penalizes no region, for testing registration.
+class EmptyBrinkmanPenalization : public BrinkmanPenalizationStrategy
+{
+public:
+    EmptyBrinkmanPenalization() : BrinkmanPenalizationStrategy("EmptyBrinkmanPenalization", false)
+    {
+    }
+
+    void computeBrinkmanVelocity(int /*u_idx*/, double /*time*/, int /*cycle_num*/) override
+    {
+    }
+
+    void demarcateBrinkmanZone(int /*u_idx*/, double /*time*/, int /*cycle_num*/) override
+    {
+    }
 };
 
 // Function prototypes
@@ -254,6 +272,12 @@ main(int argc, char* argv[])
             Pointer<CartGridFunction> f_fcn = new muParserCartGridFunction(
                 "f_fcn", app_initializer->getComponentDatabase("ForcingFunction"), grid_geometry);
             time_integrator->registerBodyForceFunction(f_fcn);
+        }
+
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        if (test_db && test_db->getBoolWithDefault("register_brinkman_penalization", false))
+        {
+            time_integrator->registerBrinkmanPenalizationStrategy(new EmptyBrinkmanPenalization());
         }
 
         // Set up visualization plot file writers.
