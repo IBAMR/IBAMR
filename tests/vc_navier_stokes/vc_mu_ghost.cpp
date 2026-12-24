@@ -92,6 +92,8 @@ main(int argc, char* argv[])
             "mu_fcn", app_initializer->getComponentDatabase("ViscosityFunction"), grid_geometry);
         ins_integrator->registerViscosityVariable(mu_var);
         ins_integrator->registerViscosityInitialConditions(mu_fcn);
+        ins_integrator->registerResetFluidViscosityFcn(&callSetFluidPropertyCallbackFunction,
+                                                       static_cast<void*>(mu_fcn.getPointer()));
         std::unique_ptr<muParserRobinBcCoefs> mu_bc_coef;
         if (test_db->getBoolWithDefault("register_viscosity_boundary_conditions", true))
         {
