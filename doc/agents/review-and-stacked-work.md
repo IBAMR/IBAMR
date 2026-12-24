@@ -16,6 +16,9 @@ summary.
 
 ## Stacked changes
 
+- Stack a PR on another PR if and only if its code or tests require the other PR's
+  code. Otherwise base it on `master`. Check the dependencies in the diffs before
+  every push of a stack.
 - For stacked work, inspect each unit relative to its intended predecessor,
   including comments, helpers, and fixtures. After an authorized rewrite, preserve
   recovery refs, replay only the child's own interval, coordinate with its owner,
