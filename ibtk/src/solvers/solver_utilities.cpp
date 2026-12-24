@@ -279,23 +279,15 @@ set_fixed_iteration_ksp_defaults(GeneralSolver* solver, const SAMRAI::tbox::Poin
     return;
 } // set_fixed_iteration_ksp_defaults
 
-// hypre defines HYPRE_RELEASE_NUMBER in version 2.21 and newer.
-#if HYPRE_RELEASE_NUMBER >= 22100
+// Before version 2.29, hypre creates its state on first use, so it needs no explicit initialization.
+#if HYPRE_RELEASE_NUMBER >= 22900
 namespace
 {
-#if HYPRE_RELEASE_NUMBER < 22900
-// These versions of hypre cannot report whether hypre is initialized.
-bool s_hypre_initialized = false;
-#endif
-
 PetscErrorCode
 finalize_hypre()
 {
     PetscFunctionBeginUser;
     HYPRE_Finalize();
-#if HYPRE_RELEASE_NUMBER < 22900
-    s_hypre_initialized = false;
-#endif
     PetscFunctionReturn(0);
 }
 } // namespace
@@ -310,14 +302,6 @@ initialize_hypre()
         HYPRE_Initialize();
         const int ierr = PetscRegisterFinalize(finalize_hypre);
         IBTK_CHKERRQ(ierr);
-    }
-#elif HYPRE_RELEASE_NUMBER >= 22100
-    if (!s_hypre_initialized)
-    {
-        HYPRE_Init();
-        const int ierr = PetscRegisterFinalize(finalize_hypre);
-        IBTK_CHKERRQ(ierr);
-        s_hypre_initialized = true;
     }
 #endif
     return;
