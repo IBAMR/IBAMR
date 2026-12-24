@@ -128,6 +128,22 @@ struct BoundaryConditionCoefficients
 };
 
 /*!
+ * \brief The weights of the affine rule that sets one ghost value from interior values and the coefficient g of a Robin
+ * boundary condition a u + b du/dn = g:
+ *
+ * u_ghost = sum over j < num_interior_values of interior_weights[j] u(interior_layers[j]) + g_weight g.
+ *
+ * Layer 0 is the cells next to the boundary, and layer j lies j cells further inward.
+ */
+struct GhostValueWeights
+{
+    int num_interior_values = 0;
+    std::array<int, 3> interior_layers = {};
+    std::array<double, 3> interior_weights = {};
+    double g_weight = 0.0;
+};
+
+/*!
  * \brief A physical boundary scheme sets ghost values at the physical boundary of a patch from interior values and, for
  * schemes that use them, boundary condition coefficients.
  *
@@ -158,6 +174,11 @@ struct BoundaryConditionCoefficients
  * the same arguments as complete() and compose(). They accumulate the ghost values into the interior values. They are
  * the transposes of complete() and compose() as linear operators on the values, if the coefficients are fixed.
  * hasTranspose() returns whether the scheme provides them.
+ *
+ * A scheme that uses the coefficients can also provide
+ * <code>GhostValueWeights ghostValueWeights(double a, double b, double dx, int ghost_layer) const</code>, the weights
+ * of the rule by which complete() sets a value of cell-centered data or of a tangential component of side-centered
+ * data.
  *
  * A handle is copyable and shares an immutable model of the scheme, like the handle of the coarse-fine interpolation
  * scheme. The operations of the model are const, so sharing gives the handle value semantics.
@@ -200,6 +221,17 @@ public:
      * \brief Return whether the scheme provides the transposes.
      */
     bool hasTranspose() const;
+
+    /*!
+     * \brief Return the weights of the rule by which complete() sets the value of cell-centered data, or of a
+     * tangential component of side-centered data, in ghost layer ghost_layer at one location on the boundary, for the
+     * boundary condition coefficients a and b.
+     *
+     * The argument dx is the grid spacing normal to the boundary. Ghost layer 0 is the layer of ghost cells next to the
+     * boundary. The transpose of the rule adds interior_weights[j] times the ghost value to the interior value in layer
+     * interior_layers[j].
+     */
+    GhostValueWeights ghostValueWeights(double a, double b, double dx, int ghost_layer) const;
 
     /*!
      * \name Boundary boxes of codimension one.
@@ -300,7 +332,7 @@ private:
  * \brief Return the scheme that sets the ghost values by linear interpolation of the Robin boundary condition.
  *
  * The scheme uses the first cell or face inward from the boundary and the coefficients a, b, and g, and reads one cell
- * beyond the first. It provides the transposes.
+ * beyond the first. It provides the transposes and ghostValueWeights().
  */
 PhysicalBoundaryScheme make_linear_robin_physical_boundary_scheme();
 

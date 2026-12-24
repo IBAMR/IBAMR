@@ -144,6 +144,21 @@ struct has_side_physical_boundary_transpose<
     : std::true_type
 {
 };
+
+template <class Scheme, class = void>
+struct has_physical_boundary_ghost_value_weights : std::false_type
+{
+};
+
+template <class Scheme>
+struct has_physical_boundary_ghost_value_weights<
+    Scheme,
+    std::void_t<decltype(std::declval<const Scheme&>().ghostValueWeights(std::declval<double>(),
+                                                                         std::declval<double>(),
+                                                                         std::declval<double>(),
+                                                                         std::declval<int>()))>> : std::true_type
+{
+};
 } // namespace detail
 
 class PhysicalBoundaryScheme::Operations
@@ -158,6 +173,8 @@ public:
     virtual bool usesCoefficients() const = 0;
 
     virtual bool hasTranspose() const = 0;
+
+    virtual GhostValueWeights ghostValueWeights(double a, double b, double dx, int ghost_layer) const = 0;
 
     virtual void complete(const BoundaryConditionCoefficients* coefficients,
                           SAMRAI::pdat::CellData<NDIM, double>& data,
@@ -457,6 +474,19 @@ public:
         else
         {
             unsupported("the transposes for side-centered data");
+        }
+    }
+
+    GhostValueWeights ghostValueWeights(double a, double b, double dx, int ghost_layer) const override
+    {
+        if constexpr (detail::has_physical_boundary_ghost_value_weights<Scheme>::value)
+        {
+            return d_scheme.ghostValueWeights(a, b, dx, ghost_layer);
+        }
+        else
+        {
+            unsupported("ghostValueWeights()");
+            return {};
         }
     }
 
