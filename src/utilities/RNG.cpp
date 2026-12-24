@@ -15,6 +15,8 @@
 
 #include <ibamr/RNG.h>
 
+#include <ibtk/IBTK_MPI.h>
+
 #include <tbox/PIO.h>
 #include <tbox/Utilities.h>
 
@@ -258,8 +260,8 @@ RNG::parallel_seed(int global_seed)
     int size, rank;
     static const int mpi_root = 0;
 
-    MPI_Comm_size(MPI_COMM_WORLD, &size);
-    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(IBTK_MPI::getCommunicator(), &size);
+    MPI_Comm_rank(IBTK_MPI::getCommunicator(), &rank);
 
     std::vector<int> seeds(size);
 
@@ -308,7 +310,7 @@ RNG::parallel_seed(int global_seed)
         }
 
         // Communicate the seeds.
-        MPI_Scatter(seeds.data(), 1, MPI_INT, &seed, 1, MPI_INT, mpi_root, MPI_COMM_WORLD);
+        MPI_Scatter(seeds.data(), 1, MPI_INT, &seed, 1, MPI_INT, mpi_root, IBTK_MPI::getCommunicator());
 
         // Output the local seed to the log file for debugging purposes.
         plog << "Verifying parallel seed:\n";
