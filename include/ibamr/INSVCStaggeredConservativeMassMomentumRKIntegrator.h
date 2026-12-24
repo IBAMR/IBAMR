@@ -21,7 +21,12 @@
 #include <ibamr/config.h>
 
 #include <ibamr/STSMassFluxIntegrator.h>
+#include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 
+namespace IBTK
+{
+class RobinPhysBdryPatchStrategy;
+} // namespace IBTK
 namespace SAMRAI
 {
 namespace solv
@@ -116,11 +121,28 @@ public:
     virtual void deallocateSTSIntegrator() override;
 
     //\}
-    /*
-     * \brief Set the boundary condition object for the side-centered velocity.
+
+    /*!
+     * \brief Set the operator that fills the ghost values of the side-centered velocity at physical boundaries. The
+     * caller owns the operator, which must not be null.
      */
+    void setSideCenteredVelocityPhysBdryOp(IBTK::RobinPhysBdryPatchStrategy* u_phys_bdry_op);
+
+    /*!
+     * \brief Set the Robin coefficients of the side-centered velocity, which the integrator uses in place of a
+     * velocity boundary operator.
+     *
+     * \deprecated Use setSideCenteredVelocityPhysBdryOp().
+     */
+    IBTK_DEPRECATED("Use setSideCenteredVelocityPhysBdryOp().")
     void setSideCenteredVelocityBoundaryConditions(
         const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_sc_bc_coefs);
+
+    /*!
+     * \brief Return the ghost width of the velocity that this integrator fills through the divergence-free velocity
+     * boundary operator. The width depends on the velocity convective limiter.
+     */
+    SAMRAI::hier::IntVector<NDIM> getVelocityGhostWidth() const;
 
     /*!
      * \brief Get the newly constructed side-centered density patch data index.
@@ -205,6 +227,25 @@ protected:
      * \brief Enforce divergence free condition at the coarse-fine interface to ensure conservation of mass.
      */
     void enforceDivergenceFreeConditionAtCoarseFineInterface(const int U_idx);
+
+    // Operator that fills the side-centered velocity ghost values at physical boundaries. If it is null, the
+    // integrator fills them with the Robin coefficients d_u_bc_coefs, as setSideCenteredVelocityBoundaryConditions()
+    // requests.
+    IBTK::RobinPhysBdryPatchStrategy* d_u_phys_bdry_op = nullptr;
+    std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_u_bc_coefs;
+    SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> d_bc_helper;
+
+    /*!
+     * \brief Set up the Robin coefficients for the fill of the scratch velocity, if there is no velocity boundary
+     * operator.
+     */
+    void setupRobinVelocityFill(bool homogeneous_bc);
+
+    /*!
+     * \brief Set the normal velocity ghost values of the Robin fill and reset the Robin coefficients, if there is no
+     * velocity boundary operator.
+     */
+    void finishRobinVelocityFill();
 
     // Cached communications operators.
     std::string d_velocity_bdry_extrap_type = "CONSTANT";

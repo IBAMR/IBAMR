@@ -163,6 +163,12 @@ public:
 
 protected:
     /*!
+     * Return the ghost width of the velocity that the mass and momentum integrator fills through the divergence-free
+     * velocity boundary operator.
+     */
+    SAMRAI::hier::IntVector<NDIM> getConvectiveVelocityGhostWidth() const override;
+
+    /*!
      * Synchronously advance each level in the hierarchy over the given time
      * increment.
      */
