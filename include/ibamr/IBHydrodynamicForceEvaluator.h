@@ -101,6 +101,10 @@ public:
     /*!
      * \brief Default constructor.
      *
+     * The velocity data have two ghost cells, because the coarse-fine interpolation reads the normal stress term of
+     * TRACTION conditions in two layers. Registered after the patch hierarchy is built, they require that its maximum
+     * ghost width be at least two, as it is with IB data or with an INS integrator that has TRACTION conditions.
+     *
      * \param rho Fluid/structure density.
      * \param mu Fluid Viscosity.
      * \param current_time Current integration time.

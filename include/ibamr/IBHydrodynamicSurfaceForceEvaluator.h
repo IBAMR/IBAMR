@@ -91,6 +91,10 @@ class IBHydrodynamicSurfaceForceEvaluator : public virtual SAMRAI::tbox::Describ
 public:
     /*!
      * \brief Default constructor.
+     *
+     * The velocity data have two ghost cells, because the coarse-fine interpolation reads the normal stress term of
+     * TRACTION conditions in two layers. Registered after the patch hierarchy is built, they require that its maximum
+     * ghost width be at least two, as it is with IB data or with an INS integrator that has TRACTION conditions.
      */
     IBHydrodynamicSurfaceForceEvaluator(std::string object_name,
                                         SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> ls_solid_var,

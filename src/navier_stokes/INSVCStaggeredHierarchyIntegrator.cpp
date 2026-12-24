@@ -565,6 +565,7 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
     d_Omega_var = new CellVariable<NDIM, double>(d_object_name + "::Omega", NDIM);
 #endif
     d_Div_U_var = new CellVariable<NDIM, double>(d_object_name + "::Div_U");
+    d_regrid_Phi_var = new CellVariable<NDIM, double>(d_object_name + "::regrid_Phi");
 
     d_U_regrid_var = new SideVariable<NDIM, double>(d_object_name + "::U_regrid");
     d_U_src_var = new SideVariable<NDIM, double>(d_object_name + "::U_src");
@@ -833,6 +834,14 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     d_hierarchy = hierarchy;
     d_gridding_alg = gridding_alg;
 
+    // With TRACTION conditions on a physical boundary, the coarse-fine interpolation of the velocity reads the normal
+    // stress term in two layers of the temporary coarse patches, so the scratch velocity and pressure have two ghost
+    // layers if usesTractionGhostCellWidth(grid_geom) says so. The vectors of the solvers are clones of these data. The
+    // answer uses the registered conditions, so it is stored before the solver coefficients are switched to homogeneous
+    // conditions below. A restarted run answers again, with the conditions at the restart time.
+    d_uses_traction_ghost_cell_width =
+        usesTractionGhostCellWidth(*Pointer<CartesianGridGeometry<NDIM>>(d_hierarchy->getGridGeometry()));
+
     // A zero initial velocity need not satisfy the registered conditions.
     if (!usePhysicalBcCoefsBeforeFirstTimeStep())
     {
@@ -946,6 +955,9 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     const IntVector<NDIM> no_ghosts = 0;
     const IntVector<NDIM> mu_cell_ghosts = MUCELLG;
 
+    const IntVector<NDIM> U_scratch_ghosts = *d_uses_traction_ghost_cell_width ? IntVector<NDIM>(2) : side_ghosts;
+    const IntVector<NDIM> P_scratch_ghosts = *d_uses_traction_ghost_cell_width ? IntVector<NDIM>(2) : cell_ghosts;
+
     registerVariable(d_U_old_current_idx,
                      d_U_old_new_idx,
                      d_U_old_scratch_idx,
@@ -959,7 +971,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
                      d_U_new_idx,
                      d_U_scratch_idx,
                      d_U_var,
-                     side_ghosts,
+                     U_scratch_ghosts,
                      d_U_coarsen_type,
                      d_U_refine_type,
                      d_U_init);
@@ -968,7 +980,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
                      d_P_new_idx,
                      d_P_scratch_idx,
                      d_P_var,
-                     cell_ghosts,
+                     P_scratch_ghosts,
                      d_P_coarsen_type,
                      d_P_refine_type,
                      d_P_init);
@@ -1125,6 +1137,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     }
     registerVariable(d_Omega_idx, d_Omega_var, no_ghosts, getCurrentContext());
     registerVariable(d_Div_U_idx, d_Div_U_var, cell_ghosts, getCurrentContext());
+    registerVariable(d_regrid_Phi_idx, d_regrid_Phi_var, cell_ghosts, getScratchContext(), false);
 
     // Register scratch variables that are maintained by the
     // INSVCStaggeredHierarchyIntegrator.
@@ -1180,7 +1193,8 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
 
     // Initialize and register variables used to compute INS coefficients
     d_pressure_D_var = new SideVariable<NDIM, double>(d_object_name + "::pressure_D");
-    d_pressure_D_idx = var_db->registerVariableAndContext(d_pressure_D_var, getCurrentContext(), side_ghosts);
+    // The data that d_side_synch_op synchronizes after the scratch velocity have its ghost cell width.
+    d_pressure_D_idx = var_db->registerVariableAndContext(d_pressure_D_var, getCurrentContext(), U_scratch_ghosts);
 
     d_pressure_rhs_D_var = new SideVariable<NDIM, double>(d_object_name + "::pressure_rhs_D");
     d_pressure_rhs_D_idx = var_db->registerVariableAndContext(d_pressure_rhs_D_var, getCurrentContext(), side_ghosts);
@@ -1189,7 +1203,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     d_velocity_C_idx = var_db->registerVariableAndContext(d_velocity_C_var, getCurrentContext(), no_ghosts);
 
     d_velocity_L_var = new SideVariable<NDIM, double>(d_object_name + "::velocity_L");
-    d_velocity_L_idx = var_db->registerVariableAndContext(d_velocity_L_var, getCurrentContext(), side_ghosts);
+    d_velocity_L_idx = var_db->registerVariableAndContext(d_velocity_L_var, getCurrentContext(), U_scratch_ghosts);
 
     d_velocity_rhs_C_var = new SideVariable<NDIM, double>(d_object_name + "::velocity_rhs_C");
     d_velocity_rhs_C_idx = var_db->registerVariableAndContext(d_velocity_rhs_C_var, getCurrentContext(), no_ghosts);

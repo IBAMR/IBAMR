@@ -87,7 +87,8 @@ IBHydrodynamicForceEvaluator::IBHydrodynamicForceEvaluator(std::string object_na
     d_p_var = new CellVariable<NDIM, double>(d_object_name + "::p_var", 1);
     Pointer<VariableContext> u_ctx = var_db->getContext(d_object_name + "::u_ctx");
     Pointer<VariableContext> p_ctx = var_db->getContext(d_object_name + "::p_ctx");
-    d_u_idx = var_db->registerVariableAndContext(d_u_var, u_ctx, /*ghost_width*/ 1);
+    // The coarse-fine interpolation reads the normal stress term of TRACTION conditions in two layers.
+    d_u_idx = var_db->registerVariableAndContext(d_u_var, u_ctx, /*ghost_width*/ 2);
     d_p_idx = var_db->registerVariableAndContext(d_p_var, p_ctx, /*ghost_width*/ 1);
 
     Pointer<SideVariable<NDIM, double>> wgt_var = new SideVariable<NDIM, double>(d_object_name + "::wgt_var", 1);
@@ -1266,6 +1267,7 @@ IBHydrodynamicForceEvaluator::fillPatchData(const int u_src_idx,
                                                                 /*CONSISTENT_TYPE_2_BDRY*/ false,
                                                                 p_ins_bc_coef,
                                                                 Pointer<VariableFillPattern<NDIM>>(nullptr));
+        transaction_comp[0].d_extend_coarse_data = false;
         Pointer<HierarchyGhostCellInterpolation> hier_bdry_fill = new HierarchyGhostCellInterpolation();
         hier_bdry_fill->initializeOperatorState(transaction_comp, patch_hierarchy);
         hier_bdry_fill->setHomogeneousBc(false);

@@ -66,7 +66,8 @@ namespace IBAMR
 namespace
 {
 static const int GLEVELSETG = 1;
-static const int GVELOCITYG = 1;
+// The coarse-fine interpolation reads the normal stress term of TRACTION conditions in two layers.
+static const int GVELOCITYG = 2;
 static const int GPRESSUREG = 1;
 static const int GVISCOSITYG = 1;
 } // namespace
@@ -538,6 +539,7 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
                                                          /*CONSISTENT_TYPE_2_BDRY*/ false,
                                                          p_bc_coef,
                                                          Pointer<VariableFillPattern<NDIM>>(nullptr));
+    p_transaction_comp.d_extend_coarse_data = false;
     Pointer<HierarchyGhostCellInterpolation> hier_p_bdry_fill = new HierarchyGhostCellInterpolation();
     hier_p_bdry_fill->initializeOperatorState(p_transaction_comp, patch_hierarchy);
     hier_p_bdry_fill->setHomogeneousBc(false);

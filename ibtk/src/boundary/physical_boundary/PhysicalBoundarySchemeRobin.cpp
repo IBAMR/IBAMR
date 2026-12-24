@@ -81,6 +81,7 @@ extern "C"
 {
     void CC_ROBIN_PHYS_BDRY_OP_1_X_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -104,6 +105,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -127,6 +129,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_OP_1_Y_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -150,6 +153,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -174,6 +178,7 @@ extern "C"
 #if (NDIM == 3)
     void CC_ROBIN_PHYS_BDRY_OP_1_Z_FC(double* U,
                                       const int& U_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -193,6 +198,7 @@ extern "C"
 
     void CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(double* U,
                                            const int& U_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -291,6 +297,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_OP_1_X_FC(double* u0,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -314,6 +321,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_OP_1_Y_FC(double* u1,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -338,6 +346,7 @@ extern "C"
 #if (NDIM == 3)
     void SC_ROBIN_PHYS_BDRY_OP_1_Z_FC(double* u2,
                                       const int& u_gcw,
+                                      const int& n_fill,
                                       const double* acoef,
                                       const double* bcoef,
                                       const double* gcoef,
@@ -358,6 +367,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(double* u1,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -381,6 +391,7 @@ extern "C"
 
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(double* u1,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -405,6 +416,7 @@ extern "C"
 #if (NDIM == 3)
     void SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(double* u2,
                                            const int& u_gcw,
+                                           const int& n_fill,
                                            const double* acoef,
                                            const double* bcoef,
                                            const double* gcoef,
@@ -488,6 +500,15 @@ get_ghost_width(const ArrayData<NDIM, double>& data, const Box<NDIM>& patch_box)
     return ghost_width;
 }
 
+// Return the number of ghost layers of a boundary box of codimension one that a fill sets: the number of cells of the
+// fill box normal to the boundary. The kernels set these layers, and the cells inward that they read depend on their
+// number.
+int
+get_fill_layers(const BoundaryBox<NDIM>& boundary_fill_box)
+{
+    return boundary_fill_box.getBox().numberCells(boundary_fill_box.getLocationIndex() / 2);
+}
+
 // Call the linear kernel for the boundary box with location index location_index that sets the ghost values of one
 // component of cell-centered data, or of a component of side-centered data tangential to the boundary. The kernel
 // reads the patch bounds of the component and the bounds of the tangential extent of the coefficients.
@@ -495,6 +516,7 @@ void
 cc_robin_linear_codim1(const int adjoint_op,
                        double* const U,
                        const int U_gcw,
+                       const int n_fill,
                        const BoundaryConditionCoefficients& coefficients,
                        const int location_index,
                        const Box<NDIM>& patch_box,
@@ -510,6 +532,7 @@ cc_robin_linear_codim1(const int adjoint_op,
     case 1: // upper x
         CC_ROBIN_PHYS_BDRY_OP_1_X_FC(U,
                                      U_gcw,
+                                     n_fill,
                                      acoef,
                                      bcoef,
                                      gcoef,
@@ -535,6 +558,7 @@ cc_robin_linear_codim1(const int adjoint_op,
     case 3: // upper y
         CC_ROBIN_PHYS_BDRY_OP_1_Y_FC(U,
                                      U_gcw,
+                                     n_fill,
                                      acoef,
                                      bcoef,
                                      gcoef,
@@ -561,6 +585,7 @@ cc_robin_linear_codim1(const int adjoint_op,
     case 5: // upper z
         CC_ROBIN_PHYS_BDRY_OP_1_Z_FC(U,
                                      U_gcw,
+                                     n_fill,
                                      acoef,
                                      bcoef,
                                      gcoef,
@@ -591,6 +616,7 @@ void
 cc_robin_quadratic_codim1(const int adjoint_op,
                           double* const U,
                           const int U_gcw,
+                          const int n_fill,
                           const BoundaryConditionCoefficients& coefficients,
                           const int location_index,
                           const Box<NDIM>& patch_box,
@@ -606,6 +632,7 @@ cc_robin_quadratic_codim1(const int adjoint_op,
     case 1: // upper x
         CC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(U,
                                           U_gcw,
+                                          n_fill,
                                           acoef,
                                           bcoef,
                                           gcoef,
@@ -631,6 +658,7 @@ cc_robin_quadratic_codim1(const int adjoint_op,
     case 3: // upper y
         CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(U,
                                           U_gcw,
+                                          n_fill,
                                           acoef,
                                           bcoef,
                                           gcoef,
@@ -657,6 +685,7 @@ cc_robin_quadratic_codim1(const int adjoint_op,
     case 5: // upper z
         CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(U,
                                           U_gcw,
+                                          n_fill,
                                           acoef,
                                           bcoef,
                                           gcoef,
@@ -686,6 +715,7 @@ void
 sc_robin_linear_codim1(const int adjoint_op,
                        double* const u,
                        const int u_gcw,
+                       const int n_fill,
                        const BoundaryConditionCoefficients& coefficients,
                        const int location_index,
                        const Box<NDIM>& patch_box,
@@ -699,6 +729,7 @@ sc_robin_linear_codim1(const int adjoint_op,
     {
         SC_ROBIN_PHYS_BDRY_OP_1_X_FC(u,
                                      u_gcw,
+                                     n_fill,
                                      acoef,
                                      bcoef,
                                      gcoef,
@@ -724,6 +755,7 @@ sc_robin_linear_codim1(const int adjoint_op,
     {
         SC_ROBIN_PHYS_BDRY_OP_1_Y_FC(u,
                                      u_gcw,
+                                     n_fill,
                                      acoef,
                                      bcoef,
                                      gcoef,
@@ -750,6 +782,7 @@ sc_robin_linear_codim1(const int adjoint_op,
     {
         SC_ROBIN_PHYS_BDRY_OP_1_Z_FC(u,
                                      u_gcw,
+                                     n_fill,
                                      acoef,
                                      bcoef,
                                      gcoef,
@@ -776,6 +809,7 @@ void
 sc_robin_quadratic_codim1(const int adjoint_op,
                           double* const u,
                           const int u_gcw,
+                          const int n_fill,
                           const BoundaryConditionCoefficients& coefficients,
                           const int location_index,
                           const Box<NDIM>& patch_box,
@@ -789,6 +823,7 @@ sc_robin_quadratic_codim1(const int adjoint_op,
     {
         SC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC(u,
                                           u_gcw,
+                                          n_fill,
                                           acoef,
                                           bcoef,
                                           gcoef,
@@ -814,6 +849,7 @@ sc_robin_quadratic_codim1(const int adjoint_op,
     {
         SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC(u,
                                           u_gcw,
+                                          n_fill,
                                           acoef,
                                           bcoef,
                                           gcoef,
@@ -840,6 +876,7 @@ sc_robin_quadratic_codim1(const int adjoint_op,
     {
         SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC(u,
                                           u_gcw,
+                                          n_fill,
                                           acoef,
                                           bcoef,
                                           gcoef,
@@ -1437,6 +1474,7 @@ PhysicalBoundarySchemeRobinLinearCell::computeGhostValuesOrTranspose(
     cc_robin_linear_codim1(adjoint_op,
                            data.getPointer(depth),
                            get_ghost_width(data, patch_geometry.patch_box),
+                           get_fill_layers(boundary_fill_box),
                            *coefficients,
                            boundary_fill_box.getLocationIndex(),
                            patch_geometry.patch_box,
@@ -1486,6 +1524,7 @@ PhysicalBoundarySchemeRobinLinearSide::computeGhostValuesOrTranspose(
         sc_robin_linear_codim1(adjoint_op,
                                data.getPointer(depth),
                                ghost_width,
+                               get_fill_layers(boundary_fill_box),
                                *coefficients,
                                location_index,
                                patch_geometry.patch_box,
@@ -1497,6 +1536,7 @@ PhysicalBoundarySchemeRobinLinearSide::computeGhostValuesOrTranspose(
         cc_robin_linear_codim1(adjoint_op,
                                data.getPointer(depth),
                                ghost_width,
+                               get_fill_layers(boundary_fill_box),
                                *coefficients,
                                location_index,
                                SideGeometry<NDIM>::toSideBox(patch_geometry.patch_box, *axis),
@@ -1543,6 +1583,7 @@ PhysicalBoundarySchemeRobinQuadraticCell::computeGhostValuesOrTranspose(
     cc_robin_quadratic_codim1(adjoint_op,
                               data.getPointer(depth),
                               get_ghost_width(data, patch_geometry.patch_box),
+                              get_fill_layers(boundary_fill_box),
                               *coefficients,
                               boundary_fill_box.getLocationIndex(),
                               patch_geometry.patch_box,
@@ -1592,6 +1633,7 @@ PhysicalBoundarySchemeRobinQuadraticSide::computeGhostValuesOrTranspose(
         sc_robin_quadratic_codim1(adjoint_op,
                                   data.getPointer(depth),
                                   ghost_width,
+                                  get_fill_layers(boundary_fill_box),
                                   *coefficients,
                                   location_index,
                                   patch_geometry.patch_box,
@@ -1603,6 +1645,7 @@ PhysicalBoundarySchemeRobinQuadraticSide::computeGhostValuesOrTranspose(
         cc_robin_quadratic_codim1(adjoint_op,
                                   data.getPointer(depth),
                                   ghost_width,
+                                  get_fill_layers(boundary_fill_box),
                                   *coefficients,
                                   location_index,
                                   SideGeometry<NDIM>::toSideBox(patch_geometry.patch_box, *axis),

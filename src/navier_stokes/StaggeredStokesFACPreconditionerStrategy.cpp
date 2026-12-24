@@ -579,6 +579,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                           CONSISTENT_TYPE_2_BDRY,
                                                           d_P_bc_coef,
                                                           cc_fill_pattern);
+    P_scratch_component.d_extend_coarse_data = false;
     std::vector<InterpolationTransactionComponent> U_P_components(2);
     U_P_components[0] = U_scratch_component;
     U_P_components[1] = P_scratch_component;
@@ -612,6 +613,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                                   CONSISTENT_TYPE_2_BDRY,
                                                                   d_P_bc_coef,
                                                                   cc_fill_pattern);
+    default_P_scratch_component.d_extend_coarse_data = false;
     std::vector<InterpolationTransactionComponent> default_U_P_components(2);
     default_U_P_components[0] = default_U_scratch_component;
     default_U_P_components[1] = default_P_scratch_component;
@@ -817,16 +819,32 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     }
     else
     {
+        IBTK::detail::CoarseFineGhostFill::ComponentSettings U_cf_component{ d_side_scratch_idx,
+                                                                             d_U_op_stencil_fill_pattern,
+                                                                             /*has_refine_op*/ true };
+        // The prolongation extends the coarse data beyond physical boundaries in one layer, the ghost cell width of the
+        // scratch data. The integrators give preconditioners the boundary conditions of the intermediate velocity,
+        // whose boundary data do not read the velocity unless the user's objects do, so one layer is enough; otherwise
+        // the coarse-fine fill stops.
+        if (IBTK::detail::allows_quadratic_coarse_data_extension(d_U_bc_coefs))
+        {
+            U_cf_component.coarse_data_extension = { IBTK::detail::CoarseDataExtension::Kind::QUADRATIC_ROBIN,
+                                                     /*ghost_layers*/ 1 };
+        }
+        U_cf_component.bc_coefs = d_U_bc_coefs;
+        // The pressure has no boundary condition where the velocity is prescribed, so its coarse data are
+        // extrapolated linearly, as in the residual fill.
+        IBTK::detail::CoarseFineGhostFill::ComponentSettings P_cf_component{ d_cell_scratch_idx,
+                                                                             d_P_op_stencil_fill_pattern,
+                                                                             /*has_refine_op*/ true };
+        P_cf_component.coarse_data_extension = { IBTK::detail::CoarseDataExtension::Kind::LINEAR_EXTRAPOLATION,
+                                                 /*ghost_layers*/ 1 };
         d_cf_fill = std::make_unique<IBTK::detail::CoarseFineGhostFill>(
             d_hierarchy,
             d_coarsest_ln,
             d_finest_ln,
-            std::vector<IBTK::detail::CoarseFineGhostFill::ComponentSettings>{ { d_side_scratch_idx,
-                                                                                 d_U_op_stencil_fill_pattern,
-                                                                                 /*has_refine_op*/ true },
-                                                                               { d_cell_scratch_idx,
-                                                                                 d_P_op_stencil_fill_pattern,
-                                                                                 /*has_refine_op*/ true } });
+            std::vector<IBTK::detail::CoarseFineGhostFill::ComponentSettings>{ U_cf_component, P_cf_component });
+        d_cf_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
     }
 
     var_db->mapIndexToVariable(d_side_scratch_idx, var);
@@ -838,10 +856,12 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     // Make space for saving communication schedules.  There is no need to
     // delete the old schedules first because we have deallocated the solver
     // state above.
+    // The coarse-fine fill comes last: it extends the coarse data of the temporary coarse patches beyond the physical
+    // boundaries, which the physical boundary fills would otherwise overwrite.
     std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
-    prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
     prolongation_refine_patch_strategies.push_back(d_U_bc_op);
     prolongation_refine_patch_strategies.push_back(d_P_bc_op);
+    prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
     d_prolongation_refine_patch_strategy = new RefinePatchStrategySet(
         prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
 

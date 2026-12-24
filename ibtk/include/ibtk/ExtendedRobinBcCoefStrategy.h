@@ -80,6 +80,15 @@ public:
                                           const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box,
                                           double fill_time) const;
 
+    /*!
+     * \brief Return whether the coarse-fine interpolation may extend the coarse data beyond the physical boundaries
+     * with the QUADRATIC Robin ghost values of these conditions. If an object of a component returns false, no fill of
+     * the component does so, and the coarse data keep the values of its physical boundary extrapolation, so that all
+     * fills with these conditions extend the coarse data alike. The answer must be the same on every process and for
+     * the whole run. The function reads no patch data. The default implementation returns true.
+     */
+    virtual bool allowsQuadraticCoarseDataExtension() const;
+
     //\}
 
 protected:

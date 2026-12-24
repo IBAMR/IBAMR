@@ -115,6 +115,7 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                                                              d_P_bc_coef,
                                                              d_P_fill_pattern,
                                                              d_bdry_interp_type);
+    transaction_comps[1].d_extend_coarse_data = false;
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(d_homogeneous_bc);
     StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(

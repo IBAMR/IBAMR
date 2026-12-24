@@ -208,6 +208,12 @@ INSVCStaggeredVelocityBcCoef::dependsOnTargetPatchData(const Patch<NDIM>& patch,
             detail::traction_data_depend_on_velocity(d_bc_coefs[d_comp_idx], d_comp_idx, patch, bdry_box, fill_time));
 } // dependsOnTargetPatchData
 
+bool
+INSVCStaggeredVelocityBcCoef::allowsQuadraticCoarseDataExtension() const
+{
+    return d_fluid_solver->muIsConstant();
+} // allowsQuadraticCoarseDataExtension
+
 void
 INSVCStaggeredVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,
                                          Pointer<ArrayData<NDIM, double>>& bcoef_data,

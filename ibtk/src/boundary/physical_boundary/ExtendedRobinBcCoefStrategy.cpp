@@ -64,6 +64,12 @@ ExtendedRobinBcCoefStrategy::dependsOnTargetPatchData(const Patch<NDIM>& /*patch
     return false;
 } // dependsOnTargetPatchData
 
+bool
+ExtendedRobinBcCoefStrategy::allowsQuadraticCoarseDataExtension() const
+{
+    return true;
+} // allowsQuadraticCoarseDataExtension
+
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
 /////////////////////////////// PRIVATE //////////////////////////////////////

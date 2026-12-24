@@ -13,13 +13,20 @@
 
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
+#include <ibtk/CartCellRobinPhysBdryOp.h>
+#include <ibtk/CartExtrapPhysBdryOp.h>
+#include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/CellNoCornersFillPattern.h>
+#include <ibtk/ExtendedRobinBcCoefStrategy.h>
+#include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/SideNoCornersFillPattern.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/ArrayDataTransaction.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
 #include <ibtk/private/CoarseFineInterpolationSchemeQuadraticCell.h>
 #include <ibtk/private/CoarseFineInterpolationSchemeQuadraticSide.h>
+#include <ibtk/private/PhysicalBoundaryScheme.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 #include <ibtk/private/periodic_image_offsets.h>
 
 #include <tbox/Array.h>
@@ -466,14 +473,31 @@ make_coarse_fine_interpolation_scheme(const bool is_side_data)
     return std::make_unique<CoarseFineInterpolationSchemeQuadraticCell>();
 } // make_coarse_fine_interpolation_scheme
 
+// The operator that applies a QUADRATIC_ROBIN extension of the coarse data beyond physical boundaries to the data
+// data_idx with the boundary conditions bc_coefs, or null for other extensions.
+std::unique_ptr<RobinPhysBdryPatchStrategy>
+make_robin_extension_op(const CoarseDataExtension& extension,
+                        const bool is_side_data,
+                        const int data_idx,
+                        const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs)
+{
+    if (extension.kind != CoarseDataExtension::Kind::QUADRATIC_ROBIN) return nullptr;
+    if (is_side_data)
+    {
+        return std::make_unique<CartSideRobinPhysBdryOp>(data_idx, bc_coefs, /*homogeneous_bc*/ false, "QUADRATIC");
+    }
+    return std::make_unique<CartCellRobinPhysBdryOp>(data_idx, bc_coefs, /*homogeneous_bc*/ false, "QUADRATIC");
+} // make_robin_extension_op
+
 } // namespace
 
 /////////////////////////////// COMPONENT FILL ///////////////////////////////
 
-// The fill of one component of CoarseFineGhostFill. The calls that read or write patch data use the data of the most
-// recent setDataIndices(). CoarseFineGhostFill calls the functions in this order:
-// - fill(): setDataIndices(), beginInputs(), the refine schedule (which calls postprocessRefine()), finishInputs(),
-//   setInputsCurrent(), computeValues();
+// The fill of one component of CoarseFineGhostFill, and the extension of its coarse data beyond physical boundaries.
+// The calls that read or write patch data use the data of the most recent setDataIndices(). CoarseFineGhostFill calls
+// the functions in this order:
+// - fill(): setDataIndices(), beginInputs(), the refine schedule (which calls extendCoarseData() and
+//   postprocessRefine()), finishInputs(), setInputsCurrent(), computeValues();
 // - prolong(): setDataIndices(), the refine schedule, setInputsCurrent();
 // - zero(), computeValues() and computeLocalValues(): setDataIndices(), then the call.
 class CoarseFineGhostFill::ComponentFill
@@ -490,8 +514,19 @@ public:
     // values, on the patch and on other patches (input_data_idx).
     void setDataIndices(int data_idx, int input_data_idx);
 
-    // The width of the coarse values that the scheme reads, which the refine schedule sets on coarse patches.
+    // Set the boundary conditions of a QUADRATIC_ROBIN extension of the coarse data.
+    void setPhysicalBcCoefs(const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs);
+
+    // Set whether the extension of the coarse data uses homogeneous boundary conditions.
+    void setHomogeneousBc(bool homogeneous_bc);
+
+    // The width of the coarse values that the scheme and the extension of the coarse data read, which the refine
+    // schedule sets on coarse patches.
     IntVector<NDIM> getRefineOpStencilWidth() const;
+
+    // Extend the data of a temporary coarse patch beyond the physical boundaries that it touches, at fill_time. The
+    // refine schedule calls this before the refine operator and postprocessRefine() read the data.
+    void extendCoarseData(Patch<NDIM>& coarse, double fill_time);
 
     // Store the interpolated coarse values of a fine patch of the hierarchy. The refine schedule calls this.
     void postprocessRefine(Patch<NDIM>& fine,
@@ -679,6 +714,14 @@ private:
     int d_input_gcw = 0;
 
     std::vector<LevelFillData> d_levels;
+
+    // The extension of the coarse data, its boundary conditions, and the operators that apply it, set to the
+    // destination patch data index: at most one of them is non-null, and neither for no extension.
+    CoarseDataExtension d_extension;
+    std::vector<RobinBcCoefStrategy<NDIM>*> d_bc_coefs;
+    bool d_homogeneous_bc = false;
+    std::unique_ptr<RobinPhysBdryPatchStrategy> d_robin_extension_op;
+    std::unique_ptr<CartExtrapPhysBdryOp> d_extrap_extension_op;
 };
 
 CoarseFineGhostFill::ComponentFill::ComponentFill(Pointer<PatchHierarchy<NDIM>> hierarchy,
@@ -692,7 +735,11 @@ CoarseFineGhostFill::ComponentFill::ComponentFill(Pointer<PatchHierarchy<NDIM>> 
       d_scheme(make_coarse_fine_interpolation_scheme(is_side_data)),
       d_is_side_data(is_side_data),
       d_fill_pattern(settings.fill_pattern),
-      d_has_refine_op(settings.has_refine_op)
+      d_has_refine_op(settings.has_refine_op),
+      d_extension(settings.coarse_data_extension),
+      d_bc_coefs(settings.bc_coefs),
+      d_robin_extension_op(
+          make_robin_extension_op(settings.coarse_data_extension, is_side_data, settings.data_idx, settings.bc_coefs))
 {
     const int data_idx = settings.data_idx;
     if (!detail::has_uniform_ghost_cell_width(data_idx))
@@ -704,6 +751,14 @@ CoarseFineGhostFill::ComponentFill::ComponentFill(Pointer<PatchHierarchy<NDIM>> 
     d_depth = d_is_side_data ? Pointer<SideDataFactory<NDIM, double>>(d_factory)->getDefaultDepth() :
                                Pointer<CellDataFactory<NDIM, double>>(d_factory)->getDefaultDepth();
     d_data_idx = d_input_data_idx = data_idx;
+    if (d_extension.kind == CoarseDataExtension::Kind::LINEAR_EXTRAPOLATION)
+    {
+        d_extrap_extension_op = std::make_unique<CartExtrapPhysBdryOp>(data_idx, "LINEAR");
+    }
+    else if (d_extension.kind == CoarseDataExtension::Kind::QUADRATIC_EXTRAPOLATION)
+    {
+        d_extrap_extension_op = std::make_unique<CartExtrapPhysBdryOp>(data_idx, "QUADRATIC");
+    }
     setGhostWidths();
     d_input_gcw = computeInputGhostWidth();
     d_levels = std::vector<LevelFillData>(d_finest_ln + 1);
@@ -725,14 +780,36 @@ CoarseFineGhostFill::ComponentFill::setDataIndices(const int data_idx, const int
         TBOX_ASSERT(factory->getGhostCellWidth() >= d_fill_ghost_width);
     }
 #endif
+    if (data_idx != d_data_idx)
+    {
+        if (d_robin_extension_op) d_robin_extension_op->setPatchDataIndex(data_idx);
+        if (d_extrap_extension_op) d_extrap_extension_op->setPatchDataIndex(data_idx);
+    }
     d_data_idx = data_idx;
     d_input_data_idx = input_data_idx;
 } // setDataIndices
 
+void
+CoarseFineGhostFill::ComponentFill::setPhysicalBcCoefs(const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs)
+{
+    if (d_extension.kind == CoarseDataExtension::Kind::QUADRATIC_ROBIN)
+    {
+        d_bc_coefs = bc_coefs;
+        d_robin_extension_op->setPhysicalBcCoefs(bc_coefs);
+    }
+} // setPhysicalBcCoefs
+
+void
+CoarseFineGhostFill::ComponentFill::setHomogeneousBc(const bool homogeneous_bc)
+{
+    d_homogeneous_bc = homogeneous_bc;
+    if (d_robin_extension_op) d_robin_extension_op->setHomogeneousBc(homogeneous_bc);
+} // setHomogeneousBc
+
 IntVector<NDIM>
 CoarseFineGhostFill::ComponentFill::getRefineOpStencilWidth() const
 {
-    return IntVector<NDIM>(d_scheme->getCoarseStencilWidth());
+    return IntVector<NDIM>(coarse_fine_ghost_fill_stencil_width(*d_scheme, d_extension));
 } // getRefineOpStencilWidth
 
 void
@@ -1583,6 +1660,48 @@ CoarseFineGhostFill::ComponentFill::interpolateCoarseValues(PatchFillData& patch
 } // interpolateCoarseValues
 
 void
+CoarseFineGhostFill::ComponentFill::extendCoarseData(Patch<NDIM>& coarse, const double fill_time)
+{
+    if ((!d_robin_extension_op && !d_extrap_extension_op) || !coarse.getPatchGeometry()->getTouchesRegularBoundary())
+    {
+        return;
+    }
+    const IntVector<NDIM> ghost_layers = IntVector<NDIM>::min(coarse.getPatchData(d_data_idx)->getGhostCellWidth(),
+                                                              IntVector<NDIM>(d_extension.ghost_layers));
+    if (d_extrap_extension_op)
+    {
+        d_extrap_extension_op->setPhysicalBoundaryConditions(coarse, fill_time, ghost_layers);
+        return;
+    }
+    // The coarse-fine scheme reads the values of the outermost tangential faces of one layer, which boundary data that
+    // read the patch data two layers beyond the patch faces would compute from values outside the data.
+    if (ghost_layers.min() < 2)
+    {
+        if (const std::optional<BoundaryBox<NDIM>> bdry_box =
+                find_patch_data_dependent_boundary_box(d_bc_coefs, coarse, fill_time))
+        {
+            Pointer<Variable<NDIM>> var;
+            VariableDatabase<NDIM>::getDatabase()->mapIndexToVariable(d_data_idx, var);
+            TBOX_ERROR(
+                "CoarseFineGhostFill::setPhysicalBoundaryConditions():\n"
+                << "  the boundary data of variable " << var->getName() << " at location index "
+                << bdry_box->getLocationIndex() << " read the patch data two layers beyond the patch faces,\n"
+                << "  but the coarse data of the coarse-fine interpolation are extended by one layer, because the "
+                << "smallest\n  ghost cell width of the data filled together is one\n"
+                << "  register all data of the fill with two ghost cells, or give a preconditioner the boundary "
+                << "conditions\n  of the intermediate velocity\n");
+        }
+    }
+    // The values on the Dirichlet faces of side-centered data come first: if the source of the fill differs from the
+    // destination, the fill sets them only in the destination data.
+    if (d_is_side_data)
+    {
+        set_side_data_at_dirichlet_boundaries(coarse, d_data_idx, d_bc_coefs, d_homogeneous_bc, fill_time);
+    }
+    d_robin_extension_op->setPhysicalBoundaryConditions(coarse, fill_time, ghost_layers);
+} // extendCoarseData
+
+void
 CoarseFineGhostFill::ComponentFill::computeKernelCallValues(PatchFillData& patch_data,
                                                             Patch<NDIM>& patch,
                                                             const IntVector<NDIM>& ratio,
@@ -1619,6 +1738,39 @@ CoarseFineGhostFill::ComponentFill::computeKernelCallValues(PatchFillData& patch
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
+int
+coarse_fine_ghost_fill_stencil_width(const CoarseFineInterpolationScheme& scheme, const CoarseDataExtension& extension)
+{
+    int extension_width = 0;
+    switch (extension.kind)
+    {
+    case CoarseDataExtension::Kind::NONE:
+        break;
+    case CoarseDataExtension::Kind::LINEAR_EXTRAPOLATION:
+        extension_width = 1;
+        break;
+    case CoarseDataExtension::Kind::QUADRATIC_EXTRAPOLATION:
+        extension_width = 2;
+        break;
+    case CoarseDataExtension::Kind::QUADRATIC_ROBIN:
+        extension_width = extension.ghost_layers;
+        break;
+    }
+    return std::max(scheme.getCoarseStencilWidth(), extension_width);
+} // coarse_fine_ghost_fill_stencil_width
+
+bool
+allows_quadratic_coarse_data_extension(const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs)
+{
+    return std::none_of(bc_coefs.begin(),
+                        bc_coefs.end(),
+                        [](const RobinBcCoefStrategy<NDIM>* bc_coef)
+                        {
+                            const auto extended_bc_coef = dynamic_cast<const ExtendedRobinBcCoefStrategy*>(bc_coef);
+                            return extended_bc_coef && !extended_bc_coef->allowsQuadraticCoarseDataExtension();
+                        });
+} // allows_quadratic_coarse_data_extension
+
 CoarseFineGhostFill::CoarseFineGhostFill(Pointer<PatchHierarchy<NDIM>> hierarchy,
                                          const int coarsest_ln,
                                          const int finest_ln,
@@ -1645,6 +1797,25 @@ CoarseFineGhostFill::CoarseFineGhostFill(Pointer<PatchHierarchy<NDIM>> hierarchy
 } // CoarseFineGhostFill
 
 CoarseFineGhostFill::~CoarseFineGhostFill() = default;
+
+void
+CoarseFineGhostFill::setPhysicalBcCoefs(const unsigned int comp,
+                                        const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs)
+{
+    TBOX_ASSERT(comp < d_components.size());
+    d_components[comp]->setPhysicalBcCoefs(bc_coefs);
+    return;
+} // setPhysicalBcCoefs
+
+void
+CoarseFineGhostFill::setHomogeneousBc(const bool homogeneous_bc)
+{
+    for (auto& component : d_components)
+    {
+        component->setHomogeneousBc(homogeneous_bc);
+    }
+    return;
+} // setHomogeneousBc
 
 void
 CoarseFineGhostFill::fill(const std::vector<int>& data_idxs,
@@ -1753,11 +1924,17 @@ CoarseFineGhostFill::computeLocalValues(const std::vector<int>& data_idxs, const
 } // computeLocalValues
 
 void
-CoarseFineGhostFill::setPhysicalBoundaryConditions(Patch<NDIM>& /*patch*/,
-                                                   const double /*fill_time*/,
+CoarseFineGhostFill::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
+                                                   const double fill_time,
                                                    const IntVector<NDIM>& /*ghost_width_to_fill*/)
 {
-    // intentionally blank
+    // The schedule calls this for the temporary coarse patches, which are not in the hierarchy, before it refines their
+    // data. The data of the hierarchy patches keep the values of the physical boundary fills.
+    if (patch.inHierarchy()) return;
+    for (auto& component : d_components)
+    {
+        component->extendCoarseData(patch, fill_time);
+    }
     return;
 } // setPhysicalBoundaryConditions
 

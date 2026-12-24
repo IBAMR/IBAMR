@@ -4,6 +4,12 @@ REF_RATIO = 2
 
 test {
    fine_boxes = [(8,0),(15,15)]
+   bc_coefs {
+      boundary_0 = "slope", "0.0"
+      boundary_1 = "slope", "0.0"
+      boundary_2 = "slope", "0.0"
+      boundary_3 = "slope", "0.0"
+   }
 }
 
 FACOperator {

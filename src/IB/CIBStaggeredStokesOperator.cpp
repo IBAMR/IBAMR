@@ -297,6 +297,7 @@ CIBStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM,
                                                                d_P_bc_coef,
                                                                d_P_fill_pattern,
                                                                d_bdry_interp_type);
+    d_transaction_comps[1].d_extend_coarse_data = false;
 
     // Initialize the interpolation operators.
     d_hier_bdry_fill = new HierarchyGhostCellInterpolation();

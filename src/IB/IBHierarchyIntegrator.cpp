@@ -296,9 +296,10 @@ IBHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarchy<NDIM
     const IntVector<NDIM> ib_ghosts(d_ib_method_ops->getMinimumGhostCellWidth());
     const IntVector<NDIM> ghosts(1);
 
-    // With a staggered velocity and a TRACTION condition with b != 0 on some side of the domain, the divergence-free
-    // fill needs the normal velocity one cell beyond the faces that it sets (the outermost tangential face depends on
-    // the next normal face), so the velocity and force data are one cell wider than the kernel needs.
+    // With a staggered velocity and the ghost cell width of TRACTION conditions with b != 0, the divergence-free fill
+    // needs the normal velocity one cell beyond the faces that it sets (the outermost tangential face depends on the
+    // next normal face), so the velocity and force data are one cell wider than the kernel needs. The fluid solver,
+    // which has not yet set up its data, stores the same answer when it does.
     Pointer<SideVariable<NDIM, double>> u_sc_var_ghosts = d_u_var;
     const bool wide_ib_ghosts =
         u_sc_var_ghosts && d_ins_hier_integrator->usesTractionGhostCellWidth(

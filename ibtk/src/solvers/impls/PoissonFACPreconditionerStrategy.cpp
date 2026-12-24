@@ -448,16 +448,30 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
     }
     else
     {
+        detail::CoarseFineGhostFill::ComponentSettings cf_component{ d_scratch_idx,
+                                                                     d_op_stencil_fill_pattern,
+                                                                     /*has_refine_op*/ true };
+        // The prolongation extends the coarse data beyond physical boundaries in one layer, the ghost cell width of the
+        // scratch data. That is enough for boundary conditions whose data do not read the patch data, such as those of
+        // the intermediate velocity that the INS integrators give their velocity solvers; otherwise the coarse-fine
+        // fill stops.
+        if (detail::allows_quadratic_coarse_data_extension(d_bc_coefs))
+        {
+            cf_component.coarse_data_extension = { detail::CoarseDataExtension::Kind::QUADRATIC_ROBIN,
+                                                   /*ghost_layers*/ 1 };
+        }
+        cf_component.bc_coefs = d_bc_coefs;
         d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(
             d_hierarchy,
             d_coarsest_ln,
             d_finest_ln,
-            std::vector<detail::CoarseFineGhostFill::ComponentSettings>{ { d_scratch_idx,
-                                                                           d_op_stencil_fill_pattern,
-                                                                           /*has_refine_op*/ true } });
+            std::vector<detail::CoarseFineGhostFill::ComponentSettings>{ cf_component });
+        d_cf_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+        // The coarse-fine fill comes last: it extends the coarse data of the temporary coarse patches beyond the
+        // physical boundaries, which the physical boundary fill would otherwise overwrite.
         std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
-        prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
         prolongation_refine_patch_strategies.push_back(d_bc_op);
+        prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
         d_prolongation_refine_patch_strategy = new RefinePatchStrategySet(
             prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     }
@@ -611,6 +625,7 @@ PoissonFACPreconditionerStrategy::xeqScheduleProlongation(const int dst_idx, con
     d_bc_op->setPatchDataIndex(dst_idx);
     d_bc_op->setPhysicalBcCoefs(d_bc_coefs);
     d_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_cf_fill->setPhysicalBcCoefs(0, d_bc_coefs);
     for (const auto& bc_coef : d_bc_coefs)
     {
         auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(bc_coef);

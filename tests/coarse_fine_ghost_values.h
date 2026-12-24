@@ -11,8 +11,8 @@
 //
 // ---------------------------------------------------------------------
 
-// Set-up and checks of the ghost values on the finest level of a hierarchy, shared by the cf_interface and
-// interface_face_ghost_copy tests.
+// Set-up and checks of the ghost values on the finest level of a hierarchy, shared by the cf_interface,
+// interface_face_ghost_copy, fac_sweep_ghost_values, and stokes_fac_sweep_ghost_values tests.
 
 #ifndef included_ibamr_coarse_fine_ghost_values_h
 #define included_ibamr_coarse_fine_ghost_values_h
@@ -22,6 +22,7 @@
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
+#include <tbox/Utilities.h>
 
 #include <BergerRigoutsos.h>
 #include <Box.h>
@@ -45,6 +46,7 @@
 #include <StandardTagAndInitialize.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <sstream>
@@ -69,8 +71,10 @@ struct FineLevel
     BoxArray<NDIM> boxes;
     BoxArray<NDIM> domain;
     BoxArray<NDIM> coarse_domain;
-    IntVector<NDIM> ratio;            // To level 0.
-    IntVector<NDIM> ratio_to_coarser; // To the next coarser level.
+    IntVector<NDIM> ratio;             // To level 0.
+    IntVector<NDIM> ratio_to_coarser;  // To the next coarser level.
+    bool coarse_data_extended = false; // Whether the fill sets the coarse data beyond the physical boundary.
+    IntVector<NDIM> periodic_shift = IntVector<NDIM>(0); // Nonzero along the periodic directions.
 };
 
 // Cell data have axis -1. Side data have the faces normal to axis (axis >= 0), indexed by the cell above the face.
@@ -105,14 +109,28 @@ in_fine_level(const FineLevel& fine, const int axis, const hier::Index<NDIM>& i)
     return in_boxes(fine.boxes, axis, i);
 }
 
+// Whether the face i normal to axis lies on a physical boundary along a direction that is not periodic.
+inline bool
+on_physical_boundary(const FineLevel& fine, const IntVector<NDIM>& shift, const int axis, const hier::Index<NDIM>& i)
+{
+    if (axis < 0 || shift(axis) != 0)
+    {
+        return false;
+    }
+    hier::Index<NDIM> below = i;
+    below(axis) -= 1;
+    return in_boxes(fine.domain, -1, i) != in_boxes(fine.domain, -1, below);
+}
+
 inline int
 floor_div(const int i, const int r)
 {
     return i >= 0 ? i / r : -((-i + r - 1) / r);
 }
 
-// Cells (and faces) whose coarse stencil is far from the physical boundary, where the test does not set boundary
-// values: the cells of level 0 within two cells of the one that contains them lie in the domain.
+// Cells (and faces) that the test checks: all of them if the fill extends the coarse data beyond the physical
+// boundary, and otherwise those whose coarse stencil is far from the boundary, where nothing sets boundary values:
+// the cells of level 0 within two cells of the one that contains them lie in the domain.
 inline bool
 away_from_boundary(const FineLevel& fine, const hier::Index<NDIM>& i)
 {
@@ -120,6 +138,19 @@ away_from_boundary(const FineLevel& fine, const hier::Index<NDIM>& i)
     for (int d = 0; d < NDIM; ++d)
     {
         c(d) = floor_div(i(d), fine.ratio(d));
+    }
+    if (fine.coarse_data_extended)
+    {
+        // Along a periodic direction the function is not a quadratic across the boundary.
+        const Box<NDIM> bounds = fine.coarse_domain.getBoundingBox();
+        for (int d = 0; d < NDIM; ++d)
+        {
+            if (fine.periodic_shift(d) != 0 && (c(d) - 2 < bounds.lower(d) || c(d) + 2 > bounds.upper(d)))
+            {
+                return false;
+            }
+        }
+        return true;
     }
     BoxList<NDIM> outside(Box<NDIM>::grow(Box<NDIM>(c, c), IntVector<NDIM>(2)));
     outside.removeIntersections(BoxList<NDIM>(fine.coarse_domain));
@@ -220,17 +251,63 @@ key_string(const GhostValue& v)
     return s + ")";
 }
 
+// Whether the patch data are cell-centered (otherwise side-centered).
+inline bool
+is_cell_data(Pointer<Patch<NDIM>> patch, const int data_idx)
+{
+    Pointer<CellData<NDIM, double>> data = patch->getPatchData(data_idx);
+    return !data.isNull();
+}
+
+// The depth of the cell-centered or side-centered patch data.
+inline int
+data_depth(Pointer<Patch<NDIM>> patch, const int data_idx)
+{
+    if (is_cell_data(patch, data_idx))
+    {
+        Pointer<CellData<NDIM, double>> data = patch->getPatchData(data_idx);
+        return data->getDepth();
+    }
+    Pointer<SideData<NDIM, double>> data = patch->getPatchData(data_idx);
+    return data->getDepth();
+}
+
 // Value of a patch datum at index i, for cell data (axis = -1) or side data.
 inline double
-get_value(Pointer<Patch<NDIM>> patch, const int data_idx, const int axis, const hier::Index<NDIM>& i)
+get_value(Pointer<Patch<NDIM>> patch,
+          const int data_idx,
+          const int axis,
+          const hier::Index<NDIM>& i,
+          const int depth = 0)
 {
     if (axis < 0)
     {
         Pointer<CellData<NDIM, double>> data = patch->getPatchData(data_idx);
-        return (*data)(CellIndex<NDIM>(i));
+        return (*data)(CellIndex<NDIM>(i), depth);
     }
     Pointer<SideData<NDIM, double>> data = patch->getPatchData(data_idx);
-    return (*data)(SideIndex<NDIM>(i, axis, SideIndex<NDIM>::Lower));
+    return (*data)(SideIndex<NDIM>(i, axis, SideIndex<NDIM>::Lower), depth);
+}
+
+// Set the value of a patch datum at index i, for cell data (axis = -1) or side data.
+inline void
+set_value(Pointer<Patch<NDIM>> patch,
+          const int data_idx,
+          const int axis,
+          const hier::Index<NDIM>& i,
+          const int depth,
+          const double value)
+{
+    if (axis < 0)
+    {
+        Pointer<CellData<NDIM, double>> data = patch->getPatchData(data_idx);
+        (*data)(CellIndex<NDIM>(i), depth) = value;
+    }
+    else
+    {
+        Pointer<SideData<NDIM, double>> data = patch->getPatchData(data_idx);
+        (*data)(SideIndex<NDIM>(i, axis, SideIndex<NDIM>::Lower), depth) = value;
+    }
 }
 
 // Box of the cell indices (axis = -1) or the side indices in the ghost box of the patch data.
@@ -357,8 +434,9 @@ make_hierarchy(Pointer<AppInitializer> app_initializer,
     return patch_hierarchy;
 }
 
-// The quadratic function of the position. Along a periodic direction, it is a quadratic of the distance in the period,
-// so that the faces on the two sides of a periodic boundary have the same value.
+// The quadratic function of the position, with cross terms between the directions that are not periodic. Along a
+// periodic direction, it is a quadratic of the distance in the period, so that the faces on the two sides of a
+// periodic boundary have the same value.
 inline std::function<double(const VectorNd&)>
 make_quadratic(Pointer<CartesianGridGeometry<NDIM>> grid_geometry)
 {
@@ -377,18 +455,22 @@ make_quadratic(Pointer<CartesianGridGeometry<NDIM>> grid_geometry)
             else
             {
                 val += x[d] + x[d] * x[d];
+                for (int e = d + 1; e < NDIM; ++e)
+                {
+                    if (periodic_shift(e) == 0)
+                    {
+                        val += x[d] * x[e];
+                    }
+                }
             }
         }
         return val;
     };
 }
 
-// The exact value of the quadratic function at a cell or a face of a patch.
-inline double
-exact_value(Pointer<Patch<NDIM>> patch,
-            const int axis,
-            const hier::Index<NDIM>& i,
-            const std::function<double(const VectorNd&)>& Q_fcn)
+// The position of the center of the cell (axis = -1) or of the face normal to axis with index i of a patch.
+inline VectorNd
+position(Pointer<Patch<NDIM>> patch, const int axis, const hier::Index<NDIM>& i)
 {
     Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const dx = pgeom->getDx();
@@ -399,7 +481,17 @@ exact_value(Pointer<Patch<NDIM>> patch,
     {
         x[d] = xlow[d] + dx[d] * (static_cast<double>(i(d) - idx_low(d)) + (d == axis ? 0.0 : 0.5));
     }
-    return Q_fcn(x);
+    return x;
+}
+
+// The exact value of the quadratic function at a cell or a face of a patch.
+inline double
+exact_value(Pointer<Patch<NDIM>> patch,
+            const int axis,
+            const hier::Index<NDIM>& i,
+            const std::function<double(const VectorNd&)>& Q_fcn)
+{
+    return Q_fcn(position(patch, axis, i));
 }
 
 // Set the interiors of the patch data to the quadratic function and the ghost values to the sentinel.
@@ -527,6 +619,7 @@ make_fine_level(Pointer<PatchHierarchy<NDIM>> patch_hierarchy, Pointer<Cartesian
     fine.domain = grid_geometry->getPhysicalDomain();
     fine.domain.refine(level->getRatio());
     fine.coarse_domain = grid_geometry->getPhysicalDomain();
+    fine.periodic_shift = grid_geometry->getPeriodicShift(IntVector<NDIM>(1));
     return fine;
 }
 
@@ -692,6 +785,106 @@ check_interior_unchanged(Pointer<PatchLevel<NDIM>> level,
                  << " interior values changed by the fill; first on process with a change: " << first_changed << "\n";
     }
 }
+// A smooth function of position with integer wave numbers, so that it is periodic on the unit square or cube.
+inline double
+coarse_fine_ghost_test_function(const VectorNd& x, const double salt)
+{
+    double arg_a = 0.0;
+    double arg_b = 0.0;
+    for (int d = 0; d < NDIM; ++d)
+    {
+        arg_a += (d == 0 ? 2.0 : 1.0) * x[d];
+        arg_b += (d == 1 ? -3.0 : 1.0) * x[d];
+    }
+    return std::sin(2.0 * M_PI * arg_a + salt) + 0.5 * std::cos(2.0 * M_PI * arg_b - salt);
+} // coarse_fine_ghost_test_function
+
+// Set the interior values of the cell-centered or side-centered data with index data_idx on all levels to the
+// test function, and the ghost values to the sentinel.
+inline void
+set_coarse_fine_ghost_test_data(Pointer<PatchHierarchy<NDIM>> hierarchy, const int data_idx, const double salt)
+{
+    for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            const int depth_count = data_depth(patch, data_idx);
+            for (const int axis : data_axes(is_cell_data(patch, data_idx)))
+            {
+                const double axis_salt = static_cast<double>(std::max(axis, 0));
+                for (int depth = 0; depth < depth_count; ++depth)
+                {
+                    for_each_index(ghost_index_box(patch, data_idx, axis),
+                                   axis,
+                                   [&](const int ax, const hier::Index<NDIM>& i)
+                                   { set_value(patch, data_idx, ax, i, depth, SENTINEL); });
+                    for_each_index(index_box(patch->getBox(), axis),
+                                   axis,
+                                   [&](const int ax, const hier::Index<NDIM>& i)
+                                   {
+                                       const double value = coarse_fine_ghost_test_function(
+                                           position(patch, ax, i), salt + axis_salt + 0.5 * depth);
+                                       set_value(patch, data_idx, ax, i, depth, value);
+                                   });
+                }
+            }
+        }
+    }
+} // set_coarse_fine_ghost_test_data
+
+// Compare bit for bit the values of the data with indices u_idx and w_idx at every ghost cell (face) of the patches of
+// the finest level: the coarse-fine ghost values, the physical boundary ghost values, including those beyond the
+// physical boundary next to a coarse-fine interface, and the values copied from other patches. With
+// skip_faces_on_physical_boundary, skip the faces on a physical boundary normal to it. Return the number of entries
+// compared on all processes. Stop with an error at the first difference.
+inline int
+compare_ghost_values(Pointer<PatchHierarchy<NDIM>> hierarchy,
+                     const int u_idx,
+                     const int w_idx,
+                     const std::string& name,
+                     const bool skip_faces_on_physical_boundary = false)
+{
+    int count = 0;
+    Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(hierarchy->getFinestLevelNumber());
+    const FineLevel fine = make_fine_level(hierarchy, hierarchy->getGridGeometry());
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        const int depth_count = data_depth(patch, u_idx);
+        for (const int axis : data_axes(is_cell_data(patch, u_idx)))
+        {
+            const Box<NDIM> interior = index_box(patch->getBox(), axis);
+            for_each_index(ghost_index_box(patch, u_idx, axis),
+                           axis,
+                           [&](const int ax, const hier::Index<NDIM>& i)
+                           {
+                               if (interior.contains(i) || (skip_faces_on_physical_boundary &&
+                                                            on_physical_boundary(fine, fine.periodic_shift, ax, i)))
+                               {
+                                   return;
+                               }
+                               for (int depth = 0; depth < depth_count; ++depth)
+                               {
+                                   const double u = get_value(patch, u_idx, ax, i, depth);
+                                   const double w = get_value(patch, w_idx, ax, i, depth);
+                                   ++count;
+                                   if (!same_bits(u, w))
+                                   {
+                                       TBOX_ERROR("compare_ghost_values():\n"
+                                                  << "  " << name << ": ghost value of "
+                                                  << (ax < 0 ? std::string("cell data") :
+                                                               "side data of axis " + std::to_string(ax))
+                                                  << " at index " << i << " depth " << depth << " of patch " << p()
+                                                  << " is " << value_string(u) << ", not " << value_string(w) << "\n");
+                                   }
+                               }
+                           });
+        }
+    }
+    return IBTK_MPI::sumReduction(count);
+} // compare_ghost_values
 } // namespace coarse_fine_ghost_values
 
 #endif // included_ibamr_coarse_fine_ghost_values_h

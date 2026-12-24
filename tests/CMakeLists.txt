@@ -177,6 +177,7 @@ SETUP_3D(navier_stokes divergence_free_phys_bdry_op.cpp)
 SETUP_2D(navier_stokes partition_independence.cpp)
 SETUP_3D(navier_stokes partition_independence.cpp)
 SETUP_2D(navier_stokes stokes_fac_restriction.cpp)
+SETUP_2D(navier_stokes stokes_fac_sweep_ghost_values.cpp)
 SETUP_2D(navier_stokes stokes_fac_default_bcs.cpp)
 SETUP_2D(navier_stokes stokes_solver_convergence.cpp)
 

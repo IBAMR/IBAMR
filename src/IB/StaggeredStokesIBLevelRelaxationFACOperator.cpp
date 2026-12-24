@@ -424,19 +424,19 @@ StaggeredStokesIBLevelRelaxationFACOperator::initializeOperatorStateSpecialized(
         pd->getPatchDataFactory(solution.getComponentDescriptorIndex(0))->getGhostCellWidth();
     const IntVector<NDIM>& P_gcw =
         pd->getPatchDataFactory(solution.getComponentDescriptorIndex(1))->getGhostCellWidth();
-    if (U_gcw != IntVector<NDIM>(SIDEG))
+    if (!(U_gcw >= IntVector<NDIM>(SIDEG)))
     {
         TBOX_ERROR(d_object_name << "::initializeOperatorState()\n"
                                  << "  the velocity components of vectors " << solution.getName() << " and "
                                  << rhs.getName() << " have ghost cell width " << U_gcw
-                                 << ", which is not the required ghost cell width " << SIDEG << std::endl);
+                                 << ", which is less than the required ghost cell width " << SIDEG << std::endl);
     }
-    if (P_gcw != IntVector<NDIM>(CELLG))
+    if (!(P_gcw >= IntVector<NDIM>(CELLG)))
     {
         TBOX_ERROR(d_object_name << "::initializeOperatorState()\n"
                                  << "  the pressure components of vectors " << solution.getName() << " and "
                                  << rhs.getName() << " have ghost cell width " << P_gcw
-                                 << ", which is not the required ghost cell width " << CELLG << std::endl);
+                                 << ", which is less than the required ghost cell width " << CELLG << std::endl);
     }
 
     const double dt = d_new_time - d_current_time;
