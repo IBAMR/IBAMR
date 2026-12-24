@@ -334,18 +334,20 @@ c     The distance value imposed at the boundary should be zero
       end
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
-c     Carry out first order relaxation scheme using Gauss Seidel updates
+c     Carry out first order relaxation scheme using in-place
+c     (Gauss Seidel) or out-of-place updates
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine relaxationls1storder2d(
      &     U,U_gcw,
+     &     R,R_gcw,
      &     V,V_gcw,
      &     DT,DT_gcw,
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     dx,
-     &     dir)
+     &     dir,in_place)
 c
       implicit none
 include(TOP_SRCDIR/src/fortran/const.i)dnl
@@ -355,13 +357,14 @@ c     Input.
 c
       INTEGER ilower0,iupper0
       INTEGER ilower1,iupper1
-      INTEGER U_gcw,V_gcw,DT_gcw
-      INTEGER dir
+      INTEGER U_gcw,R_gcw,V_gcw,DT_gcw
+      INTEGER dir,in_place
 
 c
 c     Input/Output.
 c
       REAL U(CELL2d(ilower,iupper,U_gcw))
+      REAL R(CELL2d(ilower,iupper,R_gcw))
       REAL V(CELL2d(ilower,iupper,V_gcw))
       REAL DT(CELL2d(ilower,iupper,DT_gcw))
       REAL dx(0:NDIM-1)
@@ -369,6 +372,22 @@ c
 c     Local variables.
 c
       INTEGER i0,i1
+      REAL u_new
+
+c     If in_place is zero, read R and write U, so that every update
+c     uses values from before the sweep. Otherwise, update U in place.
+      if (in_place .eq. 0) then
+        do i1 = ilower1,iupper1
+          do i0 = ilower0,iupper0
+              call evalrelax1storder2d(R,R_gcw,V,V_gcw,DT,DT_gcw,
+     &                                 ilower0,iupper0,
+     &                                 ilower1,iupper1,
+     &                                 i0,i1,dx,u_new)
+              U(i0,i1) = u_new
+          enddo
+        enddo
+        return
+      endif
 
       if (dir .eq. 0) then
         do i1 = ilower1,iupper1
@@ -376,7 +395,8 @@ c
               call evalrelax1storder2d(U,U_gcw,V,V_gcw,DT,DT_gcw,
      &                                 ilower0,iupper0,
      &                                 ilower1,iupper1,
-     &                                 i0,i1,dx)
+     &                                 i0,i1,dx,u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 1) then
@@ -385,7 +405,8 @@ c
               call evalrelax1storder2d(U,U_gcw,V,V_gcw,DT,DT_gcw,
      &                                 ilower0,iupper0,
      &                                 ilower1,iupper1,
-     &                                 i0,i1,dx)
+     &                                 i0,i1,dx,u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 2) then
@@ -394,7 +415,8 @@ c
               call evalrelax1storder2d(U,U_gcw,V,V_gcw,DT,DT_gcw,
      &                                 ilower0,iupper0,
      &                                 ilower1,iupper1,
-     &                                 i0,i1,dx)
+     &                                 i0,i1,dx,u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 3 )then
@@ -403,7 +425,8 @@ c
               call evalrelax1storder2d(U,U_gcw,V,V_gcw,DT,DT_gcw,
      &                                 ilower0,iupper0,
      &                                 ilower1,iupper1,
-     &                                 i0,i1,dx)
+     &                                 i0,i1,dx,u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       endif
@@ -425,7 +448,8 @@ c
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     i0,i1,
-     &     dx)
+     &     dx,
+     &     u_new)
 c
       implicit none
 include(TOP_SRCDIR/src/fortran/const.i)dnl
@@ -450,6 +474,10 @@ c
       REAL DT(CELL2d(ilower,iupper,DT_gcw))
       REAL dx(0:NDIM-1)
 c
+c     Output.
+c
+      REAL u_new
+c
 c     Local variables.
 c
       INTEGER i0,i1
@@ -473,14 +501,15 @@ c
       H = HG(Dxp,Dxm,Dyp,Dym,sgn)
 
       DT(i0,i1) = dt_cell
-      U(i0,i1) = U(i0,i1) - dt_cell*sgn*(H-one)
+      u_new = U(i0,i1) - dt_cell*sgn*(H-one)
 
       return
       end
 
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
-c     Carry out third order relaxation scheme using Gauss Seidel updates
+c     Carry out third order relaxation scheme using in-place
+c     (Gauss Seidel) or out-of-place updates
 c     NOTE: this scheme is between between third and fourth
 c     order near the interface and second order everywhere else
 c
@@ -491,12 +520,13 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine relaxationls3rdordereno2d(
      &     U,U_gcw,
+     &     R,R_gcw,
      &     V,V_gcw,
      &     DT,DT_gcw,
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     dx,
-     &     dir,
+     &     dir,in_place,
      &     use_subcell,
      &     use_sign_fix)
 c
@@ -508,14 +538,15 @@ c     Input.
 c
       INTEGER ilower0,iupper0
       INTEGER ilower1,iupper1
-      INTEGER U_gcw,V_gcw,DT_gcw
-      INTEGER dir
+      INTEGER U_gcw,R_gcw,V_gcw,DT_gcw
+      INTEGER dir,in_place
       INTEGER use_subcell,use_sign_fix
 
 c
 c     Input/Output.
 c
       REAL U(CELL2d(ilower,iupper,U_gcw))
+      REAL R(CELL2d(ilower,iupper,R_gcw))
       REAL V(CELL2d(ilower,iupper,V_gcw))
       REAL DT(CELL2d(ilower,iupper,DT_gcw))
       REAL dx(0:NDIM-1)
@@ -524,6 +555,24 @@ c     Local variables.
 c
 
       INTEGER i0,i1
+      REAL u_new
+
+c     If in_place is zero, read R and write U, so that every update
+c     uses values from before the sweep. Otherwise, update U in place.
+      if (in_place .eq. 0) then
+        do i1 = ilower1,iupper1
+          do i0 = ilower0,iupper0
+              call evalrelax3rdordereno2d(R,R_gcw,V,V_gcw,DT,DT_gcw,
+     &                                    ilower0,iupper0,
+     &                                    ilower1,iupper1,
+     &                                    i0,i1,dx,
+     &                                    use_subcell,use_sign_fix,
+     &                                    u_new)
+              U(i0,i1) = u_new
+          enddo
+        enddo
+        return
+      endif
 
       if (dir .eq. 0) then
         do i1 = ilower1,iupper1
@@ -532,7 +581,9 @@ c
      &                                    ilower0,iupper0,
      &                                    ilower1,iupper1,
      &                                    i0,i1,dx,
-     &                                    use_subcell,use_sign_fix)
+     &                                    use_subcell,use_sign_fix,
+     &                                    u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 1) then
@@ -542,7 +593,9 @@ c
      &                                    ilower0,iupper0,
      &                                    ilower1,iupper1,
      &                                    i0,i1,dx,
-     &                                    use_subcell,use_sign_fix)
+     &                                    use_subcell,use_sign_fix,
+     &                                    u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 2) then
@@ -552,7 +605,9 @@ c
      &                                    ilower0,iupper0,
      &                                    ilower1,iupper1,
      &                                    i0,i1,dx,
-     &                                    use_subcell,use_sign_fix)
+     &                                    use_subcell,use_sign_fix,
+     &                                    u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 3 )then
@@ -562,7 +617,9 @@ c
      &                                    ilower0,iupper0,
      &                                    ilower1,iupper1,
      &                                    i0,i1,dx,
-     &                                    use_subcell,use_sign_fix)
+     &                                    use_subcell,use_sign_fix,
+     &                                    u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       endif
@@ -585,7 +642,8 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
      &     i0,i1,
      &     dx,
      &     use_subcell,
-     &     use_sign_fix)
+     &     use_sign_fix,
+     &     u_new)
 c
       implicit none
 include(TOP_SRCDIR/src/fortran/const.i)dnl
@@ -610,6 +668,10 @@ c
       REAL V(CELL2d(ilower,iupper,V_gcw))
       REAL DT(CELL2d(ilower,iupper,DT_gcw))
       REAL dx(0:NDIM-1)
+c
+c     Output.
+c
+      REAL u_new
 c
 c     Local variables.
 c
@@ -739,8 +801,9 @@ c     Compute ENO differences with subcell fix
       dt_cell = cfl*dmin1(hx,hy,hxp,hxm,hyp,hym)
       DT(i0,i1) = dt_cell
 
+      u_new = U(i0,i1)
       if (dt_cell .gt. zero) then
-        U(i0,i1) = U(i0,i1) - dt_cell*sgn*(H-one)
+        u_new = U(i0,i1) - dt_cell*sgn*(H-one)
       endif
 
       return
@@ -903,7 +966,8 @@ c         Compute ENO differences with subcell fix
       end
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
-c     Carry out third order relaxation scheme using Gauss Seidel updates
+c     Carry out third order relaxation scheme using in-place
+c     (Gauss Seidel) or out-of-place updates
 c
 c     Uses third order WENO for spatial discretization with a subcell
 c     fix near the interface
@@ -912,12 +976,13 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine relaxationls3rdorderweno2d(
      &     U,U_gcw,
+     &     R,R_gcw,
      &     V,V_gcw,
      &     DT,DT_gcw,
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     dx,
-     &     dir,
+     &     dir,in_place,
      &     use_subcell,
      &     use_sign_fix)
 c
@@ -929,14 +994,15 @@ c     Input.
 c
       INTEGER ilower0,iupper0
       INTEGER ilower1,iupper1
-      INTEGER U_gcw,V_gcw,DT_gcw
-      INTEGER dir
+      INTEGER U_gcw,R_gcw,V_gcw,DT_gcw
+      INTEGER dir,in_place
       INTEGER use_subcell,use_sign_fix
 
 c
 c     Input/Output.
 c
       REAL U(CELL2d(ilower,iupper,U_gcw))
+      REAL R(CELL2d(ilower,iupper,R_gcw))
       REAL V(CELL2d(ilower,iupper,V_gcw))
       REAL DT(CELL2d(ilower,iupper,DT_gcw))
       REAL dx(0:NDIM-1)
@@ -944,6 +1010,24 @@ c
 c     Local variables.
 c
       INTEGER i0,i1
+      REAL u_new
+
+c     If in_place is zero, read R and write U, so that every update
+c     uses values from before the sweep. Otherwise, update U in place.
+      if (in_place .eq. 0) then
+        do i1 = ilower1,iupper1
+          do i0 = ilower0,iupper0
+              call evalrelax3rdorderweno2d(R,R_gcw,V,V_gcw,DT,DT_gcw,
+     &                                     ilower0,iupper0,
+     &                                     ilower1,iupper1,
+     &                                     i0,i1,dx,
+     &                                     use_subcell,use_sign_fix,
+     &                                     u_new)
+              U(i0,i1) = u_new
+          enddo
+        enddo
+        return
+      endif
 
       if (dir .eq. 0) then
         do i1 = ilower1,iupper1
@@ -952,7 +1036,9 @@ c
      &                                     ilower0,iupper0,
      &                                     ilower1,iupper1,
      &                                     i0,i1,dx,
-     &                                     use_subcell,use_sign_fix)
+     &                                     use_subcell,use_sign_fix,
+     &                                     u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 1) then
@@ -962,7 +1048,9 @@ c
      &                                     ilower0,iupper0,
      &                                     ilower1,iupper1,
      &                                     i0,i1,dx,
-     &                                     use_subcell,use_sign_fix)
+     &                                     use_subcell,use_sign_fix,
+     &                                     u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 2) then
@@ -972,7 +1060,9 @@ c
      &                                     ilower0,iupper0,
      &                                     ilower1,iupper1,
      &                                     i0,i1,dx,
-     &                                     use_subcell,use_sign_fix)
+     &                                     use_subcell,use_sign_fix,
+     &                                     u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 3 )then
@@ -982,7 +1072,9 @@ c
      &                                     ilower0,iupper0,
      &                                     ilower1,iupper1,
      &                                     i0,i1,dx,
-     &                                     use_subcell,use_sign_fix)
+     &                                     use_subcell,use_sign_fix,
+     &                                     u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       endif
@@ -1006,7 +1098,8 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
      &     i0,i1,
      &     dx,
      &     use_subcell,
-     &     use_sign_fix)
+     &     use_sign_fix,
+     &     u_new)
 c
       implicit none
 include(TOP_SRCDIR/src/fortran/const.i)dnl
@@ -1031,6 +1124,10 @@ c
       REAL V(CELL2d(ilower,iupper,V_gcw))
       REAL DT(CELL2d(ilower,iupper,DT_gcw))
       REAL dx(0:NDIM-1)
+c
+c     Output.
+c
+      REAL u_new
 c
 c     Local variables.
 c
@@ -1212,8 +1309,9 @@ c     Compute first order derivatives
 
       DT(i0,i1) = dt_cell
 
+      u_new = U(i0,i1)
       if (dt_cell .gt. zero) then
-        U(i0,i1) = U(i0,i1) - dt_cell*sgn*(H-one)
+        u_new = U(i0,i1) - dt_cell*sgn*(H-one)
       endif
 
       return
@@ -1428,7 +1526,8 @@ c         Compute first order derivatives
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
-c     Carry out fifth order relaxation scheme using Gauss Seidel updates
+c     Carry out fifth order relaxation scheme using in-place
+c     (Gauss Seidel) or out-of-place updates
 c
 c     Uses fifth order WENO for spatial discretization
 c
@@ -1436,12 +1535,13 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine relaxationls5thorderweno2d(
      &     U,U_gcw,
+     &     R,R_gcw,
      &     V,V_gcw,
      &     DT,DT_gcw,
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     dx,
-     &     dir,
+     &     dir,in_place,
      &     use_sign_fix)
 c
       implicit none
@@ -1452,13 +1552,14 @@ c     Input.
 c
       INTEGER ilower0,iupper0
       INTEGER ilower1,iupper1
-      INTEGER U_gcw,V_gcw,DT_gcw
-      INTEGER dir,use_sign_fix
+      INTEGER U_gcw,R_gcw,V_gcw,DT_gcw
+      INTEGER dir,in_place,use_sign_fix
 
 c
 c     Input/Output.
 c
       REAL U(CELL2d(ilower,iupper,U_gcw))
+      REAL R(CELL2d(ilower,iupper,R_gcw))
       REAL V(CELL2d(ilower,iupper,V_gcw))
       REAL DT(CELL2d(ilower,iupper,DT_gcw))
       REAL dx(0:NDIM-1)
@@ -1466,6 +1567,22 @@ c
 c     Local variables.
 c
       INTEGER i0,i1
+      REAL u_new
+
+c     If in_place is zero, read R and write U, so that every update
+c     uses values from before the sweep. Otherwise, update U in place.
+      if (in_place .eq. 0) then
+        do i1 = ilower1,iupper1
+          do i0 = ilower0,iupper0
+              call evalrelax5thorderweno2d(R,R_gcw,V,V_gcw,DT,DT_gcw,
+     &                                     ilower0,iupper0,
+     &                                     ilower1,iupper1,
+     &                                     i0,i1,dx,use_sign_fix,u_new)
+              U(i0,i1) = u_new
+          enddo
+        enddo
+        return
+      endif
 
       if (dir .eq. 0) then
         do i1 = ilower1,iupper1
@@ -1473,7 +1590,8 @@ c
               call evalrelax5thorderweno2d(U,U_gcw,V,V_gcw,DT,DT_gcw,
      &                                     ilower0,iupper0,
      &                                     ilower1,iupper1,
-     &                                     i0,i1,dx,use_sign_fix)
+     &                                     i0,i1,dx,use_sign_fix,u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 1) then
@@ -1482,7 +1600,8 @@ c
               call evalrelax5thorderweno2d(U,U_gcw,V,V_gcw,DT,DT_gcw,
      &                                     ilower0,iupper0,
      &                                     ilower1,iupper1,
-     &                                     i0,i1,dx,use_sign_fix)
+     &                                     i0,i1,dx,use_sign_fix,u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 2) then
@@ -1491,7 +1610,8 @@ c
               call evalrelax5thorderweno2d(U,U_gcw,V,V_gcw,DT,DT_gcw,
      &                                     ilower0,iupper0,
      &                                     ilower1,iupper1,
-     &                                     i0,i1,dx,use_sign_fix)
+     &                                     i0,i1,dx,use_sign_fix,u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       elseif (dir .eq. 3 )then
@@ -1500,7 +1620,8 @@ c
               call evalrelax5thorderweno2d(U,U_gcw,V,V_gcw,DT,DT_gcw,
      &                                     ilower0,iupper0,
      &                                     ilower1,iupper1,
-     &                                     i0,i1,dx,use_sign_fix)
+     &                                     i0,i1,dx,use_sign_fix,u_new)
+              U(i0,i1) = u_new
           enddo
         enddo
       endif
@@ -1521,7 +1642,8 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
      &     ilower1,iupper1,
      &     i0,i1,
      &     dx,
-     &     use_sign_fix)
+     &     use_sign_fix,
+     &     u_new)
 c
       implicit none
 include(TOP_SRCDIR/src/fortran/const.i)dnl
@@ -1545,6 +1667,10 @@ c
       REAL V(CELL2d(ilower,iupper,V_gcw))
       REAL DT(CELL2d(ilower,iupper,DT_gcw))
       REAL dx(0:NDIM-1)
+c
+c     Output.
+c
+      REAL u_new
 c
 c     Local variables.
 c
@@ -1608,8 +1734,9 @@ c     Compute all the required finite differences and their WENO5 interpolation
 
       DT(i0,i1) = dt_cell 
 
+      u_new = U(i0,i1)
       if (dt_cell .gt. zero) then
-        U(i0,i1) = U(i0,i1) - dt_cell*sgn*(H-one)
+        u_new = U(i0,i1) - dt_cell*sgn*(H-one)
       endif
 
       return
