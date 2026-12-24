@@ -1082,17 +1082,32 @@ FEDataManager::spread(const int f_data_idx,
                 // \todo Add warnings for FE structures with periodic boundaries.
                 const Box<NDIM> spread_box = patch->getBox();
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
+                // Points are used as given; periodic FE structures are not supported.
                 if (cc_data)
                 {
                     Pointer<CellData<NDIM, double>> f_cc_data = f_data;
-                    LEInteractor::spread(
-                        f_cc_data, F_x_dX_node, n_vars, X_node, NDIM, patch, spread_box, spread_spec.kernel_fcn);
+                    LEInteractor::spread(f_cc_data,
+                                         F_x_dX_node,
+                                         n_vars,
+                                         X_node,
+                                         NDIM,
+                                         LEInteractor::no_periodic_offsets(),
+                                         patch,
+                                         spread_box,
+                                         spread_spec.kernel_fcn);
                 }
                 if (sc_data)
                 {
                     Pointer<SideData<NDIM, double>> f_sc_data = f_data;
-                    LEInteractor::spread(
-                        f_sc_data, F_x_dX_node, n_vars, X_node, NDIM, patch, spread_box, spread_spec.kernel_fcn);
+                    LEInteractor::spread(f_sc_data,
+                                         F_x_dX_node,
+                                         n_vars,
+                                         X_node,
+                                         NDIM,
+                                         LEInteractor::no_periodic_offsets(),
+                                         patch,
+                                         spread_box,
+                                         spread_spec.kernel_fcn);
                 }
             }
         }
@@ -1207,17 +1222,32 @@ FEDataManager::spread(const int f_data_idx,
                 // patch.
                 const Box<NDIM> spread_box = patch->getBox();
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
+                // Points are used as given; periodic FE structures are not supported.
                 if (cc_data)
                 {
                     Pointer<CellData<NDIM, double>> f_cc_data = f_data;
-                    LEInteractor::spread(
-                        f_cc_data, F_JxW_qp, n_vars, X_qp, NDIM, patch, spread_box, spread_spec.kernel_fcn);
+                    LEInteractor::spread(f_cc_data,
+                                         F_JxW_qp,
+                                         n_vars,
+                                         X_qp,
+                                         NDIM,
+                                         LEInteractor::no_periodic_offsets(),
+                                         patch,
+                                         spread_box,
+                                         spread_spec.kernel_fcn);
                 }
                 if (sc_data)
                 {
                     Pointer<SideData<NDIM, double>> f_sc_data = f_data;
-                    LEInteractor::spread(
-                        f_sc_data, F_JxW_qp, n_vars, X_qp, NDIM, patch, spread_box, spread_spec.kernel_fcn);
+                    LEInteractor::spread(f_sc_data,
+                                         F_JxW_qp,
+                                         n_vars,
+                                         X_qp,
+                                         NDIM,
+                                         LEInteractor::no_periodic_offsets(),
+                                         patch,
+                                         spread_box,
+                                         spread_spec.kernel_fcn);
                 }
             }
         }
@@ -1867,17 +1897,32 @@ FEDataManager::interpWeighted(const int f_data_idx,
                 // inadvertently exclude the selected points.
                 const Box<NDIM>& interp_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(1));
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
+                // Points lie in the patch interior, so they need no periodic offsets.
                 if (cc_data)
                 {
                     Pointer<CellData<NDIM, double>> f_cc_data = f_data;
-                    LEInteractor::interpolate(
-                        F_node, n_vars, X_node, NDIM, f_cc_data, patch, interp_box, interp_spec.kernel_fcn);
+                    LEInteractor::interpolate(F_node,
+                                              n_vars,
+                                              X_node,
+                                              NDIM,
+                                              LEInteractor::no_periodic_offsets(),
+                                              f_cc_data,
+                                              patch,
+                                              interp_box,
+                                              interp_spec.kernel_fcn);
                 }
                 if (sc_data)
                 {
                     Pointer<SideData<NDIM, double>> f_sc_data = f_data;
-                    LEInteractor::interpolate(
-                        F_node, n_vars, X_node, NDIM, f_sc_data, patch, interp_box, interp_spec.kernel_fcn);
+                    LEInteractor::interpolate(F_node,
+                                              n_vars,
+                                              X_node,
+                                              NDIM,
+                                              LEInteractor::no_periodic_offsets(),
+                                              f_sc_data,
+                                              patch,
+                                              interp_box,
+                                              interp_spec.kernel_fcn);
                 }
 
                 // Scale by the diagonal mass matrix.
@@ -1993,17 +2038,32 @@ FEDataManager::interpWeighted(const int f_data_idx,
                 // that are within the patch interior.
                 const Box<NDIM>& interp_box = patch->getBox();
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
+                // Points lie in the patch interior, so they need no periodic offsets.
                 if (cc_data)
                 {
                     Pointer<CellData<NDIM, double>> f_cc_data = f_data;
-                    LEInteractor::interpolate(
-                        F_qp, n_vars, X_qp, NDIM, f_cc_data, patch, interp_box, interp_spec.kernel_fcn);
+                    LEInteractor::interpolate(F_qp,
+                                              n_vars,
+                                              X_qp,
+                                              NDIM,
+                                              LEInteractor::no_periodic_offsets(),
+                                              f_cc_data,
+                                              patch,
+                                              interp_box,
+                                              interp_spec.kernel_fcn);
                 }
                 if (sc_data)
                 {
                     Pointer<SideData<NDIM, double>> f_sc_data = f_data;
-                    LEInteractor::interpolate(
-                        F_qp, n_vars, X_qp, NDIM, f_sc_data, patch, interp_box, interp_spec.kernel_fcn);
+                    LEInteractor::interpolate(F_qp,
+                                              n_vars,
+                                              X_qp,
+                                              NDIM,
+                                              LEInteractor::no_periodic_offsets(),
+                                              f_sc_data,
+                                              patch,
+                                              interp_box,
+                                              interp_spec.kernel_fcn);
                 }
 
                 // Loop over the elements and accumulate the right-hand-side values.

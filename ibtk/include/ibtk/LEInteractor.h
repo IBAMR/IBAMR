@@ -20,6 +20,8 @@
 
 #include <ibtk/config.h>
 
+#include <ibtk/ibtk_utilities.h>
+
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
 
@@ -71,6 +73,9 @@ namespace IBTK
  * to interpolate data from Eulerian grid patches onto Lagrangian meshes and to
  * spread values (\em not densities) from Lagrangian meshes to Eulerian grid
  * patches.
+ *
+ * The functions with an LIndexSetData parameter shift each node in a ghost
+ * cell by the periodic offset stored in the node's index set.
  */
 class LEInteractor
 {
@@ -117,11 +122,17 @@ public:
     static int getMinimumGhostWidth(const std::string& kernel_fcn);
 
     /*!
+     * \brief Empty periodic offsets for the overloads that take X_shift: every
+     * position is used as given.
+     */
+    static const std::vector<double>& no_periodic_offsets();
+
+    /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -130,9 +141,6 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -141,15 +149,14 @@ public:
                             SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                             SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                             const SAMRAI::hier::Box<NDIM>& interp_box,
-                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                             const std::string& interp_fcn = "IB_4");
 
     /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -158,9 +165,6 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -169,15 +173,14 @@ public:
                             SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                             SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                             const SAMRAI::hier::Box<NDIM>& interp_box,
-                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                             const std::string& interp_fcn = "IB_4");
 
     /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -186,9 +189,6 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -197,15 +197,14 @@ public:
                             SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                             SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                             const SAMRAI::hier::Box<NDIM>& interp_box,
-                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                             const std::string& interp_fcn = "IB_4");
 
     /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -214,9 +213,6 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -225,15 +221,14 @@ public:
                             SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                             SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                             const SAMRAI::hier::Box<NDIM>& interp_box,
-                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                             const std::string& interp_fcn = "IB_4");
 
     /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -242,9 +237,6 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(double* Q_data,
@@ -255,15 +247,14 @@ public:
                             SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                             SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                             const SAMRAI::hier::Box<NDIM>& interp_box,
-                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                             const std::string& interp_fcn = "IB_4");
 
     /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -272,9 +263,6 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(double* Q_data,
@@ -285,15 +273,14 @@ public:
                             SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                             SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                             const SAMRAI::hier::Box<NDIM>& interp_box,
-                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                             const std::string& interp_fcn = "IB_4");
 
     /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -302,9 +289,6 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(double* Q_data,
@@ -315,15 +299,14 @@ public:
                             SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                             SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                             const SAMRAI::hier::Box<NDIM>& interp_box,
-                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                             const std::string& interp_fcn = "IB_4");
 
     /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -332,9 +315,6 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(double* Q_data,
@@ -345,7 +325,6 @@ public:
                             SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                             SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                             const SAMRAI::hier::Box<NDIM>& interp_box,
-                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                             const std::string& interp_fcn = "IB_4");
 
     /*!
@@ -361,8 +340,23 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -384,8 +378,24 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -409,8 +419,23 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -433,8 +458,23 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -457,8 +497,24 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -482,8 +538,23 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(std::vector<double>& Q_data,
+                            int Q_depth,
+                            const std::vector<double>& X_data,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(std::vector<double>& Q_data,
                             int Q_depth,
                             const std::vector<double>& X_data,
@@ -506,8 +577,25 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -532,8 +620,26 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -559,8 +665,25 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -585,8 +708,25 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -611,8 +751,26 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -638,8 +796,25 @@ public:
      *
      * This is the standard regularized delta function interpolation operation.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void interpolate(double* Q_data,
+                            int Q_size,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_size,
+                            int X_depth,
+                            const std::vector<double>& X_shift,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void interpolate(double* Q_data,
                             int Q_size,
                             int Q_depth,
@@ -655,8 +830,8 @@ public:
      * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
      * node---i.e., each node location must lie within the extents of the
      * physical domain.
      *
@@ -668,11 +843,338 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
      */
     template <class T>
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       SAMRAI::tbox::Pointer<LData> Q_data,
+                       SAMRAI::tbox::Pointer<LData> X_data,
+                       SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
+     * positions of the nodes of the Lagrangian mesh are specified by X_data.
+     *
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
+     * node---i.e., each node location must lie within the extents of the
+     * physical domain.
+     *
+     * \note The spreading operation DOES NOT include the scale factor
+     * corresponding to the curvilinear volume element (dq dr ds).  The
+     * spreading formula is
+     *
+     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
+     *
+     * Unlike the standard regularized delta function spreading operation, the
+     * implemented operations spreads values, NOT densities.
+     */
+    template <class T>
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                       SAMRAI::tbox::Pointer<LData> Q_data,
+                       SAMRAI::tbox::Pointer<LData> X_data,
+                       SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
+     * positions of the nodes of the Lagrangian mesh are specified by X_data.
+     *
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
+     * node---i.e., each node location must lie within the extents of the
+     * physical domain.
+     *
+     * \note The spreading operation DOES NOT include the scale factor
+     * corresponding to the curvilinear volume element (dq dr ds).  The
+     * spreading formula is
+     *
+     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
+     *
+     * Unlike the standard regularized delta function spreading operation, the
+     * implemented operations spreads values, NOT densities.
+     */
+    template <class T>
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       SAMRAI::tbox::Pointer<LData> Q_data,
+                       SAMRAI::tbox::Pointer<LData> X_data,
+                       SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
+     * positions of the nodes of the Lagrangian mesh are specified by X_data.
+     *
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
+     * node---i.e., each node location must lie within the extents of the
+     * physical domain.
+     *
+     * \note The spreading operation DOES NOT include the scale factor
+     * corresponding to the curvilinear volume element (dq dr ds).  The
+     * spreading formula is
+     *
+     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
+     *
+     * Unlike the standard regularized delta function spreading operation, the
+     * implemented operations spreads values, NOT densities.
+     */
+    template <class T>
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                       SAMRAI::tbox::Pointer<LData> Q_data,
+                       SAMRAI::tbox::Pointer<LData> X_data,
+                       SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
+     * positions of the nodes of the Lagrangian mesh are specified by X_data.
+     *
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
+     * node---i.e., each node location must lie within the extents of the
+     * physical domain.
+     *
+     * \note The spreading operation DOES NOT include the scale factor
+     * corresponding to the curvilinear volume element (dq dr ds).  The
+     * spreading formula is
+     *
+     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
+     *
+     * Unlike the standard regularized delta function spreading operation, the
+     * implemented operations spreads values, NOT densities.
+     */
+    template <class T>
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_depth,
+                       SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
+     * positions of the nodes of the Lagrangian mesh are specified by X_data.
+     *
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
+     * node---i.e., each node location must lie within the extents of the
+     * physical domain.
+     *
+     * \note The spreading operation DOES NOT include the scale factor
+     * corresponding to the curvilinear volume element (dq dr ds).  The
+     * spreading formula is
+     *
+     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
+     *
+     * Unlike the standard regularized delta function spreading operation, the
+     * implemented operations spreads values, NOT densities.
+     */
+    template <class T>
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_depth,
+                       SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
+     * positions of the nodes of the Lagrangian mesh are specified by X_data.
+     *
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
+     * node---i.e., each node location must lie within the extents of the
+     * physical domain.
+     *
+     * \note The spreading operation DOES NOT include the scale factor
+     * corresponding to the curvilinear volume element (dq dr ds).  The
+     * spreading formula is
+     *
+     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
+     *
+     * Unlike the standard regularized delta function spreading operation, the
+     * implemented operations spreads values, NOT densities.
+     */
+    template <class T>
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_depth,
+                       SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
+     * positions of the nodes of the Lagrangian mesh are specified by X_data.
+     *
+     * \note This method employs periodic boundary conditions where appropriate.
+     * X_data must provide the canonical location of the
+     * node---i.e., each node location must lie within the extents of the
+     * physical domain.
+     *
+     * \note The spreading operation DOES NOT include the scale factor
+     * corresponding to the curvilinear volume element (dq dr ds).  The
+     * spreading formula is
+     *
+     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
+     *
+     * Unlike the standard regularized delta function spreading operation, the
+     * implemented operations spreads values, NOT densities.
+     */
+    template <class T>
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_depth,
+                       SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
+    static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                            SAMRAI::tbox::Pointer<LData> X_data,
+                            SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
+    static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                            SAMRAI::tbox::Pointer<LData> X_data,
+                            SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
+    static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                            SAMRAI::tbox::Pointer<LData> X_data,
+                            SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
+    static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
+                            SAMRAI::tbox::Pointer<LData> X_data,
+                            SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
+    static void interpolate(double* Q_data,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_depth,
+                            SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
+    static void interpolate(double* Q_data,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_depth,
+                            SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
+    static void interpolate(double* Q_data,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_depth,
+                            SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
+    static void interpolate(double* Q_data,
+                            int Q_depth,
+                            const double* X_data,
+                            int X_depth,
+                            SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                            SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                            const SAMRAI::hier::Box<NDIM>& interp_box,
+                            const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                            const std::string& interp_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
+     */
+    template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        SAMRAI::tbox::Pointer<LData> Q_data,
                        SAMRAI::tbox::Pointer<LData> X_data,
@@ -683,27 +1185,10 @@ public:
                        const std::string& spread_fcn = "IB_4");
 
     /*!
-     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
-     * positions of the nodes of the Lagrangian mesh are specified by X_data.
-     *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
-     * node---i.e., each node location must lie within the extents of the
-     * physical domain.
-     *
-     * \note The spreading operation DOES NOT include the scale factor
-     * corresponding to the curvilinear volume element (dq dr ds).  The
-     * spreading formula is
-     *
-     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
-     *
-     * Unlike the standard regularized delta function spreading operation, the
-     * implemented operations spreads values, NOT densities.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
      */
     template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                        SAMRAI::tbox::Pointer<LData> Q_data,
                        SAMRAI::tbox::Pointer<LData> X_data,
@@ -714,27 +1199,10 @@ public:
                        const std::string& spread_fcn = "IB_4");
 
     /*!
-     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
-     * positions of the nodes of the Lagrangian mesh are specified by X_data.
-     *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
-     * node---i.e., each node location must lie within the extents of the
-     * physical domain.
-     *
-     * \note The spreading operation DOES NOT include the scale factor
-     * corresponding to the curvilinear volume element (dq dr ds).  The
-     * spreading formula is
-     *
-     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
-     *
-     * Unlike the standard regularized delta function spreading operation, the
-     * implemented operations spreads values, NOT densities.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
      */
     template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        SAMRAI::tbox::Pointer<LData> Q_data,
                        SAMRAI::tbox::Pointer<LData> X_data,
@@ -745,27 +1213,10 @@ public:
                        const std::string& spread_fcn = "IB_4");
 
     /*!
-     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
-     * positions of the nodes of the Lagrangian mesh are specified by X_data.
-     *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
-     * node---i.e., each node location must lie within the extents of the
-     * physical domain.
-     *
-     * \note The spreading operation DOES NOT include the scale factor
-     * corresponding to the curvilinear volume element (dq dr ds).  The
-     * spreading formula is
-     *
-     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
-     *
-     * Unlike the standard regularized delta function spreading operation, the
-     * implemented operations spreads values, NOT densities.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
      */
     template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                        SAMRAI::tbox::Pointer<LData> Q_data,
                        SAMRAI::tbox::Pointer<LData> X_data,
@@ -776,27 +1227,10 @@ public:
                        const std::string& spread_fcn = "IB_4");
 
     /*!
-     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
-     * positions of the nodes of the Lagrangian mesh are specified by X_data.
-     *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
-     * node---i.e., each node location must lie within the extents of the
-     * physical domain.
-     *
-     * \note The spreading operation DOES NOT include the scale factor
-     * corresponding to the curvilinear volume element (dq dr ds).  The
-     * spreading formula is
-     *
-     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
-     *
-     * Unlike the standard regularized delta function spreading operation, the
-     * implemented operations spreads values, NOT densities.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
      */
     template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_depth,
@@ -809,27 +1243,10 @@ public:
                        const std::string& spread_fcn = "IB_4");
 
     /*!
-     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
-     * positions of the nodes of the Lagrangian mesh are specified by X_data.
-     *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
-     * node---i.e., each node location must lie within the extents of the
-     * physical domain.
-     *
-     * \note The spreading operation DOES NOT include the scale factor
-     * corresponding to the curvilinear volume element (dq dr ds).  The
-     * spreading formula is
-     *
-     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
-     *
-     * Unlike the standard regularized delta function spreading operation, the
-     * implemented operations spreads values, NOT densities.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
      */
     template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_depth,
@@ -842,27 +1259,10 @@ public:
                        const std::string& spread_fcn = "IB_4");
 
     /*!
-     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
-     * positions of the nodes of the Lagrangian mesh are specified by X_data.
-     *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
-     * node---i.e., each node location must lie within the extents of the
-     * physical domain.
-     *
-     * \note The spreading operation DOES NOT include the scale factor
-     * corresponding to the curvilinear volume element (dq dr ds).  The
-     * spreading formula is
-     *
-     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
-     *
-     * Unlike the standard regularized delta function spreading operation, the
-     * implemented operations spreads values, NOT densities.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
      */
     template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_depth,
@@ -875,27 +1275,10 @@ public:
                        const std::string& spread_fcn = "IB_4");
 
     /*!
-     * \brief Spread data from a Lagrangian mesh to an Eulerian grid.  The
-     * positions of the nodes of the Lagrangian mesh are specified by X_data.
-     *
-     * \note This method employs periodic boundary conditions where appropriate
-     * and when requested.  X_data must provide the canonical location of the
-     * node---i.e., each node location must lie within the extents of the
-     * physical domain.
-     *
-     * \note The spreading operation DOES NOT include the scale factor
-     * corresponding to the curvilinear volume element (dq dr ds).  The
-     * spreading formula is
-     *
-     *     q(i,j,k) = q(i,j,k) + Sum_{q,r,s} Q(q,r,s) delta_h(x(i,j,k) - X(q,r,s))
-     *
-     * Unlike the standard regularized delta function spreading operation, the
-     * implemented operations spreads values, NOT densities.
-     *
-     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
-     * the periodic offset stored in its index set.
+     * \deprecated Use the overload without \a periodic_shift, which this function ignores.
      */
     template <class T>
+    IBTK_DEPRECATED("Use the overload without periodic_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_depth,
@@ -923,8 +1306,23 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
                        int Q_depth,
@@ -950,8 +1348,24 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
                        SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
@@ -978,8 +1392,23 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
                        int Q_depth,
@@ -1005,8 +1434,23 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
                        int Q_depth,
@@ -1032,8 +1476,24 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
                        SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
@@ -1060,8 +1520,23 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                       const std::vector<double>& Q_data,
+                       int Q_depth,
+                       const std::vector<double>& X_data,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                        const std::vector<double>& Q_data,
                        int Q_depth,
@@ -1087,8 +1562,25 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_size,
@@ -1116,8 +1608,26 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> mask_data,
                        SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
                        const double* Q_data,
@@ -1146,8 +1656,25 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_size,
@@ -1175,8 +1702,25 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_size,
@@ -1204,8 +1748,26 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
+                       SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> mask_data,
                        SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
                        const double* Q_data,
@@ -1234,8 +1796,25 @@ public:
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
      *
-     * \warning This method does \em not support periodic offsets for positions.
+     * \param X_shift Periodic offset of each position: NDIM values per position, added to the position to reach
+     * the periodic image used on this patch.  An empty vector means zero offsets.
      */
+    static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
+                       const double* Q_data,
+                       int Q_size,
+                       int Q_depth,
+                       const double* X_data,
+                       int X_size,
+                       int X_depth,
+                       const std::vector<double>& X_shift,
+                       SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                       const SAMRAI::hier::Box<NDIM>& spread_box,
+                       const std::string& spread_fcn = "IB_4");
+
+    /*!
+     * \deprecated Use the overload with \a X_shift, which makes the periodic offsets explicit.
+     */
+    IBTK_DEPRECATED("Use the overload with X_shift instead.")
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
                        const double* Q_data,
                        int Q_size,
@@ -1327,6 +1906,7 @@ private:
                          const SAMRAI::hier::Patch<NDIM>& patch,
                          const double* const X_data,
                          const int X_size,
+                         const std::vector<double>& X_shift,
                          const bool setup_extra_buffer = false);
 
         /**
@@ -1417,7 +1997,6 @@ private:
                                   std::vector<double>& periodic_shifts,
                                   const SAMRAI::hier::Box<NDIM>& box,
                                   SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
-                                  const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
                                   SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data);
 
     /*!
@@ -1430,7 +2009,8 @@ private:
                                  const SAMRAI::hier::Patch<NDIM>& patch,
                                  const double* const X_data,
                                  const int X_size,
-                                 const int X_depth);
+                                 const int X_depth,
+                                 const std::vector<double>& X_shift);
 
     /*!
      * Implementation of the IB interpolation operation for a user-defined
