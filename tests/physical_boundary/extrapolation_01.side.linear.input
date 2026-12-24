@@ -1,7 +1,9 @@
 N = 8
 
-EXTRAP_TYPE = "LINEAR"
-VAR_CENTERING = "SIDE"
+test {
+   EXTRAP_TYPE = "LINEAR"
+   VAR_CENTERING = "SIDE"
+}
 
 Main {
 // log file parameters

@@ -18,12 +18,23 @@
 
 #include <ibtk/config.h>
 
+#include <tbox/Array.h>
+
+#include <BoundaryBox.h>
+
 #include <string>
 
 namespace IBTK
 {
 namespace detail
 {
+/*!
+ * \brief Return whether the patch with co-dimension 1 physical boundary boxes \a physical_codim1_boxes touches both
+ * boundaries along the axis of the boundary at \a location_index.
+ */
+bool touches_opposite_boundary(const SAMRAI::tbox::Array<SAMRAI::hier::BoundaryBox<NDIM>>& physical_codim1_boxes,
+                               unsigned int location_index);
+
 /*!
  * \brief Return the refine operator stencil width of extrapolation of type \a extrap_type, the number of cells beyond
  * the first that it uses: zero for \p "CONSTANT", one for \p "LINEAR", and two for \p "QUADRATIC".

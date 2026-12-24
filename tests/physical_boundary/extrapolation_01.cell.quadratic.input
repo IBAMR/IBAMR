@@ -1,7 +1,9 @@
 N = 8
 
-EXTRAP_TYPE = "QUADRATIC"
-VAR_CENTERING = "CELL"
+test {
+   EXTRAP_TYPE = "QUADRATIC"
+   VAR_CENTERING = "CELL"
+}
 
 Main {
 // log file parameters
