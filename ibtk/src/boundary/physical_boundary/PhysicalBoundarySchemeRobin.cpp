@@ -1216,7 +1216,7 @@ PhysicalBoundarySchemeRobinQuadraticSide::getMinInwardLayers(const int ghost_wid
                                                              const bool normal_component,
                                                              const int /*max_stencil_width*/) const
 {
-    return normal_component ? ghost_width + 2 : ghost_width + 1;
+    return normal_component ? std::max(2, ghost_width) + 1 : ghost_width + 1;
 } // getMinInwardLayers
 
 void

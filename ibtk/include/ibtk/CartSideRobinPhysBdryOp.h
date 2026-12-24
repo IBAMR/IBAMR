@@ -73,7 +73,7 @@ namespace IBTK
  * (Robin) boundary conditions are \em not supported in the normal direction.
  *
  * With "QUADRATIC" interpolation and ghost cell width g, a patch that touches both physical boundaries along an axis
- * must have at least g + 2 cells along that axis.
+ * must have at least max(2, g) + 1 cells along that axis.
  */
 class CartSideRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {
