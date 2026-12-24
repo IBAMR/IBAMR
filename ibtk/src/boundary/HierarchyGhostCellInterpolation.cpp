@@ -202,6 +202,8 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     }
 
     // Setup cached refine algorithms and schedules.
+    std::vector<detail::CoarseFineGhostFill::ComponentSettings> cf_components;
+    d_cf_comp_idxs.clear();
     d_cf_data_idxs.clear();
     d_extrap_bc_ops.resize(d_transaction_comps.size());
     d_cc_robin_bc_ops.resize(d_transaction_comps.size());
@@ -228,8 +230,13 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             {
                 refine_op = d_grid_geom->lookupRefineOperator(var, d_transaction_comps[comp_idx].d_refine_op_name);
             }
-            if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
+            const CoarseFineInterpolationScheme& cf_scheme =
+                d_transaction_comps[comp_idx].d_coarse_fine_interpolation_scheme;
+            // A scheme that fills no ghost values leaves them to the refine operator.
+            if (cf_scheme.widths(*cc_var).max_layers > 0)
             {
+                cf_components.push_back({ dst_data_idx, cf_scheme });
+                d_cf_comp_idxs.push_back(comp_idx);
                 d_cf_data_idxs.push_back(dst_data_idx);
             }
         }
@@ -250,8 +257,13 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             {
                 refine_op = d_grid_geom->lookupRefineOperator(var, d_transaction_comps[comp_idx].d_refine_op_name);
             }
-            if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
+            const CoarseFineInterpolationScheme& cf_scheme =
+                d_transaction_comps[comp_idx].d_coarse_fine_interpolation_scheme;
+            // A scheme that fills no ghost values leaves them to the refine operator.
+            if (cf_scheme.widths(*sc_var).max_layers > 0)
             {
+                cf_components.push_back({ dst_data_idx, cf_scheme });
+                d_cf_comp_idxs.push_back(comp_idx);
                 d_cf_data_idxs.push_back(dst_data_idx);
             }
         }
@@ -315,7 +327,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         }
     }
 
-    d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(d_hierarchy, d_coarsest_ln, d_finest_ln, d_cf_data_idxs);
+    d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(d_hierarchy, d_coarsest_ln, d_finest_ln, cf_components);
     refine_patch_strategies.push_back(d_cf_fill.get());
     d_refine_strategy =
         std::make_unique<RefinePatchStrategySet>(refine_patch_strategies.begin(), refine_patch_strategies.end(), false);
@@ -421,7 +433,10 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
 
     // Reset cached refine algorithms and schedules.
     d_refine_alg = new RefineAlgorithm<NDIM>();
-    d_cf_data_idxs.clear();
+    for (std::size_t k = 0; k < d_cf_comp_idxs.size(); ++k)
+    {
+        d_cf_data_idxs[k] = d_transaction_comps[d_cf_comp_idxs[k]].d_dst_data_idx;
+    }
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
@@ -434,10 +449,6 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         Pointer<EdgeVariable<NDIM, double>> ec_var = var;
         Pointer<RefineOperator<NDIM>> refine_op = nullptr;
         Pointer<VariableFillPattern<NDIM>> fill_pattern = d_transaction_comps[comp_idx].d_fill_pattern;
-        if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
-        {
-            d_cf_data_idxs.push_back(dst_data_idx);
-        }
         if (cc_var)
         {
             if (d_transaction_comps[comp_idx].d_refine_op_name != "NONE")
@@ -552,6 +563,7 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
 
     // Clear cached refinement operators.
     d_cf_fill.reset();
+    d_cf_comp_idxs.clear();
     d_cf_data_idxs.clear();
     d_extrap_bc_ops.clear();
     d_cc_robin_bc_ops.clear();
