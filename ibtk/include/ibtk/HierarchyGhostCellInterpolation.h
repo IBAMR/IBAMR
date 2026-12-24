@@ -351,7 +351,9 @@ public:
      * The component must have the same data centering, depth, and fill ghost width, the same use of coarse-fine
      * interpolation and number of coarse-fine ghost layers needed, and an equivalent fill pattern as the component
      * given to initializeOperatorState(). Otherwise call initializeOperatorState(). The reset does not check this,
-     * because it runs for every fill; only a change of the use of coarse-fine interpolation is reported.
+     * because it runs for every fill; only a change of the use of coarse-fine interpolation, and a change that
+     * requires a different grouping into refine schedules or a different stencil width of a group (that of the
+     * physical boundary extrapolation included), are reported.
      */
     void resetTransactionComponent(const InterpolationTransactionComponent& transaction_comps);
 
@@ -364,7 +366,9 @@ public:
      * Each component must have the same data centering, depth, and fill ghost width, the same use of coarse-fine
      * interpolation and number of coarse-fine ghost layers needed, and an equivalent fill pattern as the corresponding
      * component given to initializeOperatorState(). Otherwise call initializeOperatorState(). The reset does not check
-     * this, because it runs for every fill; only a change of the use of coarse-fine interpolation is reported.
+     * this, because it runs for every fill; only a change of the use of coarse-fine interpolation, and a change that
+     * requires a different grouping into refine schedules or a different stencil width of a group (that of the
+     * physical boundary extrapolation included), are reported.
      */
     void resetTransactionComponents(const std::vector<InterpolationTransactionComponent>& transaction_comps);
 
@@ -426,16 +430,28 @@ private:
     std::unique_ptr<SAMRAI::xfer::CoarsenPatchStrategy<NDIM>> d_coarsen_strategy;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::CoarsenSchedule<NDIM>>> d_coarsen_scheds;
 
-    SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> d_refine_alg;
-    std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_refine_strategy;
-    std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_refine_scheds;
+    // The refine algorithm, strategy, and schedules of a group of components, and the coarse-fine ghost fill of its
+    // components whose coarse-fine interpolation scheme fills ghost values, with the positions of those components in
+    // the transaction components and their destination and source patch data indices. All components share one group
+    // unless some component requires a larger stencil width than another has ghost cells; then the components are
+    // grouped by ghost width (group_components() in the source file). The coarse-fine ghost fill is declared before the
+    // refine schedules, which refer to it, so that it is destroyed after them.
+    struct ScheduleGroup
+    {
+        std::vector<unsigned int> comp_idxs;
+        int stencil_width = 0; // the stencil width that the group requires at set-up
+        std::unique_ptr<detail::CoarseFineGhostFill> cf_fill;
+        std::vector<unsigned int> cf_comp_idxs;
+        std::vector<int> cf_data_idxs, cf_input_data_idxs;
+        SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> refine_alg;
+        std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> refine_strategy;
+        std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> refine_scheds;
+    };
+    std::vector<ScheduleGroup> d_schedule_groups;
 
-    // The coarse-fine ghost fill of the components whose coarse-fine interpolation scheme fills ghost values, the
-    // positions of those components in the transaction components, and their destination and source patch data
-    // indices.
-    std::unique_ptr<detail::CoarseFineGhostFill> d_cf_fill;
-    std::vector<unsigned int> d_cf_comp_idxs;
-    std::vector<int> d_cf_data_idxs, d_cf_input_data_idxs;
+    // The stencil width of the coarse-fine ghost fill of each component at set-up, which is zero if the component has
+    // none.
+    std::vector<int> d_cf_stencil_widths;
 
     // Cached physical boundary condition handlers.
     std::vector<SAMRAI::tbox::Pointer<CartExtrapPhysBdryOp>> d_extrap_bc_ops;
