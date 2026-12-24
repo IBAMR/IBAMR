@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/private/PhysicalBoundaryScheme.h>
+#include <ibtk/private/PhysicalBoundarySchemeBoxwise.h>
 #include <ibtk/private/PhysicalBoundarySchemeExtrapolation.h>
 #include <ibtk/private/PhysicalBoundarySchemeRobinLinearCell.h>
 #include <ibtk/private/PhysicalBoundarySchemeRobinLinearSide.h>
@@ -244,6 +245,19 @@ accumulate_physical_boundary_ghost_values(Patch<NDIM>& patch,
                   std::numeric_limits<int>::max());
     return;
 } // accumulate_physical_boundary_ghost_values
+
+void
+set_side_data_at_dirichlet_boundaries(Patch<NDIM>& patch,
+                                      const int data_idx,
+                                      const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs,
+                                      const bool homogeneous_bc,
+                                      const double fill_time)
+{
+    // The faces set here do not depend on a stencil width.
+    const PhysicalBoundaryConditions conditions{ bc_coefs, homogeneous_bc, fill_time, INT_MAX };
+    set_side_data_at_dirichlet_boundaries(patch, data_idx, conditions);
+    return;
+} // set_side_data_at_dirichlet_boundaries
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 

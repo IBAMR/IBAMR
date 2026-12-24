@@ -21,6 +21,7 @@
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
+#include <ibtk/private/PhysicalBoundaryScheme.h>
 #include <ibtk/private/fill_physical_boundary_values.h>
 #include <ibtk/private/transfer_operator_registration.h>
 
@@ -662,6 +663,33 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     {
         if (d_cc_robin_bc_ops[comp_idx]) d_cc_robin_bc_ops[comp_idx]->setHomogeneousBc(d_homogeneous_bc);
         if (d_sc_robin_bc_ops[comp_idx]) d_sc_robin_bc_ops[comp_idx]->setHomogeneousBc(d_homogeneous_bc);
+    }
+
+    // Set the data of the in-place side-centered fills at Dirichlet boundaries before the coarsening and the
+    // coarse-fine interpolation use them. A fill of level 0 alone uses none of them.
+    if (d_finest_ln > 0)
+    {
+        for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                if (!patch->getPatchGeometry()->getTouchesRegularBoundary())
+                {
+                    continue;
+                }
+                for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
+                {
+                    const InterpolationTransactionComponent& comp = d_transaction_comps[comp_idx];
+                    if (d_sc_robin_bc_ops[comp_idx] && comp.d_src_data_idx == comp.d_dst_data_idx)
+                    {
+                        detail::set_side_data_at_dirichlet_boundaries(
+                            *patch, comp.d_dst_data_idx, comp.d_robin_bc_coefs, d_homogeneous_bc, fill_time);
+                    }
+                }
+            }
+        }
     }
 
     // Synchronize data on the patch hierarchy prior to filling ghost cell

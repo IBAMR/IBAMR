@@ -226,6 +226,16 @@ private:
                        SAMRAI::hier::Patch<NDIM>& patch,
                        bool transpose) const;
 };
+
+/*!
+ * \brief Set the boundary faces of the side-centered data data_idx on patch at which the normal component has a
+ * Dirichlet condition (b = 0 in a*u + b*du/dn = g) to g/a, or to zero for homogeneous conditions. The coefficients are
+ * evaluated as in PhysicalBoundarySchemeBoxwise, on the boundary boxes trimmed to the ghost width of the data. Stops
+ * with an error if the number of coefficient objects does not match the depth of the data.
+ */
+void set_side_data_at_dirichlet_boundaries(SAMRAI::hier::Patch<NDIM>& patch,
+                                           int data_idx,
+                                           const PhysicalBoundaryConditions& conditions);
 } // namespace detail
 } // namespace IBTK
 

@@ -33,6 +33,7 @@
 #include <NodeData.h>
 #include <PatchGeometry.h>
 #include <SideData.h>
+#include <SideIndex.h>
 #include <Variable.h>
 #include <VariableDatabase.h>
 
@@ -198,6 +199,63 @@ PhysicalBoundarySchemeBoxwise::setGhostValuesTranspose(Patch<NDIM>& patch,
     }
     return;
 } // setGhostValuesTranspose
+
+void
+set_side_data_at_dirichlet_boundaries(Patch<NDIM>& patch,
+                                      const int data_idx,
+                                      const PhysicalBoundaryConditions& conditions)
+{
+    Pointer<SideData<NDIM, double>> side_data = patch.getPatchData(data_idx);
+    if (NDIM * side_data->getDepth() != static_cast<int>(conditions.bc_coefs.size()))
+    {
+        TBOX_ERROR("set_side_data_at_dirichlet_boundaries():\n"
+                   << "  data depth for patch data index " << data_idx << " is " << side_data->getDepth() << "\n"
+                   << "  but " << conditions.bc_coefs.size()
+                   << " boundary condition coefficient objects were provided to the class constructor.\n");
+    }
+    const Box<NDIM>& patch_box = patch.getBox();
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    Pointer<Variable<NDIM>> var;
+    VariableDatabase<NDIM>::getDatabase()->mapIndexToVariable(data_idx, var);
+    for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+    {
+        const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
+        const unsigned int location_index = bdry_box.getLocationIndex();
+        const unsigned int bdry_normal_axis = location_index / 2;
+        const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, side_data->getGhostCellWidth());
+        const BoundaryBox<NDIM> trimmed_bdry_box(
+            bdry_box.getBox() * bc_fill_box, bdry_box.getBoundaryType(), location_index);
+        const Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+        Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+        Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+        Pointer<ArrayData<NDIM, double>> gcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+        for (int d = 0; d < side_data->getDepth(); ++d)
+        {
+            set_bc_coefs(conditions.bc_coefs[NDIM * d + bdry_normal_axis],
+                         data_idx,
+                         conditions.homogeneous_bc,
+                         var,
+                         patch,
+                         trimmed_bdry_box,
+                         conditions.fill_time,
+                         acoef_data,
+                         bcoef_data,
+                         gcoef_data);
+            for (Box<NDIM>::Iterator it(bc_coef_box); it; it++)
+            {
+                const hier::Index<NDIM>& i = it();
+                if ((*bcoef_data)(i, 0) == 0.0)
+                {
+                    (*side_data)(SideIndex<NDIM>(i, bdry_normal_axis, SideIndex<NDIM>::Lower), d) =
+                        (*gcoef_data)(i, 0) / (*acoef_data)(i, 0);
+                }
+            }
+        }
+    }
+    return;
+} // set_side_data_at_dirichlet_boundaries
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
