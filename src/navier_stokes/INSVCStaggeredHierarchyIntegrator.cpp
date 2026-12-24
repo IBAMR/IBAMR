@@ -302,7 +302,8 @@ allocate_vc_stokes_krylov_solver(const std::string& solver_object_name,
 {
     Pointer<PETScKrylovStaggeredStokesSolver> krylov_solver =
         new PETScKrylovStaggeredStokesSolver(solver_object_name, solver_input_db, solver_default_options_prefix);
-    krylov_solver->setOperator(new VCStaggeredStokesOperator(solver_object_name + "::vc_staggered_stokes_operator"));
+    krylov_solver->setOperator(new VCStaggeredStokesOperator(
+        solver_object_name + "::vc_staggered_stokes_operator", /*homogeneous_bc*/ true, solver_input_db));
     return krylov_solver;
 }
 
@@ -512,6 +513,8 @@ INSVCStaggeredHierarchyIntegrator::INSVCStaggeredHierarchyIntegrator(const std::
         if (input_db->keyExists("stokes_precond_db")) d_stokes_precond_db = input_db->getDatabase("stokes_precond_db");
     }
     if (!d_stokes_precond_db) d_stokes_precond_db = new MemoryDatabase("stokes_precond_db");
+    readBoundaryInterpType(input_db);
+    setStokesSolverBoundaryInterpType(d_stokes_solver_db);
 
     // Flag to determine whether we explicitly remove any null space components.
     if (input_db->keyExists("explicitly_remove_nullspace"))
@@ -654,6 +657,7 @@ INSVCStaggeredHierarchyIntegrator::setStokesSolver(Pointer<StaggeredStokesSolver
 #if !defined(NDEBUG)
     TBOX_ASSERT(!d_stokes_solver);
 #endif
+    checkStokesSolverBoundaryInterpType(*stokes_solver);
     d_stokes_solver = stokes_solver;
     d_stokes_solver_needs_init = true;
     return;
@@ -1249,6 +1253,7 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
 
     // Setup the Stokes solver.
     d_stokes_solver = getStokesSolver();
+    checkStokesSolverBoundaryInterpType(*d_stokes_solver);
     Pointer<LinearSolver> p_stokes_linear_solver = d_stokes_solver;
     if (!p_stokes_linear_solver)
     {
@@ -1352,6 +1357,15 @@ INSVCStaggeredHierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarc
                                                             Pointer<GriddingAlgorithm<NDIM>> gridding_alg)
 {
     HierarchyIntegrator::initializePatchHierarchy(hierarchy, gridding_alg);
+
+    // The viscous term of the TRACTION and PSEUDO_TRACTION conditions requires the boundary interpolation type LINEAR.
+    // A variable viscosity counts as nonzero.
+    d_bc_helper->checkNormalTractionBdryInterpType(d_U_bc_coefs,
+                                                   d_bdry_interp_type,
+                                                   /*viscous_coef_nonzero*/ true,
+                                                   d_integrator_time,
+                                                   d_hierarchy,
+                                                   /*include_pseudo_traction*/ true);
 
     // When necessary, initialize the value of the advection velocity registered
     // with a coupled advection-diffusion solver.
@@ -1973,7 +1987,9 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      DATA_COARSEN_TYPE,
                                                      d_bdry_extrap_type, // TODO: update variable name
                                                      CONSISTENT_TYPE_2_BDRY,
-                                                     d_U_bc_coefs);
+                                                     d_U_bc_coefs,
+                                                     nullptr,
+                                                     d_bdry_interp_type);
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
     if (!d_mu_is_const)
