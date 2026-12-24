@@ -1,0 +1,62 @@
+// Four discs of material points, one within the kernel width of the lower x boundary
+MU  = 0.01
+RHO = 1.0
+L   = 1.0
+N   = 16
+DX  = L/N
+MFAC = 1.0
+C1_S = 5.0
+DT  = 0.01
+
+test {
+   radius   = 0.1
+   center_x = 0.13
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+IBHierarchyIntegrator {
+   dt_max = DT
+}
+
+IMPMethod {
+}
+
+IMPInitializer {
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu  = MU
+   rho = RHO
+}
+
+CartesianGeometry {
+   domain_boxes = [ (0,0),(N - 1,N - 1) ]
+   x_lo = 0,0
+   x_up = L,L
+   periodic_dimension = 1,1
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 8,8
+   }
+   smallest_patch_size {
+      level_0 = 8,8
+   }
+   efficiency_tolerance = 0.85e0
+   combine_efficiency   = 0.85e0
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}
