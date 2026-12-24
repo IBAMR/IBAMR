@@ -20,6 +20,7 @@
 #include <ibamr/ibamr_enums.h>
 
 #include <ibtk/CartGridFunction.h>
+#include <ibtk/CartSideDoubleLinearRefine.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/LEInteractor.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
@@ -31,6 +32,7 @@
 #include <tbox/RestartManager.h>
 #include <tbox/Utilities.h>
 
+#include <Geometry.h>
 #include <GriddingAlgorithm.h>
 #include <HierarchyDataOpsManager.h>
 #include <IntVector.h>
@@ -481,6 +483,10 @@ IBExplicitHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierar
     // Setup the fluid solver for explicit coupling.
     d_ins_hier_integrator->registerBodyForceFunction(new IBEulerianForceFunction(this));
 
+    // The marker velocity fill uses LINEAR_REFINE, which SAMRAI does not provide for side data.
+    Pointer<Geometry<NDIM>> grid_geom = hierarchy->getGridGeometry();
+    grid_geom->addSpatialRefineOperator(new CartSideDoubleLinearRefine());
+
     // Finish initializing the hierarchy integrator.
     IBHierarchyIntegrator::initializeHierarchyIntegrator(hierarchy, gridding_alg);
 
@@ -686,12 +692,13 @@ IBExplicitHierarchyIntegrator::fillMarkerVelocityGhostCells(const bool include_h
             indices.push_back(d_u_half_idx);
         }
         // The refine operator alone fills the ghost cells, so that marker velocities are independent of the
-        // patch layout.
+        // patch layout. Marker points move with the fluid and can cross coarse-fine interfaces, so the velocity is
+        // refined linearly without a limiter.
         std::vector<ITC> ghostfills;
         for (const int idx : indices)
         {
             ghostfills.emplace_back(idx,
-                                    "CONSERVATIVE_LINEAR_REFINE",
+                                    "LINEAR_REFINE",
                                     /*use_cf_bdry_interpolation*/ false,
                                     "CONSERVATIVE_COARSEN",
                                     "LINEAR",
