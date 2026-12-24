@@ -15,6 +15,7 @@
 
 #include <ibamr/IBFESurfaceMethod.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/jump_condition_faces.h>
 
 #include <ibtk/FEDataInterpolation.h>
 #include <ibtk/FEDataManager.h>
@@ -72,6 +73,7 @@
 #include <BasePatchHierarchy.h>
 #include <BasePatchLevel.h>
 #include <Box.h>
+#include <BoxArray.h>
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <CellData.h>
@@ -1462,6 +1464,11 @@ IBFESurfaceMethod::imposeJumpConditions(const int f_data_idx,
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_num);
     const IntVector<NDIM>& ratio = level->getRatio();
     const Pointer<CartesianGridGeometry<NDIM>> grid_geom = level->getGridGeometry();
+    // Level coordinates, so that neighboring patches find the same face for each intersection.
+    const double* const x_level_lower = grid_geom->getXLower();
+    const hier::Index<NDIM> level_lower =
+        Box<NDIM>::refine(grid_geom->getPhysicalDomain().getBoundingBox(), ratio).lower();
+    const BoxArray<NDIM>& level_boxes = level->getBoxes();
     int local_patch_num = 0;
     for (PatchLevel<NDIM>::Iterator p(level); p; p++, ++local_patch_num)
     {
@@ -1570,8 +1577,9 @@ IBFESurfaceMethod::imposeJumpConditions(const int f_data_idx,
                     libMesh::Point r;
                     for (unsigned int d = 0; d < NDIM; ++d)
                     {
-                        r(d) = (d == axis ? 0.0 :
-                                            x_lower[d] + dx[d] * (static_cast<double>(i_c(d) - patch_lower[d]) + 0.5));
+                        r(d) = (d == axis ?
+                                    0.0 :
+                                    x_level_lower[d] + dx[d] * (static_cast<double>(i_c(d) - level_lower(d)) + 0.5));
                     }
                     std::vector<std::pair<double, libMesh::Point>> intersections;
                     static const double tolerance = std::sqrt(std::numeric_limits<double>::epsilon());
@@ -1586,8 +1594,8 @@ IBFESurfaceMethod::imposeJumpConditions(const int f_data_idx,
                         const libMesh::Point x = r + intersection.first * q;
                         const libMesh::Point& xi = intersection.second;
                         SideIndex<NDIM> i_s(i_c, axis, 0);
-                        i_s(axis) =
-                            static_cast<int>(std::round((x(axis) - x_lower[axis]) / dx[axis])) + patch_lower[axis];
+                        i_s(axis) = static_cast<int>(std::round((x(axis) - x_level_lower[axis]) / dx[axis])) +
+                                    level_lower(axis);
                         if (extended_box.contains(i_s))
                         {
                             std::vector<libMesh::Point> ref_coords(1, xi);
@@ -1658,7 +1666,10 @@ IBFESurfaceMethod::imposeJumpConditions(const int f_data_idx,
                             {
                                 // Evaluate the jump conditions and apply them
                                 // to the Eulerian grid.
-                                if (side_ghost_boxes[axis].contains(i_s))
+                                // The ghost summation adds every copy of a face, so exactly one patch adds each
+                                // jump.
+                                if (side_ghost_boxes[axis].contains(i_s) &&
+                                    detail::patch_adds_jump_at_face(i_s, *patch, level_boxes))
                                 {
                                     const double C_p = interpolate(0, DP_node, phi);
                                     const double sgn = n(axis) > 0.0 ? 1.0 : n(axis) < 0.0 ? -1.0 : 0.0;
