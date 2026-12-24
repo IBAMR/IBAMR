@@ -137,9 +137,9 @@ public:
                                  bool register_for_restart = true);
 
     /*!
-     * \brief The destructor for class HierarchyAveragedDataManager deallocates patch data as needed.
+     * \brief The destructor unregisters the manager from the restart manager if it was registered.
      */
-    ~HierarchyAveragedDataManager() = default;
+    ~HierarchyAveragedDataManager();
 
     /*!
      * Clear the snapshots taken with this class.
@@ -231,7 +231,7 @@ private:
     /*!
      * \brief Registers a scratch variable with the variable database. This data is allocated and deallocated as needed.
      */
-    void commonConstructor(SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db);
+    void commonConstructor(SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db, bool register_for_restart);
 
     std::string d_object_name;
 
@@ -282,6 +282,7 @@ private:
     int d_visit_ts = 0;
     bool d_output_data = true;
     bool d_enable_logging = true;
+    bool d_register_for_restart = false;
 };
 
 } // namespace IBTK
