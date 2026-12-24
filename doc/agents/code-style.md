@@ -44,6 +44,14 @@
   Initialize variables when declared and use `const` for values that should not
   change. Choose initialization syntax for its meaning; braces are not mandatory
   for initialization, since container constructions such as `{n}` and `(n)` differ.
+- Do not add an alias that only renames a container, array, or struct, such as
+  `using Stencil = std::vector<std::pair<SideIndex<NDIM>, double>>;`, in library
+  code or tests. Aliases are fine for names required by an interface, callback
+  types, long nested names, types chosen at compile time, and types likely to
+  change.
+- In internal code, prefer `std::pair` or `std::array` to a new struct that only
+  groups two values or wraps an array, unless more members are likely or the
+  member names prevent mistakes.
 - Use `explicit` for constructors callable with one argument and conversion
   operators unless implicit conversion is an intentional part of the interface.
   Require `override` on overrides; use `final` only when preventing further
@@ -60,6 +68,8 @@
 - Keep headers self-contained so they compile independently. Include the
   corresponding `ibamr/config.h` or `ibtk/config.h`. Use `namespaces.h` and
   `app_namespaces.h` only in source files, not library headers.
+- Name a new header after the class that it defines. Give a new header of
+  functions or small helper types a `snake_case` name.
 - Put class and struct definitions in declaration headers; an implementation-only
   nested type may remain in its owner's private section. Ordinary `.cpp`-local
   helper types stay in their owning implementation. Public headers declare
@@ -101,6 +111,27 @@ for (unsigned int d = 0; d < NDIM; ++d)
     d_dx[d] = dx0[d] / static_cast<double>(ratio(d));
 }
 ```
+
+## Prefer simple designs
+
+- Start with a function, or with a member function of the class that owns the
+  data.
+- For variants chosen at run time, a base class with derived classes is usually
+  enough. Templates on a function object, policy class, or `enum class` suit
+  variants known at compile time, because the compiler can inline the code and
+  check its use. Type erasure, as in `std::function`, suits types that users
+  supply, or replaces a registry. State the benefit of a more complex design in
+  the PR description.
+- Code may branch on the data centering. Do not write an algorithm twice or
+  repeat the branch in every caller.
+- The constructor of a new class takes everything that the object requires and
+  leaves the object ready to use. Do not add a setter, or a member that is filled
+  on first use, if a constructor argument, a function argument, or an input key
+  works. Exceptions are steps defined by SAMRAI or a solver interface (such as
+  `initializeOperatorState()`), data recomputed after a regrid, and data that
+  change during the run.
+- Give stored data one owning object. Where the data are declared, state which
+  object owns them, when they are computed, and what makes them out of date.
 
 ## Choose names
 

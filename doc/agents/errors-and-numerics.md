@@ -11,6 +11,13 @@
   stream-style formatting. Avoid C++ exceptions and catch-and-rethrow/translate
   scaffolding unless an existing external interface requires that boundary.
   Retain `TBOX_ERROR()` for invalid external input that must fail in Release.
+- A function that cannot do its job calls `TBOX_ERROR()` itself. A function that
+  tests a condition or looks up a value returns a `bool` or `std::optional` to
+  its caller instead. An established interface may return a status, as
+  `solveSystem()` does. Avoid a new parameter whose only use is to name the
+  caller in an error message.
+- Assert, once, what a nontrivial algorithm guarantees or relies on, such as
+  sorted input.
 - Make an error or warning look like the other errors and warnings of the same
   class, then of its sibling classes: prefix, line breaks and indentation,
   capitalization, punctuation, and length. Where they give no lead, write
