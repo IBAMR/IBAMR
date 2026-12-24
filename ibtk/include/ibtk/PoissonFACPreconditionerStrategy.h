@@ -109,6 +109,10 @@ namespace IBTK
  bdry_extrap_type = "LINEAR"                  // extrapolation at physical boundaries
  \endverbatim
  *
+ * After a prolongation with no pre-sweeps, a coarse-fine ghost value with two or more equally near directions (at
+ * reentrant corners and edges of the coarse-fine interface) keeps the value of the refine operator: for the whole
+ * smoothing call of a level smoother, and in the first sweep of point and box smoothers.
+ *
  * By default, a PETSc level solver used as the coarse solver applies coarse_solver_max_iterations Richardson iterations
  * with no convergence test. A KSP type set in coarse_solver_db or in the PETSc options database takes precedence.
  *
@@ -356,7 +360,11 @@ protected:
 
     /*!
      * \brief Execute schedule for filling ghosts on the specified level, and compute the coarse-fine ghost values from
-     * the tangential values that the last prolongation or zeroing on the level stored.
+     * the interpolated coarse values that the last prolongation or zeroing on the level stored.
+     *
+     * The fine values of other patches that the coarse-fine ghost values use are sent while the same-level fill
+     * runs. The physical boundary ghost values are then set again from the coarse-fine ghost values, as
+     * HierarchyGhostCellInterpolation::fillData() does.
      *
      * \a dst_idx refers to data with the ghost cell width of the solution vector.
      */

@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    CoarseFineGhostFill::setUpLevel():
+  the coarse-fine ghost fill of variable Q must set 3 ghost cell layers along axis 0, but the quadratic coarse-fine interpolation sets at most 2 on level 1, the smaller of the refinement ratio 2 and its maximum ghost width 8
+  use a ghost width or a fill pattern width of at most 2
+

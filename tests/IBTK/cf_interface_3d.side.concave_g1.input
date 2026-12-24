@@ -1,0 +1,48 @@
+// The same L-shaped fine region in two layouts, ghost width 1, no refine operator.
+// The side normal update loops are not loop-vectorized at -O3 on arm64, so this input checks the layout independence of the side fill, not a body/remainder split.
+MAX_LEVELS = 2
+N = 16
+REF_RATIO = 2
+
+test {
+   centering = "SIDE"
+   ghost_width = 1
+   refine_op = "NONE"
+   fine_boxes = [(6,6,6),(15,13,13)], [(16,6,6),(25,13,13)], [(6,14,6),(15,25,13)]
+   relayout_fine_boxes = [(6,6,6),(12,13,13)], [(13,6,6),(25,13,13)], [(6,14,6),(12,25,13)], [(13,14,6),(15,25,13)]
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0,0), (N - 1,N - 1,N - 1)]
+   x_lo               = 0,0,0
+   x_up               = 1,1,1
+   periodic_dimension = 0,0,0
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512,512
+   }
+   smallest_patch_size {
+      level_0 = 4,4,4
+   }
+}
+
+StandardTagAndInitialize {
+  tagging_method = "REFINE_BOXES"
+  RefineBoxes {
+    level_0 = [(0,0,0),(N - 1,N - 1,N - 1)]
+  }
+}
+
+LoadBalancer {
+}

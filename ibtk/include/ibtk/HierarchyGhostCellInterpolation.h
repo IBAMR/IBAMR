@@ -316,11 +316,21 @@ public:
 
     /*!
      * \brief Reset transaction component with the interpolation operator.
+     *
+     * The component must have the same data centering, depth, and fill ghost width, the same use of coarse-fine
+     * interpolation, and an equivalent fill pattern as the component given to initializeOperatorState(). Otherwise call
+     * initializeOperatorState(). The reset does not check this, because it runs for every fill; only a change of
+     * the use of coarse-fine interpolation is reported.
      */
     void resetTransactionComponent(const InterpolationTransactionComponent& transaction_comps);
 
     /*!
      * \brief Reset transaction components with the interpolation operator.
+     *
+     * Each component must have the same data centering, depth, and fill ghost width, the same use of coarse-fine
+     * interpolation, and an equivalent fill pattern as the corresponding component given to initializeOperatorState().
+     * Otherwise call initializeOperatorState(). The reset does not check this, because it runs for every fill; only a
+     * change of the use of coarse-fine interpolation is reported.
      */
     void resetTransactionComponents(const std::vector<InterpolationTransactionComponent>& transaction_comps);
 
@@ -386,10 +396,10 @@ private:
     std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_refine_strategy;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_refine_scheds;
 
-    // The coarse-fine ghost fill of the components that use coarse-fine interpolation, and their destination patch
-    // data indices.
+    // The coarse-fine ghost fill of the components that use coarse-fine interpolation, and their destination and
+    // source patch data indices.
     std::unique_ptr<detail::CoarseFineGhostFill> d_cf_fill;
-    std::vector<int> d_cf_data_idxs;
+    std::vector<int> d_cf_data_idxs, d_cf_input_data_idxs;
 
     // Cached physical boundary condition handlers.
     std::vector<SAMRAI::tbox::Pointer<CartExtrapPhysBdryOp>> d_extrap_bc_ops;

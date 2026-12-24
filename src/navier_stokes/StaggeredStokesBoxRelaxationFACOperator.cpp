@@ -463,7 +463,7 @@ StaggeredStokesBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, doub
     const int U_error_idx = error.getComponentDescriptorIndex(0);
     const int P_error_idx = error.getComponentDescriptorIndex(1);
 
-    // The error is zero before the pre-smoothing sweeps, including its tangential values.
+    // The error is zero before the pre-smoothing sweeps, including its interpolated coarse values.
     if (performing_pre_sweeps)
     {
         d_cf_fill->zero({ U_error_idx, P_error_idx }, level_num);

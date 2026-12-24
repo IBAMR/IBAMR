@@ -255,7 +255,7 @@ CCPoissonBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>& e
     const SmootherType smoother_type = get_smoother_type(smoother_type_string);
     const bool update_local_data = do_local_data_update(smoother_type);
 
-    // The error is zero before the pre-smoothing sweeps, including its tangential values.
+    // The error is zero before the pre-smoothing sweeps, including its interpolated coarse values.
     if (performing_pre_sweeps) d_cf_fill->zero({ error_idx }, level_num);
 
     // Smooth the error by the specified number of sweeps.

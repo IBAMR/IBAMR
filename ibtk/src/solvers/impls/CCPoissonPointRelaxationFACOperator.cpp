@@ -433,7 +433,7 @@ CCPoissonPointRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>&
     // Red-black ordering makes two passes per sweep.
     if (red_black_ordering) num_sweeps *= 2;
 
-    // The error is zero before the pre-smoothing sweeps, including its tangential values.
+    // The error is zero before the pre-smoothing sweeps, including its interpolated coarse values.
     if (performing_pre_sweeps) d_cf_fill->zero({ error_idx }, level_num);
 
     // Smooth the error by the specified number of sweeps.
