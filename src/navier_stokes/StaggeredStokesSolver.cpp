@@ -123,6 +123,12 @@ StaggeredStokesSolver::setPhysicalBoundaryHelper(Pointer<StaggeredStokesPhysical
     return;
 } // setPhysicalBoundaryHelper
 
+const std::string&
+StaggeredStokesSolver::getBoundaryInterpType() const
+{
+    return d_bdry_interp_type;
+} // getBoundaryInterpType
+
 /////////////////////////////// PRIVATE //////////////////////////////////////
 
 //////////////////////////////////////////////////////////////////////////////

@@ -29,6 +29,7 @@
 #include <LocationIndexRobinBcCoefs.h>
 #include <PoissonSpecifications.h>
 
+#include <string>
 #include <vector>
 
 namespace SAMRAI
@@ -97,6 +98,12 @@ public:
      */
     virtual void setPhysicalBoundaryHelper(SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> bc_helper);
 
+    /*!
+     * \brief Return the interpolation type of the velocity and pressure ghost values at physical boundaries that the
+     * solver applies.
+     */
+    const std::string& getBoundaryInterpType() const;
+
 protected:
     // Problem specification.
     SAMRAI::solv::PoissonSpecifications d_U_problem_coefs;
@@ -107,6 +114,9 @@ protected:
 
     // Boundary condition helper object.
     SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> d_bc_helper;
+
+    // Interpolation type of the velocity and pressure ghost values at physical boundaries.
+    std::string d_bdry_interp_type = "LINEAR";
 
     // Null space info
     bool d_has_velocity_nullspace = false, d_has_pressure_nullspace = false;
