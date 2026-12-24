@@ -20,6 +20,8 @@
 
 #include <ibamr/config.h>
 
+#include <ibtk/ibtk_utilities.h>
+
 #include <tbox/Pointer.h>
 
 #include <petscao.h>
@@ -69,7 +71,29 @@ public:
      * \brief Construct a parallel PETSc Mat object corresponding to a MAC
      * discretization of the time-dependent incompressible Stokes equations on a
      * single SAMRAI::hier::PatchLevel.
+     *
+     * The matrix is for homogeneous boundary conditions. The normal-velocity equations at physical boundaries without a
+     * prescribed normal velocity include the dependence of the ghost pressure on the adjacent interior pressure, as
+     * determined by \a p_bc_coef. If \a p_bc_coef is null, the equations omit the ghost pressure.
      */
+    static void constructPatchLevelMACStokesOp(Mat& mat,
+                                               const SAMRAI::solv::PoissonSpecifications& u_problem_coefs,
+                                               const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                                               double data_time,
+                                               const std::vector<int>& num_dofs_per_proc,
+                                               int u_dof_index_idx,
+                                               int p_dof_index_idx,
+                                               SAMRAI::tbox::Pointer<SAMRAI::hier::PatchLevel<NDIM>> patch_level,
+                                               SAMRAI::solv::RobinBcCoefStrategy<NDIM>* p_bc_coef);
+
+    /*!
+     * \brief Construct the matrix as above, with the equations that omit the ghost pressure at physical boundaries
+     * without a prescribed normal velocity.
+     *
+     * \deprecated The matrix then differs from the matrix of StaggeredStokesOperator at those boundaries. Pass the
+     * pressure boundary condition object.
+     */
+    IBTK_DEPRECATED("Pass the pressure boundary condition object.")
     static void constructPatchLevelMACStokesOp(Mat& mat,
                                                const SAMRAI::solv::PoissonSpecifications& u_problem_coefs,
                                                const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,

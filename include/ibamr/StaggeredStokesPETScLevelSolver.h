@@ -70,6 +70,8 @@ namespace IBAMR
  * condition objects read them; they keep these values on return.  The velocity
  * and pressure data of the vectors need a ghost cell width of at least one.
  *
+ * The matrix and right-hand side use linear boundary interpolation.
+ *
  * If the level has physical boundaries, setPhysicalBoundaryHelper() must be called before initialization with a
  * helper that has cached boundary data for the hierarchy.
  *

@@ -26,6 +26,7 @@
 #include <ibtk/compiler_hints.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/ScopedShiftedPatchGeometry.h>
+#include <ibtk/private/linear_robin_ghost_value_weights.h>
 
 #include <tbox/Array.h>
 #include <tbox/MathUtilities.h>
@@ -103,6 +104,30 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
     int u_dof_index_idx,
     int p_dof_index_idx,
     Pointer<PatchLevel<NDIM>> patch_level)
+{
+    constructPatchLevelMACStokesOp(mat,
+                                   u_problem_coefs,
+                                   u_bc_coefs,
+                                   data_time,
+                                   num_dofs_per_proc,
+                                   u_dof_index_idx,
+                                   p_dof_index_idx,
+                                   patch_level,
+                                   nullptr);
+    return;
+} // constructPatchLevelMACStokesOp
+
+void
+StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
+    Mat& mat,
+    const PoissonSpecifications& u_problem_coefs,
+    const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+    double data_time,
+    const std::vector<int>& num_dofs_per_proc,
+    int u_dof_index_idx,
+    int p_dof_index_idx,
+    Pointer<PatchLevel<NDIM>> patch_level,
+    RobinBcCoefStrategy<NDIM>* p_bc_coef)
 {
     int ierr;
     if (mat)
@@ -448,6 +473,22 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                     acoef_data, bcoef_data, gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
                 if (gcoef_data && homogeneous_bc && !extended_bc_coef) gcoef_data->fillAll(0.0);
 
+                Pointer<ArrayData<NDIM, double>> p_acoef_data, p_bcoef_data;
+                if (p_bc_coef)
+                {
+                    p_acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                    p_bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                    Pointer<ArrayData<NDIM, double>> p_gcoef_data;
+                    auto extended_p_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(p_bc_coef);
+                    if (extended_p_bc_coef)
+                    {
+                        extended_p_bc_coef->clearTargetPatchDataIndex();
+                        extended_p_bc_coef->setHomogeneousBc(homogeneous_bc);
+                    }
+                    p_bc_coef->setBcCoefs(
+                        p_acoef_data, p_bcoef_data, p_gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
+                }
+
                 // Modify the matrix coefficients to account for homogeneous
                 // boundary conditions.
                 for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
@@ -482,6 +523,23 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
                             uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) +=
                                 uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
                             uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
+                        }
+
+                        if (p_bc_coef)
+                        {
+                            // Replace the ghost pressure p_G by interior_weight*p_I, with interior pressure p_I. The
+                            // level solver moves the remaining term of p_G, which comes from the boundary data, to the
+                            // right-hand side.
+                            const double h = dx[bdry_normal_axis];
+                            const double p_a = (*p_acoef_data)(i, 0);
+                            const double p_b = (*p_bcoef_data)(i, 0);
+                            const double interior_weight =
+                                IBTK::detail::linear_robin_ghost_value_weights(p_a, p_b, h, /*ghost_layer*/ 0)
+                                    .interior_weight;
+                            const int ghost_index = is_lower ? 0 : 1;
+                            const int interior_index = is_lower ? 1 : 0;
+                            up_matrix_coefs(i_s, interior_index) += interior_weight * up_matrix_coefs(i_s, ghost_index);
+                            up_matrix_coefs(i_s, ghost_index) = 0.0;
                         }
                     }
                 }
