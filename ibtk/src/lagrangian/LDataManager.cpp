@@ -2834,11 +2834,14 @@ LDataManager::LDataManager(std::string object_name,
       d_error_if_points_leave_domain(error_if_points_leave_domain),
       d_ghost_width(std::move(ghost_width)),
       // min_index_ghost_width allows for points that move more than one cell between redistributions. The interpolation
-      // kernel does not enter, because interpolation reads only the points stored in the patch box.
-      d_index_ghost_width(IntVector<NDIM>::max(
-          IntVector<NDIM>::max(min_index_ghost_width,
-                               IntVector<NDIM>(LEInteractor::getMinimumIndexGhostWidth(d_default_spread_kernel_fcn))),
-          IntVector<NDIM>(CFL_WIDTH)))
+      // kernel does not enter, because interpolation reads only the points stored in the patch box. The extra cell is
+      // for the points that the transpose of the TRACTION extension of the velocity extends to.
+      d_index_ghost_width(
+          IntVector<NDIM>::max(IntVector<NDIM>::max(min_index_ghost_width,
+                                                    IntVector<NDIM>(LEInteractor::getMinimumIndexGhostWidth(
+                                                        d_default_spread_kernel_fcn))),
+                               IntVector<NDIM>(CFL_WIDTH)) +
+          IntVector<NDIM>(1))
 {
 #if !defined(NDEBUG)
     TBOX_ASSERT(!d_object_name.empty());

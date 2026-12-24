@@ -1018,8 +1018,15 @@ IBFESurfaceMethod::spreadForce(const int f_data_idx,
 
     {
         if (!d_ghost_data_accumulator)
+        {
+            // Use the ghost width that the data actually has, since it may be wider than the one required by this
+            // class.
+            const Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(d_hierarchy->getFinestLevelNumber());
+            const IntVector<NDIM> gcw =
+                level->getPatchDescriptor()->getPatchDataFactory(f_scratch_data_idx)->getGhostCellWidth();
             d_ghost_data_accumulator = std::make_unique<SAMRAIGhostDataAccumulator>(
-                d_hierarchy, f_var, d_ghosts, d_hierarchy->getFinestLevelNumber(), d_hierarchy->getFinestLevelNumber());
+                d_hierarchy, f_var, gcw, d_hierarchy->getFinestLevelNumber(), d_hierarchy->getFinestLevelNumber());
+        }
         d_ghost_data_accumulator->accumulateGhostData(f_scratch_data_idx);
     }
 
