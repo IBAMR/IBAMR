@@ -1,0 +1,3 @@
+Fixed: IBAMR::BrinkmanAdvDiffSemiImplicitHierarchyIntegrator now uses the implicit damping coefficient 1/dt + K*lambda in the Helmholtz solver for a transported quantity without a Brinkman penalization boundary condition. It used the explicit coefficient 1/dt - (1-K)*lambda, so the damping term was wrong for every diffusion time stepping type.
+<br>
+(Boyce Griffith, 2026/12/19)
