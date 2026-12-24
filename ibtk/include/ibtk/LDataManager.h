@@ -207,7 +207,11 @@ public:
      * \return A pointer to the data manager instance.
      *
      * \note By default, the ghost cell width is set according to the
-     * interpolation and spreading kernel functions.
+     * interpolation and spreading kernel functions. The index data have a
+     * ghost width of at least \a min_ghost_width, 2, and
+     * LEInteractor::getMinimumIndexGhostWidth() of the spreading kernel
+     * function. To spread with another kernel function, pass a \a
+     * min_ghost_width of at least that function's index ghost width.
      */
     static LDataManager*
     getManager(const std::string& name,
@@ -1012,13 +1016,17 @@ public:
 protected:
     /*!
      * \brief Constructor.
+     *
+     * \param min_index_ghost_width Minimum ghost cell width of the index data.
+     * With the default of zero, \a ghost_width does not widen the index data.
      */
     LDataManager(std::string object_name,
                  std::string default_interp_kernel_fcn,
                  std::string default_spread_kernel_fcn,
                  bool error_if_points_leave_domain,
                  SAMRAI::hier::IntVector<NDIM> ghost_width,
-                 bool register_for_restart = true);
+                 bool register_for_restart = true,
+                 SAMRAI::hier::IntVector<NDIM> min_index_ghost_width = SAMRAI::hier::IntVector<NDIM>(0));
 
     /*!
      * \brief The LDataManager destructor cleans up any remaining PETSc AO
@@ -1224,9 +1232,15 @@ private:
 
     /*
      * SAMRAI::hier::IntVector object that determines the ghost cell width of
-     * the LNodeData SAMRAI::hier::PatchData objects.
+     * the Eulerian data that are interpolated and spread.
      */
     const SAMRAI::hier::IntVector<NDIM> d_ghost_width;
+
+    /*
+     * SAMRAI::hier::IntVector object that determines the ghost cell width of
+     * the LNodeData SAMRAI::hier::PatchData objects.
+     */
+    const SAMRAI::hier::IntVector<NDIM> d_index_ghost_width;
 
     /*
      * Communications algorithms and schedules.
