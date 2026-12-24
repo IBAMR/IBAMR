@@ -1,0 +1,3 @@
+Fixed: Stop with an error in IBAMR::StaggeredStokesFACPreconditionerStrategy, IBAMR::StaggeredStokesPETScLevelSolver, IBAMR::StaggeredStokesProjectionPreconditioner, IBAMR::StaggeredStokesBlockFactorizationPreconditioner, and IBAMR::StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp() if a coefficient that they read as a constant is given as patch data. Before, they used a wrong value without a message.
+<br>
+(Boyce Griffith, 2026/12/18)

@@ -16,6 +16,7 @@
 #include <ibamr/StaggeredStokesBoxRelaxationFACOperator.h>
 #include <ibamr/StaggeredStokesOperator.h>
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
+#include <ibamr/StaggeredStokesProjectionPreconditioner.h>
 #include <ibamr/StaggeredStokesSolverManager.h>
 #include <ibamr/StokesSpecifications.h>
 
@@ -43,6 +44,8 @@
 #include <cmath>
 #include <iomanip>
 
+#include "../tests.h"
+
 #include <ibamr/app_namespaces.h>
 
 /*******************************************************************************
@@ -59,6 +62,10 @@ main(int argc, char* argv[])
 {
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+
+    // Do not print file names or line numbers to the output file.
+    Pointer<Logger::Appender> abort_append(new TestAppender());
+    Logger::getInstance()->setAbortAppender(abort_append);
 
     { // cleanup dynamically allocated objects prior to shutdown
 
@@ -197,8 +204,22 @@ main(int argc, char* argv[])
         const double C = input_db->getDouble("C");
         poisson_spec.setDConstant(D);
         poisson_spec.setCConstant(C);
+        const Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
         const Pointer<Timer> apply_timer =
             TimerManager::getManager()->getTimer("IBAMR::StaggeredStokesOperator::apply()");
+        if (test_db && test_db->getBoolWithDefault("projection_pressure_d_patch_data", false))
+        {
+            // Give the projection preconditioner D of the pressure problem as patch data. It must stop at set-up.
+            Pointer<SideVariable<NDIM, double>> P_D_sc_var = new SideVariable<NDIM, double>("projection_pressure_d");
+            const int P_D_sc_idx = var_db->registerVariableAndContext(P_D_sc_var, ctx, IntVector<NDIM>(0));
+            PoissonSpecifications P_spec("P_spec");
+            P_spec.setCZero();
+            P_spec.setDPatchDataId(P_D_sc_idx);
+            StaggeredStokesProjectionPreconditioner projection_pc("projection_pc", nullptr, "projection_pc_");
+            projection_pc.setVelocityPoissonSpecifications(poisson_spec);
+            projection_pc.setPressurePoissonSpecifications(P_spec);
+            projection_pc.initializeSolverState(u_vec, f_vec);
+        }
         if (input_db->getBoolWithDefault("test_box_smoother", false))
         {
             // A zero error has valid initial ghost and Dirichlet data. The nonzero

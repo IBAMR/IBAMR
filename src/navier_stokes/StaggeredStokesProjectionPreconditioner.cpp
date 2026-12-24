@@ -65,6 +65,13 @@ static const int CELLG = 1;
 static Timer* t_solve_system;
 static Timer* t_initialize_solver_state;
 static Timer* t_deallocate_solver_state;
+
+// Return whether the problem has no damping term, so that the pressure update uses a unit coefficient.
+bool
+is_steady_state(const PoissonSpecifications& U_problem_coefs)
+{
+    return U_problem_coefs.cIsZero() || (U_problem_coefs.cIsConstant() && U_problem_coefs.getCConstant() == 0.0);
+}
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -167,8 +174,7 @@ StaggeredStokesProjectionPreconditioner::solveSystem(SAMRAIVectorReal<NDIM, doub
     if (!d_is_initialized) initializeSolverState(x, b);
 
     // Determine whether we are solving a steady-state problem.
-    const bool steady_state =
-        d_U_problem_coefs.cIsZero() || (d_U_problem_coefs.cIsConstant() && d_U_problem_coefs.getCConstant() == 0.0);
+    const bool steady_state = is_steady_state(d_U_problem_coefs);
 
     // Get the vector components.
     const int F_U_idx = b.getComponentDescriptorIndex(0);
@@ -352,6 +358,26 @@ StaggeredStokesProjectionPreconditioner::initializeSolverState(const SAMRAIVecto
                                                                const SAMRAIVectorReal<NDIM, double>& b)
 {
     IBAMR_TIMER_START(t_initialize_solver_state);
+
+    // The pressure update requires constant C and D.
+    if (d_U_problem_coefs.cIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::initializeSolverState():\n"
+                                 << "  the patch data for C cannot be used in StaggeredStokesProjectionPreconditioner\n"
+                                 << "  C must be zero or constant, and D must be constant\n");
+    }
+    if (d_U_problem_coefs.dIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::initializeSolverState():\n"
+                                 << "  the patch data for D cannot be used in StaggeredStokesProjectionPreconditioner\n"
+                                 << "  C must be zero or constant, and D must be constant\n");
+    }
+    if (!is_steady_state(d_U_problem_coefs) && d_P_problem_coefs.dIsVariable())
+    {
+        TBOX_ERROR(d_object_name << "::initializeSolverState():\n"
+                                 << "  the patch data for D cannot be used in StaggeredStokesProjectionPreconditioner\n"
+                                 << "  D must be constant\n");
+    }
 
     if (d_is_initialized) deallocateSolverState();
 

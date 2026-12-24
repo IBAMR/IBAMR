@@ -448,6 +448,19 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
     Pointer<PatchLevel<NDIM>> patch_level,
     RobinBcCoefStrategy<NDIM>* p_bc_coef)
 {
+    // The matrix requires constant C and D.
+    if (u_problem_coefs.cIsVariable())
+    {
+        TBOX_ERROR("StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp():\n"
+                   << "  the patch data for C cannot be used in StaggeredStokesPETScMatUtilities\n"
+                   << "  C must be zero or constant, and D must be constant\n");
+    }
+    if (u_problem_coefs.dIsVariable())
+    {
+        TBOX_ERROR("StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp():\n"
+                   << "  the patch data for D cannot be used in StaggeredStokesPETScMatUtilities\n"
+                   << "  C must be zero or constant, and D must be constant\n");
+    }
     int ierr;
     if (mat)
     {
