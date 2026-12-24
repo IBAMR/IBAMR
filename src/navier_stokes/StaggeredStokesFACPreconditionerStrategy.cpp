@@ -19,12 +19,9 @@
 #include <ibamr/StaggeredStokesSolverManager.h>
 #include <ibamr/ibamr_utilities.h>
 
-#include <ibtk/CartCellDoubleQuadraticCFInterpolation.h>
 #include <ibtk/CartCellRobinPhysBdryOp.h>
-#include <ibtk/CartSideDoubleQuadraticCFInterpolation.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/CellNoCornersFillPattern.h>
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -35,6 +32,7 @@
 #include <ibtk/SideNoCornersFillPattern.h>
 #include <ibtk/SideSynchCopyFillPattern.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseFineGhostFill.h>
 #include <ibtk/private/transfer_operator_registration.h>
 #include <ibtk/solver_utilities.h>
 
@@ -722,8 +720,6 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     // Setup boundary condition handling objects.
     d_U_bc_op = new CartSideRobinPhysBdryOp(d_side_scratch_idx, d_U_bc_coefs, false);
     d_P_bc_op = new CartCellRobinPhysBdryOp(d_cell_scratch_idx, d_P_bc_coef, false);
-    d_U_cf_bdry_op = new CartSideDoubleQuadraticCFInterpolation();
-    d_P_cf_bdry_op = new CartCellDoubleQuadraticCFInterpolation();
     d_U_op_stencil_fill_pattern = new SideNoCornersFillPattern(d_gcw, /*overwrite_interior*/ false);
     d_P_op_stencil_fill_pattern = new CellNoCornersFillPattern(d_gcw, /*overwrite_interior*/ false);
     d_U_synch_fill_pattern = new SideSynchCopyFillPattern();
@@ -793,16 +789,11 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     var_db->mapIndexToVariable(d_side_scratch_idx, var);
     d_U_prolongation_refine_operator = geometry->lookupRefineOperator(var, d_U_prolongation_method);
 
-    d_U_cf_bdry_op->setConsistentInterpolationScheme(false);
-    d_U_cf_bdry_op->setPatchDataIndex(d_side_scratch_idx);
-    d_U_cf_bdry_op->setPatchHierarchy(d_hierarchy);
-
     var_db->mapIndexToVariable(d_cell_scratch_idx, var);
     d_P_prolongation_refine_operator = geometry->lookupRefineOperator(var, d_P_prolongation_method);
 
-    d_P_cf_bdry_op->setConsistentInterpolationScheme(false);
-    d_P_cf_bdry_op->setPatchDataIndex(d_cell_scratch_idx);
-    d_P_cf_bdry_op->setPatchHierarchy(d_hierarchy);
+    d_cf_fill = std::make_unique<IBTK::detail::CoarseFineGhostFill>(
+        d_hierarchy, d_coarsest_ln, d_finest_ln, std::vector<int>{ d_side_scratch_idx, d_cell_scratch_idx });
 
     var_db->mapIndexToVariable(d_side_scratch_idx, var);
     d_U_restriction_coarsen_operator = geometry->lookupCoarsenOperator(var, d_U_restriction_method);
@@ -814,8 +805,7 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     // delete the old schedules first because we have deallocated the solver
     // state above.
     std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
-    prolongation_refine_patch_strategies.push_back(d_U_cf_bdry_op);
-    prolongation_refine_patch_strategies.push_back(d_P_cf_bdry_op);
+    prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
     prolongation_refine_patch_strategies.push_back(d_U_bc_op);
     prolongation_refine_patch_strategies.push_back(d_P_bc_op);
     d_prolongation_refine_patch_strategy = new RefinePatchStrategySet(
@@ -1028,13 +1018,11 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleProlongation(const std::pai
     const int U_src_idx = src_idxs.first;
     d_U_bc_op->setPatchDataIndex(U_dst_idx);
     d_U_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
-    d_U_cf_bdry_op->setPatchDataIndex(U_dst_idx);
 
     const int P_dst_idx = dst_idxs.second;
     const int P_src_idx = src_idxs.second;
     d_P_bc_op->setPatchDataIndex(P_dst_idx);
     d_P_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
-    d_P_cf_bdry_op->setPatchDataIndex(P_dst_idx);
 
     const bool dst_is_wide = U_dst_idx != d_side_scratch_idx && !d_prolongation_wide_refine_algorithm.isNull();
     const Pointer<RefineAlgorithm<NDIM>>& algorithm =
@@ -1055,7 +1043,7 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleProlongation(const std::pai
     refine_alg.registerRefine(
         P_dst_idx, P_src_idx, P_dst_idx, d_P_prolongation_refine_operator, d_P_op_stencil_fill_pattern);
     refine_alg.resetSchedule(schedule);
-    schedule->fillData(d_new_time);
+    d_cf_fill->prolong({ U_dst_idx, P_dst_idx }, dst_ln, *schedule, d_new_time);
     algorithm->resetSchedule(schedule);
     return;
 } // xeqScheduleProlongation
@@ -1094,6 +1082,40 @@ void
 StaggeredStokesFACPreconditionerStrategy::xeqScheduleGhostFillNoCoarse(const std::pair<int, int>& dst_idxs,
                                                                        const int dst_ln)
 {
+    xeqScheduleGhostFillImpl(dst_idxs, dst_ln, /*fill_coarse_fine*/ false);
+    return;
+} // xeqScheduleGhostFillNoCoarse
+
+void
+StaggeredStokesFACPreconditionerStrategy::xeqScheduleGhostFill(const std::pair<int, int>& dst_idxs, const int dst_ln)
+{
+    xeqScheduleGhostFillImpl(dst_idxs, dst_ln, /*fill_coarse_fine*/ true);
+    return;
+} // xeqScheduleGhostFill
+
+void
+StaggeredStokesFACPreconditionerStrategy::xeqScheduleDataSynch(const int U_dst_idx, const int dst_ln)
+{
+    Pointer<RefineSchedule<NDIM>>& schedule = d_synch_refine_schedules[dst_ln];
+    if (schedule.isNull())
+    {
+        schedule = d_synch_refine_algorithm->createSchedule(d_hierarchy->getPatchLevel(dst_ln));
+    }
+    RefineAlgorithm<NDIM> refine_alg;
+    refine_alg.registerRefine(U_dst_idx, U_dst_idx, U_dst_idx, Pointer<RefineOperator<NDIM>>(), d_U_synch_fill_pattern);
+    refine_alg.resetSchedule(schedule);
+    schedule->fillData(d_new_time);
+    d_synch_refine_algorithm->resetSchedule(schedule);
+    return;
+} // xeqScheduleDataSynch
+
+/////////////////////////////// PRIVATE //////////////////////////////////////
+
+void
+StaggeredStokesFACPreconditionerStrategy::xeqScheduleGhostFillImpl(const std::pair<int, int>& dst_idxs,
+                                                                   const int dst_ln,
+                                                                   const bool fill_coarse_fine)
+{
     const int U_dst_idx = dst_idxs.first;
     d_U_bc_op->setPatchDataIndex(U_dst_idx);
     d_U_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
@@ -1118,28 +1140,17 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleGhostFillNoCoarse(const std
     refine_alg.registerRefine(
         P_dst_idx, P_dst_idx, P_dst_idx, Pointer<RefineOperator<NDIM>>(), d_P_op_stencil_fill_pattern);
     refine_alg.resetSchedule(schedule);
-    schedule->fillData(d_new_time);
+    if (fill_coarse_fine)
+    {
+        d_cf_fill->refill({ U_dst_idx, P_dst_idx }, dst_ln, *schedule, d_new_time);
+    }
+    else
+    {
+        schedule->fillData(d_new_time);
+    }
     algorithm->resetSchedule(schedule);
     return;
-} // xeqScheduleGhostFillNoCoarse
-
-void
-StaggeredStokesFACPreconditionerStrategy::xeqScheduleDataSynch(const int U_dst_idx, const int dst_ln)
-{
-    Pointer<RefineSchedule<NDIM>>& schedule = d_synch_refine_schedules[dst_ln];
-    if (schedule.isNull())
-    {
-        schedule = d_synch_refine_algorithm->createSchedule(d_hierarchy->getPatchLevel(dst_ln));
-    }
-    RefineAlgorithm<NDIM> refine_alg;
-    refine_alg.registerRefine(U_dst_idx, U_dst_idx, U_dst_idx, Pointer<RefineOperator<NDIM>>(), d_U_synch_fill_pattern);
-    refine_alg.resetSchedule(schedule);
-    schedule->fillData(d_new_time);
-    d_synch_refine_algorithm->resetSchedule(schedule);
-    return;
-} // xeqScheduleDataSynch
-
-/////////////////////////////// PRIVATE //////////////////////////////////////
+} // xeqScheduleGhostFillImpl
 
 //////////////////////////////////////////////////////////////////////////////
 

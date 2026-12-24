@@ -13,15 +13,13 @@
 
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
-#include <ibtk/CartCellDoubleQuadraticCFInterpolation.h>
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CartExtrapPhysBdryOp.h>
-#include <ibtk/CartSideDoubleQuadraticCFInterpolation.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/RefinePatchStrategySet.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseFineGhostFill.h>
 #include <ibtk/private/transfer_operator_registration.h>
 
 #include <tbox/Pointer.h>
@@ -204,7 +202,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     }
 
     // Setup cached refine algorithms and schedules.
-    d_cf_bdry_ops.resize(d_transaction_comps.size());
+    d_cf_data_idxs.clear();
     d_extrap_bc_ops.resize(d_transaction_comps.size());
     d_cc_robin_bc_ops.resize(d_transaction_comps.size());
     d_sc_robin_bc_ops.resize(d_transaction_comps.size());
@@ -223,7 +221,6 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         Pointer<EdgeVariable<NDIM, double>> ec_var = var;
         Pointer<FaceVariable<NDIM, double>> fc_var = var;
         Pointer<RefineOperator<NDIM>> refine_op = nullptr;
-        d_cf_bdry_ops[comp_idx] = nullptr;
         Pointer<VariableFillPattern<NDIM>> fill_pattern = d_transaction_comps[comp_idx].d_fill_pattern;
         if (cc_var)
         {
@@ -233,12 +230,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             }
             if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
             {
-                d_cf_bdry_ops[comp_idx] = new CartCellDoubleQuadraticCFInterpolation();
-                d_cf_bdry_ops[comp_idx]->setConsistentInterpolationScheme(
-                    d_transaction_comps[comp_idx].d_consistent_type_2_bdry);
-                d_cf_bdry_ops[comp_idx]->setPatchDataIndex(dst_data_idx);
-                d_cf_bdry_ops[comp_idx]->setPatchHierarchy(d_hierarchy);
-                refine_patch_strategies.push_back(d_cf_bdry_ops[comp_idx]);
+                d_cf_data_idxs.push_back(dst_data_idx);
             }
         }
         else if (nc_var)
@@ -260,12 +252,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             }
             if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
             {
-                d_cf_bdry_ops[comp_idx] = new CartSideDoubleQuadraticCFInterpolation();
-                d_cf_bdry_ops[comp_idx]->setConsistentInterpolationScheme(
-                    d_transaction_comps[comp_idx].d_consistent_type_2_bdry);
-                d_cf_bdry_ops[comp_idx]->setPatchDataIndex(dst_data_idx);
-                d_cf_bdry_ops[comp_idx]->setPatchHierarchy(d_hierarchy);
-                refine_patch_strategies.push_back(d_cf_bdry_ops[comp_idx]);
+                d_cf_data_idxs.push_back(dst_data_idx);
             }
         }
         else if (ec_var)
@@ -328,6 +315,8 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         }
     }
 
+    d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(d_hierarchy, d_coarsest_ln, d_finest_ln, d_cf_data_idxs);
+    refine_patch_strategies.push_back(d_cf_fill.get());
     d_refine_strategy =
         std::make_unique<RefinePatchStrategySet>(refine_patch_strategies.begin(), refine_patch_strategies.end(), false);
 
@@ -384,6 +373,17 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                       "interpolation transaction components.\n");
     }
 
+    for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
+    {
+        if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation !=
+            transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
+        {
+            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():"
+                       << "  invalid reset operation.  attempting to change which interpolation transaction "
+                          "components use coarse-fine boundary interpolation.\n");
+        }
+    }
+
     // Reset the transaction components.
     d_transaction_comps = transaction_comps;
 
@@ -421,6 +421,7 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
 
     // Reset cached refine algorithms and schedules.
     d_refine_alg = new RefineAlgorithm<NDIM>();
+    d_cf_data_idxs.clear();
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
@@ -433,7 +434,10 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         Pointer<EdgeVariable<NDIM, double>> ec_var = var;
         Pointer<RefineOperator<NDIM>> refine_op = nullptr;
         Pointer<VariableFillPattern<NDIM>> fill_pattern = d_transaction_comps[comp_idx].d_fill_pattern;
-        if (d_cf_bdry_ops[comp_idx]) d_cf_bdry_ops[comp_idx]->setPatchDataIndex(dst_data_idx);
+        if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
+        {
+            d_cf_data_idxs.push_back(dst_data_idx);
+        }
         if (cc_var)
         {
             if (d_transaction_comps[comp_idx].d_refine_op_name != "NONE")
@@ -547,7 +551,8 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
     IBTK_TIMER_START(t_deallocate_operator_state);
 
     // Clear cached refinement operators.
-    d_cf_bdry_ops.clear();
+    d_cf_fill.reset();
+    d_cf_data_idxs.clear();
     d_extrap_bc_ops.clear();
     d_cc_robin_bc_ops.clear();
     d_sc_robin_bc_ops.clear();
@@ -597,22 +602,7 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     IBTK_TIMER_START(t_fill_data_refine);
     for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
     {
-        if (d_refine_scheds[dst_ln]) d_refine_scheds[dst_ln]->fillData(fill_time);
-        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(dst_ln);
-        const IntVector<NDIM>& ratio = level->getRatioToCoarserLevel();
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-        {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-            for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
-            {
-                if (d_cf_bdry_ops[comp_idx])
-                {
-                    const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
-                    const IntVector<NDIM>& ghost_width_to_fill = patch->getPatchData(dst_data_idx)->getGhostCellWidth();
-                    d_cf_bdry_ops[comp_idx]->computeNormalExtension(*patch, ratio, ghost_width_to_fill);
-                }
-            }
-        }
+        d_cf_fill->fill(d_cf_data_idxs, dst_ln, *d_refine_scheds[dst_ln], fill_time);
     }
     IBTK_TIMER_STOP(t_fill_data_refine);
 

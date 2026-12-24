@@ -20,7 +20,6 @@
 
 #include <ibtk/config.h>
 
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
@@ -47,6 +46,10 @@ namespace IBTK
 {
 class HierarchyGhostCellInterpolation;
 class HierarchyMathOps;
+namespace detail
+{
+class CoarseFineGhostFill;
+} // namespace detail
 } // namespace IBTK
 namespace SAMRAI
 {
@@ -352,6 +355,14 @@ protected:
     void xeqScheduleGhostFillNoCoarse(int dst_idx, int dst_ln);
 
     /*!
+     * \brief Execute schedule for filling ghosts on the specified level, and compute the coarse-fine ghost values from
+     * the tangential values that the last prolongation or zeroing on the level stored.
+     *
+     * \a dst_idx refers to data with the ghost cell width of the solution vector.
+     */
+    void xeqScheduleGhostFill(int dst_idx, int dst_ln);
+
+    /*!
      * \brief Execute schedule for synchronizing data on the specified level.
      *
      * \a dst_idx refers to data with the ghost cell width of the solution vector.
@@ -488,9 +499,9 @@ protected:
     SAMRAI::tbox::Pointer<RobinPhysBdryPatchStrategy> d_bc_op;
 
     /*
-     * Coarse-fine interface interpolation objects.
+     * Coarse-fine interface ghost fill object of the prolongation and ghost fill schedules.
      */
-    SAMRAI::tbox::Pointer<CoarseFineBoundaryRefinePatchStrategy> d_cf_bdry_op;
+    std::unique_ptr<detail::CoarseFineGhostFill> d_cf_fill;
 
     /*
      * Variable fill pattern object.
@@ -526,6 +537,12 @@ private:
      * \return A reference to this object.
      */
     PoissonFACPreconditionerStrategy& operator=(const PoissonFACPreconditionerStrategy& that) = delete;
+
+    /*!
+     * \brief Execute schedule for filling ghosts on the specified level, with or without the coarse-fine interface
+     * ghost values.
+     */
+    void xeqScheduleGhostFillImpl(int dst_idx, int dst_ln, bool fill_coarse_fine);
 
     /*!
      * \name Various refine and coarsen objects.

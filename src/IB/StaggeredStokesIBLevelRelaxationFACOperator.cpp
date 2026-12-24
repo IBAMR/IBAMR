@@ -21,10 +21,10 @@
 #include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StaggeredStokesSolverManager.h>
 
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/IBTK_CHKERRQ.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PETScMatUtilities.h>
+#include <ibtk/private/CoarseFineGhostFill.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -34,11 +34,7 @@
 #include <petscksp.h>
 #include <petsclog.h>
 
-#include <ArrayData.h>
-#include <Box.h>
-#include <BoxList.h>
 #include <CartesianGridGeometry.h>
-#include <CellData.h>
 #include <CellVariable.h>
 #include <IntVector.h>
 #include <MultiblockDataTranslator.h>
@@ -46,11 +42,8 @@
 #include <PatchDescriptor.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
-#include <ProcessorMapping.h>
 #include <RefineSchedule.h>
 #include <SAMRAIVectorReal.h>
-#include <SideData.h>
-#include <SideGeometry.h>
 #include <SideVariable.h>
 #include <Variable.h>
 #include <VariableContext.h>
@@ -347,7 +340,7 @@ StaggeredStokesIBLevelRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, 
                                                          SAMRAIVectorReal<NDIM, double>& residual,
                                                          int level_num,
                                                          int num_sweeps,
-                                                         bool /*performing_pre_sweeps*/,
+                                                         bool performing_pre_sweeps,
                                                          bool performing_post_sweeps)
 {
     if (num_sweeps == 0) return;
@@ -355,90 +348,29 @@ StaggeredStokesIBLevelRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, 
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_num);
     const int U_error_idx = error.getComponentDescriptorIndex(0);
     const int P_error_idx = error.getComponentDescriptorIndex(1);
-    const int U_scratch_idx = d_side_scratch_idx;
-    const int P_scratch_idx = d_cell_scratch_idx;
 
     Pointer<SAMRAIVectorReal<NDIM, double>> e_level = getLevelSAMRAIVectorReal(error, level_num);
     Pointer<SAMRAIVectorReal<NDIM, double>> r_level = getLevelSAMRAIVectorReal(residual, level_num);
 
-    // Cache coarse-fine interface ghost cell values in the "scratch" data.
-    if (level_num > d_coarsest_ln && num_sweeps > 1)
+    // The error is zero before the pre-smoothing sweeps, including its tangential values.
+    if (performing_pre_sweeps)
     {
-        int patch_counter = 0;
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++, ++patch_counter)
-        {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-
-            Pointer<SideData<NDIM, double>> U_error_data = error.getComponentPatchData(0, *patch);
-            Pointer<SideData<NDIM, double>> U_scratch_data = patch->getPatchData(U_scratch_idx);
-#if !defined(NDEBUG)
-            TBOX_ASSERT(U_error_data->getGhostCellWidth() == SIDEG);
-            TBOX_ASSERT(U_scratch_data->getGhostCellWidth() == SIDEG);
-#endif
-            for (unsigned int axis = 0; axis < NDIM; ++axis)
-            {
-                U_scratch_data->getArrayData(axis).copy(U_error_data->getArrayData(axis),
-                                                        d_patch_side_bc_box_overlap[level_num][patch_counter][axis],
-                                                        IntVector<NDIM>(0));
-            }
-
-            Pointer<CellData<NDIM, double>> P_error_data = error.getComponentPatchData(1, *patch);
-            Pointer<CellData<NDIM, double>> P_scratch_data = patch->getPatchData(P_scratch_idx);
-#if !defined(NDEBUG)
-            TBOX_ASSERT(P_error_data->getGhostCellWidth() == CELLG);
-            TBOX_ASSERT(P_scratch_data->getGhostCellWidth() == CELLG);
-#endif
-            P_scratch_data->getArrayData().copy(P_error_data->getArrayData(),
-                                                d_patch_cell_bc_box_overlap[level_num][patch_counter],
-                                                IntVector<NDIM>(0));
-        }
+        d_cf_fill->zero({ U_error_idx, P_error_idx }, level_num);
     }
 
     // Smooth the error by the specified number of sweeps.
     for (int isweep = 0; isweep < num_sweeps; ++isweep)
     {
-        // Re-fill ghost cell data as needed.
+        // Compute the coarse-fine ghost values from the fine values and the tangential values.
         if (level_num > d_coarsest_ln)
         {
             if (isweep > 0)
             {
-                // Copy the coarse-fine interface ghost cell values which are
-                // cached in the scratch data into the error data.
-                int patch_counter = 0;
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++, ++patch_counter)
-                {
-                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
-
-                    Pointer<SideData<NDIM, double>> U_error_data = error.getComponentPatchData(0, *patch);
-                    Pointer<SideData<NDIM, double>> U_scratch_data = patch->getPatchData(U_scratch_idx);
-                    for (unsigned int axis = 0; axis < NDIM; ++axis)
-                    {
-                        U_error_data->getArrayData(axis).copy(
-                            U_scratch_data->getArrayData(axis),
-                            d_patch_side_bc_box_overlap[level_num][patch_counter][axis],
-                            IntVector<NDIM>(0));
-                    }
-
-                    Pointer<CellData<NDIM, double>> P_error_data = error.getComponentPatchData(1, *patch);
-                    Pointer<CellData<NDIM, double>> P_scratch_data = patch->getPatchData(P_scratch_idx);
-                    P_error_data->getArrayData().copy(P_scratch_data->getArrayData(),
-                                                      d_patch_cell_bc_box_overlap[level_num][patch_counter],
-                                                      IntVector<NDIM>(0));
-                }
+                d_cf_fill->computeLocalValues({ U_error_idx, P_error_idx }, level_num);
             }
-
-            // Complete the coarse-fine interface interpolation by computing the
-            // normal extension. This uses latest interior values on fine patch
-            // but cached tangential values at the fine locations of the
-            // coarse-fine interface
-            d_U_cf_bdry_op->setPatchDataIndex(U_error_idx);
-            d_P_cf_bdry_op->setPatchDataIndex(P_error_idx);
-            const IntVector<NDIM>& ratio = level->getRatioToCoarserLevel();
-            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            else
             {
-                Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                d_U_cf_bdry_op->computeNormalExtension(*patch, ratio, SIDEG);
-                d_P_cf_bdry_op->computeNormalExtension(*patch, ratio, CELLG);
+                d_cf_fill->computeValues({ U_error_idx, P_error_idx }, level_num);
             }
         }
 
@@ -740,47 +672,6 @@ StaggeredStokesIBLevelRelaxationFACOperator::initializeOperatorStateSpecialized(
     }
     d_level_solvers[d_coarsest_ln] = d_coarse_solver;
 
-    // Get overlap information for setting patch boundary conditions.
-    d_patch_side_bc_box_overlap.resize(d_finest_ln + 1);
-    for (int ln = coarsest_reset_ln; ln <= finest_reset_ln; ++ln)
-    {
-        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-        const int num_local_patches = level->getProcessorMapping().getLocalIndices().getSize();
-        d_patch_side_bc_box_overlap[ln].resize(num_local_patches);
-        int patch_counter = 0;
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++, ++patch_counter)
-        {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-            const Box<NDIM>& patch_box = patch->getBox();
-            for (unsigned int axis = 0; axis < NDIM; ++axis)
-            {
-                const Box<NDIM> side_box = SideGeometry<NDIM>::toSideBox(patch_box, axis);
-                const Box<NDIM> side_ghost_box = Box<NDIM>::grow(side_box, 1);
-                d_patch_side_bc_box_overlap[ln][patch_counter][axis] = BoxList<NDIM>(side_ghost_box);
-                d_patch_side_bc_box_overlap[ln][patch_counter][axis].removeIntersections(side_box);
-            }
-        }
-    }
-
-    d_patch_cell_bc_box_overlap.resize(d_finest_ln + 1);
-    for (int ln = coarsest_reset_ln; ln <= finest_reset_ln; ++ln)
-    {
-        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-
-        const int num_local_patches = level->getProcessorMapping().getLocalIndices().getSize();
-        d_patch_cell_bc_box_overlap[ln].resize(num_local_patches);
-
-        int patch_counter = 0;
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++, ++patch_counter)
-        {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-            const Box<NDIM>& patch_box = patch->getBox();
-            const Box<NDIM>& ghost_box = Box<NDIM>::grow(patch_box, 1);
-            d_patch_cell_bc_box_overlap[ln][patch_counter] = BoxList<NDIM>(ghost_box);
-            d_patch_cell_bc_box_overlap[ln][patch_counter].removeIntersections(patch_box);
-        }
-    }
-
     return;
 } // initializeOperatorStateSpecialized
 
@@ -790,13 +681,11 @@ StaggeredStokesIBLevelRelaxationFACOperator::deallocateOperatorStateSpecialized(
 {
     int ierr;
 
-    // Deallocate level solvers and overlap boxes for side and cell data.
+    // Deallocate level solvers.
     if (d_coarse_solver == d_level_solvers[d_coarsest_ln]) d_coarse_solver.setNull();
     for (int ln = coarsest_reset_ln; ln <= std::min(d_finest_ln, finest_reset_ln); ++ln)
     {
         if (d_level_solvers[ln]) d_level_solvers[ln]->deallocateSolverState();
-        d_patch_side_bc_box_overlap[ln].resize(0);
-        d_patch_cell_bc_box_overlap[ln].resize(0);
     }
 
     // Deallocate application ordering.

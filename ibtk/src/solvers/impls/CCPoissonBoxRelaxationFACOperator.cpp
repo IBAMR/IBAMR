@@ -15,10 +15,8 @@
 
 #include <ibtk/CCPoissonBoxRelaxationFACOperator.h>
 #include <ibtk/CCPoissonSolverManager.h>
-#include <ibtk/CartCellDoubleQuadraticCFInterpolation.h>
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CellNoCornersFillPattern.h>
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTK_CHKERRQ.h>
@@ -26,6 +24,7 @@
 #include <ibtk/PoissonFACPreconditionerStrategy.h>
 #include <ibtk/PoissonSolver.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseFineGhostFill.h>
 #include <ibtk/private/transfer_operator_registration.h>
 #include <ibtk/solver_utilities.h>
 
@@ -241,7 +240,7 @@ CCPoissonBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>& e
                                                SAMRAIVectorReal<NDIM, double>& residual,
                                                int level_num,
                                                int num_sweeps,
-                                               bool /*performing_pre_sweeps*/,
+                                               bool performing_pre_sweeps,
                                                bool /*performing_post_sweeps*/)
 {
     if (num_sweeps == 0) return;
@@ -250,30 +249,14 @@ CCPoissonBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>& e
 
     Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(level_num);
     const int error_idx = error.getComponentDescriptorIndex(0);
-    const int scratch_idx = d_scratch_idx;
 
     // Determine the smoother type.
     const std::string& smoother_type_string = (level_num == d_coarsest_ln ? d_coarse_solver_type : d_smoother_type);
     const SmootherType smoother_type = get_smoother_type(smoother_type_string);
     const bool update_local_data = do_local_data_update(smoother_type);
 
-    // Cache coarse-fine interface ghost cell values in the "scratch" data.
-    if (level_num > d_coarsest_ln && num_sweeps > 1)
-    {
-        int patch_counter = 0;
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++, ++patch_counter)
-        {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-            Pointer<CellData<NDIM, double>> error_data = error.getComponentPatchData(0, *patch);
-            Pointer<CellData<NDIM, double>> scratch_data = patch->getPatchData(scratch_idx);
-#if !defined(NDEBUG)
-            TBOX_ASSERT(error_data->getGhostCellWidth() >= d_gcw);
-            TBOX_ASSERT(scratch_data->getGhostCellWidth() == d_gcw);
-#endif
-            scratch_data->getArrayData().copy(
-                error_data->getArrayData(), d_patch_bc_box_overlap[level_num][patch_counter], IntVector<NDIM>(0));
-        }
-    }
+    // The error is zero before the pre-smoothing sweeps, including its tangential values.
+    if (performing_pre_sweeps) d_cf_fill->zero({ error_idx }, level_num);
 
     // Smooth the error by the specified number of sweeps.
     for (int isweep = 0; isweep < num_sweeps; ++isweep)
@@ -283,36 +266,11 @@ CCPoissonBoxRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, double>& e
         {
             if (isweep > 0)
             {
-                // Copy the coarse-fine interface ghost cell values which are
-                // cached in the scratch data into the error data.
-                int patch_counter = 0;
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++, ++patch_counter)
-                {
-                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                    Pointer<CellData<NDIM, double>> error_data = error.getComponentPatchData(0, *patch);
-                    Pointer<CellData<NDIM, double>> scratch_data = patch->getPatchData(scratch_idx);
-#if !defined(NDEBUG)
-                    TBOX_ASSERT(error_data->getGhostCellWidth() >= d_gcw);
-                    TBOX_ASSERT(scratch_data->getGhostCellWidth() == d_gcw);
-#endif
-                    error_data->getArrayData().copy(scratch_data->getArrayData(),
-                                                    d_patch_bc_box_overlap[level_num][patch_counter],
-                                                    IntVector<NDIM>(0));
-                }
-
-                // Fill the non-coarse-fine interface ghost cell values.
-                xeqScheduleGhostFillNoCoarse(error_idx, level_num);
+                xeqScheduleGhostFill(error_idx, level_num);
             }
-
-            // Complete the coarse-fine interface interpolation by computing the
-            // normal extension.
-            d_cf_bdry_op->setPatchDataIndex(error_idx);
-            const IntVector<NDIM>& ratio = level->getRatioToCoarserLevel();
-            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            else
             {
-                Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                const IntVector<NDIM>& ghost_width_to_fill = d_gcw;
-                d_cf_bdry_op->computeNormalExtension(*patch, ratio, ghost_width_to_fill);
+                d_cf_fill->computeValues({ error_idx }, level_num);
             }
         }
         else if (isweep > 0)
@@ -606,11 +564,7 @@ CCPoissonBoxRelaxationFACOperator::initializeOperatorStateSpecialized(const SAMR
     Pointer<CartesianGridGeometry<NDIM>> geometry = d_hierarchy->getGridGeometry();
     detail::register_ibtk_transfer_operators(*geometry);
 
-    // Setup coarse-fine interface and physical boundary operators.
-    d_cf_bdry_op = new CartCellDoubleQuadraticCFInterpolation();
-    d_cf_bdry_op->setConsistentInterpolationScheme(false);
-    d_cf_bdry_op->setPatchDataIndex(d_scratch_idx);
-    d_cf_bdry_op->setPatchHierarchy(d_hierarchy);
+    // Setup physical boundary operators.
     d_bc_op = new CartCellRobinPhysBdryOp(d_scratch_idx, d_bc_coefs, false);
 
     // Setup fill pattern spec objects.

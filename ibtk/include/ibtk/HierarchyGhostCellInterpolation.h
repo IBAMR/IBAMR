@@ -20,7 +20,6 @@
 
 #include <ibtk/config.h>
 
-#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/DescribedClass.h>
@@ -45,6 +44,10 @@ namespace IBTK
 class CartCellRobinPhysBdryOp;
 class CartExtrapPhysBdryOp;
 class CartSideRobinPhysBdryOp;
+namespace detail
+{
+class CoarseFineGhostFill;
+} // namespace detail
 } // namespace IBTK
 namespace SAMRAI
 {
@@ -383,8 +386,12 @@ private:
     std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_refine_strategy;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_refine_scheds;
 
-    // Cached coarse-fine boundary and physical boundary condition handlers.
-    std::vector<SAMRAI::tbox::Pointer<CoarseFineBoundaryRefinePatchStrategy>> d_cf_bdry_ops;
+    // The coarse-fine ghost fill of the components that use coarse-fine interpolation, and their destination patch
+    // data indices.
+    std::unique_ptr<detail::CoarseFineGhostFill> d_cf_fill;
+    std::vector<int> d_cf_data_idxs;
+
+    // Cached physical boundary condition handlers.
     std::vector<SAMRAI::tbox::Pointer<CartExtrapPhysBdryOp>> d_extrap_bc_ops;
     std::vector<SAMRAI::tbox::Pointer<CartCellRobinPhysBdryOp>> d_cc_robin_bc_ops;
     std::vector<SAMRAI::tbox::Pointer<CartSideRobinPhysBdryOp>> d_sc_robin_bc_ops;
