@@ -167,6 +167,11 @@ and changed names.
   same name and a different kind a different name: `componentUsesCubicScratch()`
   and `levelUsesCubicScratch()`, not `needsCubicScratch()` and
   `usesCubicScratch()`.
+- In a new group of related classes, order the words of each name from general to
+  specific. Start with the name of the common base class, so that an alphabetical
+  list keeps the group together: `CoarseFineInterpolationSchemeQuadraticCell`,
+  not `QuadraticCoarseFineInterpolationScheme`. A class added to an existing
+  group follows the names of that group.
 - Use established IBAMR and SAMRAI names and the notation of the method:
   `periodic_shift` (not `period`) for a periodic shift, `*_idx` for patch data
   indices, `ln` for the level number in a loop and `finest_ln` for the number of
