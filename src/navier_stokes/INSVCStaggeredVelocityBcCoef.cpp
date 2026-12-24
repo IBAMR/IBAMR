@@ -188,6 +188,13 @@ INSVCStaggeredVelocityBcCoef::clearTargetPatchDataIndex()
 } // clearTargetPatchDataIndex
 
 void
+INSVCStaggeredVelocityBcCoef::setCoarseFillMuPatchDataIndex(const int mu_idx)
+{
+    d_coarse_fill_mu_idx = mu_idx;
+    return;
+} // setCoarseFillMuPatchDataIndex
+
+void
 INSVCStaggeredVelocityBcCoef::setHomogeneousBc(bool homogeneous_bc)
 {
     ExtendedRobinBcCoefStrategy::setHomogeneousBc(homogeneous_bc);
@@ -210,11 +217,10 @@ INSVCStaggeredVelocityBcCoef::dependsOnTargetPatchData(const Patch<NDIM>& patch,
 } // dependsOnTargetPatchData
 
 bool
-INSVCStaggeredVelocityBcCoef::requiresTwoGhostLayers(const Patch<NDIM>& patch, const BoundaryBox<NDIM>& bdry_box) const
+INSVCStaggeredVelocityBcCoef::requiresTwoGhostLayers(const Patch<NDIM>& /*patch*/,
+                                                     const BoundaryBox<NDIM>& /*bdry_box*/) const
 {
-    return d_traction_bc_type == TRACTION && d_bc_coefs[d_comp_idx] &&
-           detail::has_nonzero_robin_b(
-               d_bc_coefs[d_comp_idx], d_comp_idx, patch, bdry_box, d_fluid_solver->getIntegratorTime());
+    return d_fluid_solver->usesTractionGhostCellWidth();
 } // requiresTwoGhostLayers
 
 void
@@ -288,6 +294,11 @@ INSVCStaggeredVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef
         TBOX_ASSERT(mu_idx >= 0);
 #endif
         mu_data = patch.getPatchData(mu_idx);
+        // A temporary coarse patch of the velocity ghost fill of the integrator has the viscosity at another index.
+        if (!mu_data && !patch.inHierarchy() && d_coarse_fill_mu_idx != IBTK::invalid_index)
+        {
+            mu_data = patch.getPatchData(d_coarse_fill_mu_idx);
+        }
     }
     // The viscosity at the face i of the tangential velocity component, with g the traction datum.
     const auto get_mu = [&](const hier::Index<NDIM>& i, const double g) -> double

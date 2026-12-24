@@ -201,6 +201,13 @@ public:
      * to the construction of the patch hierarchy.  It is also possible for
      * users to make an explicit call to initializeHierarchyIntegrator() prior
      * to calling initializePatchHierarchy().
+     *
+     * If usesTractionGhostCellWidth() decides so, the scratch velocity and
+     * pressure have two ghost cells instead of one, because the coarse-fine
+     * interpolation of the velocity reads the normal stress term of TRACTION
+     * conditions with b != 0 in two layers of the temporary coarse patches.
+     * The ghost cells are allocated here, before the grid is built, and the
+     * wider data enlarge the temporary coarse patches of the fills.
      */
     virtual void
     initializeHierarchyIntegrator(SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
@@ -465,6 +472,13 @@ protected:
     void initializeLinearOperatorMu(double time);
 
     /*!
+     * \brief Fill the ghost values of d_U_scratch_idx at the fill time with d_U_bdry_bc_fill_op. Unless the viscosity
+     * is constant, the fill also copies the interpolated viscosity of the linear operator to its temporary coarse
+     * patches, where the velocity boundary conditions use it, so d_mu_interp_linear_op_idx must be set.
+     */
+    void fillVelocityGhostValues(double fill_time);
+
+    /*!
      * L1 norm of the discrete divergence of the fluid velocity before regridding.
      */
     double d_div_U_norm_1_pre = 0.0;
@@ -598,6 +612,13 @@ protected:
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_rho_bdry_bc_fill_op, d_mu_bdry_bc_fill_op,
         d_mu_interp_ghost_fill_op;
 
+    /*
+     * The velocity ghost fill of fillVelocityGhostValues() with a variable viscosity, and the interpolated viscosity
+     * that it copies to its temporary coarse patches.
+     */
+    SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_U_mu_bdry_bc_fill_op;
+    int d_mu_interp_coarse_fill_idx = IBTK::invalid_index;
+
     /*!
      * Double precision values are (optional) factors used to rescale the
      * density and viscosity for plotting.
@@ -623,6 +644,12 @@ protected:
     SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>> d_rhs_vec;
     bool d_vectors_need_init, d_explicitly_remove_nullspace = false;
 
+    /*!
+     * Whether the scratch velocity and pressure have two ghost cells, which is decided at set-up. The side-centered
+     * data that are synchronized with the scratch velocity by one operator have the same ghost cell width.
+     */
+    bool d_wide_scratch = false;
+
     std::string d_stokes_solver_type = StaggeredStokesSolverManager::UNDEFINED,
                 d_stokes_precond_type = StaggeredStokesSolverManager::UNDEFINED;
     SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> d_stokes_solver_db, d_stokes_precond_db;
@@ -642,6 +669,20 @@ protected:
 
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_Omega_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_Div_U_var;
+
+    /*!
+     * Scratch pressure potential with CELLG ghost cells whatever the ghost cell width of the scratch pressure, so that
+     * it has the ghost cell width of d_Div_U_idx. The regrid projection and the pressure solver of the projection
+     * preconditioner, which works with CELLG ghost cells, solve with these data.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> d_regrid_Phi_var;
+    int d_regrid_Phi_idx = IBTK::invalid_index;
+
+    /*!
+     * The vectors with which the pressure solver is initialized: d_regrid_Phi_idx and d_Div_U_idx.
+     */
+    SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>> d_pressure_solver_sol_vec,
+        d_pressure_solver_rhs_vec;
 
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, double>> d_U_regrid_var;
     SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, double>> d_U_src_var;

@@ -34,12 +34,14 @@
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
 
+#include <CartesianGridGeometry.h>
 #include <FaceVariable.h>
 #include <IntVector.h>
 #include <LocationIndexRobinBcCoefs.h>
 #include <SAMRAIVectorReal.h>
 #include <Variable.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -203,6 +205,26 @@ public:
      * Get the interpretation of traction boundary conditions on the velocity.
      */
     TractionBcType getTractionBcType() const;
+
+    /*!
+     * \brief Return whether the scratch velocity and pressure of the fluid solver, and the data that the IB methods
+     * fill with its velocity, have the ghost cell width (2) that TRACTION conditions with b != 0 need.
+     *
+     * They do if the input key use_traction_ghost_cell_width (bool, default FALSE) is set, or if such conditions are
+     * registered at the current integrator time on a side of the coarsest-level domain of \a grid_geom. The first
+     * call decides, before the grid is built; the decision holds for the whole run, and the coarse-fine fills of the
+     * velocity set two ghost layers on every side if it is true. registerPhysicalBoundaryConditions() stops with an
+     * error after the decision. A TRACTION boundary that appears later needs the input key. A restarted run decides
+     * again, with the conditions at the restart time: if such conditions held at the start but not at the restart, the
+     * restarted run has one ghost cell, and their return needs the input key.
+     */
+    bool usesTractionGhostCellWidth(const SAMRAI::geom::CartesianGridGeometry<NDIM>& grid_geom);
+
+    /*!
+     * \brief Return the decision of usesTractionGhostCellWidth(grid_geom). Stops with an error if it has not been
+     * made.
+     */
+    bool usesTractionGhostCellWidth() const;
 
     /*!
      * Return the operator that sets the velocity ghost values outside the physical boundaries for IB coupling, or null.
@@ -708,6 +730,8 @@ protected:
     SAMRAI::solv::LocationIndexRobinBcCoefs<NDIM> d_default_bc_coefs;
     std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_bc_coefs, d_U_bc_coefs, d_U_star_bc_coefs;
     TractionBcType d_traction_bc_type = TRACTION;
+    bool d_use_traction_ghost_cell_width = false;
+    std::optional<bool> d_uses_traction_ghost_cell_width;
     SAMRAI::solv::RobinBcCoefStrategy<NDIM>* d_P_bc_coef;
     std::unique_ptr<SAMRAI::solv::RobinBcCoefStrategy<NDIM>> d_Phi_bc_coef;
     SAMRAI::tbox::Pointer<IBTK::CartGridFunction> d_F_fcn, d_Q_fcn;

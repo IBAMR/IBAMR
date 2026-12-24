@@ -243,14 +243,23 @@ bool has_nonzero_robin_b(SAMRAI::solv::RobinBcCoefStrategy<NDIM>* comp_bc_coef,
                          double fill_time);
 
 /*!
- * \brief Return whether any side of the coarsest-level domain of \a grid_geom that is not periodic has TRACTION
- * conditions: whether a boundary condition object of \a u_bc_coefs that derives from IBTK::ExtendedRobinBcCoefStrategy
- * requires two ghost layers on a boundary box of that side (see requiresTwoGhostLayers()). The function evaluates the
- * coefficients on a temporary patch that spans the domain box, and needs no patch hierarchy. The domain must be a
- * single box.
+ * \brief Return whether a boundary condition object of \a u_bc_coefs that derives from
+ * IBTK::ExtendedRobinBcCoefStrategy requires two ghost layers (see requiresTwoGhostLayers()) on a side of the
+ * coarsest-level domain of \a grid_geom that is not periodic. For the velocity coefficients of the INS integrators,
+ * this is INSHierarchyIntegrator::usesTractionGhostCellWidth(). The function evaluates the coefficients on a temporary
+ * patch that spans the domain box, and needs no patch hierarchy. The domain must be a single box.
  */
 bool has_traction_boundary(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
                            const SAMRAI::geom::CartesianGridGeometry<NDIM>& grid_geom);
+
+/*!
+ * \brief Return whether the Robin coefficient b of a velocity component, evaluated by the component's object of \a
+ * u_bc_coefs at \a fill_time, is nonzero on a side of the coarsest-level domain of \a grid_geom that is not periodic.
+ * The test is exact. The function evaluates the coefficients as has_traction_boundary() does.
+ */
+bool has_nonzero_robin_b_on_domain_side(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                                        const SAMRAI::geom::CartesianGridGeometry<NDIM>& grid_geom,
+                                        double fill_time);
 
 /*!
  * \brief Return the side indices of the normal velocities on which the inhomogeneous Robin coefficient of the TRACTION

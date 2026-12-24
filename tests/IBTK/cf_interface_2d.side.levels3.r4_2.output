@@ -6,4 +6,4 @@ Compared 1456 ghost values of the no-corners fill with the default fill: 0 diffe
 Compared 14760 interior values of the patches with their values before the fill: 0 changed.
 ghost locations = 1000
 coarse-fine ghost locations = 968
-largest absolute coarse-fine ghost value = 3.5765533447266
+largest absolute coarse-fine ghost value = 4.1244049072266

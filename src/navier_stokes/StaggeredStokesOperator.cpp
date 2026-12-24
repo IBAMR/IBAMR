@@ -35,11 +35,13 @@
 #include <IntVector.h>
 #include <LocationIndexRobinBcCoefs.h>
 #include <MultiblockDataTranslator.h>
+#include <PatchDescriptor.h>
 #include <PatchHierarchy.h>
 #include <PoissonSpecifications.h>
 #include <RobinBcCoefStrategy.h>
 #include <SAMRAIVectorReal.h>
 #include <SideVariable.h>
+#include <VariableDatabase.h>
 #include <VariableFillPattern.h>
 
 #include <algorithm>
@@ -241,6 +243,7 @@ StaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorRe
     {
         transaction_comps[1].d_coarse_fine_interpolation_scheme = d_cf_scheme;
     }
+    transaction_comps[1].d_extend_coarse_data_linearly = true;
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(d_homogeneous_bc);
     StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
@@ -327,8 +330,16 @@ StaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, do
                                                        in.getPatchHierarchy());
     }
 
-    // Setup the interpolation transaction information.
-    d_U_fill_pattern = new SideNoCornersFillPattern(SIDEG, /*overwrite_interior*/ false);
+    // Setup the interpolation transaction information. The velocity pattern fills both ghost layers, without corners,
+    // if a TRACTION condition with b != 0 meets velocity data with two ghost layers: the coarse-fine interpolation of
+    // the velocity reads the second layer there. Otherwise the operator reads one layer and the pattern has width one,
+    // even if the data have two ghost layers: the same-level copies and the coarse-fine fills set one layer, and the
+    // temporary coarse patches of the schedule have the wider data.
+    Pointer<PatchDescriptor<NDIM>> pd = VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor();
+    const IntVector<NDIM>& U_gcw = pd->getPatchDataFactory(in.getComponentDescriptorIndex(0))->getGhostCellWidth();
+    Pointer<CartesianGridGeometry<NDIM>> grid_geom = in.getPatchHierarchy()->getGridGeometry();
+    const bool two_layers = U_gcw.max() >= 2 && detail::has_traction_boundary(d_U_bc_coefs, *grid_geom);
+    d_U_fill_pattern = new SideNoCornersFillPattern(two_layers ? 2 : SIDEG, /*overwrite_interior*/ false);
     d_P_fill_pattern = new CellNoCornersFillPattern(CELLG, /*overwrite_interior*/ false);
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
     d_transaction_comps.resize(2);
@@ -358,6 +369,7 @@ StaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, do
     {
         d_transaction_comps[1].d_coarse_fine_interpolation_scheme = d_cf_scheme;
     }
+    d_transaction_comps[1].d_extend_coarse_data_linearly = true;
 
     // Initialize the interpolation operators.
     d_hier_bdry_fill = new HierarchyGhostCellInterpolation();

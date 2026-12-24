@@ -17,7 +17,6 @@
 #include <ibamr/IBStrategy.h>
 #include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/ibamr_enums.h>
-#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CartExtrapPhysBdryOp.h>
@@ -297,15 +296,14 @@ IBHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarchy<NDIM
     const IntVector<NDIM> ib_ghosts(d_ib_method_ops->getMinimumGhostCellWidth());
     const IntVector<NDIM> ghosts(1);
 
-    // With a staggered velocity and a TRACTION condition with b != 0 on some side of the domain, the divergence-free
-    // fill needs the normal velocity one cell beyond the faces that it sets (the outermost tangential face depends on
-    // the next normal face), so the velocity and force data are one cell wider than the kernel needs. The conditions
-    // are those that the user registered: the fluid solver has not switched its coefficients to homogeneous ones.
+    // With a staggered velocity and the ghost cell width of TRACTION conditions with b != 0, the divergence-free fill
+    // needs the normal velocity one cell beyond the faces that it sets (the outermost tangential face depends on the
+    // next normal face), so the velocity and force data are one cell wider than the kernel needs. The fluid solver
+    // decides the width here, before its own set-up, and its data follow the same decision.
     Pointer<SideVariable<NDIM, double>> u_sc_var_ghosts = d_u_var;
     const bool wide_ib_ghosts =
-        u_sc_var_ghosts &&
-        detail::has_traction_boundary(d_ins_hier_integrator->getVelocityBoundaryConditions(),
-                                      *Pointer<CartesianGridGeometry<NDIM>>(hierarchy->getGridGeometry()));
+        u_sc_var_ghosts && d_ins_hier_integrator->usesTractionGhostCellWidth(
+                               *Pointer<CartesianGridGeometry<NDIM>>(hierarchy->getGridGeometry()));
     const IntVector<NDIM> uf_ghosts = wide_ib_ghosts ? ib_ghosts + IntVector<NDIM>(1) : ib_ghosts;
 
     d_u_idx = var_db->registerVariableAndContext(d_u_var, d_ib_context, uf_ghosts);

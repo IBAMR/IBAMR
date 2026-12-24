@@ -30,6 +30,7 @@
 #include <ibtk/AppInitializer.h>
 #include <ibtk/CCLaplaceOperator.h>
 #include <ibtk/CCPoissonSolverManager.h>
+#include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/FACPreconditioner.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
@@ -39,17 +40,22 @@
 
 #include <tbox/Logger.h>
 
+#include <LocationIndexRobinBcCoefs.h>
+
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
 
+#include "../coarse_fine_ghost_values.h"
 #include "../tests.h"
 
 // Set up application namespace declarations
 #include <ibtk/app_namespaces.h>
 
-// Verify output for the Poisson example program in IBTK.
+// Verify output for the Poisson example program in IBTK. With test::check_coarse_fine_ghost_values, compare instead the
+// coarse-fine ghost values of the FAC smoother with those of the ghost cell fill of the residual on a two-level
+// hierarchy, also next to the physical boundaries with test::compare_near_physical_boundaries.
 
 namespace
 {
@@ -239,7 +245,16 @@ main(int argc, char* argv[])
         {
             poisson_spec.setDConstant(-1.0);
         }
-        const std::vector<RobinBcCoefStrategy<NDIM>*> bc_coefs(depth, nullptr);
+        const bool check_coarse_fine_ghost_values =
+            test_db && test_db->getBoolWithDefault("check_coarse_fine_ghost_values", false);
+        // The comparison of ghost values needs homogeneous Dirichlet condition objects for the ghost cell fill.
+        LocationIndexRobinBcCoefs<NDIM> dirichlet_bc_coef("dirichlet_bc_coef", nullptr);
+        for (int location = 0; location < 2 * NDIM; ++location)
+        {
+            dirichlet_bc_coef.setBoundaryValue(location, 0.0);
+        }
+        const std::vector<RobinBcCoefStrategy<NDIM>*> bc_coefs(
+            depth, check_coarse_fine_ghost_values ? &dirichlet_bc_coef : nullptr);
         CCLaplaceOperator laplace_op("laplace_op");
         laplace_op.setPoissonSpecifications(poisson_spec);
         laplace_op.setPhysicalBcCoefs(bc_coefs);
@@ -254,6 +269,26 @@ main(int argc, char* argv[])
         poisson_solver->setPoissonSpecifications(poisson_spec);
         poisson_solver->setPhysicalBcCoefs(bc_coefs);
         poisson_solver->initializeSolverState(u_vec, f_vec);
+
+        if (check_coarse_fine_ghost_values)
+        {
+            Pointer<KrylovLinearSolver> krylov_solver = poisson_solver;
+            if (!krylov_solver) TBOX_ERROR("test::check_coarse_fine_ghost_values requires a Krylov solver\n");
+            Pointer<FACPreconditioner> fac_preconditioner = krylov_solver->getPreconditioner();
+            if (!fac_preconditioner) TBOX_ERROR("test::check_coarse_fine_ghost_values requires a FAC preconditioner\n");
+            const coarse_fine_ghost_values::NearPhysicalBoundary near_boundary =
+                test_db->getBoolWithDefault("compare_near_physical_boundaries", false) ?
+                    coarse_fine_ghost_values::NearPhysicalBoundary::ALL :
+                    coarse_fine_ghost_values::NearPhysicalBoundary::NONE;
+            coarse_fine_ghost_values::compare_fac_coarse_fine_ghost_values(
+                fac_preconditioner->getFACPreconditionerStrategy(),
+                u_vec,
+                f_vec,
+                bc_coefs,
+                new CellNoCornersFillPattern(1, /*overwrite_interior*/ false),
+                near_boundary);
+            return 0;
+        }
 
         // Solve -L*u = f.
         u_vec.setToScalar(0.0);

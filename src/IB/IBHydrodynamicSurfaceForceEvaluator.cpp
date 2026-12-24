@@ -35,6 +35,7 @@
 
 #include <BasePatchLevel.h>
 #include <Box.h>
+#include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <CellData.h>
 #include <CellIndex.h>
@@ -102,13 +103,6 @@ IBHydrodynamicSurfaceForceEvaluator::IBHydrodynamicSurfaceForceEvaluator(
     Pointer<VariableContext> ls_ctx = var_db->getContext(d_object_name + "::ls_ctx");
     d_ls_solid_idx = var_db->registerVariableAndContext(d_ls_solid_var, ls_ctx, IntVector<NDIM>(GLEVELSETG));
 
-    Pointer<SideVariable<NDIM, double>> u_var = d_fluid_solver->getVelocityVariable();
-#if !defined(NDEBUG)
-    TBOX_ASSERT(u_var);
-#endif
-    Pointer<VariableContext> u_ctx = var_db->getContext(d_object_name + "::u_ctx");
-    d_u_idx = var_db->registerVariableAndContext(u_var, u_ctx, IntVector<NDIM>(GVELOCITYG));
-
     Pointer<CellVariable<NDIM, double>> p_var = d_fluid_solver->getPressureVariable();
 #if !defined(NDEBUG)
     TBOX_ASSERT(p_var);
@@ -165,7 +159,7 @@ IBHydrodynamicSurfaceForceEvaluator::~IBHydrodynamicSurfaceForceEvaluator()
 {
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     var_db->removePatchDataIndex(d_ls_solid_idx);
-    var_db->removePatchDataIndex(d_u_idx);
+    if (d_u_idx != IBTK::invalid_index) var_db->removePatchDataIndex(d_u_idx);
     var_db->removePatchDataIndex(d_p_idx);
     if (!d_mu_is_const)
     {
@@ -231,6 +225,19 @@ IBHydrodynamicSurfaceForceEvaluator::computeHydrodynamicForceTorque(IBTK::Vector
 
     // Allocate required patch data
     Pointer<PatchHierarchy<NDIM>> patch_hierarchy = d_fluid_solver->getPatchHierarchy();
+    if (d_u_idx == IBTK::invalid_index)
+    {
+        // The velocity has the ghost cell width of the fluid solver's velocity: two ghost cells if it uses the width of
+        // TRACTION conditions, whose normal stress term the coarse-fine interpolation reads in two layers of the
+        // temporary coarse patches, and GVELOCITYG otherwise. The fluid solver has decided the width once it has a
+        // hierarchy, so the first force evaluation registers the data.
+        const bool wide_u = d_fluid_solver->usesTractionGhostCellWidth();
+        Pointer<SideVariable<NDIM, double>> u_var = d_fluid_solver->getVelocityVariable();
+        d_u_idx = VariableDatabase<NDIM>::getDatabase()->registerVariableAndContext(
+            u_var,
+            VariableDatabase<NDIM>::getDatabase()->getContext(d_object_name + "::u_ctx"),
+            IntVector<NDIM>(wide_u ? 2 : GVELOCITYG));
+    }
     const int coarsest_ln = 0;
     const int finest_ln = patch_hierarchy->getFinestLevelNumber();
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
@@ -552,6 +559,7 @@ IBHydrodynamicSurfaceForceEvaluator::fillPatchData(Pointer<PatchHierarchy<NDIM>>
                                                          /*CONSISTENT_TYPE_2_BDRY*/ false,
                                                          p_bc_coef,
                                                          Pointer<VariableFillPattern<NDIM>>(nullptr));
+    p_transaction_comp.d_extend_coarse_data_linearly = true;
     Pointer<HierarchyGhostCellInterpolation> hier_p_bdry_fill = new HierarchyGhostCellInterpolation();
     hier_p_bdry_fill->initializeOperatorState(p_transaction_comp, patch_hierarchy);
     hier_p_bdry_fill->setHomogeneousBc(false);

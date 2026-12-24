@@ -23,6 +23,8 @@
 #include <ibamr/StokesBcCoefStrategy.h>
 #include <ibamr/ibamr_enums.h>
 
+#include <ibtk/ibtk_utilities.h>
+
 #include <tbox/Pointer.h>
 
 #include <IntVector.h>
@@ -176,6 +178,15 @@ public:
     void setHomogeneousBc(bool homogeneous_bc) override;
 
     /*!
+     * \brief Set the patch data index of the interpolated viscosity on the temporary coarse patches of the velocity
+     * ghost fill of the fluid solver, or IBTK::invalid_index if the viscosity is constant. The data exist only during
+     * that fill, which copies the interpolated viscosity of the linear operator to the temporary coarse patches, so
+     * that the boundary conditions can use the viscosity there. A patch outside the hierarchy that lacks the viscosity
+     * of the linear operator uses these data.
+     */
+    void setCoarseFillMuPatchDataIndex(int mu_idx);
+
+    /*!
      * \brief Return whether the boundary data on the boundary box \a bdry_box of \a patch depend on the target patch
      * data: true if the boundary condition object of the component depends on it, or if the type of the traction
      * conditions is TRACTION, the component is tangential to the box, and a face of the box has TRACTION coefficients
@@ -186,10 +197,11 @@ public:
                                   double fill_time) const override;
 
     /*!
-     * \brief Return whether the type of the traction conditions is TRACTION and the Robin coefficient b of the boundary
-     * condition object of the component is nonzero at a face of \a bdry_box of \a patch, at the current time of the
-     * fluid solver. The normal stress term of such conditions reads the normal velocity two cells beyond a patch face.
-     * The coefficients are tested exactly, and no patch data are read.
+     * \brief Return whether the fluid solver uses the ghost cell width of TRACTION conditions with b != 0
+     * (INSHierarchyIntegrator::usesTractionGhostCellWidth()), on every boundary box. The normal stress term of such
+     * conditions reads the normal velocity two cells beyond a patch face. The answer holds for the whole run, so the
+     * fills of the velocity set two ghost layers of the temporary coarse patches on every side if it is true; the
+     * other conditions have the same values with two layers as with one.
      */
     bool requiresTwoGhostLayers(const SAMRAI::hier::Patch<NDIM>& patch,
                                 const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box) const override;
@@ -298,6 +310,11 @@ private:
      * The fluid solver.
      */
     const INSVCStaggeredHierarchyIntegrator* d_fluid_solver;
+
+    /*
+     * The patch data index of the interpolated viscosity on the temporary coarse patches of the velocity ghost fill.
+     */
+    int d_coarse_fill_mu_idx = IBTK::invalid_index;
 
     /*
      * The boundary condition specification objects for the velocity.

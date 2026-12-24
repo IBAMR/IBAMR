@@ -7,4 +7,4 @@ Compared 14928 interior values of the patches with their values before the fill:
 Compared 4659 ghost values of two patch layouts of the fine level: 0 differ.
 ghost locations = 4404
 coarse-fine ghost locations = 3767
-largest absolute coarse-fine ghost value = 3.87451171875
+largest absolute coarse-fine ghost value = 4.843505859375

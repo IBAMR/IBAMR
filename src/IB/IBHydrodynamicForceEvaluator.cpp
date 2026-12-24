@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 #include <ibamr/IBHydrodynamicForceEvaluator.h>
 #include <ibamr/INSStaggeredPressureBcCoef.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTK_MPI.h>
@@ -85,9 +86,7 @@ IBHydrodynamicForceEvaluator::IBHydrodynamicForceEvaluator(std::string object_na
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
     d_u_var = new SideVariable<NDIM, double>(d_object_name + "::u_var", 1);
     d_p_var = new CellVariable<NDIM, double>(d_object_name + "::p_var", 1);
-    Pointer<VariableContext> u_ctx = var_db->getContext(d_object_name + "::u_ctx");
     Pointer<VariableContext> p_ctx = var_db->getContext(d_object_name + "::p_ctx");
-    d_u_idx = var_db->registerVariableAndContext(d_u_var, u_ctx, /*ghost_width*/ 1);
     d_p_idx = var_db->registerVariableAndContext(d_p_var, p_ctx, /*ghost_width*/ 1);
 
     Pointer<SideVariable<NDIM, double>> wgt_var = new SideVariable<NDIM, double>(d_object_name + "::wgt_var", 1);
@@ -106,7 +105,7 @@ IBHydrodynamicForceEvaluator::IBHydrodynamicForceEvaluator(std::string object_na
 IBHydrodynamicForceEvaluator::~IBHydrodynamicForceEvaluator()
 {
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
-    var_db->removePatchDataIndex(d_u_idx);
+    if (d_u_idx != invalid_index) var_db->removePatchDataIndex(d_u_idx);
     var_db->removePatchDataIndex(d_p_idx);
     var_db->removePatchDataIndex(d_face_wgt_sc_idx);
     var_db->removePatchDataIndex(d_vol_wgt_sc_idx);
@@ -1212,6 +1211,23 @@ IBHydrodynamicForceEvaluator::fillPatchData(const int u_src_idx,
     const bool fill_velocity = (u_src_idx > 0);
     const bool fill_pressure = (p_src_idx > 0);
 
+    // The velocity data have two ghost cells if a physical boundary has TRACTION conditions, whose normal stress term
+    // the coarse-fine interpolation reads in two layers, and one otherwise. The first fill registers the data, because
+    // the constructor does not know the boundary conditions. The ghost width of the data cannot change later.
+    if (fill_velocity && d_u_idx == invalid_index)
+    {
+        VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+        Pointer<VariableContext> u_ctx = var_db->getContext(d_object_name + "::u_ctx");
+        d_u_idx = var_db->registerVariableAndContext(
+            d_u_var,
+            u_ctx,
+            IntVector<NDIM>(
+                detail::has_traction_boundary(
+                    u_src_bc_coef, *Pointer<CartesianGridGeometry<NDIM>>(patch_hierarchy->getGridGeometry())) ?
+                    2 :
+                    1));
+    }
+
     const int coarsest_ln = 0;
     const int finest_ln = patch_hierarchy->getFinestLevelNumber();
     for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
@@ -1276,6 +1292,7 @@ IBHydrodynamicForceEvaluator::fillPatchData(const int u_src_idx,
                                                                 /*CONSISTENT_TYPE_2_BDRY*/ false,
                                                                 p_ins_bc_coef,
                                                                 Pointer<VariableFillPattern<NDIM>>(nullptr));
+        transaction_comp[0].d_extend_coarse_data_linearly = true;
         Pointer<HierarchyGhostCellInterpolation> hier_bdry_fill = new HierarchyGhostCellInterpolation();
         hier_bdry_fill->initializeOperatorState(transaction_comp, patch_hierarchy);
         hier_bdry_fill->setHomogeneousBc(false);
