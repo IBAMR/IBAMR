@@ -1,0 +1,12 @@
+// A position at the middle of the interval [0.1, 1.1), shifted by whole periods.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+test {
+   x_lo = 0.1
+   x_up = 1.1
+   x = 0.6
+   num_periods = 0, -5, -3, 3, 5, 1000000
+}

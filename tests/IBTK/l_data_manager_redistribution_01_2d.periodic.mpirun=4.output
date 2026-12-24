@@ -1,0 +1,28 @@
+before redistribution rank = 0 local_nodes = 1
+patch = [(0,0),(31,7)]
+  index = 0 X = 2.995, 0.1 U = 0.005, 0.005 X_target = 2.995, 0.1 X_target_exact = 2.995, 0.1
+  count = 1
+step 1: begin redistribution
+step 1: end redistribution
+after step 1 rank = 0 local_nodes = 1
+patch = [(0,0),(31,7)]
+  index = 0 X = 0.3, 0.105 U = 0.005, 0.005 X_target = 3, 0.105 X_target_exact = 3, 0.105
+  count = 1
+step 2: begin redistribution
+step 2: end redistribution
+after step 2 rank = 0 local_nodes = 1
+patch = [(0,0),(31,7)]
+  index = 0 X = 0.305, 0.11 U = 0.005, 0.005 X_target = 0.305, 0.11 X_target_exact = 3.005, 0.11
+  count = 1
+step 3: begin redistribution
+step 3: end redistribution
+after step 3 rank = 0 local_nodes = 1
+patch = [(0,0),(31,7)]
+  index = 0 X = 0.31, 0.115 U = 0.005, 0.005 X_target = 0.31, 0.115 X_target_exact = 3.01, 0.115
+  count = 1
+step 4: begin redistribution
+step 4: end redistribution
+after step 4 rank = 0 local_nodes = 1
+patch = [(0,0),(31,7)]
+  index = 0 X = 0.315, 0.12 U = 0.005, 0.005 X_target = 0.315, 0.12 X_target_exact = 3.015, 0.12
+  count = 1
