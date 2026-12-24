@@ -190,19 +190,20 @@ AdvDiffStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
         const std::vector<RobinBcCoefStrategy<NDIM>*>& C_bc_coef = d_adv_diff_solver->getPhysicalBcCoefs(d_C_var);
         const TimeSteppingType convective_time_stepping_type =
             d_adv_diff_solver->getConvectiveTimeSteppingType(d_C_var);
+        // Limited linear refinement can give a negative ghost value, and the noise amplitude takes a square root.
         switch (convective_time_stepping_type)
         {
         case FORWARD_EULER:
             hier_cc_data_ops->copyData(d_C_current_cc_idx, C_current_idx);
-            ghost_fill_components[0] =
-                InterpolationTransactionComponent(d_C_current_cc_idx, "NONE", false, "NONE", "NONE", false, C_bc_coef);
+            ghost_fill_components[0] = InterpolationTransactionComponent(
+                d_C_current_cc_idx, "CONSTANT_REFINE", false, "NONE", "NONE", false, C_bc_coef);
             ghost_fill_op.initializeOperatorState(ghost_fill_components, hierarchy);
             ghost_fill_op.fillData(current_time);
             break;
         case MIDPOINT_RULE:
             hier_cc_data_ops->linearSum(d_C_half_cc_idx, 0.5, C_current_idx, 0.5, C_new_idx);
-            ghost_fill_components[0] =
-                InterpolationTransactionComponent(d_C_half_cc_idx, "NONE", false, "NONE", "NONE", false, C_bc_coef);
+            ghost_fill_components[0] = InterpolationTransactionComponent(
+                d_C_half_cc_idx, "CONSTANT_REFINE", false, "NONE", "NONE", false, C_bc_coef);
             ghost_fill_op.initializeOperatorState(ghost_fill_components, hierarchy);
             ghost_fill_op.fillData(half_time);
             break;
@@ -211,15 +212,15 @@ AdvDiffStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
             {
                 hier_cc_data_ops->copyData(d_C_current_cc_idx, C_current_idx);
                 ghost_fill_components[0] = InterpolationTransactionComponent(
-                    d_C_current_cc_idx, "NONE", false, "NONE", "NONE", false, C_bc_coef);
+                    d_C_current_cc_idx, "CONSTANT_REFINE", false, "NONE", "NONE", false, C_bc_coef);
                 ghost_fill_op.initializeOperatorState(ghost_fill_components, hierarchy);
                 ghost_fill_op.fillData(current_time);
             }
             else
             {
                 hier_cc_data_ops->copyData(d_C_new_cc_idx, C_new_idx);
-                ghost_fill_components[0] =
-                    InterpolationTransactionComponent(d_C_new_cc_idx, "NONE", false, "NONE", "NONE", false, C_bc_coef);
+                ghost_fill_components[0] = InterpolationTransactionComponent(
+                    d_C_new_cc_idx, "CONSTANT_REFINE", false, "NONE", "NONE", false, C_bc_coef);
                 ghost_fill_op.initializeOperatorState(ghost_fill_components, hierarchy);
                 ghost_fill_op.fillData(new_time);
             }

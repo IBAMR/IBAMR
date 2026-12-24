@@ -1,0 +1,5 @@
+Fixed: IBAMR::AdvDiffStochasticForcing now fills the ghost values of C at
+coarse-fine boundaries, which were previously left stale. The noise amplitude is
+first-order accurate at coarse-fine faces.
+<br>
+(Boyce Griffith, 2026/12/21)
