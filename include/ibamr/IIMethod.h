@@ -624,11 +624,12 @@ protected:
     std::unique_ptr<IBTK::SAMRAIGhostDataAccumulator> d_ghost_data_accumulator;
 
     /*
-     * The schedule that fills d_p_scratch_idx for the traction and the source
-     * index it reads, both set on first use and reset in
-     * beginDataRedistribution().
+     * The schedule that fills d_p_scratch_idx for the traction, its physical
+     * boundary operator, and the source index it reads, all set on first use
+     * and reset in beginDataRedistribution().
      */
     SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>> d_p_ghost_fill_schedule;
+    std::unique_ptr<IBTK::RobinPhysBdryPatchStrategy> d_p_phys_bdry_op;
     int d_p_ghost_fill_source_idx = IBTK::invalid_index;
 
     /*
