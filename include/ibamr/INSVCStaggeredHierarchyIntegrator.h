@@ -372,7 +372,7 @@ public:
 
     /*!
      * \brief Get the interpolated viscosity patch data index, which will always be the newest one used in the linear
-     * operator.
+     * operator. The data are allocated only if the viscosity is variable.
      *
      * \note These patch data will not be deallocated at the end of the time step, so they can be used for various
      * applications
@@ -425,7 +425,8 @@ public:
 
 protected:
     /*!
-     * \brief Set d_mu_linear_op_idx and d_mu_interp_linear_op_idx from the viscosity with patch data index mu_idx.
+     * \brief Set d_mu_linear_op_idx and d_mu_interp_linear_op_idx from the viscosity with patch data index mu_idx at
+     * time, including the ghost values of the interpolated viscosity inside the domain.
      *
      * d_mu_scratch_idx and d_mu_interp_idx must be allocated.
      *
@@ -781,6 +782,11 @@ private:
      */
     std::vector<INSVCStaggeredVelocityBcCoef*> d_vc_velocity_bc_coefs;
     INSVCStaggeredPressureBcCoef* d_vc_pressure_bc_coef = nullptr;
+
+    /*!
+     * Ghost fill of the interpolated viscosity of the linear operator.
+     */
+    SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_mu_interp_ghost_fill_op;
 
     /*!
      * \brief Default constructor.
