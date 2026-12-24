@@ -438,17 +438,21 @@ c
             if (b .eq. 0.d0) then
 c     Dirichlet boundary conditions
                u_b = g/a
-               u0(i_b,j) = u_b
+               if (adjoint_op .eq. 0) then
+                  u0(i_b,j) = u_b
+               else
+c     The fill sets the boundary value, so its transpose zeroes it.
+                  u0(i_b,j) = 0.d0
+               endif
                do i = 1,u_gcw
                   f_i = -1.d0
                   f_b = 2.d0
-                  if (adjoint_op .eq. 1) then
-                     u_g = u0(i_b+sgn*i,j)
-                     u0(i_b-sgn*i,j) = u0(i_b-sgn*i,j) + f_i*u_g
-                     u0(i_b      ,j) = u0(i_b      ,j) + f_b*u_g
-                  else
+                  if (adjoint_op .eq. 0) then
                      u_i = u0(i_b-sgn*i,j)
                      u0(i_b+sgn*i,j) = f_i*u_i + f_b*u_b
+                  else
+                     u_g = u0(i_b+sgn*i,j)
+                     u0(i_b-sgn*i,j) = u0(i_b-sgn*i,j) + f_i*u_g
                   endif
                enddo
             else
@@ -459,13 +463,13 @@ c     Robin boundary conditions
                   f_i = 1.d0
                   f_b = -a*n*h/b
                   f_g = n*h/b
-                  if (adjoint_op .eq. 1) then
+                  if (adjoint_op .eq. 0) then
+                     u_i = u0(i_b-sgn*i,j)
+                     u0(i_b+sgn*i,j) = f_i*u_i + f_b*u_b + f_g*g
+                  else
                      u_g = u0(i_b+sgn*i,j)
                      u0(i_b-sgn*i,j) = u0(i_b-sgn*i,j) + f_i*u_g
                      u0(i_b      ,j) = u0(i_b      ,j) + f_b*u_g
-                  else
-                     u_i = u0(i_b-sgn*i,j)
-                     u0(i_b+sgn*i,j) = f_i*u_i + f_b*u_b + f_g*g
                   endif
                enddo
             endif
@@ -555,17 +559,21 @@ c
             if (b .eq. 0.d0) then
 c     Dirichlet boundary conditions
                u_b = g/a
-               u1(i,j_b) = u_b
+               if (adjoint_op .eq. 0) then
+                  u1(i,j_b) = u_b
+               else
+c     The fill sets the boundary value, so its transpose zeroes it.
+                  u1(i,j_b) = 0.d0
+               endif
                do j = 1,u_gcw
                   f_i = -1.d0
                   f_b = 2.d0
-                  if (adjoint_op .eq. 1) then
-                     u_g = u1(i,j_b+sgn*j)
-                     u1(i,j_b-sgn*j) = u1(i,j_b-sgn*j) + f_i*u_g
-                     u1(i,j_b      ) = u1(i,j_b      ) + f_b*u_g
-                  else
+                  if (adjoint_op .eq. 0) then
                      u_i = u1(i,j_b-sgn*j)
                      u1(i,j_b+sgn*j) = f_i*u_i + f_b*u_b
+                  else
+                     u_g = u1(i,j_b+sgn*j)
+                     u1(i,j_b-sgn*j) = u1(i,j_b-sgn*j) + f_i*u_g
                   endif
                enddo
             else
@@ -576,13 +584,13 @@ c     Robin boundary conditions
                   f_i = 1.d0
                   f_b = -a*n*h/b
                   f_g = n*h/b
-                  if (adjoint_op .eq. 1) then
+                  if (adjoint_op .eq. 0) then
+                     u_i = u1(i,j_b-sgn*j)
+                     u1(i,j_b+sgn*j) = f_i*u_i + f_b*u_b + f_g*g
+                  else
                      u_g = u1(i,j_b+sgn*j)
                      u1(i,j_b-sgn*j) = u1(i,j_b-sgn*j) + f_i*u_g
                      u1(i,j_b      ) = u1(i,j_b      ) + f_b*u_g
-                  else
-                     u_i = u1(i,j_b-sgn*j)
-                     u1(i,j_b+sgn*j) = f_i*u_i + f_b*u_b + f_g*g
                   endif
                enddo
             endif
