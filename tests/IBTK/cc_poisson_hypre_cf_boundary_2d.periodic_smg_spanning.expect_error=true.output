@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    solver::initializeSolverState()
+  the hypre grid of level 1 has period 48 in direction 0, which is not a power of two
+  SMG does not converge on such a grid: use PFMG
+
