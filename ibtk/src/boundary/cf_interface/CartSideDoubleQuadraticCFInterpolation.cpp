@@ -18,7 +18,10 @@
 
 #include <tbox/Array.h>
 
+#include <ArrayData.h>
 #include <BoundaryBox.h>
+#include <Box.h>
+#include <CartesianPatchGeometry.h>
 #include <CoarseFineBoundary.h>
 #include <ComponentSelector.h>
 #include <Patch.h>
@@ -28,104 +31,19 @@
 #include <RefineOperator.h>
 #include <RefineSchedule.h>
 #include <SideData.h>
+#include <SideGeometry.h>
 #include <SideVariable.h>
 #include <Variable.h>
 #include <VariableContext.h>
 #include <VariableDatabase.h>
 
 #include <algorithm>
-#include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
-
-// FORTRAN ROUTINES
-#if (NDIM == 2)
-#define SC_QUAD_TANGENTIAL_INTERPOLATION_FC                                                                            \
-    IBTK_FC_FUNC(scquadtangentialinterpolation2d, SCQUADTANGENTIALINTERPOLATION2D)
-#define SC_QUAD_NORMAL_INTERPOLATION_FC IBTK_FC_FUNC(scquadnormalinterpolation2d, SCQUADNORMALINTERPOLATION2D)
-#endif
-#if (NDIM == 3)
-#define SC_QUAD_TANGENTIAL_INTERPOLATION_FC                                                                            \
-    IBTK_FC_FUNC(scquadtangentialinterpolation3d, SCQUADTANGENTIALINTERPOLATION3D)
-#define SC_QUAD_NORMAL_INTERPOLATION_FC IBTK_FC_FUNC(scquadnormalinterpolation3d, SCQUADNORMALINTERPOLATION3D)
-#endif
-
-// Function interfaces
-extern "C"
-{
-    void SC_QUAD_TANGENTIAL_INTERPOLATION_FC(double* U_fine0,
-                                             double* U_fine1,
-#if (NDIM == 3)
-                                             double* U_fine2,
-#endif
-                                             const int& U_fine_gcw,
-                                             const double* U_crse0,
-                                             const double* U_crse1,
-#if (NDIM == 3)
-                                             const double* U_crse2,
-#endif
-                                             const int& U_crse_gcw,
-                                             const int* sc_indicator0,
-                                             const int* sc_indicator1,
-#if (NDIM == 3)
-                                             const int* sc_indicator2,
-#endif
-                                             const int& sc_indicator_gcw,
-                                             const int& ilowerf0,
-                                             const int& iupperf0,
-                                             const int& ilowerf1,
-                                             const int& iupperf1,
-#if (NDIM == 3)
-                                             const int& ilowerf2,
-                                             const int& iupperf2,
-#endif
-                                             const int& ilowerc0,
-                                             const int& iupperc0,
-                                             const int& ilowerc1,
-                                             const int& iupperc1,
-#if (NDIM == 3)
-                                             const int& ilowerc2,
-                                             const int& iupperc2,
-#endif
-                                             const int& loc_index,
-                                             const int* ratio_to_coarser,
-                                             const int* blower,
-                                             const int* bupper);
-
-    void SC_QUAD_NORMAL_INTERPOLATION_FC(double* U0,
-                                         double* U1,
-#if (NDIM == 3)
-                                         double* U2,
-#endif
-                                         const int& U_gcw,
-                                         const double* W0,
-                                         const double* W1,
-#if (NDIM == 3)
-                                         const double* W2,
-#endif
-                                         const int& W_gcw,
-                                         const int* sc_indicator0,
-                                         const int* sc_indicator1,
-#if (NDIM == 3)
-                                         const int* sc_indicator2,
-#endif
-                                         const int& sc_indicator_gcw,
-                                         const int& ilower0,
-                                         const int& iupper0,
-                                         const int& ilower1,
-                                         const int& iupper1,
-#if (NDIM == 3)
-                                         const int& ilower2,
-                                         const int& iupper2,
-#endif
-                                         const int& loc_index,
-                                         const int* ratio_to_coarser,
-                                         const int* blower,
-                                         const int* bupper);
-}
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 
@@ -135,8 +53,45 @@ namespace IBTK
 
 namespace
 {
-static const int REFINE_OP_STENCIL_WIDTH = 1;
 static const int GHOST_WIDTH_TO_FILL = 1;
+
+// The boundary fill box of a codimension-one coarse-fine boundary box, cut at the patch box along the axes other than
+// the normal.
+BoundaryBox<NDIM>
+get_boundary_fill_box(const BoundaryBox<NDIM>& bdry_box,
+                      const CartesianPatchGeometry<NDIM>& pgeom,
+                      const Box<NDIM>& patch_box,
+                      const IntVector<NDIM>& ghost_width_to_fill)
+{
+    Box<NDIM> box = pgeom.getBoundaryFillBox(bdry_box, patch_box, ghost_width_to_fill);
+    const int normal_axis = bdry_box.getLocationIndex() / 2;
+    for (int axis = 0; axis < NDIM; ++axis)
+    {
+        if (axis == normal_axis) continue;
+        box.lower(axis) = std::max(box.lower(axis), patch_box.lower(axis));
+        box.upper(axis) = std::min(box.upper(axis), patch_box.upper(axis));
+    }
+    return BoundaryBox<NDIM>(box, 1, bdry_box.getLocationIndex());
+} // get_boundary_fill_box
+
+// Copy the values of src on the box to dst where the indicator is not 1, that is, on the faces that no patch of the
+// level contains.
+void
+copy_where_not_indicated(ArrayData<NDIM, double>& dst,
+                         const ArrayData<NDIM, double>& src,
+                         const ArrayData<NDIM, int>& indicator,
+                         const Box<NDIM>& box)
+{
+    for (Box<NDIM>::Iterator b(box); b; b++)
+    {
+        const hier::Index<NDIM>& i = b();
+        if (indicator(i, 0) == 1) continue;
+        for (int depth = 0; depth < dst.getDepth(); ++depth)
+        {
+            dst(i, depth) = src(i, depth);
+        }
+    }
+} // copy_where_not_indicated
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -177,9 +132,9 @@ IntVector<NDIM>
 CartSideDoubleQuadraticCFInterpolation::getRefineOpStencilWidth() const
 {
 #if !defined(NDEBUG)
-    TBOX_ASSERT(d_refine_op->getStencilWidth().max() <= REFINE_OP_STENCIL_WIDTH);
+    TBOX_ASSERT(d_refine_op->getStencilWidth().max() <= d_scheme.getCoarseStencilWidth());
 #endif
-    return REFINE_OP_STENCIL_WIDTH;
+    return IntVector<NDIM>(d_scheme.getCoarseStencilWidth());
 } // getRefineOpStencilWidth
 
 void
@@ -241,79 +196,27 @@ CartSideDoubleQuadraticCFInterpolation::postprocessRefine(Patch<NDIM>& fine,
         TBOX_ASSERT(cdata);
         TBOX_ASSERT(cdata->getDepth() == fdata->getDepth());
         TBOX_ASSERT(indicator_data);
-#endif
-        const int U_fine_ghosts = (fdata->getGhostCellWidth()).max();
-        const int U_crse_ghosts = (cdata->getGhostCellWidth()).max();
-        const int indicator_ghosts = (indicator_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
         TBOX_ASSERT((indicator_data->getGhostCellWidth()).max() == GHOST_WIDTH_TO_FILL);
         TBOX_ASSERT((indicator_data->getGhostCellWidth()).min() == GHOST_WIDTH_TO_FILL);
 #endif
-        const int data_depth = fdata->getDepth();
         const IntVector<NDIM> ghost_width_to_fill = GHOST_WIDTH_TO_FILL;
         Pointer<CartesianPatchGeometry<NDIM>> pgeom_fine = fine.getPatchGeometry();
         const Box<NDIM>& patch_box_fine = fine.getBox();
-        const Box<NDIM>& patch_box_crse = coarse.getBox();
         for (int k = 0; k < cf_bdry_codim1_boxes.size(); ++k)
         {
-            const BoundaryBox<NDIM>& bdry_box = cf_bdry_codim1_boxes[k];
-            const Box<NDIM> bc_fill_box = pgeom_fine->getBoundaryFillBox(bdry_box, patch_box_fine, ghost_width_to_fill);
-            const unsigned int location_index = bdry_box.getLocationIndex();
-            const int* const indicator0 = indicator_data->getPointer(0);
-            const int* const indicator1 = indicator_data->getPointer(1);
-#if (NDIM == 3)
-            const int* const indicator2 = indicator_data->getPointer(2);
-#endif
-            for (int depth = 0; depth < data_depth; ++depth)
+            const BoundaryBox<NDIM> boundary_fill_box =
+                get_boundary_fill_box(cf_bdry_codim1_boxes[k], *pgeom_fine, patch_box_fine, ghost_width_to_fill);
+            if (boundary_fill_box.getBox().empty()) continue;
+            for (int axis = 0; axis < NDIM; ++axis)
             {
-                double* const U_fine0 = fdata->getPointer(0, depth);
-                double* const U_fine1 = fdata->getPointer(1, depth);
-#if (NDIM == 3)
-                double* const U_fine2 = fdata->getPointer(2, depth);
-#endif
-                const double* const U_crse0 = cdata->getPointer(0, depth);
-                const double* const U_crse1 = cdata->getPointer(1, depth);
-#if (NDIM == 3)
-                const double* const U_crse2 = cdata->getPointer(2, depth);
-#endif
-                SC_QUAD_TANGENTIAL_INTERPOLATION_FC(U_fine0,
-                                                    U_fine1,
-#if (NDIM == 3)
-                                                    U_fine2,
-#endif
-                                                    U_fine_ghosts,
-                                                    U_crse0,
-                                                    U_crse1,
-#if (NDIM == 3)
-                                                    U_crse2,
-#endif
-                                                    U_crse_ghosts,
-                                                    indicator0,
-                                                    indicator1,
-#if (NDIM == 3)
-                                                    indicator2,
-#endif
-                                                    indicator_ghosts,
-                                                    patch_box_fine.lower(0),
-                                                    patch_box_fine.upper(0),
-                                                    patch_box_fine.lower(1),
-                                                    patch_box_fine.upper(1),
-#if (NDIM == 3)
-                                                    patch_box_fine.lower(2),
-                                                    patch_box_fine.upper(2),
-#endif
-                                                    patch_box_crse.lower(0),
-                                                    patch_box_crse.upper(0),
-                                                    patch_box_crse.lower(1),
-                                                    patch_box_crse.upper(1),
-#if (NDIM == 3)
-                                                    patch_box_crse.lower(2),
-                                                    patch_box_crse.upper(2),
-#endif
-                                                    location_index,
-                                                    ratio,
-                                                    bc_fill_box.lower(),
-                                                    bc_fill_box.upper());
+                // The scheme sets the faces of the cells of the boundary fill box, which may include faces of other
+                // patches of the level. The values are computed in a copy and kept only on the other faces.
+                ArrayData<NDIM, double>& fine_array = fdata->getArrayData(axis);
+                const Box<NDIM> face_box = SideGeometry<NDIM>::toSideBox(boundary_fill_box.getBox(), axis);
+                ArrayData<NDIM, double> work(face_box, fdata->getDepth());
+                work.copy(fine_array, face_box);
+                d_scheme.interpolateCoarseValues(work, cdata->getArrayData(axis), axis, boundary_fill_box, ratio);
+                copy_where_not_indicated(fine_array, work, indicator_data->getArrayData(axis), face_box);
             }
         }
     }
@@ -460,76 +363,48 @@ CartSideDoubleQuadraticCFInterpolation::computeNormalExtension(Patch<NDIM>& patc
     for (const auto& patch_data_index : d_patch_data_indices)
     {
         Pointer<SideData<NDIM, double>> data = patch.getPatchData(patch_data_index);
-        SideData<NDIM, double> data_copy(data->getBox(), data->getDepth(), data->getGhostCellWidth());
-        data_copy.copyOnBox(*data, data->getGhostBox());
         Pointer<SideData<NDIM, int>> indicator_data = patch.getPatchData(d_sc_indicator_idx);
 #if !defined(NDEBUG)
         TBOX_ASSERT(data);
         TBOX_ASSERT(indicator_data);
-#endif
-        const int U_ghosts = (data->getGhostCellWidth()).max();
-        const int W_ghosts = (data_copy.getGhostCellWidth()).max();
-        const int indicator_ghosts = (indicator_data->getGhostCellWidth()).max();
-#if !defined(NDEBUG)
         TBOX_ASSERT((indicator_data->getGhostCellWidth()).max() == GHOST_WIDTH_TO_FILL);
         TBOX_ASSERT((indicator_data->getGhostCellWidth()).min() == GHOST_WIDTH_TO_FILL);
 #endif
-        const int data_depth = data->getDepth();
         const IntVector<NDIM> ghost_width_to_fill = GHOST_WIDTH_TO_FILL;
         Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
         const Box<NDIM>& patch_box = patch.getBox();
-        for (int k = 0; k < n_cf_bdry_codim1_boxes; ++k)
+        for (int axis = 0; axis < NDIM; ++axis)
         {
-            const BoundaryBox<NDIM>& bdry_box = cf_bdry_codim1_boxes[k];
-            const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, ghost_width_to_fill);
-            const unsigned int location_index = bdry_box.getLocationIndex();
-            const int* const indicator0 = indicator_data->getPointer(0);
-            const int* const indicator1 = indicator_data->getPointer(1);
-#if (NDIM == 3)
-            const int* const indicator2 = indicator_data->getPointer(2);
-#endif
-            for (int depth = 0; depth < data_depth; ++depth)
+            // The values of each boundary fill box are computed from the values before any of them was set.
+            ArrayData<NDIM, double>& array = data->getArrayData(axis);
+            ArrayData<NDIM, double> array_copy(array.getBox(), array.getDepth());
+            array_copy.copy(array, array.getBox());
+            for (int k = 0; k < n_cf_bdry_codim1_boxes; ++k)
             {
-                double* const U0 = data->getPointer(0, depth);
-                double* const U1 = data->getPointer(1, depth);
-#if (NDIM == 3)
-                double* const U2 = data->getPointer(2, depth);
-#endif
-                const double* const W0 = data_copy.getPointer(0, depth);
-                const double* const W1 = data_copy.getPointer(1, depth);
-#if (NDIM == 3)
-                const double* const W2 = data_copy.getPointer(2, depth);
-#endif
-                SC_QUAD_NORMAL_INTERPOLATION_FC(U0,
-                                                U1,
-#if (NDIM == 3)
-                                                U2,
-#endif
-                                                U_ghosts,
-                                                W0,
-                                                W1,
-#if (NDIM == 3)
-                                                W2,
-#endif
-                                                W_ghosts,
-                                                indicator0,
-                                                indicator1,
-#if (NDIM == 3)
-                                                indicator2,
-#endif
-                                                indicator_ghosts,
-                                                patch_box.lower(0),
-                                                patch_box.upper(0),
-                                                patch_box.lower(1),
-                                                patch_box.upper(1),
-#if (NDIM == 3)
-                                                patch_box.lower(2),
-                                                patch_box.upper(2),
-#endif
-                                                location_index,
-                                                ratio,
-                                                bc_fill_box.lower(),
-                                                bc_fill_box.upper());
+                const BoundaryBox<NDIM> boundary_fill_box =
+                    get_boundary_fill_box(cf_bdry_codim1_boxes[k], *pgeom, patch_box, ghost_width_to_fill);
+                if (boundary_fill_box.getBox().empty()) continue;
+
+                // The scheme reads the fine values next to the boundary fill box. It sets the values in a copy, which
+                // are kept only on the faces that no patch of the level contains.
+                const int location_index = boundary_fill_box.getLocationIndex();
+                const int normal_axis = location_index / 2;
+                Box<NDIM> stencil_box = boundary_fill_box.getBox();
+                if (location_index % 2 == 0)
+                {
+                    stencil_box.upper(normal_axis) += d_scheme.getFineStencilWidth();
+                }
+                else
+                {
+                    stencil_box.lower(normal_axis) -= d_scheme.getFineStencilWidth();
+                }
+                ArrayData<NDIM, double> work(SideGeometry<NDIM>::toSideBox(stencil_box, axis), array.getDepth());
+                work.copy(array_copy, work.getBox());
+                d_scheme.computeGhostValues(work, axis, boundary_fill_box, ratio);
+                copy_where_not_indicated(array,
+                                         work,
+                                         indicator_data->getArrayData(axis),
+                                         SideGeometry<NDIM>::toSideBox(boundary_fill_box.getBox(), axis));
             }
         }
     }

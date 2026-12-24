@@ -66,6 +66,7 @@ c
 c
 c     Local variables.
 c
+      INTEGER ia,ja,ka
       INTEGER i_wgt0,i_wgt1
       INTEGER i,ibeg,iend,i_c,i_p
       INTEGER j,jbeg,jend,j_c,j_p
@@ -76,14 +77,33 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blowerf(0),ilowerf0)
-      iend = min(bupperf(0),iupperf0)
+      ibeg = blowerf(0)
+      iend = bupperf(0)
 
-      jbeg = max(blowerf(1),ilowerf1)
-      jend = min(bupperf(1),iupperf1)
+      jbeg = blowerf(1)
+      jend = bupperf(1)
 
-      kbeg = max(blowerf(2),ilowerf2)
-      kend = min(bupperf(2),iupperf2)
+      kbeg = blowerf(2)
+      kend = bupperf(2)
+c
+c     Start the loops over coarse cells at the cell that contains
+c     the first fine index.
+c
+      if (ibeg .lt. 0) then
+         ia = ((ibeg+1)/ratio_to_coarser(0)-1)*ratio_to_coarser(0)
+      else
+         ia = (ibeg/ratio_to_coarser(0))*ratio_to_coarser(0)
+      endif
+      if (jbeg .lt. 0) then
+         ja = ((jbeg+1)/ratio_to_coarser(1)-1)*ratio_to_coarser(1)
+      else
+         ja = (jbeg/ratio_to_coarser(1))*ratio_to_coarser(1)
+      endif
+      if (kbeg .lt. 0) then
+         ka = ((kbeg+1)/ratio_to_coarser(2)-1)*ratio_to_coarser(2)
+      else
+         ka = (kbeg/ratio_to_coarser(2))*ratio_to_coarser(2)
+      endif
 
       if ( (location_index .eq. 0) .or.
      &     (location_index .eq. 1) ) then
@@ -108,14 +128,14 @@ c
 c
 c     Set the values along the upper/lower x side of the patch.
 c
-         do k = kbeg,kend,ratio_to_coarser(2)
+         do k = ka,kend,ratio_to_coarser(2)
             if (k .lt. 0) then
                k_c = (k+1)/ratio_to_coarser(2)-1
             else
                k_c = k/ratio_to_coarser(2)
             endif
 
-            do j = jbeg,jend,ratio_to_coarser(1)
+            do j = ja,jend,ratio_to_coarser(1)
                if (j .lt. 0) then
                   j_c = (j+1)/ratio_to_coarser(1)-1
                else
@@ -137,7 +157,9 @@ c
                   enddo
 
                   do k_p = 0,ratio_to_coarser(2) - 1
+                     if (k+k_p.lt.kbeg .or. k+k_p.gt.kend) cycle
                      do j_p = 0,ratio_to_coarser(1) - 1
+                        if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
                         U_fine(i,j+j_p,k+k_p) = 0.d0
                         do i_wgt1 = -1,1
                            do i_wgt0 = -1,1
@@ -179,7 +201,7 @@ c
 c
 c     Set the values along the upper/lower y side of the patch.
 c
-         do k = kbeg,kend,ratio_to_coarser(2)
+         do k = ka,kend,ratio_to_coarser(2)
             if (k .lt. 0) then
                k_c = (k+1)/ratio_to_coarser(2)-1
             else
@@ -193,7 +215,7 @@ c
                   j_c = j/ratio_to_coarser(1)
                endif
 
-               do i = ibeg,iend,ratio_to_coarser(0)
+               do i = ia,iend,ratio_to_coarser(0)
                   if (i .lt. 0) then
                      i_c = (i+1)/ratio_to_coarser(0)-1
                   else
@@ -208,7 +230,9 @@ c
                   enddo
 
                   do k_p = 0,ratio_to_coarser(2) - 1
+                     if (k+k_p.lt.kbeg .or. k+k_p.gt.kend) cycle
                      do i_p = 0,ratio_to_coarser(0) - 1
+                        if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
                         U_fine(i+i_p,j,k+k_p) = 0.d0
                         do i_wgt1 = -1,1
                            do i_wgt0 = -1,1
@@ -257,14 +281,14 @@ c
                k_c = k/ratio_to_coarser(2)
             endif
 
-            do j = jbeg,jend,ratio_to_coarser(1)
+            do j = ja,jend,ratio_to_coarser(1)
                if (j .lt. 0) then
                   j_c = (j+1)/ratio_to_coarser(1)-1
                else
                   j_c = j/ratio_to_coarser(1)
                endif
 
-               do i = ibeg,iend,ratio_to_coarser(0)
+               do i = ia,iend,ratio_to_coarser(0)
                   if (i .lt. 0) then
                      i_c = (i+1)/ratio_to_coarser(0)-1
                   else
@@ -279,7 +303,9 @@ c
                   enddo
 
                   do j_p = 0,ratio_to_coarser(1) - 1
+                     if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
                      do i_p = 0,ratio_to_coarser(0) - 1
+                        if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
                         U_fine(i+i_p,j+j_p,k) = 0.d0
                         do i_wgt1 = -1,1
                            do i_wgt0 = -1,1
@@ -352,16 +378,16 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blower(0),ilower0)
-      iend = min(bupper(0),iupper0)
+      ibeg = blower(0)
+      iend = bupper(0)
       igcw = abs(bupper(0)-blower(0))+1
 
-      jbeg = max(blower(1),ilower1)
-      jend = min(bupper(1),iupper1)
+      jbeg = blower(1)
+      jend = bupper(1)
       jgcw = abs(bupper(1)-blower(1))+1
 
-      kbeg = max(blower(2),ilower2)
-      kend = min(bupper(2),iupper2)
+      kbeg = blower(2)
+      kend = bupper(2)
       kgcw = abs(bupper(2)-blower(2))+1
 
       if ( (location_index .eq. 0) .or.
@@ -499,22 +525,22 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
 c     Compute a side-centered quadratic interpolation in the tangential
 c     direction at coarse-fine interfaces.
+c     It sets the values on the faces normal to face_axis only.
 c
 c     NOTE: This routine imposes a maximum refinement ratio of 16.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scquadtangentialinterpolation3d(
-     &     U_fine0,U_fine1,U_fine2,U_fine_gcw,
-     &     U_crse0,U_crse1,U_crse2,U_crse_gcw,
-     &     indicator0,indicator1,indicator2,indicator_gcw,
+     &     U_fine,
      &     ilowerf0,iupperf0,
      &     ilowerf1,iupperf1,
      &     ilowerf2,iupperf2,
+     &     U_crse,
      &     ilowerc0,iupperc0,
      &     ilowerc1,iupperc1,
      &     ilowerc2,iupperc2,
-     &     location_index,ratio_to_coarser,
+     &     face_axis,location_index,ratio_to_coarser,
      &     blowerf,bupperf)
 c
       implicit none
@@ -537,46 +563,22 @@ c
       INTEGER ilowerc0,iupperc0
       INTEGER ilowerc1,iupperc1
       INTEGER ilowerc2,iupperc2
-      INTEGER U_fine_gcw,U_crse_gcw,indicator_gcw
 
-      INTEGER location_index,ratio_to_coarser(0:NDIM-1)
+      INTEGER face_axis,location_index,ratio_to_coarser(0:NDIM-1)
 
       INTEGER blowerf(0:NDIM-1), bupperf(0:NDIM-1)
 
-      REAL U_crse0(
-     &     SIDE3d0(ilowerc,iupperc,U_crse_gcw)
-     &     )
-      REAL U_crse1(
-     &     SIDE3d1(ilowerc,iupperc,U_crse_gcw)
-     &     )
-      REAL U_crse2(
-     &     SIDE3d2(ilowerc,iupperc,U_crse_gcw)
-     &     )
-
-      INTEGER indicator0(
-     &     SIDE3d0(ilowerf,iupperf,indicator_gcw)
-     &     )
-      INTEGER indicator1(
-     &     SIDE3d1(ilowerf,iupperf,indicator_gcw)
-     &     )
-      INTEGER indicator2(
-     &     SIDE3d2(ilowerf,iupperf,indicator_gcw)
-     &     )
+      REAL U_crse(ilowerc0:iupperc0,ilowerc1:iupperc1,
+     &     ilowerc2:iupperc2)
 c
 c     Input/Output.
 c
-      REAL U_fine0(
-     &     SIDE3d0(ilowerf,iupperf,U_fine_gcw)
-     &     )
-      REAL U_fine1(
-     &     SIDE3d1(ilowerf,iupperf,U_fine_gcw)
-     &     )
-      REAL U_fine2(
-     &     SIDE3d2(ilowerf,iupperf,U_fine_gcw)
-     &     )
+      REAL U_fine(ilowerf0:iupperf0,ilowerf1:iupperf1,
+     &     ilowerf2:iupperf2)
 c
 c     Local variables.
 c
+      INTEGER ia,ja,ka
       INTEGER i_wgt,j_wgt,k_wgt
       INTEGER i,ibeg,iend,i_c,i_f,i_p
       INTEGER j,jbeg,jend,j_c,j_f,j_p
@@ -591,14 +593,33 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blowerf(0),ilowerf0)
-      iend = min(bupperf(0),iupperf0)
+      ibeg = blowerf(0)
+      iend = bupperf(0)
 
-      jbeg = max(blowerf(1),ilowerf1)
-      jend = min(bupperf(1),iupperf1)
+      jbeg = blowerf(1)
+      jend = bupperf(1)
 
-      kbeg = max(blowerf(2),ilowerf2)
-      kend = min(bupperf(2),iupperf2)
+      kbeg = blowerf(2)
+      kend = bupperf(2)
+c
+c     Start the loops over coarse cells at the cell that contains
+c     the first fine index.
+c
+      if (ibeg .lt. 0) then
+         ia = ((ibeg+1)/ratio_to_coarser(0)-1)*ratio_to_coarser(0)
+      else
+         ia = (ibeg/ratio_to_coarser(0))*ratio_to_coarser(0)
+      endif
+      if (jbeg .lt. 0) then
+         ja = ((jbeg+1)/ratio_to_coarser(1)-1)*ratio_to_coarser(1)
+      else
+         ja = (jbeg/ratio_to_coarser(1))*ratio_to_coarser(1)
+      endif
+      if (kbeg .lt. 0) then
+         ka = ((kbeg+1)/ratio_to_coarser(2)-1)*ratio_to_coarser(2)
+      else
+         ka = (kbeg/ratio_to_coarser(2))*ratio_to_coarser(2)
+      endif
 
       if ( (location_index .eq. 0) .or.
      &     (location_index .eq. 1) ) then
@@ -653,14 +674,14 @@ c
 c
 c     Set the values along the upper/lower x side of the patch.
 c
-         do k = kbeg,kend,ratio_to_coarser(2)
+         do k = ka,kend,ratio_to_coarser(2)
             if (k .lt. 0) then
                k_c = (k+1)/ratio_to_coarser(2)-1
             else
                k_c = k/ratio_to_coarser(2)
             endif
 
-         do j = jbeg,jend,ratio_to_coarser(1)
+         do j = ja,jend,ratio_to_coarser(1)
             if (j .lt. 0) then
                j_c = (j+1)/ratio_to_coarser(1)-1
             else
@@ -687,28 +708,31 @@ c     coarse-fine interface.
 
 c     Perform quadratic interpolation in the y- and z-directions.
 
-            do k_wgt = -1,1
-               do j_wgt = -1,1
-                  U_intrp(j_wgt,k_wgt)=U_crse0(i_c,j_c+j_wgt,k_c+k_wgt)
+            if (face_axis .eq. 0) then
+               do k_wgt = -1,1
+                  do j_wgt = -1,1
+                     U_intrp(j_wgt,k_wgt)=
+     &                    U_crse(i_c,j_c+j_wgt,k_c+k_wgt)
+                  enddo
                enddo
-            enddo
 
-            do k_p = 0,ratio_to_coarser(2) - 1
-               do j_p = 0,ratio_to_coarser(1) - 1
-                  if (.not.(indicator0(i_f,j+j_p,k+k_p).eq.1)) then
-                     U_fine0(i_f,j+j_p,k+k_p) = 0.d0
+               do k_p = 0,ratio_to_coarser(2) - 1
+                  if (k+k_p.lt.kbeg .or. k+k_p.gt.kend) cycle
+                  do j_p = 0,ratio_to_coarser(1) - 1
+                     if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
+                     U_fine(i_f,j+j_p,k+k_p) = 0.d0
                      do k_wgt = -1,1
                         do j_wgt = -1,1
-                           U_fine0(i_f,j+j_p,k+k_p) =
-     &                          U_fine0(i_f,j+j_p,k+k_p) +
+                           U_fine(i_f,j+j_p,k+k_p) =
+     &                          U_fine(i_f,j+j_p,k+k_p) +
      &                          quad_wgt1(j_wgt,j_p)*
      &                          quad_wgt2(k_wgt,k_p)*
      &                          U_intrp(j_wgt,k_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
 c     Shift i_c and i_f for interpolating the tangential components
 c     along the coarse-fine interface.
@@ -724,54 +748,60 @@ c     along the coarse-fine interface.
 c     Perform cubic interpolation in the y-direction and quadratic
 c     interpolation in the z-direction.
 
-            do k_wgt = -1,1
-               do j_wgt = -1,2
-                  U_intrp(j_wgt,k_wgt)=U_crse1(i_c,j_c+j_wgt,k_c+k_wgt)
+            if (face_axis .eq. 1) then
+               do k_wgt = -1,1
+                  do j_wgt = -1,2
+                     U_intrp(j_wgt,k_wgt)=
+     &                    U_crse(i_c,j_c+j_wgt,k_c+k_wgt)
+                  enddo
                enddo
-            enddo
 
-            do k_p = 0,ratio_to_coarser(2) - 1
-               do j_p = 0,ratio_to_coarser(1)
-                  if (.not.(indicator1(i_f,j+j_p,k+k_p).eq.1)) then
-                     U_fine1(i_f,j+j_p,k+k_p) = 0.d0
+               do k_p = 0,ratio_to_coarser(2) - 1
+                  if (k+k_p.lt.kbeg .or. k+k_p.gt.kend) cycle
+                  do j_p = 0,ratio_to_coarser(1)
+                     if (j+j_p.lt.jbeg .or. j+j_p.gt.jend+1) cycle
+                     U_fine(i_f,j+j_p,k+k_p) = 0.d0
                      do k_wgt = -1,1
                         do j_wgt = -1,2
-                           U_fine1(i_f,j+j_p,k+k_p) =
-     &                          U_fine1(i_f,j+j_p,k+k_p) +
+                           U_fine(i_f,j+j_p,k+k_p) =
+     &                          U_fine(i_f,j+j_p,k+k_p) +
      &                          cubic_wgt1(j_wgt,j_p)*
      &                          quad_wgt2( k_wgt,k_p)*
      &                          U_intrp(j_wgt,k_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
 c     Perform quadratic interpolation in the y-direction and cubic
 c     interpolation in the z-direction.
 
-            do k_wgt = -1,2
-               do j_wgt = -1,1
-                  U_intrp(j_wgt,k_wgt)=U_crse2(i_c,j_c+j_wgt,k_c+k_wgt)
+            if (face_axis .eq. 2) then
+               do k_wgt = -1,2
+                  do j_wgt = -1,1
+                     U_intrp(j_wgt,k_wgt)=
+     &                    U_crse(i_c,j_c+j_wgt,k_c+k_wgt)
+                  enddo
                enddo
-            enddo
 
-            do k_p = 0,ratio_to_coarser(2)
-               do j_p = 0,ratio_to_coarser(1) - 1
-                  if (.not.(indicator2(i_f,j+j_p,k+k_p).eq.1)) then
-                     U_fine2(i_f,j+j_p,k+k_p) = 0.d0
+               do k_p = 0,ratio_to_coarser(2)
+                  if (k+k_p.lt.kbeg .or. k+k_p.gt.kend+1) cycle
+                  do j_p = 0,ratio_to_coarser(1) - 1
+                     if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
+                     U_fine(i_f,j+j_p,k+k_p) = 0.d0
                      do k_wgt = -1,2
                         do j_wgt = -1,1
-                           U_fine2(i_f,j+j_p,k+k_p) =
-     &                          U_fine2(i_f,j+j_p,k+k_p) +
+                           U_fine(i_f,j+j_p,k+k_p) =
+     &                          U_fine(i_f,j+j_p,k+k_p) +
      &                          quad_wgt1( j_wgt,j_p)*
      &                          cubic_wgt2(k_wgt,k_p)*
      &                          U_intrp(j_wgt,k_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
          enddo
          enddo
@@ -830,7 +860,7 @@ c
 c
 c     Set the values along the upper/lower y side of the patch.
 c
-         do k = kbeg,kend,ratio_to_coarser(2)
+         do k = ka,kend,ratio_to_coarser(2)
             if (k .lt. 0) then
                k_c = (k+1)/ratio_to_coarser(2)-1
             else
@@ -844,7 +874,7 @@ c
                j_c = j/ratio_to_coarser(1)
             endif
 
-         do i = ibeg,iend,ratio_to_coarser(0)
+         do i = ia,iend,ratio_to_coarser(0)
             if (i .lt. 0) then
                i_c = (i+1)/ratio_to_coarser(0)-1
             else
@@ -864,28 +894,31 @@ c     coarse-fine interface.
 
 c     Perform quadratic interpolation in the x- and z-directions.
 
-            do k_wgt = -1,1
-               do i_wgt = -1,1
-                  U_intrp(i_wgt,k_wgt)=U_crse1(i_c+i_wgt,j_c,k_c+k_wgt)
+            if (face_axis .eq. 1) then
+               do k_wgt = -1,1
+                  do i_wgt = -1,1
+                     U_intrp(i_wgt,k_wgt)=
+     &                    U_crse(i_c+i_wgt,j_c,k_c+k_wgt)
+                  enddo
                enddo
-            enddo
 
-            do k_p = 0,ratio_to_coarser(2) - 1
-               do i_p = 0,ratio_to_coarser(0) - 1
-                  if (.not.(indicator1(i+i_p,j_f,k+k_p).eq.1)) then
-                     U_fine1(i+i_p,j_f,k+k_p) = 0.d0
+               do k_p = 0,ratio_to_coarser(2) - 1
+                  if (k+k_p.lt.kbeg .or. k+k_p.gt.kend) cycle
+                  do i_p = 0,ratio_to_coarser(0) - 1
+                     if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
+                     U_fine(i+i_p,j_f,k+k_p) = 0.d0
                      do k_wgt = -1,1
                         do i_wgt = -1,1
-                           U_fine1(i+i_p,j_f,k+k_p) =
-     &                          U_fine1(i+i_p,j_f,k+k_p) +
+                           U_fine(i+i_p,j_f,k+k_p) =
+     &                          U_fine(i+i_p,j_f,k+k_p) +
      &                          quad_wgt0(i_wgt,i_p)*
      &                          quad_wgt2(k_wgt,k_p)*
      &                          U_intrp(i_wgt,k_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
 c     Shift j_c and j_f for interpolating the tangential components
 c     along the coarse-fine interface.
@@ -901,54 +934,60 @@ c     along the coarse-fine interface.
 c     Perform cubic interpolation in the x-direction and quadratic
 c     interpolation in the z-direction.
 
-            do k_wgt = -1,1
-               do i_wgt = -1,2
-                  U_intrp(i_wgt,k_wgt)=U_crse0(i_c+i_wgt,j_c,k_c+k_wgt)
+            if (face_axis .eq. 0) then
+               do k_wgt = -1,1
+                  do i_wgt = -1,2
+                     U_intrp(i_wgt,k_wgt)=
+     &                    U_crse(i_c+i_wgt,j_c,k_c+k_wgt)
+                  enddo
                enddo
-            enddo
 
-            do k_p = 0,ratio_to_coarser(2) - 1
-               do i_p = 0,ratio_to_coarser(0)
-                  if (.not.(indicator0(i+i_p,j_f,k+k_p).eq.1)) then
-                     U_fine0(i+i_p,j_f,k+k_p) = 0.d0
+               do k_p = 0,ratio_to_coarser(2) - 1
+                  if (k+k_p.lt.kbeg .or. k+k_p.gt.kend) cycle
+                  do i_p = 0,ratio_to_coarser(0)
+                     if (i+i_p.lt.ibeg .or. i+i_p.gt.iend+1) cycle
+                     U_fine(i+i_p,j_f,k+k_p) = 0.d0
                      do k_wgt = -1,1
                         do i_wgt = -1,2
-                           U_fine0(i+i_p,j_f,k+k_p) =
-     &                          U_fine0(i+i_p,j_f,k+k_p) +
+                           U_fine(i+i_p,j_f,k+k_p) =
+     &                          U_fine(i+i_p,j_f,k+k_p) +
      &                          cubic_wgt0(i_wgt,i_p)*
      &                          quad_wgt2( k_wgt,k_p)*
      &                          U_intrp(i_wgt,k_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
 c     Perform quadratic interpolation in the x-direction and cubic
 c     interpolation in the z-direction.
 
-            do k_wgt = -1,2
-               do i_wgt = -1,1
-                  U_intrp(i_wgt,k_wgt)=U_crse2(i_c+i_wgt,j_c,k_c+k_wgt)
+            if (face_axis .eq. 2) then
+               do k_wgt = -1,2
+                  do i_wgt = -1,1
+                     U_intrp(i_wgt,k_wgt)=
+     &                    U_crse(i_c+i_wgt,j_c,k_c+k_wgt)
+                  enddo
                enddo
-            enddo
 
-            do k_p = 0,ratio_to_coarser(2)
-               do i_p = 0,ratio_to_coarser(0) - 1
-                  if (.not.(indicator2(i+i_p,j_f,k+k_p).eq.1)) then
-                     U_fine2(i+i_p,j_f,k+k_p) = 0.d0
+               do k_p = 0,ratio_to_coarser(2)
+                  if (k+k_p.lt.kbeg .or. k+k_p.gt.kend+1) cycle
+                  do i_p = 0,ratio_to_coarser(0) - 1
+                     if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
+                     U_fine(i+i_p,j_f,k+k_p) = 0.d0
                      do k_wgt = -1,2
                         do i_wgt = -1,1
-                           U_fine2(i+i_p,j_f,k+k_p) =
-     &                          U_fine2(i+i_p,j_f,k+k_p) +
+                           U_fine(i+i_p,j_f,k+k_p) =
+     &                          U_fine(i+i_p,j_f,k+k_p) +
      &                          quad_wgt0( i_wgt,i_p)*
      &                          cubic_wgt2(k_wgt,k_p)*
      &                          U_intrp(i_wgt,k_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
          enddo
          enddo
@@ -1014,14 +1053,14 @@ c
                k_c = k/ratio_to_coarser(2)
             endif
 
-         do j = jbeg,jend,ratio_to_coarser(1)
+         do j = ja,jend,ratio_to_coarser(1)
             if (j .lt. 0) then
                j_c = (j+1)/ratio_to_coarser(1)-1
             else
                j_c = j/ratio_to_coarser(1)
             endif
 
-         do i = ibeg,iend,ratio_to_coarser(0)
+         do i = ia,iend,ratio_to_coarser(0)
             if (i .lt. 0) then
                i_c = (i+1)/ratio_to_coarser(0)-1
             else
@@ -1041,28 +1080,31 @@ c     coarse-fine interface.
 
 c     Perform quadratic interpolation in the x- and y-directions.
 
-            do j_wgt = -1,1
-               do i_wgt = -1,1
-                  U_intrp(i_wgt,j_wgt)=U_crse2(i_c+i_wgt,j_c+j_wgt,k_c)
+            if (face_axis .eq. 2) then
+               do j_wgt = -1,1
+                  do i_wgt = -1,1
+                     U_intrp(i_wgt,j_wgt)=
+     &                    U_crse(i_c+i_wgt,j_c+j_wgt,k_c)
+                  enddo
                enddo
-            enddo
 
-            do j_p = 0,ratio_to_coarser(1) - 1
-               do i_p = 0,ratio_to_coarser(0) - 1
-                  if (.not.(indicator2(i+i_p,j+j_p,k_f).eq.1)) then
-                     U_fine2(i+i_p,j+j_p,k_f) = 0.d0
+               do j_p = 0,ratio_to_coarser(1) - 1
+                  if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
+                  do i_p = 0,ratio_to_coarser(0) - 1
+                     if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
+                     U_fine(i+i_p,j+j_p,k_f) = 0.d0
                      do j_wgt = -1,1
                         do i_wgt = -1,1
-                           U_fine2(i+i_p,j+j_p,k_f) =
-     &                          U_fine2(i+i_p,j+j_p,k_f) +
+                           U_fine(i+i_p,j+j_p,k_f) =
+     &                          U_fine(i+i_p,j+j_p,k_f) +
      &                          quad_wgt0(i_wgt,i_p)*
      &                          quad_wgt1(j_wgt,j_p)*
      &                          U_intrp(i_wgt,j_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
 c     Shift k_c and k_f for interpolating the tangential components
 c     along the coarse-fine interface.
@@ -1078,54 +1120,60 @@ c     along the coarse-fine interface.
 c     Perform cubic interpolation in the x-direction and quadratic
 c     interpolation in the y-direction.
 
-            do j_wgt = -1,1
-               do i_wgt = -1,2
-                  U_intrp(i_wgt,j_wgt)=U_crse0(i_c+i_wgt,j_c+j_wgt,k_c)
+            if (face_axis .eq. 0) then
+               do j_wgt = -1,1
+                  do i_wgt = -1,2
+                     U_intrp(i_wgt,j_wgt)=
+     &                    U_crse(i_c+i_wgt,j_c+j_wgt,k_c)
+                  enddo
                enddo
-            enddo
 
-            do j_p = 0,ratio_to_coarser(1) - 1
-               do i_p = 0,ratio_to_coarser(0)
-                  if (.not.(indicator0(i+i_p,j+j_p,k_f).eq.1)) then
-                     U_fine0(i+i_p,j+j_p,k_f) = 0.d0
+               do j_p = 0,ratio_to_coarser(1) - 1
+                  if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
+                  do i_p = 0,ratio_to_coarser(0)
+                     if (i+i_p.lt.ibeg .or. i+i_p.gt.iend+1) cycle
+                     U_fine(i+i_p,j+j_p,k_f) = 0.d0
                      do j_wgt = -1,1
                         do i_wgt = -1,2
-                           U_fine0(i+i_p,j+j_p,k_f) =
-     &                          U_fine0(i+i_p,j+j_p,k_f) +
+                           U_fine(i+i_p,j+j_p,k_f) =
+     &                          U_fine(i+i_p,j+j_p,k_f) +
      &                          cubic_wgt0(i_wgt,i_p)*
      &                          quad_wgt1( j_wgt,j_p)*
      &                          U_intrp(i_wgt,j_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
 c     Perform quadratic interpolation in the x-direction and cubic
 c     interpolation in the y-direction.
 
-            do j_wgt = -1,2
-               do i_wgt = -1,1
-                  U_intrp(i_wgt,j_wgt)=U_crse1(i_c+i_wgt,j_c+j_wgt,k_c)
+            if (face_axis .eq. 1) then
+               do j_wgt = -1,2
+                  do i_wgt = -1,1
+                     U_intrp(i_wgt,j_wgt)=
+     &                    U_crse(i_c+i_wgt,j_c+j_wgt,k_c)
+                  enddo
                enddo
-            enddo
 
-            do j_p = 0,ratio_to_coarser(1)
-               do i_p = 0,ratio_to_coarser(0) - 1
-                  if (.not.(indicator1(i+i_p,j+j_p,k_f).eq.1)) then
-                     U_fine1(i+i_p,j+j_p,k_f) = 0.d0
+               do j_p = 0,ratio_to_coarser(1)
+                  if (j+j_p.lt.jbeg .or. j+j_p.gt.jend+1) cycle
+                  do i_p = 0,ratio_to_coarser(0) - 1
+                     if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
+                     U_fine(i+i_p,j+j_p,k_f) = 0.d0
                      do j_wgt = -1,2
                         do i_wgt = -1,1
-                           U_fine1(i+i_p,j+j_p,k_f) =
-     &                          U_fine1(i+i_p,j+j_p,k_f) +
+                           U_fine(i+i_p,j+j_p,k_f) =
+     &                          U_fine(i+i_p,j+j_p,k_f) +
      &                          quad_wgt0( i_wgt,i_p)*
      &                          cubic_wgt1(j_wgt,j_p)*
      &                          U_intrp(i_wgt,j_wgt)
                         enddo
                      enddo
-                  endif
+                  enddo
                enddo
-            enddo
+            endif
 
          enddo
          enddo
@@ -1140,19 +1188,18 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
 c     Compute a side-centered quadratic interpolation in the normal
 c     direction at coarse-fine interfaces.
+c     It sets the values on the faces normal to face_axis only.
 c
 c     NOTE: This routine imposes a maximum ghost cell width of 8.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scquadnormalinterpolation3d(
-     &     U0,U1,U2,U_gcw,
-     &     W0,W1,W2,W_gcw,
-     &     indicator0,indicator1,indicator2,indicator_gcw,
+     &     U,
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     ilower2,iupper2,
-     &     location_index,ratio_to_coarser,
+     &     face_axis,location_index,ratio_to_coarser,
      &     blower,bupper)
 c
       implicit none
@@ -1167,43 +1214,15 @@ c
       INTEGER ilower0,iupper0
       INTEGER ilower1,iupper1
       INTEGER ilower2,iupper2
-      INTEGER U_gcw,W_gcw,indicator_gcw
 
-      INTEGER location_index,ratio_to_coarser(0:NDIM-1)
+      INTEGER face_axis,location_index,ratio_to_coarser(0:NDIM-1)
 
       INTEGER blower(0:NDIM-1), bupper(0:NDIM-1)
-
-      REAL W0(
-     &     SIDE3d0(ilower,iupper,W_gcw)
-     &     )
-      REAL W1(
-     &     SIDE3d1(ilower,iupper,W_gcw)
-     &     )
-      REAL W2(
-     &     SIDE3d2(ilower,iupper,W_gcw)
-     &     )
-
-      INTEGER indicator0(
-     &     SIDE3d0(ilower,iupper,indicator_gcw)
-     &     )
-      INTEGER indicator1(
-     &     SIDE3d1(ilower,iupper,indicator_gcw)
-     &     )
-      INTEGER indicator2(
-     &     SIDE3d2(ilower,iupper,indicator_gcw)
-     &     )
 c
 c     Input/Output.
 c
-      REAL U0(
-     &     SIDE3d0(ilower,iupper,U_gcw)
-     &     )
-      REAL U1(
-     &     SIDE3d1(ilower,iupper,U_gcw)
-     &     )
-      REAL U2(
-     &     SIDE3d2(ilower,iupper,U_gcw)
-     &     )
+      REAL U(ilower0:iupper0,ilower1:iupper1,
+     &     ilower2:iupper2)
 c
 c     Local variables.
 c
@@ -1215,16 +1234,16 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blower(0),ilower0)
-      iend = min(bupper(0),iupper0)
+      ibeg = blower(0)
+      iend = bupper(0)
       igcw = abs(bupper(0)-blower(0))+1
 
-      jbeg = max(blower(1),ilower1)
-      jend = min(bupper(1),iupper1)
+      jbeg = blower(1)
+      jend = bupper(1)
       jgcw = abs(bupper(1)-blower(1))+1
 
-      kbeg = max(blower(2),ilower2)
-      kend = min(bupper(2),iupper2)
+      kbeg = blower(2)
+      kend = bupper(2)
       kgcw = abs(bupper(2)-blower(2))+1
 
       if ( (location_index .eq. 0) .or.
@@ -1241,31 +1260,31 @@ c
          enddo
 
          if (location_index .eq. 0) then
-            do k = kbeg,kend
-               do j = jbeg,jend
-                  do i = 0,igcw-1
-                     if (.not.(indicator0(bupper(0)-i  ,j,k).eq.1)) then
-                        U0(bupper(0)-i  ,j,k) =
-     &                       quad_wgt(+1,i)*W0(bupper(0)-i  ,j,k)+
-     &                       quad_wgt( 0,i)*W0(bupper(0)+1  ,j,k)+
-     &                       quad_wgt(-1,i)*W0(bupper(0)+2  ,j,k)
-                     endif
+            if (face_axis .eq. 0) then
+               do k = kbeg,kend
+                  do j = jbeg,jend
+                     do i = 0,igcw-1
+                        U(bupper(0)-i  ,j,k) =
+     &                       quad_wgt(+1,i)*U(bupper(0)-i  ,j,k)+
+     &                       quad_wgt( 0,i)*U(bupper(0)+1  ,j,k)+
+     &                       quad_wgt(-1,i)*U(bupper(0)+2  ,j,k)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          else
-            do k = kbeg,kend
-               do j = jbeg,jend
-                  do i = 0,igcw-1
-                     if (.not.(indicator0(blower(0)+i+1,j,k).eq.1)) then
-                        U0(blower(0)+i+1,j,k) =
-     &                       quad_wgt(+1,i)*W0(blower(0)+i+1,j,k)+
-     &                       quad_wgt( 0,i)*W0(blower(0)-1+1,j,k)+
-     &                       quad_wgt(-1,i)*W0(blower(0)-2+1,j,k)
-                     endif
+            if (face_axis .eq. 0) then
+               do k = kbeg,kend
+                  do j = jbeg,jend
+                     do i = 0,igcw-1
+                        U(blower(0)+i+1,j,k) =
+     &                       quad_wgt(+1,i)*U(blower(0)+i+1,j,k)+
+     &                       quad_wgt( 0,i)*U(blower(0)-1+1,j,k)+
+     &                       quad_wgt(-1,i)*U(blower(0)-2+1,j,k)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          endif
 
          R0 = dble(ratio_to_coarser(0))
@@ -1281,55 +1300,55 @@ c
          enddo
 
          if (location_index .eq. 0) then
-            do k = kbeg,kend
-               do j = jbeg,jend+1
-                  do i = 0,igcw-1
-                     if (.not.(indicator1(bupper(0)-i,j,k).eq.1)) then
-                        U1(bupper(0)-i,j,k) =
-     &                       quad_wgt(+1,i)*W1(bupper(0)-i,j,k)+
-     &                       quad_wgt( 0,i)*W1(bupper(0)+1,j,k)+
-     &                       quad_wgt(-1,i)*W1(bupper(0)+2,j,k)
-                     endif
+            if (face_axis .eq. 1) then
+               do k = kbeg,kend
+                  do j = jbeg,jend+1
+                     do i = 0,igcw-1
+                        U(bupper(0)-i,j,k) =
+     &                       quad_wgt(+1,i)*U(bupper(0)-i,j,k)+
+     &                       quad_wgt( 0,i)*U(bupper(0)+1,j,k)+
+     &                       quad_wgt(-1,i)*U(bupper(0)+2,j,k)
+                     enddo
                   enddo
                enddo
-            enddo
-            do k = kbeg,kend+1
-               do j = jbeg,jend
-                  do i = 0,igcw-1
-                     if (.not.(indicator2(bupper(0)-i,j,k).eq.1)) then
-                        U2(bupper(0)-i,j,k) =
-     &                       quad_wgt(+1,i)*W2(bupper(0)-i,j,k)+
-     &                       quad_wgt( 0,i)*W2(bupper(0)+1,j,k)+
-     &                       quad_wgt(-1,i)*W2(bupper(0)+2,j,k)
-                     endif
+            endif
+            if (face_axis .eq. 2) then
+               do k = kbeg,kend+1
+                  do j = jbeg,jend
+                     do i = 0,igcw-1
+                        U(bupper(0)-i,j,k) =
+     &                       quad_wgt(+1,i)*U(bupper(0)-i,j,k)+
+     &                       quad_wgt( 0,i)*U(bupper(0)+1,j,k)+
+     &                       quad_wgt(-1,i)*U(bupper(0)+2,j,k)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          else
-            do k = kbeg,kend
-               do j = jbeg,jend+1
-                  do i = 0,igcw-1
-                     if (.not.(indicator1(blower(0)+i,j,k).eq.1)) then
-                        U1(blower(0)+i,j,k) =
-     &                       quad_wgt(+1,i)*W1(blower(0)+i,j,k)+
-     &                       quad_wgt( 0,i)*W1(blower(0)-1,j,k)+
-     &                       quad_wgt(-1,i)*W1(blower(0)-2,j,k)
-                     endif
+            if (face_axis .eq. 1) then
+               do k = kbeg,kend
+                  do j = jbeg,jend+1
+                     do i = 0,igcw-1
+                        U(blower(0)+i,j,k) =
+     &                       quad_wgt(+1,i)*U(blower(0)+i,j,k)+
+     &                       quad_wgt( 0,i)*U(blower(0)-1,j,k)+
+     &                       quad_wgt(-1,i)*U(blower(0)-2,j,k)
+                     enddo
                   enddo
                enddo
-            enddo
-            do k = kbeg,kend+1
-               do j = jbeg,jend
-                  do i = 0,igcw-1
-                     if (.not.(indicator2(blower(0)+i,j,k).eq.1)) then
-                        U2(blower(0)+i,j,k) =
-     &                       quad_wgt(+1,i)*W2(blower(0)+i,j,k)+
-     &                       quad_wgt( 0,i)*W2(blower(0)-1,j,k)+
-     &                       quad_wgt(-1,i)*W2(blower(0)-2,j,k)
-                     endif
+            endif
+            if (face_axis .eq. 2) then
+               do k = kbeg,kend+1
+                  do j = jbeg,jend
+                     do i = 0,igcw-1
+                        U(blower(0)+i,j,k) =
+     &                       quad_wgt(+1,i)*U(blower(0)+i,j,k)+
+     &                       quad_wgt( 0,i)*U(blower(0)-1,j,k)+
+     &                       quad_wgt(-1,i)*U(blower(0)-2,j,k)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          endif
 
       elseif ( (location_index .eq. 2) .or.
@@ -1346,31 +1365,31 @@ c
          enddo
 
          if (location_index .eq. 2) then
-            do k = kbeg,kend
-               do j = 0,jgcw-1
-                  do i = ibeg,iend
-                     if (.not.(indicator1(i,bupper(1)-j  ,k).eq.1)) then
-                        U1(i,bupper(1)-j  ,k) =
-     &                       quad_wgt(+1,j)*W1(i,bupper(1)-j  ,k)+
-     &                       quad_wgt( 0,j)*W1(i,bupper(1)+1  ,k)+
-     &                       quad_wgt(-1,j)*W1(i,bupper(1)+2  ,k)
-                     endif
+            if (face_axis .eq. 1) then
+               do k = kbeg,kend
+                  do j = 0,jgcw-1
+                     do i = ibeg,iend
+                        U(i,bupper(1)-j  ,k) =
+     &                       quad_wgt(+1,j)*U(i,bupper(1)-j  ,k)+
+     &                       quad_wgt( 0,j)*U(i,bupper(1)+1  ,k)+
+     &                       quad_wgt(-1,j)*U(i,bupper(1)+2  ,k)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          else
-            do k = kbeg,kend
-               do j = 0,jgcw-1
-                  do i = ibeg,iend
-                     if (.not.(indicator1(i,bupper(1)+j+1,k).eq.1)) then
-                        U1(i,bupper(1)+j+1,k) =
-     &                       quad_wgt(+1,j)*W1(i,bupper(1)+j+1,k)+
-     &                       quad_wgt( 0,j)*W1(i,bupper(1)-1+1,k)+
-     &                       quad_wgt(-1,j)*W1(i,bupper(1)-2+1,k)
-                     endif
+            if (face_axis .eq. 1) then
+               do k = kbeg,kend
+                  do j = 0,jgcw-1
+                     do i = ibeg,iend
+                        U(i,bupper(1)+j+1,k) =
+     &                       quad_wgt(+1,j)*U(i,bupper(1)+j+1,k)+
+     &                       quad_wgt( 0,j)*U(i,bupper(1)-1+1,k)+
+     &                       quad_wgt(-1,j)*U(i,bupper(1)-2+1,k)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          endif
 
          R1 = dble(ratio_to_coarser(1))
@@ -1386,55 +1405,55 @@ c
          enddo
 
          if (location_index .eq. 2) then
-            do k = kbeg,kend
-               do j = 0,jgcw-1
-                  do i = ibeg,iend+1
-                     if (.not.(indicator0(i,bupper(1)-j,k).eq.1)) then
-                        U0(i,bupper(1)-j,k) =
-     &                       quad_wgt(+1,j)*W0(i,bupper(1)-j,k)+
-     &                       quad_wgt( 0,j)*W0(i,bupper(1)+1,k)+
-     &                       quad_wgt(-1,j)*W0(i,bupper(1)+2,k)
-                     endif
+            if (face_axis .eq. 0) then
+               do k = kbeg,kend
+                  do j = 0,jgcw-1
+                     do i = ibeg,iend+1
+                        U(i,bupper(1)-j,k) =
+     &                       quad_wgt(+1,j)*U(i,bupper(1)-j,k)+
+     &                       quad_wgt( 0,j)*U(i,bupper(1)+1,k)+
+     &                       quad_wgt(-1,j)*U(i,bupper(1)+2,k)
+                     enddo
                   enddo
                enddo
-            enddo
-            do k = kbeg,kend+1
-               do j = 0,jgcw-1
-                  do i = ibeg,iend
-                     if (.not.(indicator2(i,bupper(1)-j,k).eq.1)) then
-                        U2(i,bupper(1)-j,k) =
-     &                       quad_wgt(+1,j)*W2(i,bupper(1)-j,k)+
-     &                       quad_wgt( 0,j)*W2(i,bupper(1)+1,k)+
-     &                       quad_wgt(-1,j)*W2(i,bupper(1)+2,k)
-                     endif
+            endif
+            if (face_axis .eq. 2) then
+               do k = kbeg,kend+1
+                  do j = 0,jgcw-1
+                     do i = ibeg,iend
+                        U(i,bupper(1)-j,k) =
+     &                       quad_wgt(+1,j)*U(i,bupper(1)-j,k)+
+     &                       quad_wgt( 0,j)*U(i,bupper(1)+1,k)+
+     &                       quad_wgt(-1,j)*U(i,bupper(1)+2,k)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          else
-            do k = kbeg,kend
-               do j = 0,jgcw-1
-                  do i = ibeg,iend+1
-                     if (.not.(indicator0(i,blower(1)+j,k).eq.1)) then
-                        U0(i,blower(1)+j,k) =
-     &                       quad_wgt(+1,j)*W0(i,blower(1)+j,k)+
-     &                       quad_wgt( 0,j)*W0(i,blower(1)-1,k)+
-     &                       quad_wgt(-1,j)*W0(i,blower(1)-2,k)
-                     endif
+            if (face_axis .eq. 0) then
+               do k = kbeg,kend
+                  do j = 0,jgcw-1
+                     do i = ibeg,iend+1
+                        U(i,blower(1)+j,k) =
+     &                       quad_wgt(+1,j)*U(i,blower(1)+j,k)+
+     &                       quad_wgt( 0,j)*U(i,blower(1)-1,k)+
+     &                       quad_wgt(-1,j)*U(i,blower(1)-2,k)
+                     enddo
                   enddo
                enddo
-            enddo
-            do k = kbeg,kend+1
-               do j = 0,jgcw-1
-                  do i = ibeg,iend
-                     if (.not.(indicator2(i,blower(1)+j,k).eq.1)) then
-                        U2(i,blower(1)+j,k) =
-     &                       quad_wgt(+1,j)*W2(i,blower(1)+j,k)+
-     &                       quad_wgt( 0,j)*W2(i,blower(1)-1,k)+
-     &                       quad_wgt(-1,j)*W2(i,blower(1)-2,k)
-                     endif
+            endif
+            if (face_axis .eq. 2) then
+               do k = kbeg,kend+1
+                  do j = 0,jgcw-1
+                     do i = ibeg,iend
+                        U(i,blower(1)+j,k) =
+     &                       quad_wgt(+1,j)*U(i,blower(1)+j,k)+
+     &                       quad_wgt( 0,j)*U(i,blower(1)-1,k)+
+     &                       quad_wgt(-1,j)*U(i,blower(1)-2,k)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          endif
 
       elseif ( (location_index .eq. 4) .or.
@@ -1451,31 +1470,31 @@ c
          enddo
 
          if (location_index .eq. 4) then
-            do k = 0,kgcw-1
-               do j = jbeg,jend
-                  do i = ibeg,iend
-                     if (.not.(indicator2(i,j,bupper(2)-k  ).eq.1)) then
-                        U2(i,j,bupper(2)-k  ) =
-     &                       quad_wgt(+1,k)*W2(i,j,bupper(2)-k  )+
-     &                       quad_wgt( 0,k)*W2(i,j,bupper(2)+1  )+
-     &                       quad_wgt(-1,k)*W2(i,j,bupper(2)+2  )
-                     endif
+            if (face_axis .eq. 2) then
+               do k = 0,kgcw-1
+                  do j = jbeg,jend
+                     do i = ibeg,iend
+                        U(i,j,bupper(2)-k  ) =
+     &                       quad_wgt(+1,k)*U(i,j,bupper(2)-k  )+
+     &                       quad_wgt( 0,k)*U(i,j,bupper(2)+1  )+
+     &                       quad_wgt(-1,k)*U(i,j,bupper(2)+2  )
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          else
-            do k = 0,kgcw-1
-               do j = jbeg,jend
-                  do i = ibeg,iend
-                     if (.not.(indicator2(i,j,bupper(2)+k+1).eq.1)) then
-                        U2(i,j,bupper(2)+k+1) =
-     &                       quad_wgt(+1,k)*W2(i,j,bupper(2)+k+1)+
-     &                       quad_wgt( 0,k)*W2(i,j,bupper(2)-1+1)+
-     &                       quad_wgt(-1,k)*W2(i,j,bupper(2)-2+1)
-                     endif
+            if (face_axis .eq. 2) then
+               do k = 0,kgcw-1
+                  do j = jbeg,jend
+                     do i = ibeg,iend
+                        U(i,j,bupper(2)+k+1) =
+     &                       quad_wgt(+1,k)*U(i,j,bupper(2)+k+1)+
+     &                       quad_wgt( 0,k)*U(i,j,bupper(2)-1+1)+
+     &                       quad_wgt(-1,k)*U(i,j,bupper(2)-2+1)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          endif
 
          R2 = dble(ratio_to_coarser(2))
@@ -1491,55 +1510,55 @@ c
          enddo
 
          if (location_index .eq. 4) then
-            do k = 0,kgcw-1
-               do j = jbeg,jend
-                  do i = ibeg,iend+1
-                     if (.not.(indicator0(i,j,bupper(2)-k).eq.1)) then
-                        U0(i,j,bupper(2)-k) =
-     &                       quad_wgt(+1,k)*W0(i,j,bupper(2)-k)+
-     &                       quad_wgt( 0,k)*W0(i,j,bupper(2)+1)+
-     &                       quad_wgt(-1,k)*W0(i,j,bupper(2)+2)
-                     endif
+            if (face_axis .eq. 0) then
+               do k = 0,kgcw-1
+                  do j = jbeg,jend
+                     do i = ibeg,iend+1
+                        U(i,j,bupper(2)-k) =
+     &                       quad_wgt(+1,k)*U(i,j,bupper(2)-k)+
+     &                       quad_wgt( 0,k)*U(i,j,bupper(2)+1)+
+     &                       quad_wgt(-1,k)*U(i,j,bupper(2)+2)
+                     enddo
                   enddo
                enddo
-            enddo
-            do k = 0,kgcw-1
-               do j = jbeg,jend+1
-                  do i = ibeg,iend
-                     if (.not.(indicator1(i,j,bupper(2)-k).eq.1)) then
-                        U1(i,j,bupper(2)-k) =
-     &                       quad_wgt(+1,k)*W1(i,j,bupper(2)-k)+
-     &                       quad_wgt( 0,k)*W1(i,j,bupper(2)+1)+
-     &                       quad_wgt(-1,k)*W1(i,j,bupper(2)+2)
-                     endif
+            endif
+            if (face_axis .eq. 1) then
+               do k = 0,kgcw-1
+                  do j = jbeg,jend+1
+                     do i = ibeg,iend
+                        U(i,j,bupper(2)-k) =
+     &                       quad_wgt(+1,k)*U(i,j,bupper(2)-k)+
+     &                       quad_wgt( 0,k)*U(i,j,bupper(2)+1)+
+     &                       quad_wgt(-1,k)*U(i,j,bupper(2)+2)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          else
-            do k = 0,kgcw-1
-               do j = jbeg,jend
-                  do i = ibeg,iend+1
-                     if (.not.(indicator0(i,j,blower(2)+k).eq.1)) then
-                        U0(i,j,blower(2)+k) =
-     &                       quad_wgt(+1,k)*W0(i,j,blower(2)+k)+
-     &                       quad_wgt( 0,k)*W0(i,j,blower(2)-1)+
-     &                       quad_wgt(-1,k)*W0(i,j,blower(2)-2)
-                     endif
+            if (face_axis .eq. 0) then
+               do k = 0,kgcw-1
+                  do j = jbeg,jend
+                     do i = ibeg,iend+1
+                        U(i,j,blower(2)+k) =
+     &                       quad_wgt(+1,k)*U(i,j,blower(2)+k)+
+     &                       quad_wgt( 0,k)*U(i,j,blower(2)-1)+
+     &                       quad_wgt(-1,k)*U(i,j,blower(2)-2)
+                     enddo
                   enddo
                enddo
-            enddo
-            do k = 0,kgcw-1
-               do j = jbeg,jend+1
-                  do i = ibeg,iend
-                     if (.not.(indicator1(i,j,blower(2)+k).eq.1)) then
-                        U1(i,j,blower(2)+k) =
-     &                       quad_wgt(+1,k)*W1(i,j,blower(2)+k)+
-     &                       quad_wgt( 0,k)*W1(i,j,blower(2)-1)+
-     &                       quad_wgt(-1,k)*W1(i,j,blower(2)-2)
-                     endif
+            endif
+            if (face_axis .eq. 1) then
+               do k = 0,kgcw-1
+                  do j = jbeg,jend+1
+                     do i = ibeg,iend
+                        U(i,j,blower(2)+k) =
+     &                       quad_wgt(+1,k)*U(i,j,blower(2)+k)+
+     &                       quad_wgt( 0,k)*U(i,j,blower(2)-1)+
+     &                       quad_wgt(-1,k)*U(i,j,blower(2)-2)
+                     enddo
                   enddo
                enddo
-            enddo
+            endif
          endif
 
       endif

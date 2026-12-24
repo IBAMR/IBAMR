@@ -21,6 +21,7 @@
 #include <ibtk/config.h>
 
 #include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
+#include <ibtk/private/CoarseFineInterpolationSchemeQuadraticCell.h>
 
 #include <tbox/Pointer.h>
 
@@ -266,6 +267,11 @@ private:
      * \brief Implementation of computeNormalExtension().
      */
     void computeNormalExtension_optimized(SAMRAI::hier::Patch<NDIM>& patch, const SAMRAI::hier::IntVector<NDIM>& ratio);
+
+    /*!
+     * The scheme that computes the ghost values.
+     */
+    detail::CoarseFineInterpolationSchemeQuadraticCell d_scheme;
 
     /*!
      * The patch data indices corresponding to the "scratch" patch data that is
