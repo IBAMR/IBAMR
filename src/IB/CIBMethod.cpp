@@ -16,6 +16,7 @@
 #include <ibamr/CIBMethod.h>
 #include <ibamr/IBHierarchyIntegrator.h>
 #include <ibamr/MobilityFunctions.h>
+#include <ibamr/private/ib_velocity_ghost_fill.h>
 
 #include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTK_MPI.h>
@@ -24,6 +25,7 @@
 #include <ibtk/LMesh.h>
 #include <ibtk/LNode.h>
 #include <ibtk/LSiloDataWriter.h>
+#include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/wrap_into_periodic_interval.h>
 
@@ -661,7 +663,7 @@ CIBMethod::spreadForce(
 #endif
         if (f_phys_bdry_op == nullptr)
         {
-            IBMethod::spreadForce(f_data_idx, d_u_phys_bdry_op, f_prolongation_scheds, data_time);
+            IBMethod::spreadForce(f_data_idx, getVelocityPhysBdryOp(), f_prolongation_scheds, data_time);
         }
         else
         {
@@ -1073,6 +1075,24 @@ CIBMethod::getInterpolatedVelocity(Vec V, const double data_time, const double s
 
     return;
 } // getInterpolatedVelocity
+
+void
+CIBMethod::fillVelocityPhysicalBoundaryGhostValues(const int u_data_idx,
+                                                   const bool homogeneous_bc,
+                                                   const double fill_time)
+{
+    IBTK::RobinPhysBdryPatchStrategy* const u_phys_bdry_op = getVelocityPhysBdryOp();
+    if (!u_phys_bdry_op)
+    {
+        TBOX_ERROR("CIBMethod::fillVelocityPhysicalBoundaryGhostValues():\n"
+                   << "  no velocity boundary operator is set, and the fluid solver provides none\n"
+                   << "  call setVelocityPhysBdryOp(), or use INSStaggeredHierarchyIntegrator or "
+                      "INSVCStaggeredHierarchyIntegrator\n");
+    }
+    detail::fill_velocity_physical_boundary_ghost_values(
+        *u_phys_bdry_op, u_data_idx, d_hierarchy, homogeneous_bc, fill_time);
+    return;
+} // fillVelocityPhysicalBoundaryGhostValues
 
 void
 CIBMethod::computeMobilityRegularization(Vec D, Vec L, const double scale)
@@ -1674,6 +1694,12 @@ CIBMethod::flagRegrid() const
 }
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+IBTK::RobinPhysBdryPatchStrategy*
+CIBMethod::getVelocityPhysBdryOp() const
+{
+    return d_u_phys_bdry_op ? d_u_phys_bdry_op : d_ib_solver->getVelocityPhysBdryOp();
+} // getVelocityPhysBdryOp
 
 void
 CIBMethod::getFromInput(Pointer<Database> input_db)

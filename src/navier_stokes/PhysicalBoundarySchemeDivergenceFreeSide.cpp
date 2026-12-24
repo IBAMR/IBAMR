@@ -865,7 +865,16 @@ PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::getViscosity(const uns
     // The constructor checks that the fill ghost width is at most the ghost width of the viscosity data.
     TBOX_ASSERT(mu_array.getBox().contains(mu_index));
 #endif
-    return mu_array(mu_index, 0);
+    const double value = mu_array(mu_index, 0);
+    if (!(value > 0.0))
+    {
+        TBOX_ERROR(
+            "PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::getViscosity():\n"
+            << "  the viscosity " << value << " at index " << mu_index << " of patch " << d_patch.getPatchNumber()
+            << " of level " << d_patch.getPatchLevelNumber() << " is not positive\n"
+            << "  register initial conditions for the viscosity if only reset functions set it at the new time\n");
+    }
+    return value;
 } // getViscosity
 
 TangentialRule
@@ -914,6 +923,12 @@ PhysicalBoundarySchemeDivergenceFreeSide::setMuPatchDataIndex(const int mu_inter
     d_mu_interp_idx = mu_interp_idx;
     return;
 } // setMuPatchDataIndex
+
+int
+PhysicalBoundarySchemeDivergenceFreeSide::getMuPatchDataIndex() const
+{
+    return d_mu_interp_idx;
+} // getMuPatchDataIndex
 
 void
 PhysicalBoundarySchemeDivergenceFreeSide::setGhostValues(Patch<NDIM>& patch,

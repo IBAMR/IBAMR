@@ -25,6 +25,7 @@
 #include <tbox/Pointer.h>
 
 #include <ArrayData.h>
+#include <CartesianGridGeometry.h>
 #include <Index.h>
 #include <Patch.h>
 #include <RobinBcCoefStrategy.h>
@@ -135,6 +136,26 @@ double get_divergence_free_ghost_value(const SAMRAI::pdat::SideData<NDIM, double
  * \brief Return whether any of \a u_bc_coefs is a StokesBcCoefStrategy with TRACTION conditions.
  */
 bool has_normal_stress_term(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs);
+
+/*!
+ * \brief Return whether the Robin coefficient b of the velocity component \a comp_idx, evaluated by \a comp_bc_coef at
+ * the faces of that component on \a bdry_box of \a patch at \a fill_time, is nonzero at any face. The test is exact.
+ */
+bool has_nonzero_robin_b(SAMRAI::solv::RobinBcCoefStrategy<NDIM>* comp_bc_coef,
+                         unsigned int comp_idx,
+                         const SAMRAI::hier::Patch<NDIM>& patch,
+                         const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box,
+                         double fill_time);
+
+/*!
+ * \brief Return whether the Robin coefficient b of a velocity component, evaluated by the component's object of \a
+ * u_bc_coefs at \a fill_time, is nonzero on a side of the coarsest-level domain of \a grid_geom that is not periodic.
+ * The test is exact. The function evaluates the coefficients on a temporary patch that spans the domain box, and needs
+ * no patch hierarchy. The domain must be a single box.
+ */
+bool has_nonzero_robin_b_on_domain_side(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                                        const SAMRAI::geom::CartesianGridGeometry<NDIM>& grid_geom,
+                                        double fill_time);
 } // namespace detail
 } // namespace IBAMR
 

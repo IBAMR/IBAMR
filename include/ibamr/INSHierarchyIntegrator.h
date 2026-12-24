@@ -34,6 +34,7 @@
 #include <tbox/Database.h>
 #include <tbox/Pointer.h>
 
+#include <CartesianGridGeometry.h>
 #include <FaceVariable.h>
 #include <IntVector.h>
 #include <LocationIndexRobinBcCoefs.h>
@@ -43,6 +44,10 @@
 #include <string>
 #include <vector>
 
+namespace IBTK
+{
+class RobinPhysBdryPatchStrategy;
+} // namespace IBTK
 namespace SAMRAI
 {
 namespace hier
@@ -199,6 +204,19 @@ public:
      * Get the interpretation of traction boundary conditions on the velocity.
      */
     TractionBcType getTractionBoundaryConditionType() const;
+
+    /*!
+     * \brief Return whether the velocity data need the ghost cell width (2) of TRACTION conditions with b != 0: whether
+     * the type of the traction conditions is TRACTION and the Robin coefficient b of a registered velocity condition is
+     * nonzero, at the current integrator time, on a side of the coarsest-level domain of \a grid_geom that is not
+     * periodic. The test is exact and needs no patch hierarchy. The domain must be a single box.
+     */
+    bool usesTractionGhostCellWidth(const SAMRAI::geom::CartesianGridGeometry<NDIM>& grid_geom) const;
+
+    /*!
+     * Return the operator that sets the velocity ghost values outside the physical boundaries for IB coupling, or null.
+     */
+    virtual IBTK::RobinPhysBdryPatchStrategy* getDivergenceFreeVelocityPhysicalBoundaryOperator();
 
     /*!
      * Get a pointer to the pressure boundary condition specification object.

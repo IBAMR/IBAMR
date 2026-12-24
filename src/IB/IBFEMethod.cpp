@@ -17,6 +17,7 @@
 #include <ibamr/IBFEDirectForcingKinematics.h>
 #include <ibamr/IBFEMethod.h>
 #include <ibamr/IBHierarchyIntegrator.h>
+#include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
 
@@ -690,10 +691,18 @@ IBFEMethod::interpolateVelocity(const int u_data_idx,
 
     if (d_use_scratch_hierarchy)
     {
+        // The velocity ghost fill reads other data at the physical boundaries, such as the interpolated viscosity, on
+        // the secondary patches.
+        RobinPhysBdryPatchStrategy* const u_phys_bdry_op = d_ib_solver->getVelocityPhysBdryOp();
+        const std::set<int> u_phys_bdry_op_read_idxs =
+            u_phys_bdry_op ? u_phys_bdry_op->getOperatorCoefficientPatchDataIndices() : std::set<int>();
         for (int ln = 0; ln <= getFinestPatchLevelNumber(); ++ln)
         {
-            d_secondary_hierarchy->transferPrimaryToSecondary(
-                ln, u_data_idx, u_data_idx, data_time, d_ib_solver->getVelocityPhysBdryOp());
+            for (const int idx : u_phys_bdry_op_read_idxs)
+            {
+                d_secondary_hierarchy->transferPrimaryToSecondary(ln, idx, idx, data_time, nullptr);
+            }
+            d_secondary_hierarchy->transferPrimaryToSecondary(ln, u_data_idx, u_data_idx, data_time, u_phys_bdry_op);
         }
     }
     else
