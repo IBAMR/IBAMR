@@ -1,0 +1,69 @@
+DT = 0.005
+END_TIME = 0.01
+L = 8.0
+N = 16
+
+test_error_mode = "postprocessor"
+
+VelocityInitialConditions {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+ForcingFunction {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+IBHierarchyIntegrator {
+   start_time = 0.0
+   end_time   = END_TIME
+   dt_max     = DT
+}
+
+IBFEMethod {
+   IB_delta_fcn             = "IB_4"
+   libmesh_partitioner_type = "SAMRAI_BOX"
+   enable_logging           = FALSE
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu         = 1.0
+   rho        = 1.0
+   start_time = 0.0
+   end_time   = END_TIME
+   dt_max     = DT
+}
+
+Main {
+   log_file_name         = "output"
+   log_all_nodes         = FALSE
+   viz_writer            = "VisIt"
+   viz_dump_interval     = -1
+   viz_dump_dirname      = "viz_IB2d"
+   restart_dump_interval = -1
+   restart_dump_dirname  = "restart"
+   data_dump_interval    = -1
+   data_dump_dirname     = "hier_data_IB2d"
+}
+
+CartesianGeometry {
+   domain_boxes = [ (0,0),(N - 1,N - 1) ]
+   x_lo = 0.0, 0.0
+   x_up = L, L
+   periodic_dimension = 1, 1
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size { level_0 = 8, 8 }
+   smallest_patch_size { level_0 = 4, 4 }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method = "SPATIAL"
+}

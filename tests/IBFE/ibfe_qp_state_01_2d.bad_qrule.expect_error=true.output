@@ -1,0 +1,9 @@
+
+IBFEMethod: mesh part 0 is using SECOND order LAGRANGE finite elements.
+
+Program abort called with error message
+
+    IBFEMethod::registerPK1StressFunction():
+  stateful PK1 stress registration requires an explicit fixed
+  quad_type != INVALID_Q_RULE and quad_order != INVALID_ORDER.
+
