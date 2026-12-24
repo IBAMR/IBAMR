@@ -16,6 +16,7 @@
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 
 #include <tbox/Pointer.h>
 
@@ -119,6 +120,14 @@ INSIntermediateVelocityBcCoef::setHomogeneousBc(bool homogeneous_bc)
     }
     return;
 } // setHomogeneousBc
+
+bool
+INSIntermediateVelocityBcCoef::dependsOnTargetPatchData(const Patch<NDIM>& patch,
+                                                        const BoundaryBox<NDIM>& bdry_box,
+                                                        const double fill_time) const
+{
+    return IBTK::detail::depends_on_target_patch_data(d_bc_coefs[d_comp_idx], patch, bdry_box, fill_time);
+} // dependsOnTargetPatchData
 
 void
 INSIntermediateVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,

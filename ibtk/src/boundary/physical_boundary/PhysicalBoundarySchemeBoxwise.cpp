@@ -17,6 +17,7 @@
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/private/PhysicalBoundarySchemeBoxwise.h>
 #include <ibtk/private/ScopedShiftedPatchGeometry.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 #include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/Array.h>
@@ -175,6 +176,20 @@ PhysicalBoundarySchemeBoxwise::setGhostValuesTranspose(Patch<NDIM>& patch,
 {
     if (usesCoefficients())
     {
+        // The kernels transpose the fill with boundary data that do not depend on the patch data.
+        const std::optional<BoundaryBox<NDIM>> dependent_bdry_box =
+            find_patch_data_dependent_boundary_box(conditions.bc_coefs, patch, conditions.fill_time);
+        if (dependent_bdry_box)
+        {
+            Pointer<Variable<NDIM>> var;
+            VariableDatabase<NDIM>::getDatabase()->mapIndexToVariable(data_idx, var);
+            TBOX_ERROR("PhysicalBoundarySchemeBoxwise::setGhostValuesTranspose():\n"
+                       << "  the boundary data of a boundary condition object of variable " << var->getName()
+                       << " depend on the patch data on the boundary box " << dependent_bdry_box->getBox()
+                       << " of the patch\n"
+                       << "  for TRACTION conditions, use INSStaggeredPhysicalBoundaryOperatorDivergenceFree; "
+                          "otherwise use boundary data that do not depend on the patch data\n");
+        }
         fillUsingCoefficients(patch, data_idx, conditions, ghost_width_to_fill, /*transpose*/ true);
     }
     else

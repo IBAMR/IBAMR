@@ -170,6 +170,14 @@ public:
      */
     void setHomogeneousBc(bool homogeneous_bc) override;
 
+    /*!
+     * \brief Return whether the boundary data on the boundary box \a bdry_box of \a patch depend on the target patch
+     * data: true if the boundary condition object of the component depends on it.
+     */
+    bool dependsOnTargetPatchData(const SAMRAI::hier::Patch<NDIM>& patch,
+                                  const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box,
+                                  double fill_time) const override;
+
     //\}
 
     /*!
