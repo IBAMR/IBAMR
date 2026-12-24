@@ -17,6 +17,7 @@
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
+#include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -657,6 +658,12 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Normal(const int patch_data_id
     const int patch_data_gcw = (patch_data->getGhostCellWidth()).max();
     const IntVector<NDIM> gcw_to_fill = IntVector<NDIM>::min(patch_data->getGhostCellWidth(), ghost_width_to_fill);
 
+    // The check is made here because SAMRAI's temporary coarse patches exist only during the fill.
+    if (d_type == "QUADRATIC")
+    {
+        detail::check_patch_width_between_boundaries(patch, patch_data_gcw + 2);
+    }
+
     // Set the boundary condition coefficients and then set the ghost cell
     // values.
     for (int n = 0; n < n_physical_codim1_boxes; ++n)
@@ -891,6 +898,12 @@ CartSideRobinPhysBdryOp::fillGhostCellValuesCodim1Transverse(const int patch_dat
             touches_regular_bdry[axis][upperlower] = pgeom->getTouchesRegularBoundary(axis, upperlower);
             touches_periodic_bdry[axis][upperlower] = pgeom->getTouchesPeriodicBoundary(axis, upperlower);
         }
+    }
+
+    // The check is made here because SAMRAI's temporary coarse patches exist only during the fill.
+    if (d_type == "QUADRATIC")
+    {
+        detail::check_patch_width_between_boundaries(patch, patch_data_gcw + 1);
     }
 
     // Set the boundary condition coefficients and then set the ghost cell

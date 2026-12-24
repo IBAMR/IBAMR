@@ -1,7 +1,9 @@
 N = 8
 
-VAR_CENTERING = "SIDE"
-EXTRAP_TYPE = "LINEAR"
+test {
+    VAR_CENTERING = "SIDE"
+    EXTRAP_TYPE = "LINEAR"
+}
 
 Q = "X_0 + 2.0*X_1 + 3.0*X_2"
 

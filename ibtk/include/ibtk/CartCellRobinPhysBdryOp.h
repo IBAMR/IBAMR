@@ -66,6 +66,9 @@ namespace IBTK
  * SAMRAI::solv::CartesianRobinBcHelper class.  An important difference between
  * the two classes is that class CartCellRobinPhysBdryOp allows for the
  * specification of boundary conditions for vector-valued quantities.
+ *
+ * With "QUADRATIC" interpolation and ghost cell width g, a patch that touches both physical boundaries along an axis
+ * must have at least g + 1 cells along that axis.
  */
 class CartCellRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {

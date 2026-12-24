@@ -18,12 +18,30 @@
 
 #include <ibtk/config.h>
 
+#include <Patch.h>
+
 #include <string>
 
 namespace IBTK
 {
 namespace detail
 {
+/*!
+ * \brief Return whether \a patch has a codimension one boundary box on side \a side (0 for lower, 1 for upper) of
+ * axis \a axis.
+ *
+ * On a patch that crosses a periodic boundary, as a temporary coarse patch of a refine schedule can,
+ * SAMRAI::hier::PatchGeometry::getTouchesRegularBoundary(axis, side) is true on both sides of every non-periodic
+ * axis, but the boundary boxes are correct.
+ */
+bool touches_physical_boundary(const SAMRAI::hier::Patch<NDIM>& patch, int axis, int side);
+
+/*!
+ * \brief Stop with an error if \a patch touches both physical boundaries along an axis and has fewer than
+ * \a min_cells cells along that axis.
+ */
+void check_patch_width_between_boundaries(const SAMRAI::hier::Patch<NDIM>& patch, int min_cells);
+
 /*!
  * \brief Return the refine operator stencil width of extrapolation of type \a extrap_type, the number of cells beyond
  * the first that it uses: zero for \p "CONSTANT", one for \p "LINEAR", and two for \p "QUADRATIC".

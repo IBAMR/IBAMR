@@ -49,6 +49,9 @@ namespace IBTK
  * SAMRAI::xfer::RefinePatchStrategy for setting ghost cell values at physical
  * boundaries via constant, linear, or quadratic extrapolation from interior
  * values.
+ *
+ * A patch that touches both physical boundaries along an axis must have at least one, two, or three cells along that
+ * axis for constant, linear, or quadratic extrapolation.
  */
 class CartExtrapPhysBdryOp : public SAMRAI::xfer::RefinePatchStrategy<NDIM>
 {

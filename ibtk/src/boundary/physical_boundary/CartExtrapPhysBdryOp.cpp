@@ -212,6 +212,9 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
     // which can be fewer than the extrapolation type uses. Extrapolate there with the order that the width supports.
     const int stencil_width = patch.inHierarchy() ? d_stencil_width : getRefineOpStencilWidth().min();
 
+    // The check is made here because SAMRAI's temporary coarse patches exist only during the fill.
+    detail::check_patch_width_between_boundaries(patch, stencil_width + 1);
+
     Pointer<PatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
     const Box<NDIM>& patch_box = patch.getBox();
 
