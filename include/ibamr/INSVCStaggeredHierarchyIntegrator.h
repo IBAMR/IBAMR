@@ -425,6 +425,17 @@ public:
 
 protected:
     /*!
+     * \brief Set d_mu_linear_op_idx and d_mu_interp_linear_op_idx from the viscosity with patch data index mu_idx.
+     *
+     * d_mu_scratch_idx and d_mu_interp_idx must be allocated.
+     *
+     * The function limits the viscosity ghost values outside physical boundaries with limitMuGhostCells(). The ghost
+     * values on the temporary coarse patches of refine schedules are not limited, which matters only with a
+     * mu_bdry_extrap_type other than CONSTANT.
+     */
+    void setLinearOperatorMu(int mu_idx, double time);
+
+    /*!
      * L1 norm of the discrete divergence of the fluid velocity before regridding.
      */
     double d_div_U_norm_1_pre = 0.0;
@@ -755,6 +766,16 @@ protected:
     void setSolverPhysicalBcCoefs(SolverPhysicalBcCoefs bc_coefs) override;
 
 private:
+    /*!
+     * \brief Raise each viscosity ghost value outside a physical boundary, in d_mu_scratch_idx, to at least half its
+     * reference value.
+     *
+     * The reference value is the Dirichlet boundary value on a Dirichlet face of a codimension one boundary box, and
+     * otherwise the value of the domain cell nearest to the ghost cell. The ghost values are positive if the reference
+     * values are.
+     */
+    void limitMuGhostCells(double fill_time);
+
     /*!
      * The objects in d_U_bc_coefs and d_P_bc_coef, with their own types.
      */
