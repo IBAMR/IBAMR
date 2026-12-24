@@ -56,6 +56,9 @@ namespace IBAMR
  * This class is intended to be used with an iterative (Krylov or Newton-Krylov)
  * incompressible flow solver.
  *
+ * The viscous part of the TRACTION and PSEUDO_TRACTION conditions requires
+ * LINEAR boundary interpolation.
+ *
  * \see INSVCStaggeredHierarchyIntegrator
  */
 class VCStaggeredStokesOperator : public IBAMR::StaggeredStokesOperator
@@ -106,6 +109,18 @@ public:
      */
     void apply(SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
                SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& y) override;
+
+    /*!
+     * \brief Compute hierarchy dependent data required for computing y=Ax, and
+     * stop with an error if the boundary interpolation type is QUADRATIC and
+     * the normal velocity is not prescribed at a TRACTION or PSEUDO_TRACTION
+     * boundary face.
+     *
+     * \param in input vector
+     * \param out output vector
+     */
+    void initializeOperatorState(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& in,
+                                 const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& out) override;
 
     //\}
 
