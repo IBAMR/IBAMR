@@ -23,6 +23,7 @@
 #include <ibtk/ibtk_utilities.h>
 
 #include <Box.h>
+#include <BoxArray.h>
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <CellIndex.h>
@@ -129,8 +130,8 @@ public:
 
     /*!
      * \return The cell index corresponding to location \p X relative
-     * to the corner of the computational domain specified by the grid
-     * geometry object.
+     * to the lower corner of the bounding box of the physical domain of the
+     * grid geometry object.
      *
      * \see SAMRAI::geom::CartesianGridGeometry
      */
@@ -141,11 +142,10 @@ public:
                  const SAMRAI::hier::IntVector<NDIM>& ratio);
 
     /*!
-     * \return The cell index corresponding to location \p X relative to the
-     * corner of the computational domain specified by the grid geometry object.
-     * Unlike getCellIndex(), this function assigns points on upper boundaries
-     * to the cells inside the domain (instead of in the ghost region) which
-     * makes it more suitable for partitioning purposes.
+     * \return The cell index of \p X relative to the lower corner of the
+     * bounding box of the physical domain of the grid geometry object.
+     * Unlike getCellIndex(), points on the upper faces of the physical domain
+     * go to the cells inside the domain, which suits partitioning.
      *
      * This function does not shift points on periodic domains. It is up to the
      * caller to correctly shift @p X with respect to periodicity before calling
