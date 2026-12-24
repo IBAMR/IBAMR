@@ -151,6 +151,24 @@ RobinPhysBdryPatchStrategy::accumulateFromPhysicalBoundaryData(Patch<NDIM>& /*pa
     return;
 } // accumulateFromPhysicalBoundaryData
 
+void
+RobinPhysBdryPatchStrategy::scaleSpreadDataAtPhysicalBoundaries(Patch<NDIM>& /*patch*/,
+                                                                double /*fill_time*/,
+                                                                const IntVector<NDIM>& /*ghost_width_to_fill*/)
+{
+    return;
+} // scaleSpreadDataAtPhysicalBoundaries
+
+void
+RobinPhysBdryPatchStrategy::accumulateSpreadDataFromPhysicalBoundaries(Patch<NDIM>& patch,
+                                                                       const double fill_time,
+                                                                       const IntVector<NDIM>& ghost_width_to_fill)
+{
+    accumulateFromPhysicalBoundaryData(patch, fill_time, ghost_width_to_fill);
+    scaleSpreadDataAtPhysicalBoundaries(patch, fill_time, ghost_width_to_fill);
+    return;
+} // accumulateSpreadDataFromPhysicalBoundaries
+
 std::set<int>
 RobinPhysBdryPatchStrategy::getOperatorCoefficientPatchDataIndices() const
 {

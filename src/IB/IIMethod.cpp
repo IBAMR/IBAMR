@@ -3056,9 +3056,10 @@ IIMethod::spreadForce(const int f_data_idx,
     batch_vec_ghost_update(vec_collection_update, INSERT_VALUES, SCATTER_FORWARD);
 
     // Spread into a zeroed scratch index. The forces spread into patch ghost
-    // regions are then summed into the patches that own those cells before the
-    // result is added to f_data_idx. The ghost values of f_data_idx itself are
-    // not used since they are not initialized on entry.
+    // regions are then summed into the patches that own those cells, the jump
+    // conditions are added, and the result is added to f_data_idx. The ghost
+    // values of f_data_idx itself are not used since they are not initialized
+    // on entry.
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
     const auto f_scratch_data_idx = d_eulerian_data_cache->getCachedPatchDataIndex(f_data_idx);
     Pointer<hier::Variable<NDIM>> f_var;
@@ -3120,7 +3121,6 @@ IIMethod::spreadForce(const int f_data_idx,
         d_ghost_data_accumulator = std::make_unique<SAMRAIGhostDataAccumulator>(d_hierarchy, f_var, gcw, 0, finest_ln);
     }
     d_ghost_data_accumulator->accumulateGhostData(f_scratch_data_idx);
-    f_data_ops->add(f_data_idx, f_data_idx, f_scratch_data_idx);
 
     for (unsigned int part = 0; part < d_num_parts; ++part)
     {
@@ -3145,7 +3145,8 @@ IIMethod::spreadForce(const int f_data_idx,
         }
         if (d_use_pressure_jump_conditions || d_use_velocity_jump_conditions)
         {
-            imposeJumpConditions(f_data_idx, *P_jump_ghost_vec, DU_jump_ghost_vec, *X_ghost_vec, data_time, part);
+            imposeJumpConditions(
+                f_scratch_data_idx, *P_jump_ghost_vec, DU_jump_ghost_vec, *X_ghost_vec, data_time, part);
         }
         if (d_use_velocity_jump_conditions)
         {
@@ -3159,6 +3160,25 @@ IIMethod::spreadForce(const int f_data_idx,
         d_F_IB_ghost_vecs[part]->close();
         d_X_IB_ghost_vecs[part]->close();
     }
+
+    // The jump conditions enter the momentum equations at the physical boundaries as the spread forces do. Scale both
+    // once, on the faces of each patch, after the ghost regions are summed.
+    if (f_phys_bdry_op)
+    {
+        f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
+        for (int ln = 0; ln <= finest_ln; ++ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                const Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_scratch_data_idx);
+                f_phys_bdry_op->scaleSpreadDataAtPhysicalBoundaries(*patch, data_time, f_data->getGhostCellWidth());
+            }
+        }
+        f_phys_bdry_op->setPatchDataIndex(f_data_idx);
+    }
+    f_data_ops->add(f_data_idx, f_data_idx, f_scratch_data_idx);
     IBAMR_TIMER_STOP(t_spread_force);
     return;
 } // spreadForce

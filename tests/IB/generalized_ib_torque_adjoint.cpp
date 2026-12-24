@@ -243,7 +243,7 @@ set_test_velocity(Pointer<PatchLevel<NDIM>> level, const int u_idx)
 } // set_test_velocity
 
 // Return the Eulerian inner product (f, u) of side-centered data, the sum over the faces, each counted once, weighted
-// by the cell volume.
+// by the cell volume, or by half of it at the faces on a physical boundary.
 double
 compute_eulerian_inner_product(Pointer<PatchLevel<NDIM>> level, const int f_idx, const int u_idx)
 {
@@ -270,7 +270,11 @@ compute_eulerian_inner_product(Pointer<PatchLevel<NDIM>> level, const int f_idx,
                 const bool on_upper_face = b()(axis) == patch_box.upper(axis) + 1;
                 const bool shared = (on_lower_face && !pgeom->getTouchesRegularBoundary(axis, 0)) ||
                                     (on_upper_face && !pgeom->getTouchesRegularBoundary(axis, 1));
-                const double weight = shared ? 0.5 * cell_volume : cell_volume;
+                // The momentum equation of a face on a physical boundary has half the control volume of a cell. The
+                // velocity is zero at the faces where the normal velocity is prescribed.
+                const bool physical = (on_lower_face && pgeom->getTouchesRegularBoundary(axis, 0)) ||
+                                      (on_upper_face && pgeom->getTouchesRegularBoundary(axis, 1));
+                const double weight = (shared || physical) ? 0.5 * cell_volume : cell_volume;
                 f_dot_u += weight * f_data->getArrayData(axis)(b(), 0) * u_data->getArrayData(axis)(b(), 0);
             }
         }

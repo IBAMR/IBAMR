@@ -193,6 +193,34 @@ public:
                                                     const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill);
 
     /*!
+     * \brief Convert values spread onto the patch data near physical boundaries to the control volumes of the
+     * equations that they enter: where the equation of a degree of freedom on a physical boundary has a fraction of
+     * the control volume of a cell, multiply the spread value by the inverse of that fraction.
+     *
+     * Call this function exactly once for each newly spread value, after accumulateFromPhysicalBoundaryData(), and
+     * not on values that were spread or scaled before: a second call of accumulateFromPhysicalBoundaryData() on the
+     * same values changes nothing, but a second call of this function scales them again.
+     *
+     * The default implementation does nothing.
+     *
+     * \param patch                Patch that contains the spread data.
+     * \param fill_time            Simulation time of the boundary conditions.
+     * \param ghost_width_to_fill  Ghost width passed to accumulateFromPhysicalBoundaryData().
+     */
+    virtual void scaleSpreadDataAtPhysicalBoundaries(SAMRAI::hier::Patch<NDIM>& patch,
+                                                     double fill_time,
+                                                     const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill);
+
+    /*!
+     * \brief Fold newly spread values outside the physical domain into the patch data with
+     * accumulateFromPhysicalBoundaryData(), and then call scaleSpreadDataAtPhysicalBoundaries(). Spreading calls this
+     * function exactly once for each patch, on a buffer that contains only the newly spread values.
+     */
+    void accumulateSpreadDataFromPhysicalBoundaries(SAMRAI::hier::Patch<NDIM>& patch,
+                                                    double fill_time,
+                                                    const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill);
+
+    /*!
      * \brief Return the patch data indices of the operator coefficients, such as the viscosity, that
      * setPhysicalBoundaryConditions() reads besides the data it fills. A caller that runs the fill on another
      * hierarchy must copy them there first. The default is empty.

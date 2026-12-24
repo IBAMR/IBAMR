@@ -131,6 +131,17 @@ public:
                                             const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill) override;
 
     /*!
+     * \brief Multiply the spread values at the boundary faces of the normal velocity with a traction or
+     * pseudo-traction condition by two. With the Dirichlet condition on the pressure there, the momentum equation of
+     * such a face has half the control volume of a cell, so the spread force divided by that volume is twice the
+     * force divided by the cell volume. The faces include those beyond the patch box along the boundary, whose values
+     * the caller may add to the patches that store them.
+     */
+    void scaleSpreadDataAtPhysicalBoundaries(SAMRAI::hier::Patch<NDIM>& patch,
+                                             double fill_time,
+                                             const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill) override;
+
+    /*!
      * \brief Return the index of the interpolated viscosity if it is not constant, which the fill reads at the physical
      * boundaries, and otherwise no index.
      */

@@ -43,8 +43,18 @@
 #include <ibtk/muParserCartGridFunction.h>
 #include <ibtk/muParserRobinBcCoefs.h>
 
+#include <CartesianPatchGeometry.h>
+#include <SideData.h>
+#include <SideGeometry.h>
+#include <VariableDatabase.h>
+
 // Set up application namespace declarations
 #include <array>
+#include <cmath>
+#include <iomanip>
+#include <limits>
+#include <memory>
+#include <vector>
 
 #include <ibamr/app_namespaces.h>
 
@@ -67,6 +77,29 @@ generate_structure(const unsigned int& struct_num,
         num_vertices = 1;
         vertex_posn.resize(num_vertices);
         vertex_posn[0] = Point(0.5 + shift, 0.5 + shift);
+    }
+    return;
+}
+
+// The channel check: a sheet of points across a channel that is periodic along y, at x = sheet_x, spaced half a cell
+// apart. IBMethod holds points on a non-periodic physical boundary fixed and applies no force to them, so the sheet
+// lies inside the domain.
+double sheet_x = 0.0;
+int num_sheet_points = 0;
+double sheet_spacing = 0.0;
+
+void
+generate_sheet(const unsigned int& /*struct_num*/,
+               const int& ln,
+               int& num_vertices,
+               std::vector<IBTK::Point>& vertex_posn,
+               void* /*ctx*/)
+{
+    num_vertices = ln == finest_ln ? num_sheet_points : 0;
+    vertex_posn.resize(num_vertices);
+    for (int k = 0; k < num_vertices; ++k)
+    {
+        vertex_posn[k] = Point(sheet_x, (k + 0.5) * sheet_spacing);
     }
     return;
 }
@@ -161,6 +194,18 @@ main(int argc, char* argv[])
         Pointer<INSHierarchyIntegrator> navier_stokes_integrator = new INSStaggeredHierarchyIntegrator(
             "INSStaggeredHierarchyIntegrator",
             app_initializer->getComponentDatabase("INSStaggeredHierarchyIntegrator"));
+
+        // The channel check: a channel open at both ends along x and periodic along y, with a sheet of points that
+        // carries the total normal force F at x = sheet_x. Incompressibility makes the velocity uniform, so after the
+        // first time step from rest, u = dt F / (rho L_x L_y) wherever the sheet lies.
+        const bool channel_test = input_db->keyExists("test");
+        double channel_force = 0.0;
+        if (channel_test)
+        {
+            Pointer<Database> channel_db = input_db->getDatabase("test");
+            sheet_x = channel_db->getDouble("sheet_x");
+            channel_force = channel_db->getDouble("force");
+        }
         Pointer<IBMethod> ib_method_ops = new IBMethod("IBMethod", app_initializer->getComponentDatabase("IBMethod"));
         if (input_db->getBoolWithDefault("use_fluid_sources", false))
         {
@@ -179,6 +224,19 @@ main(int argc, char* argv[])
         Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
             "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
         Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
+        std::vector<std::unique_ptr<RobinBcCoefStrategy<NDIM>>> u_bc_coefs;
+        if (channel_test)
+        {
+            std::vector<RobinBcCoefStrategy<NDIM>*> u_bc_coef_ptrs(NDIM);
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                const std::string bc_coefs_name = "VelocityBcCoefs_" + std::to_string(d);
+                u_bc_coefs.emplace_back(std::make_unique<muParserRobinBcCoefs>(
+                    bc_coefs_name, app_initializer->getComponentDatabase(bc_coefs_name), grid_geometry));
+                u_bc_coef_ptrs[d] = u_bc_coefs.back().get();
+            }
+            navier_stokes_integrator->registerPhysicalBoundaryConditions(u_bc_coef_ptrs);
+        }
         Pointer<StandardTagAndInitialize<NDIM>> error_detector =
             new StandardTagAndInitialize<NDIM>("StandardTagAndInitialize",
                                                time_integrator,
@@ -196,14 +254,27 @@ main(int argc, char* argv[])
         // Configure the IB solver.
         Pointer<IBRedundantInitializer> ib_initializer = new IBRedundantInitializer(
             "IBRedundantInitializer", app_initializer->getComponentDatabase("IBRedundantInitializer"));
-        std::vector<std::string> struct_list = { "structure 0", "structure 1" };
         finest_ln = input_db->getInteger("MAX_LEVELS") - 1;
-        ib_initializer->setStructureNamesOnLevel(finest_ln, struct_list);
-        ib_initializer->registerInitStructureFunction(generate_structure);
-        ib_method_ops->registerLInitStrategy(ib_initializer);
         Pointer<IBStandardForceGen> ib_force_fcn = new IBStandardForceGen();
-        ib_force_fcn->setUniformBodyForce({ +1.0, -0.25 }, 0, finest_ln);
-        ib_force_fcn->setUniformBodyForce({ -1.0, +0.25 }, 1, finest_ln);
+        if (channel_test)
+        {
+            const double* const x_lo = grid_geometry->getXLower();
+            const double* const x_up = grid_geometry->getXUpper();
+            const double dy = grid_geometry->getDx()[1] / std::pow(input_db->getInteger("REF_RATIO"), finest_ln);
+            sheet_spacing = 0.5 * dy;
+            num_sheet_points = static_cast<int>(std::round((x_up[1] - x_lo[1]) / sheet_spacing));
+            ib_initializer->setStructureNamesOnLevel(finest_ln, { "sheet" });
+            ib_initializer->registerInitStructureFunction(generate_sheet);
+            ib_force_fcn->setUniformBodyForce({ channel_force / num_sheet_points, 0.0 }, 0, finest_ln);
+        }
+        else
+        {
+            ib_initializer->setStructureNamesOnLevel(finest_ln, { "structure 0", "structure 1" });
+            ib_initializer->registerInitStructureFunction(generate_structure);
+            ib_force_fcn->setUniformBodyForce({ +1.0, -0.25 }, 0, finest_ln);
+            ib_force_fcn->setUniformBodyForce({ -1.0, +0.25 }, 1, finest_ln);
+        }
+        ib_method_ops->registerLInitStrategy(ib_initializer);
         ib_method_ops->registerIBLagrangianForceFunction(ib_force_fcn);
 
         // Initialize hierarchy configuration and data on all patches.
@@ -260,6 +331,35 @@ main(int argc, char* argv[])
                 RestartManager::getManager()->writeRestartFile(app_initializer->getRestartDumpDirectory(),
                                                                iteration_num);
             }
+        }
+
+        // Print the smallest and the largest x-velocity divided by dt F / (rho L_x L_y), which are both 1.
+        if (channel_test)
+        {
+            const double* const x_lo = grid_geometry->getXLower();
+            const double* const x_up = grid_geometry->getXUpper();
+            const double rho = navier_stokes_integrator->getStokesSpecifications()->getRho();
+            const double scale = rho * (x_up[0] - x_lo[0]) * (x_up[1] - x_lo[1]) / (dt * channel_force);
+            const int u_idx = VariableDatabase<NDIM>::getDatabase()->mapVariableAndContextToIndex(
+                navier_stokes_integrator->getVelocityVariable(), navier_stokes_integrator->getCurrentContext());
+            double u_min = std::numeric_limits<double>::max();
+            double u_max = std::numeric_limits<double>::lowest();
+            Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(finest_ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
+                for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch->getBox(), 0)); b; b++)
+                {
+                    const double u = u_data->getArrayData(0)(b(), 0);
+                    u_min = std::min(u_min, u);
+                    u_max = std::max(u_max, u);
+                }
+            }
+            u_min = IBTK_MPI::minReduction(u_min);
+            u_max = IBTK_MPI::maxReduction(u_max);
+            pout << std::setprecision(10) << "smallest u_x rho L_x L_y / (dt F) = " << u_min * scale << "\n"
+                 << "largest u_x rho L_x L_y / (dt F) = " << u_max * scale << "\n";
         }
 
     } // cleanup dynamically allocated objects prior to shutdown

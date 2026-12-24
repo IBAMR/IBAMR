@@ -36,12 +36,12 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): 
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 10
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.03721e-14
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.03775e-14
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): initializing velocity subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 7
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.15981e-15
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.16256e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
@@ -52,11 +52,11 @@ IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 7.8125e-05
-A_in   = 3.0534e-11
-A_disp = 1.92557e-12
-A_diff = 2.86084e-11
+A_in   = 3.05339e-11
+A_disp = 1.92561e-12
+A_diff = 2.86083e-11
 Q_in   = 3.90835e-07
-Q_disp = 2.46473e-08
+Q_disp = 2.46478e-08
 Q_diff = 3.66187e-07
 l_def  = 1
 
@@ -78,23 +78,23 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): 
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 10
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.04891e-15
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.21433e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 9.66714e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000145815
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 9.66691e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000145812
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.000234375
-A_in   = 2.04112e-10
-A_disp = 3.74416e-11
-A_diff = 1.66671e-10
-Q_in   = 1.83097e-06
-Q_disp = 4.29957e-07
-Q_diff = 1.40101e-06
+A_in   = 2.09327e-10
+A_disp = 3.60105e-11
+A_diff = 1.73317e-10
+Q_in   = 1.89772e-06
+Q_disp = 4.11639e-07
+Q_diff = 1.48608e-06
 l_def  = 1
 
 At end       of timestep # 1
@@ -115,23 +115,23 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers`(): 
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing pressure subdomain solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(): initializing incompressible Stokes solver
 INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve number of iterations = 10
-INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.49354e-14
+INSVCStaggeredNonConservativeHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.41357e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.000142696
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000288511
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 0.000142689
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000288502
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.000390625
-A_in   = 6.94663e-10
-A_disp = 2.11939e-10
-A_diff = 4.82724e-10
-Q_in   = 4.44809e-06
-Q_disp = 1.80361e-06
-Q_diff = 2.64448e-06
+A_in   = 7.21712e-10
+A_disp = 2.09102e-10
+A_diff = 5.1261e-10
+Q_in   = 4.6608e-06
+Q_disp = 1.80393e-06
+Q_diff = 2.85687e-06
 l_def  = 1
 
 At end       of timestep # 2

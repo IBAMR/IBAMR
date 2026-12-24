@@ -189,12 +189,20 @@ struct INSStaggeredDivergenceFreePhysBdryOp::ExtensionMap
     // Set the values of the patch data u at the faces that apply() cannot compute to zero.
     void zeroNotComputableFaces(const std::array<double*, NDIM>& u) const;
 
+    // Multiply the values of the patch data u at the traction normal faces by two.
+    void scaleTractionNormalFaces(const std::array<double*, NDIM>& u) const;
+
     std::vector<Face> faces;
     int num_temporaries = 0;
     std::vector<Assignment> assignments;
     std::vector<Term> terms;
     std::vector<DataTerm> data_terms;
     std::vector<int> not_computable_faces;
+
+    // The faces of the patch data on a physical boundary, in the domain along the other axes, at which the normal
+    // velocity has a traction condition.
+    std::vector<Face> traction_normal_faces;
+
     std::vector<DataPoint> points;
     std::vector<Batch> batches;
 
@@ -301,6 +309,9 @@ private:
 
     // Evaluate the coefficients a and b of the boundary conditions.
     void evaluateBcCoefficients();
+
+    // Add the faces of the patch data with a traction condition on the normal velocity to the extension map.
+    void findTractionNormalFaces();
 
     // Add the assignment of value to the value id target.
     void addAssignment(LinearCombination& value, int target);
@@ -428,6 +439,7 @@ INSStaggeredDivergenceFreePhysBdryOp::ExtensionMapBuilder::build()
             }
         }
     }
+    findTractionNormalFaces();
     groupDataPoints();
     return d_extension_map;
 } // build
@@ -967,10 +979,6 @@ INSStaggeredDivergenceFreePhysBdryOp::ExtensionMapBuilder::evaluateBcCoefficient
             }
             for (unsigned int axis = 0; axis < NDIM; ++axis)
             {
-                if (axis == normal_axis)
-                {
-                    continue;
-                }
                 if (bc_coefs.size() != NDIM || !bc_coefs[axis])
                 {
                     TBOX_ERROR("INSStaggeredDivergenceFreePhysBdryOp::ExtensionMapBuilder::evaluateBcCoefficients():\n"
@@ -995,9 +1003,9 @@ INSStaggeredDivergenceFreePhysBdryOp::ExtensionMapBuilder::evaluateBcCoefficient
                 const BoundaryBox<NDIM> bdry_box(bdry_cell_box, 1, location_index);
                 {
                     // Evaluate the coefficients at the faces of the component, with the geometry shifted by half a
-                    // cell.
+                    // cell along a tangential component. The faces of the normal component lie on the boundary.
                     std::array<double, NDIM> shift{};
-                    shift[axis] = -0.5 * d_dx[axis];
+                    if (axis != normal_axis) shift[axis] = -0.5 * d_dx[axis];
                     const IBTK::detail::ScopedShiftedPatchGeometry shifted_geometry(d_patch, shift);
                     bc_coefs[axis]->setBcCoefs(bc_coefficients.acoef_data,
                                                bc_coefficients.bcoef_data,
@@ -1012,6 +1020,32 @@ INSStaggeredDivergenceFreePhysBdryOp::ExtensionMapBuilder::evaluateBcCoefficient
         }
     }
 } // evaluateBcCoefficients
+
+void
+INSStaggeredDivergenceFreePhysBdryOp::ExtensionMapBuilder::findTractionNormalFaces()
+{
+    for (const auto& entry : d_bc_coefficients)
+    {
+        const unsigned int axis = entry.first.first;
+        const unsigned int location_index = entry.first.second;
+        if (location_index / 2 != axis)
+        {
+            continue;
+        }
+        const BcCoefficients& bc_coefficients = entry.second;
+        for (Box<NDIM>::Iterator b(bc_coefficients.box); b; b++)
+        {
+            const hier::Index<NDIM>& i = b();
+            const double alpha = (*bc_coefficients.acoef_data)(i, 0);
+            const double beta = (*bc_coefficients.bcoef_data)(i, 0);
+            if (d_data_box[axis].contains(i) && count_boundaries(getRegion(axis, i)) == 0 &&
+                detail::classify_velocity_bc(alpha, beta) == detail::VelocityBcType::TRACTION)
+            {
+                d_extension_map->traction_normal_faces.push_back({ axis, d_data_box[axis].offset(i) });
+            }
+        }
+    }
+} // findTractionNormalFaces
 
 void
 INSStaggeredDivergenceFreePhysBdryOp::ExtensionMapBuilder::addAssignment(LinearCombination& value, const int target)
@@ -1213,6 +1247,15 @@ INSStaggeredDivergenceFreePhysBdryOp::ExtensionMap::zeroNotComputableFaces(const
     }
 } // zeroNotComputableFaces
 
+void
+INSStaggeredDivergenceFreePhysBdryOp::ExtensionMap::scaleTractionNormalFaces(const std::array<double*, NDIM>& u) const
+{
+    for (const Face& face : traction_normal_faces)
+    {
+        u[face.axis][face.offset] *= 2.0;
+    }
+} // scaleTractionNormalFaces
+
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
 INSStaggeredDivergenceFreePhysBdryOp::INSStaggeredDivergenceFreePhysBdryOp(
@@ -1321,6 +1364,26 @@ INSStaggeredDivergenceFreePhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<N
     }
     return;
 } // accumulateFromPhysicalBoundaryData
+
+void
+INSStaggeredDivergenceFreePhysBdryOp::scaleSpreadDataAtPhysicalBoundaries(Patch<NDIM>& patch,
+                                                                          const double fill_time,
+                                                                          const IntVector<NDIM>& ghost_width_to_fill)
+{
+    for (const auto& patch_data_idx : d_patch_data_indices)
+    {
+        const std::shared_ptr<const ExtensionMap> extension_map =
+            getExtensionMap(patch, patch_data_idx, ghost_width_to_fill, fill_time);
+        Pointer<SideData<NDIM, double>> u_data = patch.getPatchData(patch_data_idx);
+        std::array<double*, NDIM> u;
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            u[axis] = u_data->getPointer(axis, 0);
+        }
+        extension_map->scaleTractionNormalFaces(u);
+    }
+    return;
+} // scaleSpreadDataAtPhysicalBoundaries
 
 std::set<int>
 INSStaggeredDivergenceFreePhysBdryOp::getOperatorCoefficientPatchDataIndices() const

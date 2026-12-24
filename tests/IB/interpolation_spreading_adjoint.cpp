@@ -195,8 +195,9 @@ shift_ib_points(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
 } // shift_ib_points
 
 // Check (F, J u) = (S F, u). The Eulerian inner product is the sum over the degrees of freedom, each counted once,
-// weighted by the cell volume. The side-centered velocity of the fluid solver has homogeneous velocity boundary
-// conditions. The node-centered field is zero beyond the physical boundaries.
+// weighted by the cell volume, or by half of it at the side-centered faces on a physical boundary. The side-centered
+// velocity of the fluid solver has homogeneous velocity boundary conditions. The node-centered field is zero beyond the
+// physical boundaries.
 void
 check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                                       Pointer<INSHierarchyIntegrator> ins_integrator,
@@ -375,7 +376,11 @@ check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierar
                 const bool on_upper_face = b()(axis) == patch_box.upper(axis) + 1;
                 const bool shared = (on_lower_face && !pgeom->getTouchesRegularBoundary(axis, 0)) ||
                                     (on_upper_face && !pgeom->getTouchesRegularBoundary(axis, 1));
-                const double weight = shared ? 0.5 * cell_volume : cell_volume;
+                // The momentum equation of a face on a physical boundary has half the control volume of a cell. The
+                // velocity is zero at the faces where the normal velocity is prescribed.
+                const bool physical = (on_lower_face && pgeom->getTouchesRegularBoundary(axis, 0)) ||
+                                      (on_upper_face && pgeom->getTouchesRegularBoundary(axis, 1));
+                const double weight = (shared || physical) ? 0.5 * cell_volume : cell_volume;
                 SF_dot_u += weight * f_data->getArrayData(axis)(b(), 0) * u_data->getArrayData(axis)(b(), 0);
             }
         }

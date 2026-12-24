@@ -34,8 +34,8 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.27326e-15
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 4.31702e-16
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.29243e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 4.31653e-16
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
@@ -68,23 +68,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 4.64275e-16
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 4.67221e-16
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.09574e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.41039e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.09149e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.40614e-07
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.000234375
-A_in   = 2.14578e-10
-A_disp = 3.10948e-11
-A_diff = 1.83483e-10
-Q_in   = 1.93876e-06
-Q_disp = 3.66156e-07
-Q_diff = 1.57261e-06
+A_in   = 2.14567e-10
+A_disp = 3.10961e-11
+A_diff = 1.83471e-10
+Q_in   = 1.93862e-06
+Q_disp = 3.66171e-07
+Q_diff = 1.57245e-06
 l_def  = 1
 
 At end       of timestep # 1
@@ -101,23 +101,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.06471e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.07167e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.96058e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.37097e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.9382e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.34434e-07
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.000390625
-A_in   = 7.35616e-10
-A_disp = 1.92951e-10
-A_diff = 5.42666e-10
-Q_in   = 4.73053e-06
-Q_disp = 1.7056e-06
-Q_diff = 3.02493e-06
+A_in   = 7.35531e-10
+A_disp = 1.92956e-10
+A_diff = 5.42575e-10
+Q_in   = 4.72972e-06
+Q_disp = 1.70563e-06
+Q_diff = 3.02408e-06
 l_def  = 1
 
 At end       of timestep # 2
@@ -134,23 +134,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.18965e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.19124e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.53351e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 5.90448e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.47088e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 5.81522e-07
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.000546875
-A_in   = 1.7594e-09
-A_disp = 6.57487e-10
-A_diff = 1.10191e-09
-Q_in   = 8.37391e-06
-Q_disp = 4.24046e-06
-Q_diff = 4.13345e-06
+A_in   = 1.75907e-09
+A_disp = 6.57488e-10
+A_diff = 1.10158e-09
+Q_in   = 8.37157e-06
+Q_disp = 4.24038e-06
+Q_diff = 4.13119e-06
 l_def  = 1
 
 At end       of timestep # 3
@@ -167,23 +167,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.74916e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.73822e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.64824e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 8.55271e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.52234e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 8.33756e-07
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.000703125
-A_in   = 3.39362e-09
-A_disp = 1.58143e-09
-A_diff = 1.81219e-09
-Q_in   = 1.25441e-05
-Q_disp = 7.58604e-06
-Q_diff = 4.9581e-06
+A_in   = 3.39276e-09
+A_disp = 1.58138e-09
+A_diff = 1.81138e-09
+Q_in   = 1.25397e-05
+Q_disp = 7.58548e-06
+Q_diff = 4.95425e-06
 l_def  = 1
 
 At end       of timestep # 4
@@ -200,23 +200,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.57938e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58305e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.56443e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.11171e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.56386e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.09014e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.000859375
-A_in   = 5.71342e-09
-A_disp = 3.09e-09
-A_diff = 2.62341e-09
-Q_in   = 1.71492e-05
-Q_disp = 1.17237e-05
-Q_diff = 5.42555e-06
+A_in   = 5.71174e-09
+A_disp = 3.0898e-09
+A_diff = 2.62194e-09
+Q_in   = 1.71432e-05
+Q_disp = 1.17223e-05
+Q_diff = 5.42092e-06
 l_def  = 1
 
 At end       of timestep # 5
@@ -233,23 +233,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.09e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.09085e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.74975e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.48669e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.74889e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.46503e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00101563
-A_in   = 8.79979e-09
-A_disp = 5.34857e-09
-A_diff = 3.45122e-09
-Q_in   = 2.23563e-05
-Q_disp = 1.7186e-05
-Q_diff = 5.1703e-06
+A_in   = 8.79715e-09
+A_disp = 5.34806e-09
+A_diff = 3.44909e-09
+Q_in   = 2.235e-05
+Q_disp = 1.71834e-05
+Q_diff = 5.16657e-06
 l_def  = 1
 
 At end       of timestep # 6
@@ -266,23 +266,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.44741e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.45777e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.15176e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.00187e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.15063e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.98009e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00117187
-A_in   = 1.27718e-08
-A_disp = 8.5744e-09
-A_diff = 4.19741e-09
-Q_in   = 2.84855e-05
-Q_disp = 2.41046e-05
-Q_diff = 4.38093e-06
+A_in   = 1.27683e-08
+A_disp = 8.5734e-09
+A_diff = 4.1949e-09
+Q_in   = 2.84808e-05
+Q_disp = 2.4101e-05
+Q_diff = 4.37982e-06
 l_def  = 1
 
 At end       of timestep # 7
@@ -299,23 +299,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.29104e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.29875e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.68906e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.67077e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.68773e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.64887e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00132812
-A_in   = 1.77965e-08
-A_disp = 1.29511e-08
-A_diff = 4.84536e-09
-Q_in   = 3.58301e-05
-Q_disp = 3.19172e-05
-Q_diff = 3.91293e-06
+A_in   = 1.77924e-08
+A_disp = 1.29495e-08
+A_diff = 4.84293e-09
+Q_in   = 3.58277e-05
+Q_disp = 3.19127e-05
+Q_diff = 3.91498e-06
 l_def  = 1
 
 At end       of timestep # 8
@@ -332,23 +332,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.26483e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.27268e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 8.29983e-07
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.50075e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 8.29843e-07
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.47871e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00148437
-A_in   = 2.40723e-08
-A_disp = 1.85915e-08
-A_diff = 5.48079e-09
-Q_in   = 4.45004e-05
-Q_disp = 4.02798e-05
-Q_diff = 4.22053e-06
+A_in   = 2.40679e-08
+A_disp = 1.85891e-08
+A_diff = 5.47881e-09
+Q_in   = 4.44992e-05
+Q_disp = 4.02749e-05
+Q_diff = 4.22427e-06
 l_def  = 1
 
 At end       of timestep # 9
@@ -365,23 +365,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.67721e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.64476e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.00964e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.5104e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.0095e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.48821e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00164062
-A_in   = 3.17974e-08
-A_disp = 2.56056e-08
-A_diff = 6.19184e-09
-Q_in   = 5.43812e-05
-Q_disp = 4.95003e-05
-Q_diff = 4.88086e-06
+A_in   = 3.17928e-08
+A_disp = 2.56024e-08
+A_diff = 6.19031e-09
+Q_in   = 5.43784e-05
+Q_disp = 4.94954e-05
+Q_diff = 4.88297e-06
 l_def  = 1
 
 At end       of timestep # 10
@@ -398,23 +398,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58421e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.55093e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.20123e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 5.71163e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.20109e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 5.6893e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00179687
-A_in   = 4.11414e-08
-A_disp = 3.41419e-08
-A_diff = 6.99941e-09
-Q_in   = 6.52216e-05
-Q_disp = 5.97654e-05
-Q_diff = 5.45615e-06
+A_in   = 4.11359e-08
+A_disp = 3.41381e-08
+A_diff = 6.99783e-09
+Q_in   = 6.52139e-05
+Q_disp = 5.97607e-05
+Q_diff = 5.45321e-06
 l_def  = 1
 
 At end       of timestep # 11
@@ -431,23 +431,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.31471e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.28633e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.39799e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 7.10962e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.39784e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 7.08714e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00195312
-A_in   = 5.22362e-08
-A_disp = 4.43336e-08
-A_diff = 7.90256e-09
-Q_in   = 7.67923e-05
-Q_disp = 7.06882e-05
-Q_diff = 6.10417e-06
+A_in   = 5.2229e-08
+A_disp = 4.4329e-08
+A_diff = 7.90002e-09
+Q_in   = 7.67782e-05
+Q_disp = 7.06835e-05
+Q_diff = 6.09478e-06
 l_def  = 1
 
 At end       of timestep # 12
@@ -464,23 +464,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.708e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.66629e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.60019e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 8.7098e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.60002e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 8.68716e-06
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00210937
-A_in   = 6.51898e-08
-A_disp = 5.62645e-08
-A_diff = 8.92529e-09
-Q_in   = 8.90143e-05
-Q_disp = 8.20275e-05
-Q_diff = 6.98677e-06
+A_in   = 6.51801e-08
+A_disp = 5.62592e-08
+A_diff = 8.92092e-09
+Q_in   = 8.8995e-05
+Q_disp = 8.20222e-05
+Q_diff = 6.97281e-06
 l_def  = 1
 
 At end       of timestep # 13
@@ -497,23 +497,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.94909e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.90485e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.812e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.05218e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.8118e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.0499e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00226562
-A_in   = 8.0112e-08
-A_disp = 7.00324e-08
-A_diff = 1.00796e-08
-Q_in   = 0.00010199
-Q_disp = 9.42015e-05
-Q_diff = 7.78814e-06
+A_in   = 8.00991e-08
+A_disp = 7.00261e-08
+A_diff = 1.0073e-08
+Q_in   = 0.000101969
+Q_disp = 9.41949e-05
+Q_diff = 7.7741e-06
 l_def  = 1
 
 At end       of timestep # 14
@@ -530,23 +530,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 4.22534e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 4.18932e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.03682e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.25586e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.03658e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.25355e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00242187
-A_in   = 9.71369e-08
-A_disp = 8.58007e-08
-A_diff = 1.13362e-08
-Q_in   = 0.000115929
-Q_disp = 0.000107632
-Q_diff = 8.29668e-06
+A_in   = 9.7121e-08
+A_disp = 8.57932e-08
+A_diff = 1.13278e-08
+Q_in   = 0.000115911
+Q_disp = 0.000107623
+Q_diff = 8.28746e-06
 l_def  = 1
 
 At end       of timestep # 15
@@ -563,23 +563,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.41933e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.41912e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.27571e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.48343e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.27543e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.4811e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00257813
-A_in   = 1.16429e-07
-A_disp = 1.03752e-07
-A_diff = 1.26772e-08
-Q_in   = 0.000131016
-Q_disp = 0.000122148
-Q_diff = 8.86829e-06
+A_in   = 1.16411e-07
+A_disp = 1.03743e-07
+A_diff = 1.2668e-08
+Q_in   = 0.000131003
+Q_disp = 0.000122137
+Q_diff = 8.86645e-06
 l_def  = 1
 
 At end       of timestep # 16
@@ -596,23 +596,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.61522e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.62184e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.5302e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.73645e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.52988e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 1.73408e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00273438
-A_in   = 1.38172e-07
-A_disp = 1.24038e-07
-A_diff = 1.41347e-08
-Q_in   = 0.000147294
-Q_disp = 0.000137507
-Q_diff = 9.78738e-06
+A_in   = 1.38153e-07
+A_disp = 1.24027e-07
+A_diff = 1.41256e-08
+Q_in   = 0.000147286
+Q_disp = 0.000137494
+Q_diff = 9.7914e-06
 l_def  = 1
 
 At end       of timestep # 17
@@ -629,23 +629,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.73074e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.74075e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.80262e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.01671e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.80228e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.01431e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00289063
-A_in   = 1.62542e-07
-A_disp = 1.4681e-07
-A_diff = 1.57317e-08
-Q_in   = 0.000164635
-Q_disp = 0.00015398
-Q_diff = 1.06547e-05
+A_in   = 1.62521e-07
+A_disp = 1.46797e-07
+A_diff = 1.57233e-08
+Q_in   = 0.000164626
+Q_disp = 0.000153967
+Q_diff = 1.06594e-05
 l_def  = 1
 
 At end       of timestep # 18
@@ -662,23 +662,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.73461e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.73381e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.09253e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.32597e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.09217e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.32353e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00304688
-A_in   = 1.89687e-07
-A_disp = 1.72268e-07
-A_diff = 1.74187e-08
-Q_in   = 0.000182817
-Q_disp = 0.000171879
-Q_diff = 1.09389e-05
+A_in   = 1.89663e-07
+A_disp = 1.72253e-07
+A_diff = 1.74106e-08
+Q_in   = 0.000182802
+Q_disp = 0.000171865
+Q_diff = 1.0938e-05
 l_def  = 1
 
 At end       of timestep # 19
@@ -695,23 +695,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.53004e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.51415e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.39541e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.66551e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.39505e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 2.66303e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00320313
-A_in   = 2.19724e-07
-A_disp = 2.00612e-07
-A_diff = 1.91121e-08
-Q_in   = 0.000201662
-Q_disp = 0.000190926
-Q_diff = 1.07356e-05
+A_in   = 2.19698e-07
+A_disp = 2.00595e-07
+A_diff = 1.91031e-08
+Q_in   = 0.000201638
+Q_disp = 0.000190912
+Q_diff = 1.07253e-05
 l_def  = 1
 
 At end       of timestep # 20
@@ -728,23 +728,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.35922e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.32646e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.70627e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.03614e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.70591e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.03363e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00335938
-A_in   = 2.52755e-07
-A_disp = 2.31986e-07
-A_diff = 2.07694e-08
-Q_in   = 0.000221136
-Q_disp = 0.000210657
-Q_diff = 1.04785e-05
+A_in   = 2.52724e-07
+A_disp = 2.31966e-07
+A_diff = 2.07582e-08
+Q_in   = 0.000221103
+Q_disp = 0.000210643
+Q_diff = 1.04599e-05
 l_def  = 1
 
 At end       of timestep # 21
@@ -761,23 +761,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.18362e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.11592e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.06379e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.44252e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.06339e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.43996e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00351563
-A_in   = 2.88888e-07
-A_disp = 2.66497e-07
-A_diff = 2.23917e-08
-Q_in   = 0.000241371
-Q_disp = 0.000231084
-Q_diff = 1.0287e-05
+A_in   = 2.88852e-07
+A_disp = 2.66475e-07
+A_diff = 2.23773e-08
+Q_in   = 0.000241334
+Q_disp = 0.000231069
+Q_diff = 1.02654e-05
 l_def  = 1
 
 At end       of timestep # 22
@@ -794,23 +794,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.65668e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.59357e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.43664e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.88618e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.43621e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 3.88359e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 1
 J_max = 1
 t      = 0.00367188
-A_in   = 3.2826e-07
-A_disp = 3.04272e-07
-A_diff = 2.39882e-08
-Q_in   = 0.000262589
-Q_disp = 0.00025244
-Q_diff = 1.01487e-05
+A_in   = 3.28219e-07
+A_disp = 3.04248e-07
+A_diff = 2.39708e-08
+Q_in   = 0.000262556
+Q_disp = 0.000252425
+Q_diff = 1.0131e-05
 l_def  = 1
 
 At end       of timestep # 23
@@ -827,23 +827,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.66135e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.6281e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.8204e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.36822e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.81994e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.36558e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00382813
-A_in   = 3.71039e-07
-A_disp = 3.45445e-07
-A_diff = 2.5594e-08
-Q_in   = 0.000284981
-Q_disp = 0.000274575
-Q_diff = 1.04053e-05
+A_in   = 3.70993e-07
+A_disp = 3.45419e-07
+A_diff = 2.55745e-08
+Q_in   = 0.000284954
+Q_disp = 0.000274558
+Q_diff = 1.03958e-05
 l_def  = 1
 
 At end       of timestep # 24
@@ -860,23 +860,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.60758e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.56892e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.21458e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.88968e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.2141e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 4.88699e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00398438
-A_in   = 4.17412e-07
-A_disp = 3.90113e-07
-A_diff = 2.72989e-08
-Q_in   = 0.000308595
-Q_disp = 0.000297178
-Q_diff = 1.14176e-05
+A_in   = 4.17362e-07
+A_disp = 3.90084e-07
+A_diff = 2.72785e-08
+Q_in   = 0.000308575
+Q_disp = 0.000297159
+Q_diff = 1.14158e-05
 l_def  = 1
 
 At end       of timestep # 25
@@ -893,23 +893,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.45486e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 3.40449e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.62081e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 5.45176e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.6203e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 5.44902e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00414063
-A_in   = 4.67562e-07
-A_disp = 4.38362e-07
-A_diff = 2.92e-08
-Q_in   = 0.000333318
-Q_disp = 0.000320402
-Q_diff = 1.29156e-05
+A_in   = 4.67509e-07
+A_disp = 4.38329e-07
+A_diff = 2.91795e-08
+Q_in   = 0.000333299
+Q_disp = 0.000320382
+Q_diff = 1.29163e-05
 l_def  = 1
 
 At end       of timestep # 26
@@ -926,23 +926,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.6385e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.89483e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.04132e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 6.05589e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.04079e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 6.0531e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00429688
-A_in   = 5.21644e-07
-A_disp = 4.90322e-07
-A_diff = 3.13214e-08
-Q_in   = 0.000358932
-Q_disp = 0.000344694
-Q_diff = 1.42383e-05
+A_in   = 5.21587e-07
+A_disp = 4.90287e-07
+A_diff = 3.13006e-08
+Q_in   = 0.000358908
+Q_disp = 0.000344673
+Q_diff = 1.42345e-05
 l_def  = 1
 
 At end       of timestep # 27
@@ -959,23 +959,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.77328e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.01187e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.47727e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 6.70362e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.47672e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 6.70077e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00445313
-A_in   = 5.79783e-07
-A_disp = 5.46169e-07
-A_diff = 3.36141e-08
-Q_in   = 0.000385246
-Q_disp = 0.000370137
-Q_diff = 1.51091e-05
+A_in   = 5.79722e-07
+A_disp = 5.4613e-07
+A_diff = 3.35921e-08
+Q_in   = 0.000385212
+Q_disp = 0.000370116
+Q_diff = 1.50958e-05
 l_def  = 1
 
 At end       of timestep # 28
@@ -992,23 +992,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.03086e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.99104e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.92903e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 7.39652e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.92847e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 7.39362e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00460938
-A_in   = 6.42083e-07
-A_disp = 6.06062e-07
-A_diff = 3.60206e-08
-Q_in   = 0.000412192
-Q_disp = 0.000396498
-Q_diff = 1.56942e-05
+A_in   = 6.42016e-07
+A_disp = 6.0602e-07
+A_diff = 3.59958e-08
+Q_in   = 0.000412148
+Q_disp = 0.000396476
+Q_diff = 1.56719e-05
 l_def  = 1
 
 At end       of timestep # 29
@@ -1025,23 +1025,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.19095e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.13758e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 7.39696e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 8.13621e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 7.39637e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 8.13325e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00476563
-A_in   = 7.08649e-07
-A_disp = 6.70148e-07
-A_diff = 3.85011e-08
-Q_in   = 0.000439852
-Q_disp = 0.000423797
-Q_diff = 1.6055e-05
+A_in   = 7.08574e-07
+A_disp = 6.70102e-07
+A_diff = 3.84724e-08
+Q_in   = 0.000439804
+Q_disp = 0.000423774
+Q_diff = 1.60291e-05
 l_def  = 1
 
 At end       of timestep # 30
@@ -1058,23 +1058,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.29827e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.22148e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 7.88069e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 8.92428e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 7.88008e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 8.92126e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00492188
-A_in   = 7.79606e-07
-A_disp = 7.38593e-07
-A_diff = 4.10138e-08
-Q_in   = 0.000468408
-Q_disp = 0.0004523
-Q_diff = 1.6108e-05
+A_in   = 7.79525e-07
+A_disp = 7.38543e-07
+A_diff = 4.09814e-08
+Q_in   = 0.000468361
+Q_disp = 0.000452276
+Q_diff = 1.60857e-05
 l_def  = 1
 
 At end       of timestep # 31
@@ -1091,23 +1091,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.44803e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.36331e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 8.37832e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 9.76212e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 8.37768e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 9.75903e-05
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999999
 J_max = 1
 t      = 0.00507813
-A_in   = 8.55109e-07
-A_disp = 8.11581e-07
-A_diff = 4.3528e-08
-Q_in   = 0.000498028
-Q_disp = 0.000481955
-Q_diff = 1.60736e-05
+A_in   = 8.55021e-07
+A_disp = 8.11528e-07
+A_diff = 4.34928e-08
+Q_in   = 0.000497989
+Q_disp = 0.00048193
+Q_diff = 1.60598e-05
 l_def  = 1
 
 At end       of timestep # 32
@@ -1124,23 +1124,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.44552e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.34984e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 8.88732e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000106508
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 8.88666e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000106477
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999998
 J_max = 1
 t      = 0.00523438
-A_in   = 9.35329e-07
-A_disp = 8.89264e-07
-A_diff = 4.60646e-08
-Q_in   = 0.000528784
-Q_disp = 0.00051239
-Q_diff = 1.63945e-05
+A_in   = 9.35235e-07
+A_disp = 8.89207e-07
+A_diff = 4.60278e-08
+Q_in   = 0.000528753
+Q_disp = 0.000512364
+Q_diff = 1.63889e-05
 l_def  = 1
 
 At end       of timestep # 33
@@ -1157,23 +1157,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.46144e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.32225e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 9.40603e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000115914
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 9.40536e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000115882
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999998
 J_max = 1
 t      = 0.00539063
-A_in   = 1.02044e-06
-A_disp = 9.71754e-07
-A_diff = 4.86844e-08
-Q_in   = 0.000560611
-Q_disp = 0.000543472
-Q_diff = 1.71392e-05
+A_in   = 1.02034e-06
+A_disp = 9.71692e-07
+A_diff = 4.8647e-08
+Q_in   = 0.000560582
+Q_disp = 0.000543445
+Q_diff = 1.71362e-05
 l_def  = 1
 
 At end       of timestep # 34
@@ -1190,23 +1190,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.87853e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.74767e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 9.9336e-06
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000125848
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 9.93293e-06
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000125815
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999998
 J_max = 1
 t      = 0.00554688
-A_in   = 1.11059e-06
-A_disp = 1.05917e-06
-A_diff = 5.14253e-08
-Q_in   = 0.000593357
-Q_disp = 0.000575412
-Q_diff = 1.79447e-05
+A_in   = 1.11049e-06
+A_disp = 1.0591e-06
+A_diff = 5.1387e-08
+Q_in   = 0.000593322
+Q_disp = 0.000575385
+Q_diff = 1.79367e-05
 l_def  = 1
 
 At end       of timestep # 35
@@ -1223,23 +1223,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.71465e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.60217e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.04692e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000136317
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.04685e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000136284
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999998
 J_max = 1
 t      = 0.00570313
-A_in   = 1.20592e-06
-A_disp = 1.15164e-06
-A_diff = 5.4281e-08
-Q_in   = 0.000626874
-Q_disp = 0.000608266
-Q_diff = 1.86076e-05
+A_in   = 1.20581e-06
+A_disp = 1.15157e-06
+A_diff = 5.42406e-08
+Q_in   = 0.000626829
+Q_disp = 0.000608239
+Q_diff = 1.85895e-05
 l_def  = 1
 
 At end       of timestep # 36
@@ -1256,23 +1256,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.99565e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 6.36072e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.10122e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00014733
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.10115e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000147295
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999998
 J_max = 1
 t      = 0.00585938
-A_in   = 1.30655e-06
-A_disp = 1.2493e-06
-A_diff = 5.72422e-08
-Q_in   = 0.000661105
-Q_disp = 0.000641809
-Q_diff = 1.9296e-05
+A_in   = 1.30643e-06
+A_disp = 1.24923e-06
+A_diff = 5.71983e-08
+Q_in   = 0.00066105
+Q_disp = 0.000641782
+Q_diff = 1.9268e-05
 l_def  = 1
 
 At end       of timestep # 37
@@ -1289,23 +1289,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.15101e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.07009e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.15632e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000158893
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.15625e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000158858
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999998
 J_max = 1
 t      = 0.00601563
-A_in   = 1.41258e-06
-A_disp = 1.35226e-06
-A_diff = 6.03209e-08
-Q_in   = 0.000696111
-Q_disp = 0.000676
-Q_diff = 2.01117e-05
+A_in   = 1.41245e-06
+A_disp = 1.35218e-06
+A_diff = 6.02723e-08
+Q_in   = 0.000696051
+Q_disp = 0.000675972
+Q_diff = 2.00797e-05
 l_def  = 1
 
 At end       of timestep # 38
@@ -1322,23 +1322,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.40946e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.32996e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.21234e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000171016
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.21227e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00017098
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999997
 J_max = 1
 t      = 0.00617188
-A_in   = 1.52415e-06
-A_disp = 1.46063e-06
-A_diff = 6.35248e-08
-Q_in   = 0.000732025
-Q_disp = 0.000711126
-Q_diff = 2.08986e-05
+A_in   = 1.52402e-06
+A_disp = 1.46054e-06
+A_diff = 6.34716e-08
+Q_in   = 0.000731967
+Q_disp = 0.000711097
+Q_diff = 2.08706e-05
 l_def  = 1
 
 At end       of timestep # 39
@@ -1355,23 +1355,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 5.30339e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.59626e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.26935e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00018371
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.26928e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000183673
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999997
 J_max = 1
 t      = 0.00632813
-A_in   = 1.64142e-06
-A_disp = 1.57457e-06
-A_diff = 6.68459e-08
-Q_in   = 0.00076897
-Q_disp = 0.000747359
-Q_diff = 2.16107e-05
+A_in   = 1.64127e-06
+A_disp = 1.57448e-06
+A_diff = 6.6789e-08
+Q_in   = 0.00076892
+Q_disp = 0.000747328
+Q_diff = 2.15921e-05
 l_def  = 1
 
 At end       of timestep # 40
@@ -1388,23 +1388,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.79119e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.65903e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.32738e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000196983
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.3273e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000196946
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999997
 J_max = 1
 t      = 0.00648438
-A_in   = 1.76454e-06
-A_disp = 1.69425e-06
-A_diff = 7.02876e-08
-Q_in   = 0.000806988
-Q_disp = 0.000784545
-Q_diff = 2.24436e-05
+A_in   = 1.76439e-06
+A_disp = 1.69416e-06
+A_diff = 7.02285e-08
+Q_in   = 0.000806946
+Q_disp = 0.000784512
+Q_diff = 2.24344e-05
 l_def  = 1
 
 At end       of timestep # 41
@@ -1421,23 +1421,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.68481e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.54098e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.38643e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000210848
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.38635e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00021081
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999997
 J_max = 1
 t      = 0.00664063
-A_in   = 1.89368e-06
-A_disp = 1.81981e-06
-A_diff = 7.38709e-08
-Q_in   = 0.000846015
-Q_disp = 0.000822592
-Q_diff = 2.34231e-05
+A_in   = 1.89352e-06
+A_disp = 1.81971e-06
+A_diff = 7.38107e-08
+Q_in   = 0.000845975
+Q_disp = 0.000822558
+Q_diff = 2.34175e-05
 l_def  = 1
 
 At end       of timestep # 42
@@ -1454,23 +1454,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.62649e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.44443e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.45261e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000225374
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.45252e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000225335
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999997
 J_max = 1
 t      = 0.00679688
-A_in   = 2.02899e-06
-A_disp = 1.95139e-06
-A_diff = 7.75942e-08
-Q_in   = 0.000885918
-Q_disp = 0.000861684
-Q_diff = 2.42342e-05
+A_in   = 2.02882e-06
+A_disp = 1.95129e-06
+A_diff = 7.75327e-08
+Q_in   = 0.000885874
+Q_disp = 0.00086165
+Q_diff = 2.42241e-05
 l_def  = 1
 
 At end       of timestep # 43
@@ -1487,23 +1487,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.70781e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.57355e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.52072e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000240581
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.52063e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000240541
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999996
 J_max = 1
 t      = 0.00695313
-A_in   = 2.17059e-06
-A_disp = 2.08917e-06
-A_diff = 8.14145e-08
-Q_in   = 0.000926577
-Q_disp = 0.00090191
-Q_diff = 2.46661e-05
+A_in   = 2.17042e-06
+A_disp = 2.08906e-06
+A_diff = 8.13506e-08
+Q_in   = 0.000926522
+Q_disp = 0.000901876
+Q_diff = 2.46455e-05
 l_def  = 1
 
 At end       of timestep # 44
@@ -1520,23 +1520,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.88135e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 8.74767e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.59012e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000256482
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.59003e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000256442
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999996
 J_max = 1
 t      = 0.00710938
-A_in   = 2.3186e-06
-A_disp = 2.23331e-06
-A_diff = 8.52878e-08
-Q_in   = 0.00096795
-Q_disp = 0.000943038
-Q_diff = 2.49115e-05
+A_in   = 2.31842e-06
+A_disp = 2.2332e-06
+A_diff = 8.52199e-08
+Q_in   = 0.000967884
+Q_disp = 0.000943004
+Q_diff = 2.48803e-05
 l_def  = 1
 
 At end       of timestep # 45
@@ -1553,23 +1553,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.62951e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.48911e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.6607e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000273089
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.66061e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000273048
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999996
 J_max = 1
 t      = 0.00726563
-A_in   = 2.47313e-06
-A_disp = 2.38393e-06
-A_diff = 8.92059e-08
-Q_in   = 0.0010101
-Q_disp = 0.00098486
-Q_diff = 2.52405e-05
+A_in   = 2.47294e-06
+A_disp = 2.38381e-06
+A_diff = 8.91327e-08
+Q_in   = 0.00101003
+Q_disp = 0.000984826
+Q_diff = 2.52042e-05
 l_def  = 1
 
 At end       of timestep # 46
@@ -1586,23 +1586,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.74892e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.60292e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.73238e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000290413
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.73229e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000290371
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999995
 J_max = 1
 t      = 0.00742188
-A_in   = 2.63432e-06
-A_disp = 2.54114e-06
-A_diff = 9.31846e-08
-Q_in   = 0.00105316
-Q_disp = 0.00102747
-Q_diff = 2.56873e-05
+A_in   = 2.63412e-06
+A_disp = 2.54102e-06
+A_diff = 9.3106e-08
+Q_in   = 0.00105309
+Q_disp = 0.00102744
+Q_diff = 2.56542e-05
 l_def  = 1
 
 At end       of timestep # 47
@@ -1619,23 +1619,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.87806e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.72702e-15
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.80508e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000308464
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.80499e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00030842
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999995
 J_max = 1
 t      = 0.00757813
-A_in   = 2.80232e-06
-A_disp = 2.70508e-06
-A_diff = 9.72428e-08
-Q_in   = 0.00109724
-Q_disp = 0.00107098
-Q_diff = 2.6257e-05
+A_in   = 2.80211e-06
+A_disp = 2.70495e-06
+A_diff = 9.71597e-08
+Q_in   = 0.00109718
+Q_disp = 0.00107095
+Q_diff = 2.62331e-05
 l_def  = 1
 
 At end       of timestep # 48
@@ -1652,23 +1652,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 7.92779e-15
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.51507e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.87877e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000327252
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.87867e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000327207
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999995
 J_max = 1
 t      = 0.00773438
-A_in   = 2.9773e-06
-A_disp = 2.87588e-06
-A_diff = 1.01413e-07
-Q_in   = 0.00114239
-Q_disp = 0.00111527
-Q_diff = 2.71193e-05
+A_in   = 2.97707e-06
+A_disp = 2.87575e-06
+A_diff = 1.01327e-07
+Q_in   = 0.00114234
+Q_disp = 0.00111524
+Q_diff = 2.7105e-05
 l_def  = 1
 
 At end       of timestep # 49
@@ -1685,23 +1685,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.5242e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.49631e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.95347e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000346786
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 1.95337e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000346741
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999995
 J_max = 1
 t      = 0.00789063
-A_in   = 3.1594e-06
-A_disp = 3.05366e-06
-A_diff = 1.05744e-07
-Q_in   = 0.00118856
-Q_disp = 0.00116024
-Q_diff = 2.8323e-05
+A_in   = 3.15917e-06
+A_disp = 3.05352e-06
+A_diff = 1.05656e-07
+Q_in   = 0.00118851
+Q_disp = 0.0011602
+Q_diff = 2.83131e-05
 l_def  = 1
 
 At end       of timestep # 50
@@ -1718,23 +1718,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.49303e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.46878e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.02926e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000367079
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.02916e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000367033
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999994
 J_max = 1
 t      = 0.00804688
-A_in   = 3.34879e-06
-A_disp = 3.23853e-06
-A_diff = 1.10266e-07
-Q_in   = 0.00123563
-Q_disp = 0.00120607
-Q_diff = 2.95618e-05
+A_in   = 3.34855e-06
+A_disp = 3.23838e-06
+A_diff = 1.10177e-07
+Q_in   = 0.00123558
+Q_disp = 0.00120603
+Q_diff = 2.95483e-05
 l_def  = 1
 
 At end       of timestep # 51
@@ -1751,23 +1751,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.4991e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.48027e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.1062e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000388141
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.1061e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000388094
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999994
 J_max = 1
 t      = 0.00820313
-A_in   = 3.5456e-06
-A_disp = 3.43064e-06
-A_diff = 1.14959e-07
-Q_in   = 0.00128348
-Q_disp = 0.00125298
-Q_diff = 3.04977e-05
+A_in   = 3.54535e-06
+A_disp = 3.43048e-06
+A_diff = 1.14866e-07
+Q_in   = 0.00128341
+Q_disp = 0.00125294
+Q_diff = 3.04745e-05
 l_def  = 1
 
 At end       of timestep # 52
@@ -1784,23 +1784,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.53805e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.52066e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.1843e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000409984
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.1842e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000409936
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999994
 J_max = 1
 t      = 0.00835938
-A_in   = 3.74994e-06
-A_disp = 3.63016e-06
-A_diff = 1.19774e-07
-Q_in   = 0.00133205
-Q_disp = 0.00130092
-Q_diff = 3.11351e-05
+A_in   = 3.74968e-06
+A_disp = 3.63e-06
+A_diff = 1.19677e-07
+Q_in   = 0.00133198
+Q_disp = 0.00130088
+Q_diff = 3.11015e-05
 l_def  = 1
 
 At end       of timestep # 53
@@ -1817,23 +1817,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.572e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.55181e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.26354e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000432619
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.26343e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00043257
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999993
 J_max = 1
 t      = 0.00851563
-A_in   = 3.96192e-06
-A_disp = 3.83725e-06
-A_diff = 1.24679e-07
-Q_in   = 0.00138139
-Q_disp = 0.00134974
-Q_diff = 3.16548e-05
+A_in   = 3.96165e-06
+A_disp = 3.83708e-06
+A_diff = 1.24576e-07
+Q_in   = 0.00138131
+Q_disp = 0.0013497
+Q_diff = 3.16159e-05
 l_def  = 1
 
 At end       of timestep # 54
@@ -1850,23 +1850,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.59163e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.56748e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.34388e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000456058
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.34377e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000456008
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999993
 J_max = 1
 t      = 0.00867188
-A_in   = 4.18169e-06
-A_disp = 4.05203e-06
-A_diff = 1.29659e-07
-Q_in   = 0.0014316
-Q_disp = 0.00139951
-Q_diff = 3.20918e-05
+A_in   = 4.18141e-06
+A_disp = 4.05186e-06
+A_diff = 1.29551e-07
+Q_in   = 0.00143152
+Q_disp = 0.00139946
+Q_diff = 3.20555e-05
 l_def  = 1
 
 At end       of timestep # 55
@@ -1883,23 +1883,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.61205e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58471e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.42524e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00048031
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.42513e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000480259
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999992
 J_max = 1
 t      = 0.00882813
-A_in   = 4.40938e-06
-A_disp = 4.27467e-06
-A_diff = 1.34701e-07
-Q_in   = 0.00148277
-Q_disp = 0.00145033
-Q_diff = 3.24396e-05
+A_in   = 4.40908e-06
+A_disp = 4.27449e-06
+A_diff = 1.34587e-07
+Q_in   = 0.0014827
+Q_disp = 0.00145029
+Q_diff = 3.2412e-05
 l_def  = 1
 
 At end       of timestep # 56
@@ -1916,23 +1916,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.62934e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.59938e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.5075e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000505385
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.50739e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000505333
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999992
 J_max = 1
 t      = 0.00898438
-A_in   = 4.64514e-06
-A_disp = 4.50533e-06
-A_diff = 1.39804e-07
-Q_in   = 0.00153496
-Q_disp = 0.00150208
-Q_diff = 3.28787e-05
+A_in   = 4.64483e-06
+A_disp = 4.50514e-06
+A_diff = 1.39687e-07
+Q_in   = 0.0015349
+Q_disp = 0.00150204
+Q_diff = 3.28605e-05
 l_def  = 1
 
 At end       of timestep # 57
@@ -1949,23 +1949,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.61977e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58891e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.59059e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000531291
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.59047e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000531238
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999992
 J_max = 1.00001
 t      = 0.00914063
-A_in   = 4.88913e-06
-A_disp = 4.74413e-06
-A_diff = 1.44997e-07
-Q_in   = 0.00158815
-Q_disp = 0.00155456
-Q_diff = 3.35898e-05
+A_in   = 4.88881e-06
+A_disp = 4.74393e-06
+A_diff = 1.44877e-07
+Q_in   = 0.00158808
+Q_disp = 0.00155451
+Q_diff = 3.35761e-05
 l_def  = 1
 
 At end       of timestep # 58
@@ -1982,23 +1982,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58647e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.55887e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.67445e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000558036
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.67433e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000557981
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999991
 J_max = 1.00001
 t      = 0.00929688
-A_in   = 5.1415e-06
-A_disp = 4.99119e-06
-A_diff = 1.50313e-07
-Q_in   = 0.00164223
-Q_disp = 0.00160777
-Q_diff = 3.44567e-05
+A_in   = 5.14117e-06
+A_disp = 4.99098e-06
+A_diff = 1.50191e-07
+Q_in   = 0.00164216
+Q_disp = 0.00160772
+Q_diff = 3.44396e-05
 l_def  = 1
 
 At end       of timestep # 59
@@ -2015,23 +2015,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.57385e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.35369e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.75906e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000585626
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.75894e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00058557
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999991
 J_max = 1.00001
 t      = 0.00945313
-A_in   = 5.40239e-06
-A_disp = 5.24663e-06
-A_diff = 1.55757e-07
-Q_in   = 0.00169712
-Q_disp = 0.00166189
-Q_diff = 3.52313e-05
+A_in   = 5.40205e-06
+A_disp = 5.24642e-06
+A_diff = 1.55632e-07
+Q_in   = 0.00169705
+Q_disp = 0.00166184
+Q_diff = 3.52049e-05
 l_def  = 1
 
 At end       of timestep # 60
@@ -2048,23 +2048,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.59897e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.3902e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.8444e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00061407
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.84428e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000614013
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.99999
 J_max = 1.00001
 t      = 0.00960938
-A_in   = 5.67191e-06
-A_disp = 5.5106e-06
-A_diff = 1.61314e-07
-Q_in   = 0.00175279
-Q_disp = 0.00171689
-Q_diff = 3.58976e-05
+A_in   = 5.67156e-06
+A_disp = 5.51038e-06
+A_diff = 1.61184e-07
+Q_in   = 0.0017527
+Q_disp = 0.00171684
+Q_diff = 3.58609e-05
 l_def  = 1
 
 At end       of timestep # 61
@@ -2081,23 +2081,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.6358e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.61265e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.93049e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000643375
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 2.93037e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000643317
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.99999
 J_max = 1.00001
 t      = 0.00976563
-A_in   = 5.9502e-06
-A_disp = 5.78322e-06
-A_diff = 1.66979e-07
-Q_in   = 0.00180925
-Q_disp = 0.00177263
-Q_diff = 3.66111e-05
+A_in   = 5.94983e-06
+A_disp = 5.78299e-06
+A_diff = 1.66842e-07
+Q_in   = 0.00180915
+Q_disp = 0.00177258
+Q_diff = 3.6569e-05
 l_def  = 1
 
 At end       of timestep # 62
@@ -2114,23 +2114,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.66329e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.47196e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.01735e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000673549
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.01723e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000673489
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999989
 J_max = 1.00001
 t      = 0.00992188
-A_in   = 6.23737e-06
-A_disp = 6.06461e-06
-A_diff = 1.72759e-07
-Q_in   = 0.00186658
-Q_disp = 0.0018292
-Q_diff = 3.73794e-05
+A_in   = 6.23699e-06
+A_disp = 6.06437e-06
+A_diff = 1.72616e-07
+Q_in   = 0.00186649
+Q_disp = 0.00182915
+Q_diff = 3.73396e-05
 l_def  = 1
 
 At end       of timestep # 63
@@ -2150,23 +2150,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.68599e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.5064e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.10504e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000704599
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.10491e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000704538
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999989
 J_max = 1.00001
 t      = 0.0100781
-A_in   = 6.53358e-06
-A_disp = 6.35492e-06
-A_diff = 1.78655e-07
-Q_in   = 0.00192487
-Q_disp = 0.00188678
-Q_diff = 3.80845e-05
+A_in   = 6.53318e-06
+A_disp = 6.35468e-06
+A_diff = 1.78507e-07
+Q_in   = 0.00192478
+Q_disp = 0.00188673
+Q_diff = 3.80531e-05
 l_def  = 1
 
 At end       of timestep # 64
@@ -2183,23 +2183,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.70663e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.53931e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.19353e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000736534
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.1934e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000736472
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999988
 J_max = 1.00001
 t      = 0.0102344
-A_in   = 6.83897e-06
-A_disp = 6.65431e-06
-A_diff = 1.84658e-07
-Q_in   = 0.00198414
-Q_disp = 0.00194539
-Q_diff = 3.87515e-05
+A_in   = 6.83856e-06
+A_disp = 6.65406e-06
+A_diff = 1.84505e-07
+Q_in   = 0.00198406
+Q_disp = 0.00194533
+Q_diff = 3.87294e-05
 l_def  = 1
 
 At end       of timestep # 65
@@ -2216,23 +2216,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.71107e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.55209e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.28281e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000769363
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.28268e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000769299
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999988
 J_max = 1.00001
 t      = 0.0103906
-A_in   = 7.1537e-06
-A_disp = 6.96293e-06
-A_diff = 1.90771e-07
-Q_in   = 0.00204437
-Q_disp = 0.00200487
-Q_diff = 3.94991e-05
+A_in   = 7.15328e-06
+A_disp = 6.96266e-06
+A_diff = 1.90615e-07
+Q_in   = 0.0020443
+Q_disp = 0.00200482
+Q_diff = 3.94818e-05
 l_def  = 1
 
 At end       of timestep # 66
@@ -2249,23 +2249,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.69354e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.53964e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.37736e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000803136
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.37722e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000803071
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999987
 J_max = 1.00001
 t      = 0.0105469
-A_in   = 7.4779e-06
-A_disp = 7.2809e-06
-A_diff = 1.97002e-07
-Q_in   = 0.00210548
-Q_disp = 0.00206523
-Q_diff = 4.0256e-05
+A_in   = 7.47747e-06
+A_disp = 7.28063e-06
+A_diff = 1.96843e-07
+Q_in   = 0.0021054
+Q_disp = 0.00206517
+Q_diff = 4.0236e-05
 l_def  = 1
 
 At end       of timestep # 67
@@ -2282,23 +2282,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.68134e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.53458e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.47929e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000837929
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.47914e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000837863
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999987
 J_max = 1.00001
 t      = 0.0107031
-A_in   = 7.81172e-06
-A_disp = 7.60839e-06
-A_diff = 2.03335e-07
-Q_in   = 0.00216739
-Q_disp = 0.00212658
-Q_diff = 4.08113e-05
+A_in   = 7.81128e-06
+A_disp = 7.60811e-06
+A_diff = 2.03173e-07
+Q_in   = 0.0021673
+Q_disp = 0.00212652
+Q_diff = 4.07825e-05
 l_def  = 1
 
 At end       of timestep # 68
@@ -2315,23 +2315,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.69763e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.56059e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.58237e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000873753
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.58222e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000873685
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999986
 J_max = 1.00001
 t      = 0.0108594
-A_in   = 8.15527e-06
-A_disp = 7.94553e-06
-A_diff = 2.09739e-07
-Q_in   = 0.00223007
-Q_disp = 0.00218891
-Q_diff = 4.11553e-05
+A_in   = 8.15482e-06
+A_disp = 7.94524e-06
+A_diff = 2.09571e-07
+Q_in   = 0.00222997
+Q_disp = 0.00218885
+Q_diff = 4.11165e-05
 l_def  = 1
 
 At end       of timestep # 69
@@ -2348,23 +2348,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.73128e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.60321e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.68655e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000910618
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.6864e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000910549
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999986
 J_max = 1.00001
 t      = 0.0110156
-A_in   = 8.50868e-06
-A_disp = 8.29248e-06
-A_diff = 2.16197e-07
-Q_in   = 0.00229354
-Q_disp = 0.00225203
-Q_diff = 4.15108e-05
+A_in   = 8.50821e-06
+A_disp = 8.29218e-06
+A_diff = 2.16023e-07
+Q_in   = 0.00229343
+Q_disp = 0.00225197
+Q_diff = 4.14664e-05
 l_def  = 1
 
 At end       of timestep # 70
@@ -2381,23 +2381,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.75965e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.639e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.79177e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000948536
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.79162e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000948465
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999985
 J_max = 1.00001
 t      = 0.0111719
-A_in   = 8.87207e-06
-A_disp = 8.64935e-06
-A_diff = 2.22723e-07
-Q_in   = 0.00235788
-Q_disp = 0.00231587
-Q_diff = 4.20114e-05
+A_in   = 8.87158e-06
+A_disp = 8.64904e-06
+A_diff = 2.22541e-07
+Q_in   = 0.00235777
+Q_disp = 0.0023158
+Q_diff = 4.19686e-05
 l_def  = 1
 
 At end       of timestep # 71
@@ -2414,23 +2414,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.70475e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.66725e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.89802e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000987516
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 3.89787e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.000987444
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999984
 J_max = 1.00001
 t      = 0.0113281
-A_in   = 9.24559e-06
-A_disp = 9.01626e-06
-A_diff = 2.29333e-07
-Q_in   = 0.00242316
-Q_disp = 0.00238056
-Q_diff = 4.26024e-05
+A_in   = 9.24509e-06
+A_disp = 9.01594e-06
+A_diff = 2.29146e-07
+Q_in   = 0.00242306
+Q_disp = 0.0023805
+Q_diff = 4.25672e-05
 l_def  = 1
 
 At end       of timestep # 72
@@ -2447,23 +2447,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.73437e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.69439e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.00527e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00102757
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.00511e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00102749
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999984
 J_max = 1.00001
 t      = 0.0114844
-A_in   = 9.62939e-06
-A_disp = 9.39335e-06
-A_diff = 2.36042e-07
-Q_in   = 0.00248943
-Q_disp = 0.00244615
-Q_diff = 4.32766e-05
+A_in   = 9.62887e-06
+A_disp = 9.39302e-06
+A_diff = 2.3585e-07
+Q_in   = 0.00248934
+Q_disp = 0.00244609
+Q_diff = 4.32502e-05
 l_def  = 1
 
 At end       of timestep # 73
@@ -2480,23 +2480,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.75031e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.71171e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.1135e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.0010687
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.11334e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00106863
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999983
 J_max = 1.00001
 t      = 0.0116406
-A_in   = 1.00236e-05
-A_disp = 9.78074e-06
-A_diff = 2.42871e-07
-Q_in   = 0.00255665
-Q_disp = 0.00251252
-Q_diff = 4.41282e-05
+A_in   = 1.00231e-05
+A_disp = 9.7804e-06
+A_diff = 2.42675e-07
+Q_in   = 0.00255656
+Q_disp = 0.00251246
+Q_diff = 4.41068e-05
 l_def  = 1
 
 At end       of timestep # 74
@@ -2513,23 +2513,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.74209e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.70973e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.22275e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00111093
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.22259e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00111085
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999983
 J_max = 1.00001
 t      = 0.0117969
-A_in   = 1.04284e-05
-A_disp = 1.01786e-05
-A_diff = 2.49842e-07
-Q_in   = 0.00262476
-Q_disp = 0.00257966
-Q_diff = 4.51011e-05
+A_in   = 1.04279e-05
+A_disp = 1.01782e-05
+A_diff = 2.49643e-07
+Q_in   = 0.00262467
+Q_disp = 0.00257959
+Q_diff = 4.50776e-05
 l_def  = 1
 
 At end       of timestep # 75
@@ -2546,23 +2546,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.73305e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.70749e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.33304e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00115426
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.33288e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00115418
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999982
 J_max = 1.00001
 t      = 0.0119531
-A_in   = 1.08439e-05
-A_disp = 1.0587e-05
-A_diff = 2.56954e-07
-Q_in   = 0.00269369
-Q_disp = 0.00264775
-Q_diff = 4.59409e-05
+A_in   = 1.08433e-05
+A_disp = 1.05866e-05
+A_diff = 2.56751e-07
+Q_in   = 0.00269358
+Q_disp = 0.00264767
+Q_diff = 4.59094e-05
 l_def  = 1
 
 At end       of timestep # 76
@@ -2579,23 +2579,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.75347e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.72991e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.44438e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00119871
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.44422e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00119863
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999981
 J_max = 1.00001
 t      = 0.0121094
-A_in   = 1.12702e-05
-A_disp = 1.10061e-05
-A_diff = 2.64177e-07
-Q_in   = 0.00276339
-Q_disp = 0.00271688
-Q_diff = 4.65089e-05
+A_in   = 1.12697e-05
+A_disp = 1.10057e-05
+A_diff = 2.63968e-07
+Q_in   = 0.00276328
+Q_disp = 0.00271681
+Q_diff = 4.6468e-05
 l_def  = 1
 
 At end       of timestep # 77
@@ -2612,23 +2612,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.79771e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.77108e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.55675e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00124427
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.55658e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00124419
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999981
 J_max = 1.00001
 t      = 0.0122656
-A_in   = 1.17075e-05
-A_disp = 1.14361e-05
-A_diff = 2.71477e-07
-Q_in   = 0.00283389
-Q_disp = 0.00278695
-Q_diff = 4.69339e-05
+A_in   = 1.17069e-05
+A_disp = 1.14357e-05
+A_diff = 2.71261e-07
+Q_in   = 0.00283377
+Q_disp = 0.00278688
+Q_diff = 4.68874e-05
 l_def  = 1
 
 At end       of timestep # 78
@@ -2645,23 +2645,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83821e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.80619e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.67013e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00129097
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.66996e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00129089
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.99998
 J_max = 1.00001
 t      = 0.0124219
-A_in   = 1.21559e-05
-A_disp = 1.18771e-05
-A_diff = 2.78844e-07
-Q_in   = 0.00290524
-Q_disp = 0.00285788
-Q_diff = 4.73614e-05
+A_in   = 1.21553e-05
+A_disp = 1.18767e-05
+A_diff = 2.78621e-07
+Q_in   = 0.00290512
+Q_disp = 0.00285781
+Q_diff = 4.73158e-05
 l_def  = 1
 
 At end       of timestep # 79
@@ -2678,23 +2678,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.86427e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.82738e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.78448e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00133882
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.78431e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00133873
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999979
 J_max = 1.00001
 t      = 0.0125781
-A_in   = 1.26155e-05
-A_disp = 1.23292e-05
-A_diff = 2.86276e-07
-Q_in   = 0.00297751
-Q_disp = 0.00292974
-Q_diff = 4.77716e-05
+A_in   = 1.26149e-05
+A_disp = 1.23288e-05
+A_diff = 2.86047e-07
+Q_in   = 0.0029774
+Q_disp = 0.00292967
+Q_diff = 4.77328e-05
 l_def  = 1
 
 At end       of timestep # 80
@@ -2711,23 +2711,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.88654e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84763e-14
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.89977e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00138782
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 4.89959e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00138773
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999979
 J_max = 1.00001
 t      = 0.0127344
-A_in   = 1.30865e-05
-A_disp = 1.27927e-05
-A_diff = 2.93771e-07
-Q_in   = 0.00305073
-Q_disp = 0.00300258
-Q_diff = 4.81578e-05
+A_in   = 1.30858e-05
+A_disp = 1.27923e-05
+A_diff = 2.93536e-07
+Q_in   = 0.00305063
+Q_disp = 0.0030025
+Q_diff = 4.81273e-05
 l_def  = 1
 
 At end       of timestep # 81
@@ -2744,23 +2744,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.90906e-14
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.26697e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.01593e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00143798
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.01575e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00143789
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999978
 J_max = 1.00001
 t      = 0.0128906
-A_in   = 1.35689e-05
-A_disp = 1.32676e-05
-A_diff = 3.01335e-07
-Q_in   = 0.00312489
-Q_disp = 0.00307623
-Q_diff = 4.86589e-05
+A_in   = 1.35683e-05
+A_disp = 1.32672e-05
+A_diff = 3.01095e-07
+Q_in   = 0.00312478
+Q_disp = 0.00307615
+Q_diff = 4.86331e-05
 l_def  = 1
 
 At end       of timestep # 82
@@ -2777,23 +2777,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.44103e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.27168e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.13294e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00148931
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.13276e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00148921
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999977
 J_max = 1.00001
 t      = 0.0130469
-A_in   = 1.4063e-05
-A_disp = 1.37541e-05
-A_diff = 3.08992e-07
-Q_in   = 0.00319992
-Q_disp = 0.00315057
-Q_diff = 4.93513e-05
+A_in   = 1.40624e-05
+A_disp = 1.37536e-05
+A_diff = 3.08748e-07
+Q_in   = 0.00319981
+Q_disp = 0.00315048
+Q_diff = 4.9324e-05
 l_def  = 1
 
 At end       of timestep # 83
@@ -2810,23 +2810,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.44195e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.27562e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.25079e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00154181
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.2506e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00154172
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999977
 J_max = 1.00001
 t      = 0.0132031
-A_in   = 1.4569e-05
-A_disp = 1.42522e-05
-A_diff = 3.16761e-07
-Q_in   = 0.00327576
-Q_disp = 0.00322567
-Q_diff = 5.00898e-05
+A_in   = 1.45683e-05
+A_disp = 1.42517e-05
+A_diff = 3.16512e-07
+Q_in   = 0.00327565
+Q_disp = 0.00322559
+Q_diff = 5.00555e-05
 l_def  = 1
 
 At end       of timestep # 84
@@ -2843,23 +2843,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.44405e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.27823e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.36948e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00159551
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.36929e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00159541
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999976
 J_max = 1.00001
 t      = 0.0133594
-A_in   = 1.50868e-05
-A_disp = 1.47621e-05
-A_diff = 3.24636e-07
-Q_in   = 0.0033524
-Q_disp = 0.00330168
-Q_diff = 5.07208e-05
+A_in   = 1.50861e-05
+A_disp = 1.47617e-05
+A_diff = 3.24382e-07
+Q_in   = 0.00335227
+Q_disp = 0.00330159
+Q_diff = 5.06778e-05
 l_def  = 1
 
 At end       of timestep # 85
@@ -2876,23 +2876,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.44828e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.28163e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.489e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.0016504
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.48881e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.0016503
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999975
 J_max = 1.00002
 t      = 0.0135156
-A_in   = 1.56166e-05
-A_disp = 1.5284e-05
-A_diff = 3.32607e-07
-Q_in   = 0.00342984
-Q_disp = 0.00337854
-Q_diff = 5.13036e-05
+A_in   = 1.56159e-05
+A_disp = 1.52836e-05
+A_diff = 3.32345e-07
+Q_in   = 0.00342971
+Q_disp = 0.00337845
+Q_diff = 5.12552e-05
 l_def  = 1
 
 At end       of timestep # 86
@@ -2909,23 +2909,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.46099e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.28956e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.60936e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00170649
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.60916e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00170639
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999975
 J_max = 1.00002
 t      = 0.0136719
-A_in   = 1.61587e-05
-A_disp = 1.5818e-05
-A_diff = 3.40674e-07
-Q_in   = 0.00350814
-Q_disp = 0.00345619
-Q_diff = 5.19566e-05
+A_in   = 1.61579e-05
+A_disp = 1.58175e-05
+A_diff = 3.40405e-07
+Q_in   = 0.00350801
+Q_disp = 0.0034561
+Q_diff = 5.19089e-05
 l_def  = 1
 
 At end       of timestep # 87
@@ -2942,23 +2942,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.31353e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.30064e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.73059e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.0017638
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.73039e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.0017637
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999974
 J_max = 1.00002
 t      = 0.0138281
-A_in   = 1.6713e-05
-A_disp = 1.63642e-05
-A_diff = 3.48845e-07
-Q_in   = 0.00358737
-Q_disp = 0.00353474
-Q_diff = 5.26302e-05
+A_in   = 1.67122e-05
+A_disp = 1.63637e-05
+A_diff = 3.48569e-07
+Q_in   = 0.00358724
+Q_disp = 0.00353465
+Q_diff = 5.25885e-05
 l_def  = 1
 
 At end       of timestep # 88
@@ -2975,23 +2975,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.32285e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.30831e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.85271e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00182233
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.8525e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00182222
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999973
 J_max = 1.00002
 t      = 0.0139844
-A_in   = 1.72798e-05
-A_disp = 1.69227e-05
-A_diff = 3.57114e-07
-Q_in   = 0.00366754
-Q_disp = 0.00361432
-Q_diff = 5.32173e-05
+A_in   = 1.7279e-05
+A_disp = 1.69222e-05
+A_diff = 3.56832e-07
+Q_in   = 0.00366741
+Q_disp = 0.00361423
+Q_diff = 5.3183e-05
 l_def  = 1
 
 At end       of timestep # 89
@@ -3008,23 +3008,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.56622e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.31152e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.97568e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00188208
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 5.97547e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00188198
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999972
 J_max = 1.00002
 t      = 0.0141406
-A_in   = 1.78592e-05
-A_disp = 1.74937e-05
-A_diff = 3.65472e-07
-Q_in   = 0.00374863
-Q_disp = 0.00369487
-Q_diff = 5.37618e-05
+A_in   = 1.78584e-05
+A_disp = 1.74932e-05
+A_diff = 3.65185e-07
+Q_in   = 0.00374851
+Q_disp = 0.00369478
+Q_diff = 5.3732e-05
 l_def  = 1
 
 At end       of timestep # 90
@@ -3041,23 +3041,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.57409e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.54249e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.09951e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00194308
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.09929e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00194297
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999971
 J_max = 1.00002
 t      = 0.0142969
-A_in   = 1.84513e-05
-A_disp = 1.80774e-05
-A_diff = 3.73919e-07
-Q_in   = 0.0038306
-Q_disp = 0.00377624
-Q_diff = 5.43591e-05
+A_in   = 1.84505e-05
+A_disp = 1.80768e-05
+A_diff = 3.73627e-07
+Q_in   = 0.00383047
+Q_disp = 0.00377614
+Q_diff = 5.43279e-05
 l_def  = 1
 
 At end       of timestep # 91
@@ -3074,23 +3074,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58924e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.56209e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.22417e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00200532
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.22395e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00200521
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999971
 J_max = 1.00002
 t      = 0.0144531
-A_in   = 1.90563e-05
-A_disp = 1.86739e-05
-A_diff = 3.82459e-07
-Q_in   = 0.00391337
-Q_disp = 0.00385842
-Q_diff = 5.49474e-05
+A_in   = 1.90555e-05
+A_disp = 1.86733e-05
+A_diff = 3.82161e-07
+Q_in   = 0.00391324
+Q_disp = 0.00385833
+Q_diff = 5.49097e-05
 l_def  = 1
 
 At end       of timestep # 92
@@ -3107,23 +3107,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.6045e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.57848e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.34964e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00206881
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.34942e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.0020687
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.99997
 J_max = 1.00002
 t      = 0.0146094
-A_in   = 1.96743e-05
-A_disp = 1.92832e-05
-A_diff = 3.9108e-07
-Q_in   = 0.00399692
-Q_disp = 0.00394151
-Q_diff = 5.54044e-05
+A_in   = 1.96734e-05
+A_disp = 1.92826e-05
+A_diff = 3.90776e-07
+Q_in   = 0.00399677
+Q_disp = 0.00394142
+Q_diff = 5.53588e-05
 l_def  = 1
 
 At end       of timestep # 93
@@ -3140,23 +3140,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.61282e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58488e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.47588e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00213357
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.47566e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00213346
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999969
 J_max = 1.00002
 t      = 0.0147656
-A_in   = 2.03054e-05
-A_disp = 1.99056e-05
-A_diff = 3.99767e-07
-Q_in   = 0.00408125
-Q_disp = 0.00402547
-Q_diff = 5.5786e-05
+A_in   = 2.03045e-05
+A_disp = 1.99051e-05
+A_diff = 3.99455e-07
+Q_in   = 0.0040811
+Q_disp = 0.00402537
+Q_diff = 5.57354e-05
 l_def  = 1
 
 At end       of timestep # 94
@@ -3173,23 +3173,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.61513e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58343e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.60287e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.0021996
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.60264e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00219949
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999968
 J_max = 1.00002
 t      = 0.0149219
-A_in   = 2.09498e-05
-A_disp = 2.05412e-05
-A_diff = 4.08521e-07
-Q_in   = 0.00416643
-Q_disp = 0.00411017
-Q_diff = 5.62645e-05
+A_in   = 2.09488e-05
+A_disp = 2.05406e-05
+A_diff = 4.08201e-07
+Q_in   = 0.00416628
+Q_disp = 0.00411007
+Q_diff = 5.62145e-05
 l_def  = 1
 
 At end       of timestep # 95
@@ -3206,23 +3206,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.61629e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.58053e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.73059e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00226691
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.73036e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00226679
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999967
 J_max = 1.00002
 t      = 0.0150781
-A_in   = 2.16075e-05
-A_disp = 2.11901e-05
-A_diff = 4.1736e-07
-Q_in   = 0.00425252
-Q_disp = 0.00419564
-Q_diff = 5.68749e-05
+A_in   = 2.16065e-05
+A_disp = 2.11895e-05
+A_diff = 4.17033e-07
+Q_in   = 0.00425237
+Q_disp = 0.00419554
+Q_diff = 5.68305e-05
 l_def  = 1
 
 At end       of timestep # 96
@@ -3239,23 +3239,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.6155e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.57725e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.85906e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.0023355
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.85882e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00233538
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999967
 J_max = 1.00002
 t      = 0.0152344
-A_in   = 2.22788e-05
-A_disp = 2.18525e-05
-A_diff = 4.26296e-07
-Q_in   = 0.00433955
-Q_disp = 0.00428204
-Q_diff = 5.7515e-05
+A_in   = 2.22778e-05
+A_disp = 2.18518e-05
+A_diff = 4.25963e-07
+Q_in   = 0.00433941
+Q_disp = 0.00428193
+Q_diff = 5.74776e-05
 l_def  = 1
 
 At end       of timestep # 97
@@ -3272,23 +3272,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.61063e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.57318e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.98826e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00240538
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 6.98802e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00240526
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999966
 J_max = 1.00002
 t      = 0.0153906
-A_in   = 2.29637e-05
-A_disp = 2.25283e-05
-A_diff = 4.35333e-07
-Q_in   = 0.00442752
-Q_disp = 0.00436936
-Q_diff = 5.81601e-05
+A_in   = 2.29627e-05
+A_disp = 2.25277e-05
+A_diff = 4.34995e-07
+Q_in   = 0.00442738
+Q_disp = 0.00436925
+Q_diff = 5.81267e-05
 l_def  = 1
 
 At end       of timestep # 98
@@ -3305,23 +3305,23 @@ IBHierarchyIntegrator::advanceHierarchy(): integrating hierarchy
 IBHierarchyIntegrator::integrateHierarchy(): computing Lagrangian force
 IBHierarchyIntegrator::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid
 IBHierarchyIntegrator::integrateHierarchy(): solving the incompressible Navier-Stokes equations
-INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.60742e-13
+INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 1.57399e-13
 IBHierarchyIntegrator::integrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
 IBHierarchyIntegrator::integrateHierarchy(): performing Lagrangian midpoint-rule step
 IBHierarchyIntegrator::postprocessIntegrateHierarchy(): interpolating Eulerian velocity to the Lagrangian mesh
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 7.1182e-05
-IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00247656
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): CFL number = 7.11796e-05
+IBHierarchyIntegrator::postprocessIntegrateHierarchy(): Eulerian estimate of upper bound on IB point displacement since last regrid = 0.00247644
 IBHierarchyIntegrator::advanceHierarchy(): synchronizing updated data
 IBHierarchyIntegrator::advanceHierarchy(): resetting time dependent data
 J_min = 0.999965
 J_max = 1.00002
 t      = 0.0155469
-A_in   = 2.36624e-05
-A_disp = 2.32179e-05
-A_diff = 4.44477e-07
-Q_in   = 0.00451638
-Q_disp = 0.00445751
-Q_diff = 5.88734e-05
+A_in   = 2.36614e-05
+A_disp = 2.32173e-05
+A_diff = 4.44133e-07
+Q_in   = 0.00451624
+Q_disp = 0.0044574
+Q_diff = 5.88387e-05
 l_def  = 1
 
 At end       of timestep # 99
