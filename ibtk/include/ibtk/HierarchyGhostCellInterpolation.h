@@ -43,12 +43,10 @@
 
 namespace IBTK
 {
-class CartCellRobinPhysBdryOp;
-class CartExtrapPhysBdryOp;
-class CartSideRobinPhysBdryOp;
 namespace detail
 {
 class CoarseFineGhostFill;
+class PhysicalBoundaryGhostFill;
 } // namespace detail
 } // namespace IBTK
 namespace SAMRAI
@@ -454,9 +452,8 @@ private:
     std::vector<int> d_cf_stencil_widths;
 
     // Cached physical boundary condition handlers.
-    std::vector<SAMRAI::tbox::Pointer<CartExtrapPhysBdryOp>> d_extrap_bc_ops;
-    std::vector<SAMRAI::tbox::Pointer<CartCellRobinPhysBdryOp>> d_cc_robin_bc_ops;
-    std::vector<SAMRAI::tbox::Pointer<CartSideRobinPhysBdryOp>> d_sc_robin_bc_ops;
+    std::vector<std::unique_ptr<detail::PhysicalBoundaryGhostFill>> d_extrap_fills;
+    std::vector<std::unique_ptr<detail::PhysicalBoundaryGhostFill>> d_robin_fills;
 };
 } // namespace IBTK
 

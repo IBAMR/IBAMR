@@ -22,22 +22,12 @@
 
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 
-#include <tbox/Array.h>
-
 #include <ComponentSelector.h>
 #include <IntVector.h>
 
+#include <memory>
 #include <set>
 #include <vector>
-
-namespace SAMRAI
-{
-namespace hier
-{
-template <int DIM>
-class BoundaryBox;
-} // namespace hier
-} // namespace SAMRAI
 
 namespace SAMRAI
 {
@@ -52,6 +42,14 @@ template <int DIM>
 class RobinBcCoefStrategy;
 } // namespace solv
 } // namespace SAMRAI
+
+namespace IBTK
+{
+namespace detail
+{
+class PhysicalBoundaryGhostFill;
+} // namespace detail
+} // namespace IBTK
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 
@@ -264,37 +262,9 @@ private:
      */
     CartCellRobinPhysBdryOp& operator=(const CartCellRobinPhysBdryOp& that) = delete;
 
-    /*!
-     * \brief Set the boundary conditions along the co-dimension one boundary.
-     */
-    void fillGhostCellValuesCodim1(int patch_data_idx,
-                                   const SAMRAI::tbox::Array<SAMRAI::hier::BoundaryBox<NDIM>>& physical_codim1_boxes,
-                                   double fill_time,
-                                   const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill,
-                                   SAMRAI::hier::Patch<NDIM>& patch,
-                                   bool adjoint_op);
-
-    /*!
-     * \brief Set the boundary conditions along the co-dimension two boundary.
-     */
-    void fillGhostCellValuesCodim2(int patch_data_idx,
-                                   const SAMRAI::tbox::Array<SAMRAI::hier::BoundaryBox<NDIM>>& physical_codim2_boxes,
-                                   const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill,
-                                   const SAMRAI::hier::Patch<NDIM>& patch,
-                                   bool adjoint_op);
-
-#if (NDIM > 2)
-    /*!
-     * \brief Set the boundary conditions along the co-dimension three boundary.
-     */
-    void fillGhostCellValuesCodim3(int patch_data_idx,
-                                   const SAMRAI::tbox::Array<SAMRAI::hier::BoundaryBox<NDIM>>& physical_codim3_boxes,
-                                   const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill,
-                                   const SAMRAI::hier::Patch<NDIM>& patch,
-                                   bool adjoint_op);
-#endif
-
     std::string d_type = "LINEAR";
+
+    std::unique_ptr<detail::PhysicalBoundaryGhostFill> d_fill;
 };
 } // namespace IBTK
 
