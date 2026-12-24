@@ -486,6 +486,16 @@ public:
 
 protected:
     /*!
+     * \brief Constructor for a derived class that applies a difference stencil of width \a extra_ghost_width to
+     * interpolated or spread Eulerian data in the ghost cells. The minimum ghost cell width of the Eulerian data is \a
+     * extra_ghost_width wider than the kernel functions require, and the Lagrangian index data are at least that wide.
+     */
+    IBMethod(std::string object_name,
+             SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+             bool register_for_restart,
+             int extra_ghost_width);
+
+    /*!
      * Get the current structure position data.
      *
      * data_time must be equal to one of current time, new time, or half time. If this condition is met, X_data is set

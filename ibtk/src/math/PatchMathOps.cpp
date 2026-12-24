@@ -1560,7 +1560,8 @@ namespace IBTK
 void
 PatchMathOps::curl(Pointer<CellData<NDIM, double>> dst,
                    const Pointer<CellData<NDIM, double>> src,
-                   const Pointer<Patch<NDIM>> patch) const
+                   const Pointer<Patch<NDIM>> patch,
+                   const int ghost_width) const
 {
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
     const double* const dx = pgeom->getDx();
@@ -1572,6 +1573,9 @@ PatchMathOps::curl(Pointer<CellData<NDIM, double>> dst,
     const int U_ghosts = (src->getGhostCellWidth()).max();
 
     const Box<NDIM>& patch_box = patch->getBox();
+
+    // The kernel computes dst on box. With the ghost widths reduced by ghost_width, it describes the same arrays.
+    const Box<NDIM> box = Box<NDIM>::grow(patch_box, ghost_width);
 
 #if !defined(NDEBUG)
     if (W_ghosts != (dst->getGhostCellWidth()).min())
@@ -1595,7 +1599,13 @@ PatchMathOps::curl(Pointer<CellData<NDIM, double>> dst,
     const Box<NDIM>& U_box = src->getGhostBox();
     const Box<NDIM> U_box_shrunk = Box<NDIM>::grow(U_box, -1);
 
-    if ((!U_box_shrunk.contains(patch_box.lower())) || (!U_box_shrunk.contains(patch_box.upper())))
+    if (ghost_width < 0 || ghost_width > W_ghosts)
+    {
+        TBOX_ERROR("PatchMathOps::curl():\n"
+                   << "  ghost_width is negative or exceeds the ghost cell width of dst\n");
+    }
+
+    if ((!U_box_shrunk.contains(box.lower())) || (!U_box_shrunk.contains(box.upper())))
     {
         TBOX_ERROR("PatchMathOps::curl():\n"
                    << "  src has insufficient ghost cell width" << std::endl);
@@ -1639,16 +1649,16 @@ PatchMathOps::curl(Pointer<CellData<NDIM, double>> dst,
 #endif
 
     C_TO_C_CURL_FC(W,
-                   W_ghosts,
+                   W_ghosts - ghost_width,
                    U,
-                   U_ghosts,
-                   patch_box.lower(0),
-                   patch_box.upper(0),
-                   patch_box.lower(1),
-                   patch_box.upper(1),
+                   U_ghosts - ghost_width,
+                   box.lower(0),
+                   box.upper(0),
+                   box.lower(1),
+                   box.upper(1),
 #if (NDIM == 3)
-                   patch_box.lower(2),
-                   patch_box.upper(2),
+                   box.lower(2),
+                   box.upper(2),
 #endif
                    dx);
     return;
@@ -1937,7 +1947,8 @@ PatchMathOps::curl(Pointer<CellData<NDIM, double>> dst,
 void
 PatchMathOps::curl(Pointer<SideData<NDIM, double>> dst,
                    const Pointer<SideData<NDIM, double>> src,
-                   const Pointer<Patch<NDIM>> patch) const
+                   const Pointer<Patch<NDIM>> patch,
+                   const int ghost_width) const
 {
 #if (NDIM != 3)
     TBOX_ERROR("PatchMathOps::curl():\n"
@@ -1945,6 +1956,7 @@ PatchMathOps::curl(Pointer<SideData<NDIM, double>> dst,
     NULL_USE(dst);
     NULL_USE(src);
     NULL_USE(patch);
+    NULL_USE(ghost_width);
 #endif
 #if (NDIM == 3)
     const Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
@@ -1961,6 +1973,9 @@ PatchMathOps::curl(Pointer<SideData<NDIM, double>> dst,
     const int u_ghosts = (src->getGhostCellWidth()).max();
 
     const Box<NDIM>& patch_box = patch->getBox();
+
+    // The kernel computes dst on box. With the ghost widths reduced by ghost_width, it describes the same arrays.
+    const Box<NDIM> box = Box<NDIM>::grow(patch_box, ghost_width);
 
 #if !defined(NDEBUG)
     if (w_ghosts != (dst->getGhostCellWidth()).min())
@@ -1984,7 +1999,13 @@ PatchMathOps::curl(Pointer<SideData<NDIM, double>> dst,
     const Box<NDIM>& U_box = src->getGhostBox();
     const Box<NDIM> U_box_shrunk = Box<NDIM>::grow(U_box, -1);
 
-    if ((!U_box_shrunk.contains(patch_box.lower())) || (!U_box_shrunk.contains(patch_box.upper())))
+    if (ghost_width < 0 || ghost_width > w_ghosts)
+    {
+        TBOX_ERROR("PatchMathOps::curl():\n"
+                   << "  ghost_width is negative or exceeds the ghost cell width of dst\n");
+    }
+
+    if ((!U_box_shrunk.contains(box.lower())) || (!U_box_shrunk.contains(box.upper())))
     {
         TBOX_ERROR("PatchMathOps::curl():\n"
                    << "  src has insufficient ghost cell width" << std::endl);
@@ -2006,17 +2027,17 @@ PatchMathOps::curl(Pointer<SideData<NDIM, double>> dst,
     S_TO_S_CURL_FC(w0,
                    w1,
                    w2,
-                   w_ghosts,
+                   w_ghosts - ghost_width,
                    u0,
                    u1,
                    u2,
-                   u_ghosts,
-                   patch_box.lower(0),
-                   patch_box.upper(0),
-                   patch_box.lower(1),
-                   patch_box.upper(1),
-                   patch_box.lower(2),
-                   patch_box.upper(2),
+                   u_ghosts - ghost_width,
+                   box.lower(0),
+                   box.upper(0),
+                   box.lower(1),
+                   box.upper(1),
+                   box.lower(2),
+                   box.upper(2),
                    dx);
 #endif
     return;

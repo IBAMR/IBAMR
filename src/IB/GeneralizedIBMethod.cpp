@@ -19,12 +19,12 @@
 #include <ibamr/IBMethod.h>
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
-#include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTK_CHKERRQ.h>
 #include <ibtk/LData.h>
 #include <ibtk/LDataManager.h>
 #include <ibtk/LInitStrategy.h>
 #include <ibtk/LSiloDataWriter.h>
+#include <ibtk/PatchMathOps.h>
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Database.h>
@@ -39,6 +39,7 @@
 
 #include <BasePatchHierarchy.h>
 #include <BasePatchLevel.h>
+#include <CellData.h>
 #include <CellVariable.h>
 #include <CoarsenSchedule.h>
 #include <GriddingAlgorithm.h>
@@ -50,6 +51,7 @@
 #include <RefineAlgorithm.h>
 #include <RefineOperator.h>
 #include <RefineSchedule.h>
+#include <SideData.h>
 #include <SideVariable.h>
 #include <Variable.h>
 #include <VariableContext.h>
@@ -82,12 +84,59 @@ namespace
 {
 // Version of GeneralizedIBMethod restart file data.
 static const int GENERALIZED_IB_METHOD_VERSION = 1;
+
+// The curl reads values one cell away, so the ghost cell widths are one cell wider than the kernel functions require.
+static const int CURL_STENCIL_WIDTH = 1;
+
+// Set dst = curl(src)/2 on the levels that contain Lagrangian data, in the patch boxes and in the ghost cells of dst
+// within one cell less than its ghost cell width, and set dst to zero elsewhere. src needs at least the ghost cell
+// width of dst, filled.
+void
+compute_half_curl(const int dst_idx,
+                  const int src_idx,
+                  PatchHierarchy<NDIM>& hierarchy,
+                  const LDataManager& l_data_manager,
+                  HierarchyDataOpsReal<NDIM, double>& hier_data_ops)
+{
+    hier_data_ops.setToScalar(dst_idx, 0.0, /*interior_only*/ false);
+    PatchMathOps patch_math_ops;
+    for (int ln = 0; ln <= hierarchy.getFinestLevelNumber(); ++ln)
+    {
+        if (!l_data_manager.levelContainsLagrangianData(ln)) continue;
+        Pointer<PatchLevel<NDIM>> level = hierarchy.getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            Pointer<PatchData<NDIM>> dst_data = patch->getPatchData(dst_idx);
+            const int ghost_width = dst_data->getGhostCellWidth().max() - CURL_STENCIL_WIDTH;
+            Pointer<CellData<NDIM, double>> dst_cc_data = dst_data;
+            Pointer<SideData<NDIM, double>> dst_sc_data = dst_data;
+            if (dst_cc_data)
+            {
+                Pointer<CellData<NDIM, double>> src_cc_data = patch->getPatchData(src_idx);
+                patch_math_ops.curl(dst_cc_data, src_cc_data, patch, ghost_width);
+            }
+            else if (dst_sc_data)
+            {
+                Pointer<SideData<NDIM, double>> src_sc_data = patch->getPatchData(src_idx);
+                patch_math_ops.curl(dst_sc_data, src_sc_data, patch, ghost_width);
+            }
+            else
+            {
+                TBOX_ERROR("GeneralizedIBMethod::compute_half_curl():\n"
+                           << "  unsupported data centering\n");
+            }
+        }
+    }
+    hier_data_ops.scale(dst_idx, 0.5, dst_idx, /*interior_only*/ false);
+    return;
+} // compute_half_curl
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
 GeneralizedIBMethod::GeneralizedIBMethod(std::string object_name, Pointer<Database> input_db, bool register_for_restart)
-    : IBMethod(std::move(object_name), input_db, register_for_restart)
+    : IBMethod(std::move(object_name), input_db, register_for_restart, CURL_STENCIL_WIDTH)
 {
     // NOTE: Parent class constructor registers class with the restart manager,
     // sets object name.
@@ -116,7 +165,6 @@ GeneralizedIBMethod::registerEulerianVariables()
     IBMethod::registerEulerianVariables();
 
     const IntVector<NDIM> ib_ghosts = getMinimumGhostCellWidth();
-    const IntVector<NDIM> no_ghosts = 0;
 
     Pointer<Variable<NDIM>> u_var = d_ib_solver->getVelocityVariable();
     Pointer<CellVariable<NDIM, double>> u_cc_var = u_var;
@@ -138,7 +186,7 @@ GeneralizedIBMethod::registerEulerianVariables()
         TBOX_ERROR(d_object_name << "::registerEulerianVariables():\n"
                                  << "  unsupported velocity data centering" << std::endl);
     }
-    registerVariable(d_f_idx, d_f_var, no_ghosts, d_ib_solver->getScratchContext());
+    registerVariable(d_f_idx, d_f_var, ib_ghosts, d_ib_solver->getScratchContext());
     registerVariable(d_w_idx, d_w_var, ib_ghosts, d_ib_solver->getScratchContext());
     registerVariable(d_n_idx, d_n_var, ib_ghosts, d_ib_solver->getScratchContext());
     return;
@@ -149,16 +197,8 @@ GeneralizedIBMethod::registerEulerianCommunicationAlgorithms()
 {
     IBMethod::registerEulerianCommunicationAlgorithms();
 
-    Pointer<RefineAlgorithm<NDIM>> refine_alg;
-    Pointer<RefineOperator<NDIM>> refine_op;
-
-    refine_alg = new RefineAlgorithm<NDIM>();
-    refine_op = nullptr;
-    refine_alg->registerRefine(d_w_idx, d_w_idx, d_w_idx, refine_op);
-    registerGhostfillRefineAlgorithm(d_object_name + "::w", refine_alg);
-
-    refine_alg = new RefineAlgorithm<NDIM>();
-    refine_op = nullptr;
+    Pointer<RefineAlgorithm<NDIM>> refine_alg = new RefineAlgorithm<NDIM>();
+    Pointer<RefineOperator<NDIM>> refine_op = nullptr;
     refine_alg->registerRefine(d_n_idx, d_n_idx, d_n_idx, refine_op);
     registerGhostfillRefineAlgorithm(d_object_name + "::n", refine_alg);
     return;
@@ -268,33 +308,17 @@ GeneralizedIBMethod::interpolateVelocity(const int u_data_idx,
     }
     TBOX_ASSERT(W_data);
 
-    Pointer<Variable<NDIM>> u_var = d_ib_solver->getVelocityVariable();
-    Pointer<CellVariable<NDIM, double>> u_cc_var = u_var;
-    Pointer<SideVariable<NDIM, double>> u_sc_var = u_var;
-    if (u_cc_var)
-    {
-        Pointer<CellVariable<NDIM, double>> w_cc_var = d_w_var;
-        getHierarchyMathOps()->curl(d_w_idx, w_cc_var, u_data_idx, u_cc_var, nullptr, data_time);
-    }
-    else if (u_sc_var)
-    {
-        Pointer<SideVariable<NDIM, double>> w_sc_var = d_w_var;
-        getHierarchyMathOps()->curl(d_w_idx, w_sc_var, u_data_idx, u_sc_var, nullptr, data_time);
-    }
-    else
-    {
-        TBOX_ERROR(d_object_name << "::interpolateVelocity():\n"
-                                 << "  unsupported velocity data centering" << std::endl);
-    }
+    // Interpolating the linear velocities filled the ghost cells of u, including those beyond the physical boundaries,
+    // so the angular velocities are computed in the ghost cells too and need no ghost cell filling.
+    compute_half_curl(d_w_idx, u_data_idx, *d_hierarchy, *d_l_data_manager, *getVelocityHierarchyDataOps());
     std::vector<Pointer<LData>>* X_LE_data;
     bool* X_LE_needs_ghost_fill;
     getLECouplingPositionData(&X_LE_data, &X_LE_needs_ghost_fill, data_time);
-    getVelocityHierarchyDataOps()->scale(d_w_idx, 0.5, d_w_idx);
     d_l_data_manager->interp(d_w_idx,
                              *W_data,
                              *X_LE_data,
                              std::vector<Pointer<CoarsenSchedule<NDIM>>>(),
-                             getGhostfillRefineSchedules(d_object_name + "::w"),
+                             std::vector<Pointer<RefineSchedule<NDIM>>>(),
                              data_time);
     resetAnchorPointValues(*W_data,
                            /*coarsest_ln*/ 0,
@@ -521,11 +545,13 @@ GeneralizedIBMethod::spreadForce(const int f_data_idx,
     std::vector<Pointer<LData>>* X_LE_data;
     bool* X_LE_needs_ghost_fill;
     getLECouplingPositionData(&X_LE_data, &X_LE_needs_ghost_fill, data_time);
+    // Without a physical boundary operator, spreading also sets the torque density in the ghost cells beyond the
+    // physical boundaries.
     getVelocityHierarchyDataOps()->setToScalar(d_n_idx, 0.0, false);
     d_l_data_manager->spread(d_n_idx,
                              *N_data,
                              *X_LE_data,
-                             f_phys_bdry_op,
+                             /*f_phys_bdry_op*/ nullptr,
                              std::vector<Pointer<RefineSchedule<NDIM>>>(),
                              data_time,
                              *N_needs_ghost_fill,
@@ -541,27 +567,27 @@ GeneralizedIBMethod::spreadForce(const int f_data_idx,
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
         n_ghostfill_scheds[ln]->fillData(data_time);
     }
-    Pointer<Variable<NDIM>> u_var = d_ib_solver->getVelocityVariable();
-    Pointer<CellVariable<NDIM, double>> u_cc_var = u_var;
-    Pointer<SideVariable<NDIM, double>> u_sc_var = u_var;
-    if (u_cc_var)
+    // The angular velocities are interpolated from the curl of the extended velocity, so the transpose computes the
+    // curl of the torque density beyond the physical boundaries too and then folds that force into the domain. The
+    // torque density itself is not folded: its extension differs from that of the velocity.
+    compute_half_curl(d_f_idx, d_n_idx, *d_hierarchy, *d_l_data_manager, *getVelocityHierarchyDataOps());
+    if (f_phys_bdry_op)
     {
-        Pointer<CellVariable<NDIM, double>> f_cc_var = d_f_var;
-        Pointer<CellVariable<NDIM, double>> n_cc_var = d_n_var;
-        getHierarchyMathOps()->curl(d_f_idx, f_cc_var, d_n_idx, n_cc_var, nullptr, data_time);
+        f_phys_bdry_op->setPatchDataIndex(d_f_idx);
+        for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+        {
+            if (!d_l_data_manager->levelContainsLagrangianData(ln)) continue;
+            Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<PatchData<NDIM>> f_data = patch->getPatchData(d_f_idx);
+                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
+            }
+        }
+        f_phys_bdry_op->setPatchDataIndex(f_data_idx);
     }
-    else if (u_sc_var)
-    {
-        Pointer<SideVariable<NDIM, double>> f_sc_var = d_f_var;
-        Pointer<SideVariable<NDIM, double>> n_sc_var = d_n_var;
-        getHierarchyMathOps()->curl(d_f_idx, f_sc_var, d_n_idx, n_sc_var, nullptr, data_time);
-    }
-    else
-    {
-        TBOX_ERROR(d_object_name << "::spreadForce():\n"
-                                 << "  unsupported velocity data centering" << std::endl);
-    }
-    getVelocityHierarchyDataOps()->axpy(f_data_idx, 0.5, d_f_idx, f_data_idx);
+    getVelocityHierarchyDataOps()->add(f_data_idx, d_f_idx, f_data_idx);
     return;
 } // spreadForce
 
@@ -602,30 +628,13 @@ GeneralizedIBMethod::initializePatchHierarchy(Pointer<PatchHierarchy<NDIM>> hier
             X_data[ln] = d_l_data_manager->getLData(LDataManager::POSN_DATA_NAME, ln);
             W_data[ln] = d_l_data_manager->getLData("W", ln);
         }
-        Pointer<Variable<NDIM>> u_var = d_ib_solver->getVelocityVariable();
-        Pointer<CellVariable<NDIM, double>> u_cc_var = u_var;
-        Pointer<SideVariable<NDIM, double>> u_sc_var = u_var;
-        if (u_cc_var)
-        {
-            Pointer<CellVariable<NDIM, double>> w_cc_var = d_w_var;
-            getHierarchyMathOps()->curl(d_w_idx, w_cc_var, u_data_idx, u_cc_var, nullptr, init_data_time);
-        }
-        else if (u_sc_var)
-        {
-            Pointer<SideVariable<NDIM, double>> w_sc_var = d_w_var;
-            getHierarchyMathOps()->curl(d_w_idx, w_sc_var, u_data_idx, u_sc_var, nullptr, init_data_time);
-        }
-        else
-        {
-            TBOX_ERROR(d_object_name << "::initializePatchHierarchy():\n"
-                                     << "  unsupported velocity data centering" << std::endl);
-        }
-        getVelocityHierarchyDataOps()->scale(d_w_idx, 0.5, d_w_idx);
+        // As in interpolateVelocity(), interpolating the linear velocities filled the ghost cells of u.
+        compute_half_curl(d_w_idx, u_data_idx, *d_hierarchy, *d_l_data_manager, *getVelocityHierarchyDataOps());
         d_l_data_manager->interp(d_w_idx,
                                  W_data,
                                  X_data,
                                  std::vector<Pointer<CoarsenSchedule<NDIM>>>(),
-                                 getGhostfillRefineSchedules(d_object_name + "::w"),
+                                 std::vector<Pointer<RefineSchedule<NDIM>>>(),
                                  init_data_time);
         resetAnchorPointValues(W_data, coarsest_ln, finest_ln);
     }
