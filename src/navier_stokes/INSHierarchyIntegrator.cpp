@@ -41,6 +41,7 @@
 #include <tbox/RestartManager.h>
 #include <tbox/Utilities.h>
 
+#include <BoundaryBox.h>
 #include <CellData.h>
 #include <FaceVariable.h>
 #include <HierarchyCellDataOpsReal.h>
@@ -49,6 +50,7 @@
 #include <MultiblockDataTranslator.h>
 #include <Patch.h>
 #include <PatchData.h>
+#include <PatchGeometry.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
 #include <RobinBcCoefStrategy.h>
@@ -228,6 +230,52 @@ INSHierarchyIntegrator::getTractionBcType() const
 {
     return d_traction_bc_type;
 } // getTractionBcType
+
+void
+INSHierarchyIntegrator::preprocessIntegrateHierarchy(const double current_time,
+                                                     const double new_time,
+                                                     const int num_cycles)
+{
+    HierarchyIntegrator::preprocessIntegrateHierarchy(current_time, new_time, num_cycles);
+
+    // With one ghost cell, the coarse-fine fills of a TRACTION boundary with b != 0 lack the second layer, and the IB
+    // methods would interpolate NaN velocities at IB points next to that boundary that have moved out of their patch
+    // since the last regrid. The coarsest-level patches cover every side of the domain, so the processes together
+    // check all of it.
+    if (!d_uses_traction_ghost_cell_width || *d_uses_traction_ghost_cell_width || d_traction_bc_type != TRACTION)
+    {
+        return;
+    }
+    Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(0);
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        Pointer<PatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+        if (!pgeom->getTouchesRegularBoundary()) continue;
+        const Array<BoundaryBox<NDIM>>& bdry_boxes = pgeom->getCodimensionBoundaries(1);
+        for (int k = 0; k < bdry_boxes.size(); ++k)
+        {
+            for (const double time : { current_time, new_time })
+            {
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    if (d_bc_coefs[d] && detail::has_nonzero_robin_b(d_bc_coefs[d], d, *patch, bdry_boxes[k], time))
+                    {
+                        TBOX_ERROR(d_object_name << "::preprocessIntegrateHierarchy():\n"
+                                                 << "  the velocity has TRACTION conditions with b != 0 on the "
+                                                    "physical boundary with location index "
+                                                 << bdry_boxes[k].getLocationIndex() << " at time " << time
+                                                 << ", but its data have one ghost cell, because there were no such "
+                                                    "conditions at the start or restart of the run\n"
+                                                 << "  set the input key use_traction_ghost_cell_width = TRUE so that "
+                                                    "such a boundary may appear later\n");
+                    }
+                }
+            }
+        }
+    }
+    return;
+} // preprocessIntegrateHierarchy
 
 bool
 INSHierarchyIntegrator::usesTractionGhostCellWidth(const CartesianGridGeometry<NDIM>& grid_geom)
