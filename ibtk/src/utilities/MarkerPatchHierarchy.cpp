@@ -46,6 +46,7 @@
 
 #include <mpi.h>
 
+#include <algorithm>
 #include <limits>
 #include <numeric>
 
@@ -62,7 +63,6 @@ static Timer* t_collect_all_markers;
 static Timer* t_forward_euler_step;
 static Timer* t_midpoint_step;
 static Timer* t_trapezoidal_step;
-static Timer* t_prune_and_redistribute;
 
 std::vector<std::vector<hier::Box<NDIM>>>
 compute_nonoverlapping_patch_boxes(const Pointer<BasePatchLevel<NDIM>>& c_level,
@@ -210,8 +210,8 @@ do_interpolation(const int data_idx,
         {
             TBOX_ERROR(
                 "One of the marker points inside a patch did not have its velocity set by interpolation. "
-                "This most likely means that the marker point is outside of its assigned patch, which "
-                "should not happen at this point.");
+                "This most likely means that the marker point has moved more than one cell outside of its "
+                "assigned patch since the last regrid.");
         }
     }
 #endif
@@ -259,41 +259,6 @@ MarkerPatch::contains(const IBTK::Point& position) const
     return false;
 }
 
-std::tuple<std::vector<int>, std::vector<IBTK::Point>, std::vector<IBTK::Vector>>
-MarkerPatch::prune()
-{
-    std::vector<int> indices;
-    std::vector<IBTK::Point> positions;
-    std::vector<IBTK::Vector> velocities;
-    // Prune from the back to the front to avoid moving stored markers
-    for (int index = size() - 1; index >= 0; index--)
-    {
-        IBTK::Point point;
-        IBTK::Point velocity;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            point[d] = d_positions[index * NDIM + d];
-            velocity[d] = d_velocities[index * NDIM + d];
-        }
-        if (!contains(point))
-        {
-            // emplace so that things remain sorted
-            indices.insert(indices.begin(), d_indices[index]);
-            d_indices.erase(d_indices.begin() + index);
-            auto p0 = d_positions.begin() + NDIM * index;
-            auto p1 = d_positions.begin() + NDIM * (index + 1);
-            positions.emplace(positions.begin(), &*p0);
-            d_positions.erase(p0, p1);
-            auto v0 = d_velocities.begin() + NDIM * index;
-            auto v1 = d_velocities.begin() + NDIM * (index + 1);
-            velocities.emplace(velocities.begin(), &*v0);
-            d_velocities.erase(v0, v1);
-        }
-    }
-
-    return std::make_tuple(std::move(indices), std::move(positions), std::move(velocities));
-}
-
 std::tuple<int, IBTK::Point, IBTK::Vector>
 MarkerPatch::operator[](const unsigned int local_index) const
 {
@@ -336,7 +301,6 @@ MarkerPatchHierarchy::MarkerPatchHierarchy(const std::string& name,
     t_forward_euler_step = set_timer("IBTK::MarkerPatchHierarchy::forwardEulerStep()");
     t_midpoint_step = set_timer("IBTK::MarkerPatchHierarchy::midpointStep()");
     t_trapezoidal_step = set_timer("IBTK::MarkerPatchHierarchy::trapezoidalStep()");
-    t_prune_and_redistribute = set_timer("IBTK::MarkerPatchHierarchy::pruneAndRedistribute()");
 
     // Markers are special in that they are not always set up - in particular,
     // someone might want to add them later in a simulation. One possibility
@@ -377,14 +341,35 @@ MarkerPatchHierarchy::reinit(const std::vector<IBTK::Point>& positions, const st
     unsigned int num_emplaced_markers = 0;
     std::vector<bool> marker_emplaced(positions.size());
 
+    // A marker is not moved back into the domain when it crosses a periodic boundary between calls to reinit(), so
+    // that happens here.
+    std::vector<IBTK::Point> wrapped_positions(positions);
+    {
+        const double* const domain_x_lower = grid_geom->getXLower();
+        const double* const domain_x_upper = grid_geom->getXUpper();
+        const IntVector<NDIM> periodic_shift = grid_geom->getPeriodicShift();
+        for (IBTK::Point& X : wrapped_positions)
+        {
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                if (periodic_shift[d])
+                {
+                    const double domain_length = domain_x_upper[d] - domain_x_lower[d];
+                    if (X[d] < domain_x_lower[d]) X[d] += domain_length;
+                    if (X[d] >= domain_x_upper[d]) X[d] -= domain_length;
+                }
+            }
+        }
+    }
+
     auto insert_markers = [&](MarkerPatch& marker_patch)
     {
         for (unsigned int k = 0; k < positions.size(); ++k)
         {
-            if (!marker_emplaced[k] && marker_patch.contains(positions[k]))
+            if (!marker_emplaced[k] && marker_patch.contains(wrapped_positions[k]))
             {
                 marker_emplaced[k] = true;
-                marker_patch.insert(k, positions[k], velocities[k]);
+                marker_patch.insert(k, wrapped_positions[k], velocities[k]);
                 ++num_emplaced_markers;
             }
         }
@@ -451,7 +436,7 @@ MarkerPatchHierarchy::reinit(const std::vector<IBTK::Point>& positions, const st
         const double* const domain_x_upper = grid_geom->getXUpper();
         for (unsigned int k = 0; k < positions.size(); ++k)
         {
-            const auto& position = positions[k];
+            const auto& position = wrapped_positions[k];
             bool point_outside_domain = false;
             for (unsigned int d = 0; d < NDIM; ++d)
                 point_outside_domain =
@@ -825,13 +810,12 @@ MarkerPatchHierarchy::forwardEulerStep(const double dt, const int u_new_idx, con
 
                 // 2. Update the velocities:
                 do_interpolation(u_new_idx, marker_patch.d_positions, patch, kernel, marker_patch.d_velocities);
+                zeroVelocityOfMarkersOutsideDomain(marker_patch.d_positions, marker_patch.d_velocities);
 
                 ++local_patch_num;
             }
         }
     }
-
-    pruneAndRedistribute();
 }
 
 void
@@ -848,6 +832,7 @@ MarkerPatchHierarchy::backwardEulerStep(const double dt, const int u_new_idx, co
             {
                 MarkerPatch& marker_patch = d_marker_patches[ln][local_patch_num];
                 Pointer<Patch<NDIM>> patch = current_level->getPatch(p);
+                const std::vector<double> old_positions(marker_patch.d_positions);
 
                 // 1. Do a forward Euler step:
                 std::vector<double> new_positions(marker_patch.d_positions);
@@ -859,6 +844,7 @@ MarkerPatchHierarchy::backwardEulerStep(const double dt, const int u_new_idx, co
                 // 2. Compute new velocities:
                 std::vector<double> new_velocities(marker_patch.d_velocities);
                 do_interpolation(u_new_idx, new_positions, patch, kernel, new_velocities);
+                zeroVelocityOfMarkersOutsideDomain(old_positions, new_velocities);
 
                 // 3. Update the positions:
                 for (unsigned int i = 0; i < marker_patch.d_positions.size(); ++i)
@@ -868,13 +854,12 @@ MarkerPatchHierarchy::backwardEulerStep(const double dt, const int u_new_idx, co
 
                 // 4. Update the velocities:
                 do_interpolation(u_new_idx, marker_patch.d_positions, patch, kernel, marker_patch.d_velocities);
+                zeroVelocityOfMarkersOutsideDomain(marker_patch.d_positions, marker_patch.d_velocities);
 
                 ++local_patch_num;
             }
         }
     }
-
-    pruneAndRedistribute();
     IBTK_TIMER_STOP(t_forward_euler_step);
 }
 
@@ -896,6 +881,7 @@ MarkerPatchHierarchy::midpointStep(const double dt,
             {
                 MarkerPatch& marker_patch = d_marker_patches[ln][local_patch_num];
                 Pointer<Patch<NDIM>> patch = current_level->getPatch(p);
+                const std::vector<double> old_positions(marker_patch.d_positions);
 
                 // 1. Do a half of a forward Euler step:
                 std::vector<double> half_positions(marker_patch.d_positions);
@@ -907,6 +893,7 @@ MarkerPatchHierarchy::midpointStep(const double dt,
                 // 2. Interpolate midpoint velocity:
                 std::vector<double> half_velocities(marker_patch.d_velocities);
                 do_interpolation(u_half_idx, half_positions, patch, kernel, half_velocities);
+                zeroVelocityOfMarkersOutsideDomain(old_positions, half_velocities);
 
                 // 3. Do a midpoint step:
                 for (unsigned int i = 0; i < marker_patch.d_positions.size(); ++i)
@@ -916,13 +903,12 @@ MarkerPatchHierarchy::midpointStep(const double dt,
 
                 // 4. Interpolate the velocity at the new time:
                 do_interpolation(u_new_idx, marker_patch.d_positions, patch, kernel, marker_patch.d_velocities);
+                zeroVelocityOfMarkersOutsideDomain(marker_patch.d_positions, marker_patch.d_velocities);
 
                 ++local_patch_num;
             }
         }
     }
-
-    pruneAndRedistribute();
     IBTK_TIMER_STOP(t_midpoint_step);
 }
 
@@ -941,6 +927,7 @@ MarkerPatchHierarchy::trapezoidalStep(const double dt, const int u_new_idx, cons
             {
                 MarkerPatch& marker_patch = d_marker_patches[ln][local_patch_num];
                 Pointer<Patch<NDIM>> patch = current_level->getPatch(p);
+                const std::vector<double> old_positions(marker_patch.d_positions);
 
                 // 1. Do a forward Euler step:
                 std::vector<double> new_positions(marker_patch.d_positions);
@@ -952,6 +939,7 @@ MarkerPatchHierarchy::trapezoidalStep(const double dt, const int u_new_idx, cons
                 // 2. Interpolate the velocity at the new time:
                 std::vector<double> new_velocities(marker_patch.d_velocities);
                 do_interpolation(u_new_idx, new_positions, patch, kernel, new_velocities);
+                zeroVelocityOfMarkersOutsideDomain(old_positions, new_velocities);
 
                 // 3. Do a trapezoidal step:
                 for (unsigned int i = 0; i < marker_patch.d_positions.size(); ++i)
@@ -964,172 +952,35 @@ MarkerPatchHierarchy::trapezoidalStep(const double dt, const int u_new_idx, cons
 
                 // 4. Update the velocities:
                 do_interpolation(u_new_idx, marker_patch.d_positions, patch, kernel, marker_patch.d_velocities);
+                zeroVelocityOfMarkersOutsideDomain(marker_patch.d_positions, marker_patch.d_velocities);
 
                 ++local_patch_num;
             }
         }
     }
-
-    pruneAndRedistribute();
     IBTK_TIMER_STOP(t_trapezoidal_step);
 }
 
 void
-MarkerPatchHierarchy::pruneAndRedistribute()
+MarkerPatchHierarchy::zeroVelocityOfMarkersOutsideDomain(const std::vector<double>& positions,
+                                                         std::vector<double>& velocities) const
 {
-    IBTK_TIMER_START(t_prune_and_redistribute);
-    const auto rank = IBTK_MPI::getRank();
-
-    // 1. Collect all markers which have left their respective patches:
-    std::vector<double> moved_positions;
-    std::vector<double> moved_velocities;
-    std::vector<int> moved_indices;
-    for (auto& level_marker_patches : d_marker_patches)
-    {
-        for (auto& marker_patch : level_marker_patches)
-        {
-            const auto moved_markers = marker_patch.prune();
-            const auto n_moved_markers = std::get<0>(moved_markers).size();
-            moved_indices.reserve(moved_indices.size() + n_moved_markers);
-            moved_positions.reserve(moved_indices.size() + n_moved_markers);
-            moved_velocities.reserve(moved_indices.size() + n_moved_markers);
-            for (unsigned int k = 0; k < std::get<0>(moved_markers).size(); ++k)
-            {
-                moved_indices.push_back(std::get<0>(moved_markers)[k]);
-                moved_positions.insert(moved_positions.end(),
-                                       std::get<1>(moved_markers)[k].data(),
-                                       std::get<1>(moved_markers)[k].data() + NDIM);
-                moved_velocities.insert(moved_velocities.end(),
-                                        std::get<2>(moved_markers)[k].data(),
-                                        std::get<2>(moved_markers)[k].data() + NDIM);
-            }
-        }
-    }
-
-    // 2. Communicate data so all processors have all errant marker points:
-    std::vector<double> new_positions;
-    std::vector<double> new_velocities;
-    std::vector<int> new_indices;
-    std::tie(new_positions, new_velocities, new_indices) =
-        collect_markers(moved_positions, moved_velocities, moved_indices);
-
-    // 3. Apply periodicity constraints.
+    TBOX_ASSERT(positions.size() == velocities.size());
     const Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     const double* const domain_x_lower = grid_geom->getXLower();
     const double* const domain_x_upper = grid_geom->getXUpper();
     const IntVector<NDIM> periodic_shift = grid_geom->getPeriodicShift();
-    for (unsigned int k = 0; k < new_indices.size(); ++k)
+    for (unsigned int k = 0; k < positions.size() / NDIM; ++k)
     {
         for (unsigned int d = 0; d < NDIM; ++d)
         {
-            if (periodic_shift[d])
+            const double X = positions[k * NDIM + d];
+            if (!periodic_shift[d] && (X < domain_x_lower[d] || domain_x_upper[d] <= X))
             {
-                double domain_length = domain_x_upper[d] - domain_x_lower[d];
-                double& X = new_positions[k * NDIM + d];
-                if (X < domain_x_lower[d]) X += domain_length;
-                if (X >= domain_x_upper[d]) X -= domain_length;
-                TBOX_ASSERT(X >= domain_x_lower[d] && X < domain_x_upper[d]);
+                std::fill_n(&velocities[k * NDIM], NDIM, 0.0);
+                break;
             }
         }
     }
-
-    // 4. Emplace the marker points.
-    unsigned int num_emplaced_markers = 0;
-    std::vector<bool> marker_emplaced(new_indices.size());
-
-    for (int ln = d_hierarchy->getFinestLevelNumber(); ln >= 0; --ln)
-    {
-        for (MarkerPatch& marker_patch : d_marker_patches[ln])
-        {
-            for (unsigned int k = 0; k < new_indices.size(); ++k)
-            {
-                IBTK::Point position(&new_positions[k * NDIM]);
-                IBTK::Vector velocity(&new_velocities[k * NDIM]);
-                if (!marker_emplaced[k] && marker_patch.contains(position))
-                {
-                    marker_emplaced[k] = true;
-                    marker_patch.insert(new_indices[k], position, velocity);
-                    ++num_emplaced_markers;
-                }
-            }
-        }
-    }
-
-    // 5. Account for points outside the computational domain which could not
-    //    re-enter the domain via a periodic boundary.
-    if (rank == 0)
-    {
-        for (unsigned int k = 0; k < new_indices.size(); ++k)
-        {
-            if (!marker_emplaced[k])
-            {
-                IBTK::Point position(&new_positions[k * NDIM]);
-                // Set external velocities to zero
-                IBTK::Vector velocity;
-                velocity.fill(0.0);
-                bool point_outside_domain = false;
-                for (unsigned int d = 0; d < NDIM; ++d)
-                    point_outside_domain = point_outside_domain ||
-                                           ((position[d] < domain_x_lower[d]) || (domain_x_upper[d] <= position[d]));
-
-                if (point_outside_domain)
-                {
-                    marker_emplaced[k] = true;
-                    d_markers_outside_domain.insert(new_indices[k], position, velocity);
-                    ++num_emplaced_markers;
-                }
-            }
-        }
-    }
-
-    // 6. Check that we accounted for all points.
-#ifndef NDEBUG
-    {
-        const int ierr =
-            MPI_Allreduce(MPI_IN_PLACE, &num_emplaced_markers, 1, MPI_UNSIGNED, MPI_SUM, IBTK_MPI::getCommunicator());
-        TBOX_ASSERT(ierr == 0);
-        TBOX_ASSERT(num_emplaced_markers == new_indices.size());
-    }
-
-    std::vector<unsigned int> marker_check(getNumberOfMarkers());
-    for (int ln = d_hierarchy->getFinestLevelNumber(); ln >= 0; --ln)
-    {
-        for (MarkerPatch& marker_patch : d_marker_patches[ln])
-        {
-            for (unsigned int k = 0; k < marker_patch.size(); ++k)
-            {
-                const auto index = std::get<0>(marker_patch[k]);
-                TBOX_ASSERT(index < long(getNumberOfMarkers()));
-                marker_check[index] += 1;
-            }
-        }
-    }
-    if (rank == 0)
-    {
-        for (unsigned int k = 0; k < d_markers_outside_domain.size(); ++k)
-        {
-            const auto index = std::get<0>(d_markers_outside_domain[k]);
-            TBOX_ASSERT(index < long(getNumberOfMarkers()));
-            marker_check[index] += 1;
-        }
-    }
-    {
-        const int ierr = MPI_Allreduce(
-            MPI_IN_PLACE, marker_check.data(), marker_check.size(), MPI_UNSIGNED, MPI_SUM, IBTK_MPI::getCommunicator());
-        TBOX_ASSERT(ierr == 0);
-    }
-    for (unsigned int i = 0; i < getNumberOfMarkers(); ++i)
-    {
-        if (marker_check[i] != 1)
-        {
-            TBOX_ERROR(d_object_name
-                       << ": Marker point " << i << " is presently owned by " << marker_check[i]
-                       << " patches. The most likely cause of this error is that the CFL number is greater than 1.");
-        }
-    }
-#else
-    NULL_USE(num_emplaced_markers);
-#endif
-    IBTK_TIMER_STOP(t_prune_and_redistribute);
 }
 } // namespace IBTK
