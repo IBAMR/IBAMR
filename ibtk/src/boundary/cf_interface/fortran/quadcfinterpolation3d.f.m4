@@ -1382,10 +1382,10 @@ c
                do k = kbeg,kend
                   do j = 0,jgcw-1
                      do i = ibeg,iend
-                        U(i,bupper(1)+j+1,k) =
-     &                       quad_wgt(+1,j)*U(i,bupper(1)+j+1,k)+
-     &                       quad_wgt( 0,j)*U(i,bupper(1)-1+1,k)+
-     &                       quad_wgt(-1,j)*U(i,bupper(1)-2+1,k)
+                        U(i,blower(1)+j+1,k) =
+     &                       quad_wgt(+1,j)*U(i,blower(1)+j+1,k)+
+     &                       quad_wgt( 0,j)*U(i,blower(1)-1+1,k)+
+     &                       quad_wgt(-1,j)*U(i,blower(1)-2+1,k)
                      enddo
                   enddo
                enddo
@@ -1487,10 +1487,10 @@ c
                do k = 0,kgcw-1
                   do j = jbeg,jend
                      do i = ibeg,iend
-                        U(i,j,bupper(2)+k+1) =
-     &                       quad_wgt(+1,k)*U(i,j,bupper(2)+k+1)+
-     &                       quad_wgt( 0,k)*U(i,j,bupper(2)-1+1)+
-     &                       quad_wgt(-1,k)*U(i,j,bupper(2)-2+1)
+                        U(i,j,blower(2)+k+1) =
+     &                       quad_wgt(+1,k)*U(i,j,blower(2)+k+1)+
+     &                       quad_wgt( 0,k)*U(i,j,blower(2)-1+1)+
+     &                       quad_wgt(-1,k)*U(i,j,blower(2)-2+1)
                      enddo
                   enddo
                enddo
