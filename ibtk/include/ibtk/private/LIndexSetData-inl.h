@@ -29,6 +29,13 @@ namespace IBTK
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
 template <class T>
+inline const std::optional<typename LIndexSetData<T>::LevelGridGeometry>&
+LIndexSetData<T>::getLevelGridGeometry() const
+{
+    return d_level_grid_geometry;
+} // getLevelGridGeometry
+
+template <class T>
 inline const std::vector<int>&
 LIndexSetData<T>::getLagrangianIndices() const
 {

@@ -1,0 +1,3 @@
+Fixed: IBTK::LEInteractor computes the weights of the IB kernels from the cell of the level and the in-cell fraction of each point, so that interpolated values are bitwise independent of the patch layout and the periodic image if the ghost values are. Interpolated and spread values change in the last bits, and the cell chosen for a point exactly between two data points of the PIECEWISE_CONSTANT and DISCONTINUOUS_LINEAR kernels no longer depends on the patch. The overload of IBTK::LIndexSetData::cacheLocalIndices() that takes a periodic shift is deprecated; index data cached with it have no grid geometry, and LEInteractor locates their points in the frame of the patch, as before.
+<br>
+(Boyce Griffith, 2026/12/17)
