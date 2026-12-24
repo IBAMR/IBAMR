@@ -438,8 +438,12 @@ public:
      * \brief Fill coarse-fine boundary and physical boundary ghost cells on all
      * levels of the patch hierarchy.
      *
-     * An out-of-place fill requires the source data to contain the Dirichlet
-     * boundary values.
+     * An out-of-place fill copies the source data to the destination and then
+     * fills the destination in place: the result equals an in-place fill of a
+     * copy of the source, and the source data are not modified. Such a fill
+     * requires a coarsest level of 0. A destination that is not allocated on a
+     * level is allocated for the duration of the fill, as SAMRAI's refine
+     * schedules do for their scratch data.
      */
     void fillData(double fill_time);
 
@@ -465,6 +469,12 @@ private:
      */
     HierarchyGhostCellInterpolation& operator=(const HierarchyGhostCellInterpolation& that) = delete;
 
+    /*!
+     * \brief Determine d_prefill_one_level from the side-centered components
+     * with Robin fills and the patch layout.
+     */
+    void setPrefillOneLevel();
+
     // Boolean indicating whether the operator is initialized.
     bool d_is_initialized = false;
 
@@ -487,7 +497,7 @@ private:
 
     // The refine algorithm, strategy, and schedules of a group of components, and the coarse-fine ghost fill of its
     // components whose coarse-fine interpolation scheme fills ghost values, with the positions of those components in
-    // the transaction components and their destination and source patch data indices. All components share one group
+    // the transaction components and their destination patch data indices. All components share one group
     // unless some component requires a larger stencil width than another has ghost cells; then the components are
     // grouped by ghost width (group_components() in the source file). The coarse-fine ghost fill is declared before the
     // refine schedules, which refer to it, so that it is destroyed after them.
@@ -497,7 +507,7 @@ private:
         int stencil_width = 0; // the stencil width that the group requires at set-up
         std::unique_ptr<detail::CoarseFineGhostFill> cf_fill;
         std::vector<unsigned int> cf_comp_idxs;
-        std::vector<int> cf_data_idxs, cf_input_data_idxs;
+        std::vector<int> cf_data_idxs;
         SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineAlgorithm<NDIM>> refine_alg;
         std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> refine_strategy;
         std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> refine_scheds;
@@ -515,6 +525,10 @@ private:
     // Cached physical boundary condition handlers.
     std::vector<std::unique_ptr<detail::PhysicalBoundaryGhostFill>> d_extrap_fills;
     std::vector<std::unique_ptr<detail::PhysicalBoundaryGhostFill>> d_robin_fills;
+
+    // Whether a fill of level 0 alone sets the side-centered data at Dirichlet boundaries first, because a patch holds
+    // boundary faces in its ghost box without touching the boundary.
+    bool d_prefill_one_level = false;
 };
 } // namespace IBTK
 

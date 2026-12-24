@@ -1,0 +1,2 @@
+Compared 648 values of the in-place and out-of-place fills: 0 differ.
+Compared 16 wall faces in ghost boxes of patches that do not touch the wall: 0 differ from the value of the patch that contains them.
