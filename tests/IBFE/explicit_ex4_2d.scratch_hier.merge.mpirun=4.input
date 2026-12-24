@@ -1,5 +1,7 @@
-// test parameters
-log_scratch_partitioning = TRUE
+test {
+   // test parameters
+   log_scratch_partitioning = TRUE
+}
 
 // additional test parameters
 mesh_file = "explicit_ex4_2d.grid-1.xdr"

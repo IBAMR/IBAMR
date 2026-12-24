@@ -1,6 +1,8 @@
 // additional test parameters
 mesh_file = "explicit_ex4_2d.grid-1.xdr"
-use_amr = TRUE
+test {
+   use_amr = TRUE
+}
 
 // physical parameters
 MU  = 0.01
