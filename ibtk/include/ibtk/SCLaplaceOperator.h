@@ -182,7 +182,8 @@ protected:
     // Type of extrapolation to use at physical boundaries.
     std::string d_bdry_extrap_type = "LINEAR";
 
-    // Whether to enforce consistent interpolated values at Type 2 coarse-fine interface ghost cells.
+    // The option has no effect.
+    IBTK_DEPRECATED("The option consistent_type_2_bdry has no effect.")
     bool d_use_consistent_type_2_bdry = false;
 
 private:
