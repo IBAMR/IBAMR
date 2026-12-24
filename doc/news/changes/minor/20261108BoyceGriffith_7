@@ -1,0 +1,3 @@
+Improved: accumulateFromPhysicalBoundaryData() of IBTK::CartCellRobinPhysBdryOp and IBTK::CartSideRobinPhysBdryOp applies the transpose of the "QUADRATIC" fill, as it does for "LINEAR" interpolation, instead of stopping with an error.
+<br>
+(Boyce Griffith, 2026/11/08)

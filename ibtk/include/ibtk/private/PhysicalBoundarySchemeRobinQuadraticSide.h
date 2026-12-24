@@ -39,8 +39,8 @@ namespace detail
  * With ghost width g, a patch that touches both physical boundaries along an axis must have at least max(2, g) + 1
  * cells along that axis. At edges and corners, it is exact for quadratic functions and uses only the values set at the
  * boundary boxes of lower codimension and the two cells nearest to the corner along each boundary normal, with the
- * corner at the boundary face along the axis of the component. The argument axis must be set. The scheme has no
- * transposes: they stop with an error.
+ * corner at the boundary face along the axis of the component. The argument axis must be set. The scheme provides the
+ * transposes.
  */
 class PhysicalBoundarySchemeRobinQuadraticSide final : public PhysicalBoundarySchemeBoxwise
 {
@@ -68,6 +68,41 @@ protected:
                                          const SAMRAI::hier::BoundaryBox<NDIM>& boundary_fill_box,
                                          int depth,
                                          const PhysicalBoundaryPatchGeometry& patch_geometry) const override;
+
+    void computeGhostValuesTranspose(SAMRAI::pdat::ArrayData<NDIM, double>& data,
+                                     std::optional<int> axis,
+                                     const SAMRAI::hier::BoundaryBox<NDIM>& boundary_fill_box,
+                                     int depth,
+                                     const BoundaryConditionCoefficients* coefficients,
+                                     const PhysicalBoundaryPatchGeometry& patch_geometry) const override;
+
+    void computeEdgeAndCornerGhostValuesTranspose(SAMRAI::pdat::ArrayData<NDIM, double>& data,
+                                                  std::optional<int> axis,
+                                                  const SAMRAI::hier::BoundaryBox<NDIM>& boundary_fill_box,
+                                                  int depth,
+                                                  const PhysicalBoundaryPatchGeometry& patch_geometry) const override;
+
+private:
+    /*!
+     * \brief Apply computeGhostValues() if adjoint_op is 0 and its transpose if adjoint_op is 1.
+     */
+    void computeGhostValuesOrTranspose(SAMRAI::pdat::ArrayData<NDIM, double>& data,
+                                       std::optional<int> axis,
+                                       const SAMRAI::hier::BoundaryBox<NDIM>& boundary_fill_box,
+                                       int depth,
+                                       const BoundaryConditionCoefficients* coefficients,
+                                       const PhysicalBoundaryPatchGeometry& patch_geometry,
+                                       int adjoint_op) const;
+
+    /*!
+     * \brief Apply computeEdgeAndCornerGhostValues() if adjoint_op is 0 and its transpose if adjoint_op is 1.
+     */
+    void computeEdgeAndCornerGhostValuesOrTranspose(SAMRAI::pdat::ArrayData<NDIM, double>& data,
+                                                    std::optional<int> axis,
+                                                    const SAMRAI::hier::BoundaryBox<NDIM>& boundary_fill_box,
+                                                    int depth,
+                                                    const PhysicalBoundaryPatchGeometry& patch_geometry,
+                                                    int adjoint_op) const;
 };
 } // namespace detail
 } // namespace IBTK
