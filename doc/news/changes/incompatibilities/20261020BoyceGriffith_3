@@ -1,0 +1,3 @@
+Changed: IBAMR::INSVCStaggeredHierarchyIntegrator allocates the patch data with the index getInterpolatedLinearOperatorMuPatchDataIndex() only if the viscosity is variable.
+<br>
+(Boyce Griffith, 2026/10/20)

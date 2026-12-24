@@ -190,6 +190,17 @@ public:
     virtual const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& getVelocityBoundaryConditions() const;
 
     /*!
+     * Get the velocity boundary condition specification objects supplied to
+     * registerPhysicalBoundaryConditions(), unchanged. Unlike getVelocityBoundaryConditions(), they are not wrapped.
+     */
+    const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& getRegisteredVelocityBoundaryConditions() const;
+
+    /*!
+     * Get the interpretation of traction boundary conditions on the velocity.
+     */
+    TractionBcType getTractionBcType() const;
+
+    /*!
      * Get a pointer to the pressure boundary condition specification object.
      *
      * \note Implementations may return a nullptr pointer.
@@ -229,6 +240,11 @@ public:
      * @note If \param Q_fcn is not specified, then \f$ \nabla \cdot \mathbf{u}  = 0 \f$ is imposed.
      */
     void registerVelocityDivergenceFunction(SAMRAI::tbox::Pointer<IBTK::CartGridFunction> Q_fcn);
+
+    /*!
+     * Return whether a function that specifies \f$ \nabla \cdot \vect{u} \f$ has been registered.
+     */
+    bool hasVelocityDivergenceFunction() const;
 
     /*!
      * Return a pointer to the fluid velocity variable.

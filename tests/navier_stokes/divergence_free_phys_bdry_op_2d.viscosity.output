@@ -1,0 +1,9 @@
+INSStaggeredHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+(y, E u)   = 33.5107358878
+(E^T y, u) = 33.5107358878
+ghost values checked within width 3 = 276
+largest ghost value = 3.1625
+values that depend on the unfilled faces = 0
+NaN values outside the domain in the fill boxes = 8
