@@ -130,6 +130,9 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -155,6 +158,9 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -180,6 +186,9 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -205,6 +214,9 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(SAMRAI::tbox::Pointer<LData> Q_data,
@@ -230,6 +242,9 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(double* Q_data,
@@ -257,6 +272,9 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(double* Q_data,
@@ -284,6 +302,9 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(double* Q_data,
@@ -311,6 +332,9 @@ public:
      *     Q(q,r,s) = Sum_{i,j,k} q(i,j,k) delta_h(x(i,j,k) - X(q,r,s)) h^3
      *
      * This is the standard regularized delta function interpolation operation.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void interpolate(double* Q_data,
@@ -644,6 +668,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
@@ -672,6 +699,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
@@ -700,6 +730,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
@@ -728,6 +761,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,
@@ -756,6 +792,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> q_data,
@@ -786,6 +825,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> q_data,
@@ -816,6 +858,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> q_data,
@@ -846,6 +891,9 @@ public:
      *
      * Unlike the standard regularized delta function spreading operation, the
      * implemented operations spreads values, NOT densities.
+     *
+     * \note \a periodic_shift is not used. Each node in a ghost cell is shifted by
+     * the periodic offset stored in its index set.
      */
     template <class T>
     static void spread(SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> q_data,

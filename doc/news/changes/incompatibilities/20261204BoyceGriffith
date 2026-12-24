@@ -1,0 +1,3 @@
+Changed: IBTK::LIndexSetData::cacheLocalIndices() and the IBTK::LEInteractor functions with an IBTK::LIndexSetData parameter no longer use their periodic_shift argument. They shift each node in a ghost cell by the periodic offset stored in its IBTK::LSet.
+<br>
+(Boyce Griffith, 2026/12/04)
