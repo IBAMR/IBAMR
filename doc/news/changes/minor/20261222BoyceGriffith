@@ -1,0 +1,3 @@
+Fixed: FEDataManager::spread() with nodal quadrature now spreads the force of nodes that lie exactly on an upper physical boundary. Before, it dropped them.
+<br>
+(Boyce Griffith, 2026/12/22)

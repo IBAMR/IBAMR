@@ -1080,7 +1080,11 @@ FEDataManager::spread(const int f_data_idx,
                 // on periodic boundaries will be "double counted".
                 //
                 // \todo Add warnings for FE structures with periodic boundaries.
-                const Box<NDIM> spread_box = patch->getBox();
+                //
+                // The loop above selects the nodes. Nodes on an upper physical
+                // boundary lie in the first cell past the patch box, so the box
+                // is grown by one cell, as in interpWeighted().
+                const Box<NDIM> spread_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(1));
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
                 if (cc_data)
                 {

@@ -400,6 +400,62 @@ main(int argc, char** argv)
             fe_data_manager.spread(
                 f_ghost_idx, F_vec, X_vec, ib_method_ops->getForceSystemName(), nullptr, data_time, false, false);
 
+            // With nodal quadrature, the force on the grid, ghost cells
+            // included, must sum to the nodal forces F*dX. Each patch holds
+            // only what it spread, so a lost or doubly counted node shows up.
+            Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+            if (test_db && test_db->getBoolWithDefault("check_total_force", false))
+            {
+                TBOX_ASSERT(fe_data_manager.getDefaultSpreadSpec().use_nodal_quadrature);
+                const std::string& F_name = ib_method_ops->getForceSystemName();
+                PetscVector<double>& dX_vec = *fe_data_manager.buildIBGhostedDiagonalL2MassMatrix(F_name);
+                const DofMap& F_dof_map = force_system.get_dof_map();
+                std::array<double, NDIM> F_node_sum{}, F_node_abs_sum{}, F_grid_sum{};
+                std::vector<dof_id_type> F_idxs;
+                for (const Node* const node : meshes[0]->local_node_ptr_range())
+                {
+                    for (unsigned int d = 0; d < NDIM; ++d)
+                    {
+                        F_dof_map.dof_indices(node, F_idxs, d);
+                        for (const dof_id_type i : F_idxs)
+                        {
+                            F_node_sum[d] += F_vec(i) * dX_vec(i);
+                            F_node_abs_sum[d] += std::abs(F_vec(i) * dX_vec(i));
+                        }
+                    }
+                }
+                Pointer<PatchLevel<NDIM>> level =
+                    patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
+                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+                {
+                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                    Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
+                    const double* const dx = patch_geom->getDx();
+                    double cell_volume = 1.0;
+                    for (unsigned int d = 0; d < NDIM; ++d) cell_volume *= dx[d];
+                    Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_ghost_idx);
+                    for (unsigned int axis = 0; axis < NDIM; ++axis)
+                    {
+                        const ArrayData<NDIM, double>& data = f_data->getArrayData(axis);
+                        for (SideIterator<NDIM> i(f_data->getGhostBox(), axis); i; i++)
+                            F_grid_sum[axis] += data(i(), 0) * cell_volume;
+                    }
+                }
+                IBTK_MPI::sumReduction(F_node_sum.data(), NDIM);
+                IBTK_MPI::sumReduction(F_node_abs_sum.data(), NDIM);
+                IBTK_MPI::sumReduction(F_grid_sum.data(), NDIM);
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    const bool passed = std::abs(F_grid_sum[d] - F_node_sum[d]) <= 1.0e-12 * F_node_abs_sum[d];
+                    plog << "total force, component " << d << ": " << (passed ? "passed" : "failed") << '\n';
+                    if (!passed)
+                    {
+                        plog.precision(16);
+                        plog << "  grid: " << F_grid_sum[d] << ", nodes: " << F_node_sum[d] << '\n';
+                    }
+                }
+            }
+
             // here's the real test for the bug in this case: FEDataManager::spread()
             // previously did not copy values spread into ghost regions, so the values
             // computed by these two combined calls would be wrong.
