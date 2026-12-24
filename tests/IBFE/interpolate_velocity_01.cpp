@@ -160,11 +160,14 @@ main(int argc, char** argv)
         Pointer<Database> input_db = app_initializer->getInputDatabase();
 
         // Optional test settings: the method that interpolates, and a surface
-        // mesh for the surface methods.
+        // mesh for the surface methods, which may have edges on the lower and
+        // upper physical boundaries.
         Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
         const std::string method = test_db ? test_db->getStringWithDefault("method", "IBFEMethod") : "IBFEMethod";
         const bool surface_mesh = test_db && test_db->getBoolWithDefault("surface_mesh", false);
         TBOX_ASSERT(surface_mesh == (method != "IBFEMethod"));
+        const bool surface_on_boundary = test_db && test_db->getBoolWithDefault("surface_on_boundary", false);
+        TBOX_ASSERT(!surface_on_boundary || surface_mesh);
 
         // Create a simple FE mesh.
         ReplicatedMesh mesh(init.comm(), surface_mesh ? NDIM - 1 : NDIM);
@@ -176,7 +179,8 @@ main(int argc, char** argv)
         const int n_refinements = int(std::log2(R / dx));
         if (surface_mesh)
         {
-            // The boundary of a rectangle in the middle of the domain.
+            // The boundary of a rectangle in the middle of the domain, or one
+            // that spans the domain in y.
             TBOX_ASSERT(NDIM == 2);
             Pointer<Database> geom_db = app_initializer->getComponentDatabase("CartesianGeometry");
             std::array<double, NDIM> x_lo, x_up;
@@ -184,14 +188,15 @@ main(int argc, char** argv)
             geom_db->getDoubleArray("x_up", x_up.data(), NDIM);
             const double width = x_up[0] - x_lo[0];
             const double height = x_up[1] - x_lo[1];
+            const double y_margin = surface_on_boundary ? 0.0 : 0.25 * height;
             ReplicatedMesh solid_mesh(init.comm(), NDIM);
             MeshTools::Generation::build_square(solid_mesh,
                                                 4,
-                                                4,
+                                                surface_on_boundary ? 8 : 4,
                                                 x_lo[0] + 0.25 * width,
                                                 x_lo[0] + 0.75 * width,
-                                                x_lo[1] + 0.25 * height,
-                                                x_lo[1] + 0.75 * height,
+                                                x_lo[1] + y_margin,
+                                                x_up[1] - y_margin,
                                                 Utility::string_to_enum<ElemType>(elem_type));
             solid_mesh.get_boundary_info().sync(mesh);
         }
@@ -487,7 +492,7 @@ main(int argc, char** argv)
             if (test_db && test_db->getBoolWithDefault("check_nodal_constant", false))
             {
                 // A constant velocity must be interpolated to that constant at
-                // every node.
+                // every node, including the nodes on the upper physical boundary.
                 double max_nodal_error = 0.0;
                 std::vector<dof_id_type> v_node_dofs;
                 for (const Node* const node : mesh.local_node_ptr_range())

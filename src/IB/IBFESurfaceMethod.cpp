@@ -494,11 +494,11 @@ IBFESurfaceMethod::interpolateVelocity(const int u_data_idx,
             }
 
             // Interpolate values from the Cartesian grid patch to the
-            // quadrature points.
-            //
-            // NOTE: Values are interpolated only to those quadrature points
-            // that are within the patch interior.
-            const Box<NDIM>& interp_box = patch->getBox();
+            // quadrature points. Points on an upper physical boundary lie in
+            // the first cell past the patch box, so the box is grown by one
+            // cell, and zeroExteriorValues() then zeroes the values at points that
+            // belong to other patches.
+            const Box<NDIM> interp_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(1));
             Pointer<PatchData<NDIM>> u_data = patch->getPatchData(u_data_idx);
             Pointer<CellData<NDIM, double>> u_cc_data = u_data;
             if (u_cc_data)
@@ -512,6 +512,7 @@ IBFESurfaceMethod::interpolateVelocity(const int u_data_idx,
                 LEInteractor::interpolate(
                     U_qp, NDIM, x_qp, NDIM, u_sc_data, patch, interp_box, d_default_interp_spec.kernel_fcn);
             }
+            FEDataManager::zeroExteriorValues(*patch_geom, x_qp, U_qp, NDIM);
 
             // Loop over the elements and accumulate the right-hand-side values.
             qrule.reset();

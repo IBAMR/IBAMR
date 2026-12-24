@@ -2473,8 +2473,10 @@ IBFEMethod::spreadTransmissionForceDensity(const int f_data_idx,
         if (qp_offset == 0) continue;
 
         // Spread the boundary forces to the grid.
+        // Points on an upper physical boundary lie in the first cell past the
+        // patch box, so the box is grown by one cell.
         const std::string& spread_kernel_fcn = d_spread_spec[part].kernel_fcn;
-        const Box<NDIM> spread_box = patch->getBox();
+        const Box<NDIM> spread_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(1));
         Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_data_idx);
 
         FEDataManager::zeroExteriorValues(*patch_geom, x_bdry, T_bdry, NDIM);
