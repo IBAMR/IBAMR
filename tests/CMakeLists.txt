@@ -179,6 +179,8 @@ SETUP(physical_boundary extrapolation_01.cpp IBAMR2d)
 SETUP_3D(physical_boundary extrapolation_01.cpp)
 SETUP_2D(physical_boundary 01.cpp)
 SETUP_3D(physical_boundary 01.cpp)
+SETUP_2D(physical_boundary linear_robin_fill.cpp)
+SETUP_3D(physical_boundary linear_robin_fill.cpp)
 SETUP_2D(physical_boundary staggered_helper.cpp)
 SETUP_3D(physical_boundary staggered_helper.cpp)
 
