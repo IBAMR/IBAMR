@@ -100,11 +100,11 @@ public:
      *
      * Does nothing interesting.
      */
-    HierarchyMathOps(std::string name,
+    HierarchyMathOps(const std::string& name,
                      SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
                      int coarsest_ln = invalid_level_number,
                      int finest_ln = invalid_level_number,
-                     std::string coarsen_op_name = "CONSERVATIVE_COARSEN");
+                     const std::string& coarsen_op_name = "CONSERVATIVE_COARSEN");
 
     /*!
      * \brief Destructor.

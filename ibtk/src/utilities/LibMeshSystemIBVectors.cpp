@@ -51,14 +51,14 @@ namespace IBTK
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 
 LibMeshSystemIBVectors::LibMeshSystemIBVectors(const std::vector<FEDataManager*>& fe_data_managers,
-                                               std::string system_name)
+                                               const std::string& system_name)
     : LibMeshSystemIBVectors(fe_data_managers, std::vector<bool>(fe_data_managers.size(), true), system_name)
 {
 }
 
 LibMeshSystemIBVectors::LibMeshSystemIBVectors(const std::vector<FEDataManager*>& fe_data_managers,
                                                const std::vector<bool>& part_mask,
-                                               std::string system_name)
+                                               const std::string& system_name)
     : LibMeshSystemVectors(extract_equation_systems(fe_data_managers), part_mask, system_name),
       d_fe_data_managers(fe_data_managers)
 {
