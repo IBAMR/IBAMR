@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator():
+  the viscosity ghost values with mu_bdry_extrap_type = LINEAR require a physical domain whose boxes cover their bounding box
+  use a rectangular physical domain, or use mu_bdry_extrap_type = CONSTANT
+
