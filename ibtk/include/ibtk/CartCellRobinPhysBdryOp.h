@@ -66,7 +66,9 @@ namespace IBTK
  * specification of boundary conditions for vector-valued quantities.
  *
  * "QUADRATIC" interpolation with ghost cell width g uses the g + 1 cells inward from a physical boundary, which must
- * lie in the patch or in the ghost cells filled before this operator runs.
+ * lie in the patch or in the ghost cells filled before this operator runs. At corners and edges, "QUADRATIC"
+ * interpolation is exact for quadratic functions and uses only the ghost values at the adjacent boundaries and the two
+ * cells nearest to the corner along each boundary normal.
  */
 class CartCellRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {

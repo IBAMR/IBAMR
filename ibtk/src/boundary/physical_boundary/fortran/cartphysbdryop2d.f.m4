@@ -1107,3 +1107,200 @@ c
       return
       end
 c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+c     Set cell centered boundary values along the codimension 2 boundary
+c     from the codimension 1 boundary values, exactly for quadratic
+c     functions.
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+      subroutine ccrobinphysbdryquadop22d(
+     &     U,U_gcw,
+     &     location_index,
+     &     ilower0,iupper0,
+     &     ilower1,iupper1,
+     &     blower0,bupper0,
+     &     blower1,bupper1)
+c
+      implicit none
+c
+c     Input.
+c
+      INTEGER U_gcw
+
+      INTEGER location_index
+
+      INTEGER ilower0,iupper0
+      INTEGER ilower1,iupper1
+
+      INTEGER blower0,bupper0
+      INTEGER blower1,bupper1
+c
+c     Input/Output.
+c
+      REAL U(CELL2d(ilower,iupper,U_gcw))
+c
+c     Local variables.
+c
+      REAL    p
+      INTEGER i,i_bdry,i_next
+      INTEGER j,j_bdry,j_next
+c
+c     With the corner cell at (0,0), the value at (a,b) is U(a,0) +
+c     U(0,b) - U(0,0) + a*b*(U(1,1) - U(1,0) - U(0,1) + U(0,0)).
+c
+      if     (location_index .eq. 0) then
+
+         i_bdry = ilower0       ! lower x, lower y
+         j_bdry = ilower1
+         i_next = ilower0+1
+         j_next = ilower1+1
+
+      elseif (location_index .eq. 1) then
+
+         i_bdry = iupper0       ! upper x, lower y
+         j_bdry = ilower1
+         i_next = iupper0-1
+         j_next = ilower1+1
+
+      elseif (location_index .eq. 2) then
+
+         i_bdry = ilower0       ! lower x, upper y
+         j_bdry = iupper1
+         i_next = ilower0+1
+         j_next = iupper1-1
+
+      else
+
+         i_bdry = iupper0       ! upper x, upper y
+         j_bdry = iupper1
+         i_next = iupper0-1
+         j_next = iupper1-1
+
+      endif
+
+      do j = blower1,bupper1
+         do i = blower0,bupper0
+            p = dble(abs(i-i_bdry)*abs(j-j_bdry))
+            U(i,j) = U(i,j_bdry) + U(i_bdry,j)
+     &           + (p-1.d0)*U(i_bdry,j_bdry)
+     &           + p*(U(i_next,j_next) - U(i_next,j_bdry)
+     &           - U(i_bdry,j_next))
+         enddo
+      enddo
+c
+      return
+      end
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+c     Set side centered boundary values along the codimension 2 boundary
+c     from the codimension 1 boundary values, exactly for quadratic
+c     functions.
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+      subroutine scrobinphysbdryquadop22d(
+     &     u0,u1,u_gcw,
+     &     location_index,
+     &     ilower0,iupper0,
+     &     ilower1,iupper1,
+     &     blower0,bupper0,
+     &     blower1,bupper1)
+c
+      implicit none
+c
+c     Input.
+c
+      INTEGER u_gcw
+
+      INTEGER location_index
+
+      INTEGER ilower0,iupper0
+      INTEGER ilower1,iupper1
+
+      INTEGER blower0,bupper0
+      INTEGER blower1,bupper1
+c
+c     Input/Output.
+c
+      REAL u0(SIDE2d0(ilower,iupper,u_gcw))
+      REAL u1(SIDE2d1(ilower,iupper,u_gcw))
+c
+c     Local variables.
+c
+      REAL    p
+      INTEGER i,i_bdry,i_face,i_shift
+      INTEGER j,j_bdry,j_face,j_shift
+c
+c     As for cell centered values, with the corner at the boundary face
+c     along the axis of the component and at the corner cell otherwise.
+c
+      if     (location_index .eq. 0) then
+
+         i_bdry = ilower0       ! lower x, lower y
+         j_bdry = ilower1
+         i_face = ilower0
+         j_face = ilower1
+         i_shift = +1
+         j_shift = +1
+
+      elseif (location_index .eq. 1) then
+
+         i_bdry = iupper0       ! upper x, lower y
+         j_bdry = ilower1
+         i_face = iupper0+1
+         j_face = ilower1
+         i_shift = -1
+         j_shift = +1
+
+      elseif (location_index .eq. 2) then
+
+         i_bdry = ilower0       ! lower x, upper y
+         j_bdry = iupper1
+         i_face = ilower0
+         j_face = iupper1+1
+         i_shift = +1
+         j_shift = -1
+
+      else
+
+         i_bdry = iupper0       ! upper x, upper y
+         j_bdry = iupper1
+         i_face = iupper0+1
+         j_face = iupper1+1
+         i_shift = -1
+         j_shift = -1
+
+      endif
+
+      do j = blower1,bupper1
+         do i = blower0,bupper0+1
+            if ( (i .lt. ilower0) .or. (i .gt. iupper0+1) ) then
+               p = dble(abs(i-i_face)*abs(j-j_bdry))
+               u0(i,j) = u0(i,j_bdry) + u0(i_face,j)
+     &              + (p-1.d0)*u0(i_face,j_bdry)
+     &              + p*(u0(i_face+i_shift,j_bdry+j_shift)
+     &              - u0(i_face+i_shift,j_bdry)
+     &              - u0(i_face,j_bdry+j_shift))
+            endif
+         enddo
+      enddo
+
+      do j = blower1,bupper1+1
+         if ( (j .lt. ilower1) .or. (j .gt. iupper1+1) ) then
+            do i = blower0,bupper0
+               p = dble(abs(i-i_bdry)*abs(j-j_face))
+               u1(i,j) = u1(i_bdry,j) + u1(i,j_face)
+     &              + (p-1.d0)*u1(i_bdry,j_face)
+     &              + p*(u1(i_bdry+i_shift,j_face+j_shift)
+     &              - u1(i_bdry+i_shift,j_face)
+     &              - u1(i_bdry,j_face+j_shift))
+            enddo
+         endif
+      enddo
+c
+      return
+      end
+c

@@ -36,6 +36,7 @@
 #define CC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC IBTK_FC_FUNC(ccrobinphysbdryquadop1x2d, CCROBINPHYSBDRYQUADOP1X2D)
 #define CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC IBTK_FC_FUNC(ccrobinphysbdryquadop1y2d, CCROBINPHYSBDRYQUADOP1Y2D)
 #define CC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryop22d, CCROBINPHYSBDRYOP22D)
+#define CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryquadop22d, CCROBINPHYSBDRYQUADOP22D)
 #endif // if (NDIM == 2)
 
 #if (NDIM == 3)
@@ -47,6 +48,8 @@
 #define CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC IBTK_FC_FUNC(ccrobinphysbdryquadop1z3d, CCROBINPHYSBDRYQUADOP1Z3D)
 #define CC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryop23d, CCROBINPHYSBDRYOP23D)
 #define CC_ROBIN_PHYS_BDRY_OP_3_FC IBTK_FC_FUNC(ccrobinphysbdryop33d, CCROBINPHYSBDRYOP33D)
+#define CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryquadop23d, CCROBINPHYSBDRYQUADOP23D)
+#define CC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC IBTK_FC_FUNC(ccrobinphysbdryquadop33d, CCROBINPHYSBDRYQUADOP33D)
 #endif // if (NDIM == 3)
 
 #if (NDIM == 2)
@@ -55,6 +58,7 @@
 #define SC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC IBTK_FC_FUNC(scrobinphysbdryquadop1x2d, SCROBINPHYSBDRYQUADOP1X2D)
 #define SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC IBTK_FC_FUNC(scrobinphysbdryquadop1y2d, SCROBINPHYSBDRYQUADOP1Y2D)
 #define SC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(scrobinphysbdryop22d, SCROBINPHYSBDRYOP22D)
+#define SC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(scrobinphysbdryquadop22d, SCROBINPHYSBDRYQUADOP22D)
 #endif // if (NDIM == 2)
 
 #if (NDIM == 3)
@@ -66,6 +70,8 @@
 #define SC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC IBTK_FC_FUNC(scrobinphysbdryquadop1z3d, SCROBINPHYSBDRYQUADOP1Z3D)
 #define SC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(scrobinphysbdryop23d, SCROBINPHYSBDRYOP22D)
 #define SC_ROBIN_PHYS_BDRY_OP_3_FC IBTK_FC_FUNC(scrobinphysbdryop33d, SCROBINPHYSBDRYOP32D)
+#define SC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(scrobinphysbdryquadop23d, SCROBINPHYSBDRYQUADOP23D)
+#define SC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC IBTK_FC_FUNC(scrobinphysbdryquadop33d, SCROBINPHYSBDRYQUADOP33D)
 #endif // if (NDIM == 3)
 
 extern "C"
@@ -220,6 +226,28 @@ extern "C"
 #endif
                                     const int& adjoint_op);
 
+    void CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(double* U,
+                                         const int& U_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+#if (NDIM == 3)
+                                         const int& ilower2,
+                                         const int& iupper2,
+#endif
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+#if (NDIM == 2)
+                                         const int& bupper1);
+#else
+                                         const int& bupper1,
+                                         const int& blower2,
+                                         const int& bupper2);
+#endif
+
 #if (NDIM == 3)
     void CC_ROBIN_PHYS_BDRY_OP_3_FC(double* U,
                                     const int& U_gcw,
@@ -237,6 +265,22 @@ extern "C"
                                     const int& blower2,
                                     const int& bupper2,
                                     const int& adjoint_op);
+
+    void CC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC(double* U,
+                                         const int& U_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+                                         const int& ilower2,
+                                         const int& iupper2,
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+                                         const int& bupper1,
+                                         const int& blower2,
+                                         const int& bupper2);
 #endif
 
     void SC_ROBIN_PHYS_BDRY_OP_1_X_FC(double* u0,
@@ -395,6 +439,32 @@ extern "C"
 #endif
                                     const int& adjoint_op);
 
+    void SC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(double* u0,
+                                         double* u1,
+#if (NDIM == 3)
+                                         double* u2,
+#endif
+                                         const int& u_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+#if (NDIM == 3)
+                                         const int& ilower2,
+                                         const int& iupper2,
+#endif
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+#if (NDIM == 2)
+                                         const int& bupper1);
+#else
+                                         const int& bupper1,
+                                         const int& blower2,
+                                         const int& bupper2);
+#endif
+
 #if (NDIM == 3)
     void SC_ROBIN_PHYS_BDRY_OP_3_FC(double* u0,
                                     double* u1,
@@ -414,6 +484,24 @@ extern "C"
                                     const int& blower2,
                                     const int& bupper2,
                                     const int& adjoint_op);
+
+    void SC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC(double* u0,
+                                         double* u1,
+                                         double* u2,
+                                         const int& u_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+                                         const int& ilower2,
+                                         const int& iupper2,
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+                                         const int& bupper1,
+                                         const int& blower2,
+                                         const int& bupper2);
 #endif
 }
 /////////////////////////////// NAMESPACE ////////////////////////////////////
@@ -828,7 +916,8 @@ complete_side(const bool linear,
 }
 
 void
-compose_cell(const int adjoint_op,
+compose_cell(const bool linear,
+             const int adjoint_op,
              CellData<NDIM, double>& data,
              const int depth,
              const PhysicalBoundaryFillBox& boundary_fill_box)
@@ -837,54 +926,80 @@ compose_cell(const int adjoint_op,
     const int data_gcw = (data.getGhostCellWidth()).max();
     const int location_index = boundary_fill_box.location_index;
     const Box<NDIM>& bc_fill_box = boundary_fill_box.box;
+    // The QUADRATIC kernels have no transpose.
+    const auto cc_codim2_kernel = [linear, adjoint_op](auto... args)
+    {
+        if (linear)
+        {
+            CC_ROBIN_PHYS_BDRY_OP_2_FC(args..., adjoint_op);
+        }
+        else
+        {
+            CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(args...);
+        }
+    };
+#if (NDIM == 3)
+    const auto cc_codim3_kernel = [linear, adjoint_op](auto... args)
+    {
+        if (linear)
+        {
+            CC_ROBIN_PHYS_BDRY_OP_3_FC(args..., adjoint_op);
+        }
+        else
+        {
+            CC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC(args...);
+        }
+    };
+#endif
     if (boundary_fill_box.codim == 2)
     {
-        CC_ROBIN_PHYS_BDRY_OP_2_FC(data.getPointer(depth),
-                                   data_gcw,
-                                   location_index,
-                                   patch_box.lower(0),
-                                   patch_box.upper(0),
-                                   patch_box.lower(1),
-                                   patch_box.upper(1),
+        cc_codim2_kernel(data.getPointer(depth),
+                         data_gcw,
+                         location_index,
+                         patch_box.lower(0),
+                         patch_box.upper(0),
+                         patch_box.lower(1),
+                         patch_box.upper(1),
 #if (NDIM == 3)
-                                   patch_box.lower(2),
-                                   patch_box.upper(2),
+                         patch_box.lower(2),
+                         patch_box.upper(2),
 #endif
-                                   bc_fill_box.lower(0),
-                                   bc_fill_box.upper(0),
-                                   bc_fill_box.lower(1),
-                                   bc_fill_box.upper(1),
-#if (NDIM == 3)
-                                   bc_fill_box.lower(2),
-                                   bc_fill_box.upper(2),
+                         bc_fill_box.lower(0),
+                         bc_fill_box.upper(0),
+                         bc_fill_box.lower(1),
+#if (NDIM == 2)
+                         bc_fill_box.upper(1));
+#else
+                         bc_fill_box.upper(1),
+                         bc_fill_box.lower(2),
+                         bc_fill_box.upper(2));
 #endif
-                                   adjoint_op);
     }
 #if (NDIM > 2)
     else
     {
-        CC_ROBIN_PHYS_BDRY_OP_3_FC(data.getPointer(depth),
-                                   data_gcw,
-                                   location_index,
-                                   patch_box.lower(0),
-                                   patch_box.upper(0),
-                                   patch_box.lower(1),
-                                   patch_box.upper(1),
-                                   patch_box.lower(2),
-                                   patch_box.upper(2),
-                                   bc_fill_box.lower(0),
-                                   bc_fill_box.upper(0),
-                                   bc_fill_box.lower(1),
-                                   bc_fill_box.upper(1),
-                                   bc_fill_box.lower(2),
-                                   bc_fill_box.upper(2),
-                                   adjoint_op);
+        cc_codim3_kernel(data.getPointer(depth),
+                         data_gcw,
+                         location_index,
+                         patch_box.lower(0),
+                         patch_box.upper(0),
+                         patch_box.lower(1),
+                         patch_box.upper(1),
+                         patch_box.lower(2),
+                         patch_box.upper(2),
+                         bc_fill_box.lower(0),
+                         bc_fill_box.upper(0),
+                         bc_fill_box.lower(1),
+                         bc_fill_box.upper(1),
+                         bc_fill_box.lower(2),
+                         bc_fill_box.upper(2));
     }
 #endif
 }
 
 void
-compose_side(const int adjoint_op,
+compose_side(const bool linear,
+             const int adjoint_op,
              SideData<NDIM, double>& data,
              const int depth,
              const PhysicalBoundaryFillBox& boundary_fill_box)
@@ -893,6 +1008,42 @@ compose_side(const int adjoint_op,
     const int data_gcw = (data.getGhostCellWidth()).max();
     const int location_index = boundary_fill_box.location_index;
     const Box<NDIM>& bc_fill_box = boundary_fill_box.box;
+    // The QUADRATIC kernels have no transpose.
+    const auto sc_codim2_kernel = [linear, adjoint_op](auto... args)
+    {
+        if (linear)
+        {
+            SC_ROBIN_PHYS_BDRY_OP_2_FC(args..., adjoint_op);
+        }
+        else
+        {
+            SC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(args...);
+        }
+    };
+#if (NDIM == 3)
+    const auto cc_codim2_kernel = [linear, adjoint_op](auto... args)
+    {
+        if (linear)
+        {
+            CC_ROBIN_PHYS_BDRY_OP_2_FC(args..., adjoint_op);
+        }
+        else
+        {
+            CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(args...);
+        }
+    };
+    const auto sc_codim3_kernel = [linear, adjoint_op](auto... args)
+    {
+        if (linear)
+        {
+            SC_ROBIN_PHYS_BDRY_OP_3_FC(args..., adjoint_op);
+        }
+        else
+        {
+            SC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC(args...);
+        }
+    };
+#endif
     if (boundary_fill_box.codim == 2)
     {
 #if (NDIM == 3)
@@ -902,117 +1053,114 @@ compose_side(const int adjoint_op,
             side_box[axis] = SideGeometry<NDIM>::toSideBox(patch_box, axis);
         }
 #endif
-        SC_ROBIN_PHYS_BDRY_OP_2_FC(data.getPointer(0, depth),
-                                   data.getPointer(1, depth),
+        sc_codim2_kernel(data.getPointer(0, depth),
+                         data.getPointer(1, depth),
 #if (NDIM == 3)
-                                   data.getPointer(2, depth),
+                         data.getPointer(2, depth),
 #endif
-                                   data_gcw,
-                                   location_index,
-                                   patch_box.lower(0),
-                                   patch_box.upper(0),
-                                   patch_box.lower(1),
-                                   patch_box.upper(1),
+                         data_gcw,
+                         location_index,
+                         patch_box.lower(0),
+                         patch_box.upper(0),
+                         patch_box.lower(1),
+                         patch_box.upper(1),
 #if (NDIM == 3)
-                                   patch_box.lower(2),
-                                   patch_box.upper(2),
+                         patch_box.lower(2),
+                         patch_box.upper(2),
 #endif
-                                   bc_fill_box.lower(0),
-                                   bc_fill_box.upper(0),
-                                   bc_fill_box.lower(1),
-                                   bc_fill_box.upper(1),
-#if (NDIM == 3)
-                                   bc_fill_box.lower(2),
-                                   bc_fill_box.upper(2),
+                         bc_fill_box.lower(0),
+                         bc_fill_box.upper(0),
+                         bc_fill_box.lower(1),
+#if (NDIM == 2)
+                         bc_fill_box.upper(1));
+#else
+                         bc_fill_box.upper(1),
+                         bc_fill_box.lower(2),
+                         bc_fill_box.upper(2));
 #endif
-                                   adjoint_op);
 #if (NDIM == 3)
         if (location_index < 4)
         {
             static const unsigned int axis = 0;
             Box<NDIM> side_bc_fill_box = SideGeometry<NDIM>::toSideBox(bc_fill_box, axis);
-            CC_ROBIN_PHYS_BDRY_OP_2_FC(data.getPointer(axis, depth),
-                                       data_gcw,
-                                       location_index,
-                                       side_box[axis].lower(0),
-                                       side_box[axis].upper(0),
-                                       side_box[axis].lower(1),
-                                       side_box[axis].upper(1),
-                                       side_box[axis].lower(2),
-                                       side_box[axis].upper(2),
-                                       side_bc_fill_box.lower(0),
-                                       side_bc_fill_box.upper(0),
-                                       side_bc_fill_box.lower(1),
-                                       side_bc_fill_box.upper(1),
-                                       side_bc_fill_box.lower(2),
-                                       side_bc_fill_box.upper(2),
-                                       adjoint_op);
+            cc_codim2_kernel(data.getPointer(axis, depth),
+                             data_gcw,
+                             location_index,
+                             side_box[axis].lower(0),
+                             side_box[axis].upper(0),
+                             side_box[axis].lower(1),
+                             side_box[axis].upper(1),
+                             side_box[axis].lower(2),
+                             side_box[axis].upper(2),
+                             side_bc_fill_box.lower(0),
+                             side_bc_fill_box.upper(0),
+                             side_bc_fill_box.lower(1),
+                             side_bc_fill_box.upper(1),
+                             side_bc_fill_box.lower(2),
+                             side_bc_fill_box.upper(2));
         }
         else if (location_index >= 4 && location_index < 8)
         {
             static const unsigned int axis = 1;
             Box<NDIM> side_bc_fill_box = SideGeometry<NDIM>::toSideBox(bc_fill_box, axis);
-            CC_ROBIN_PHYS_BDRY_OP_2_FC(data.getPointer(axis, depth),
-                                       data_gcw,
-                                       location_index,
-                                       side_box[axis].lower(0),
-                                       side_box[axis].upper(0),
-                                       side_box[axis].lower(1),
-                                       side_box[axis].upper(1),
-                                       side_box[axis].lower(2),
-                                       side_box[axis].upper(2),
-                                       side_bc_fill_box.lower(0),
-                                       side_bc_fill_box.upper(0),
-                                       side_bc_fill_box.lower(1),
-                                       side_bc_fill_box.upper(1),
-                                       side_bc_fill_box.lower(2),
-                                       side_bc_fill_box.upper(2),
-                                       adjoint_op);
+            cc_codim2_kernel(data.getPointer(axis, depth),
+                             data_gcw,
+                             location_index,
+                             side_box[axis].lower(0),
+                             side_box[axis].upper(0),
+                             side_box[axis].lower(1),
+                             side_box[axis].upper(1),
+                             side_box[axis].lower(2),
+                             side_box[axis].upper(2),
+                             side_bc_fill_box.lower(0),
+                             side_bc_fill_box.upper(0),
+                             side_bc_fill_box.lower(1),
+                             side_bc_fill_box.upper(1),
+                             side_bc_fill_box.lower(2),
+                             side_bc_fill_box.upper(2));
         }
         else if (location_index >= 8 && location_index < 12)
         {
             static const unsigned int axis = 2;
             Box<NDIM> side_bc_fill_box = SideGeometry<NDIM>::toSideBox(bc_fill_box, axis);
-            CC_ROBIN_PHYS_BDRY_OP_2_FC(data.getPointer(axis, depth),
-                                       data_gcw,
-                                       location_index,
-                                       side_box[axis].lower(0),
-                                       side_box[axis].upper(0),
-                                       side_box[axis].lower(1),
-                                       side_box[axis].upper(1),
-                                       side_box[axis].lower(2),
-                                       side_box[axis].upper(2),
-                                       side_bc_fill_box.lower(0),
-                                       side_bc_fill_box.upper(0),
-                                       side_bc_fill_box.lower(1),
-                                       side_bc_fill_box.upper(1),
-                                       side_bc_fill_box.lower(2),
-                                       side_bc_fill_box.upper(2),
-                                       adjoint_op);
+            cc_codim2_kernel(data.getPointer(axis, depth),
+                             data_gcw,
+                             location_index,
+                             side_box[axis].lower(0),
+                             side_box[axis].upper(0),
+                             side_box[axis].lower(1),
+                             side_box[axis].upper(1),
+                             side_box[axis].lower(2),
+                             side_box[axis].upper(2),
+                             side_bc_fill_box.lower(0),
+                             side_bc_fill_box.upper(0),
+                             side_bc_fill_box.lower(1),
+                             side_bc_fill_box.upper(1),
+                             side_bc_fill_box.lower(2),
+                             side_bc_fill_box.upper(2));
         }
 #endif
     }
 #if (NDIM > 2)
     else
     {
-        SC_ROBIN_PHYS_BDRY_OP_3_FC(data.getPointer(0, depth),
-                                   data.getPointer(1, depth),
-                                   data.getPointer(2, depth),
-                                   data_gcw,
-                                   location_index,
-                                   patch_box.lower(0),
-                                   patch_box.upper(0),
-                                   patch_box.lower(1),
-                                   patch_box.upper(1),
-                                   patch_box.lower(2),
-                                   patch_box.upper(2),
-                                   bc_fill_box.lower(0),
-                                   bc_fill_box.upper(0),
-                                   bc_fill_box.lower(1),
-                                   bc_fill_box.upper(1),
-                                   bc_fill_box.lower(2),
-                                   bc_fill_box.upper(2),
-                                   adjoint_op);
+        sc_codim3_kernel(data.getPointer(0, depth),
+                         data.getPointer(1, depth),
+                         data.getPointer(2, depth),
+                         data_gcw,
+                         location_index,
+                         patch_box.lower(0),
+                         patch_box.upper(0),
+                         patch_box.lower(1),
+                         patch_box.upper(1),
+                         patch_box.lower(2),
+                         patch_box.upper(2),
+                         bc_fill_box.lower(0),
+                         bc_fill_box.upper(0),
+                         bc_fill_box.lower(1),
+                         bc_fill_box.upper(1),
+                         bc_fill_box.lower(2),
+                         bc_fill_box.upper(2));
     }
 #endif
 }
@@ -1069,12 +1217,12 @@ public:
 
     void compose(CellData<NDIM, double>& data, const int depth, const PhysicalBoundaryFillBox& boundary_fill_box) const
     {
-        compose_cell(0, data, depth, boundary_fill_box);
+        compose_cell(true, 0, data, depth, boundary_fill_box);
     }
 
     void compose(SideData<NDIM, double>& data, const int depth, const PhysicalBoundaryFillBox& boundary_fill_box) const
     {
-        compose_side(0, data, depth, boundary_fill_box);
+        compose_side(true, 0, data, depth, boundary_fill_box);
     }
 
     void completeTranspose(const BoundaryConditionCoefficients* const coefficients,
@@ -1098,14 +1246,14 @@ public:
                           const int depth,
                           const PhysicalBoundaryFillBox& boundary_fill_box) const
     {
-        compose_cell(1, data, depth, boundary_fill_box);
+        compose_cell(true, 1, data, depth, boundary_fill_box);
     }
 
     void composeTranspose(SideData<NDIM, double>& data,
                           const int depth,
                           const PhysicalBoundaryFillBox& boundary_fill_box) const
     {
-        compose_side(1, data, depth, boundary_fill_box);
+        compose_side(true, 1, data, depth, boundary_fill_box);
     }
 };
 
@@ -1154,12 +1302,12 @@ public:
 
     void compose(CellData<NDIM, double>& data, const int depth, const PhysicalBoundaryFillBox& boundary_fill_box) const
     {
-        compose_cell(0, data, depth, boundary_fill_box);
+        compose_cell(false, 0, data, depth, boundary_fill_box);
     }
 
     void compose(SideData<NDIM, double>& data, const int depth, const PhysicalBoundaryFillBox& boundary_fill_box) const
     {
-        compose_side(0, data, depth, boundary_fill_box);
+        compose_side(false, 0, data, depth, boundary_fill_box);
     }
 };
 } // namespace

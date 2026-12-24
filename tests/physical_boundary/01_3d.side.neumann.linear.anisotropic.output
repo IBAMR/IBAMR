@@ -1,3 +1,1 @@
-checking robin bc handling . . .
-boundary data appears to be correct.
-ghost values agree with the ghost-value weights (864 values checked)
+01_3d.side.neumann.linear.output
