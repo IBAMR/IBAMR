@@ -379,7 +379,10 @@ main(int argc, char* argv[])
         // Check that the cells that the no-corners fill fills have the values of the default fill, to the bit: the
         // ghost cells across the faces of each patch, as wide as the ghost width. Another patch holds each face of the
         // fine level among them. The no-corners refine schedule sets it if a cell of that patch that touches the face
-        // is in the ghost box of the patch. It does not set the other faces of the fine level, which are not compared.
+        // is in the ghost box of the patch. It does not set the other faces of the fine level, which are not compared,
+        // unless compare_all_fine_faces is true: then every face of the fine level among them is compared, including
+        // the face of a neighboring patch that bounds a gap of the width of the ghost region.
+        const bool compare_all_fine_faces = test_db->getBoolWithDefault("compare_all_fine_faces", false);
         {
             int num_compared = 0, num_differ = 0;
             std::string first_differ;
@@ -420,6 +423,7 @@ main(int argc, char* argv[])
                                                    const Box<NDIM> ghost_cells =
                                                        Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(ghost_width));
                                                    const bool copied =
+                                                       compare_all_fine_faces ||
                                                        (ghost_cells.contains(i) && in_fine_level(fine, -1, i)) ||
                                                        (ghost_cells.contains(below) && in_fine_level(fine, -1, below));
                                                    if (!copied)
@@ -430,12 +434,13 @@ main(int argc, char* argv[])
                                                ++num_compared;
                                                const double v = get_value(patch, Q_idx, ax, i);
                                                const double v_nc = get_value(patch, Q_nc_idx, ax, i);
-                                               if (!same_bits(v, v_nc) && num_differ++ == 0)
+                                               if (!same_bits(v, v_nc) && num_differ++ < 20)
                                                {
                                                    std::ostringstream os;
-                                                   os << "axis " << ax << " index " << i << " default fill " << v
-                                                      << " no-corners fill " << v_nc;
-                                                   first_differ = os.str();
+                                                   os << "    axis " << ax << " index " << i << " patch "
+                                                      << patch->getBox() << " default fill " << v << " no-corners fill "
+                                                      << v_nc << "\n";
+                                                   first_differ += os.str();
                                                }
                                            });
                         }
@@ -450,9 +455,9 @@ main(int argc, char* argv[])
             if (num_differ_all > 0)
             {
                 failures << "  " << num_differ_all
-                         << " ghost values of the no-corners fill differ from the default fill; first on process "
-                            "with a difference: "
-                         << first_differ << "\n";
+                         << " ghost values of the no-corners fill differ from the default fill (the first ones on this "
+                            "process):\n"
+                         << first_differ;
             }
         }
 

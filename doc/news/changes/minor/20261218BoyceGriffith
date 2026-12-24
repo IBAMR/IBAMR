@@ -1,0 +1,3 @@
+Fixed: IBTK::SideNoCornersFillPattern now takes the faces that patches share from the patch with priority, for every stencil width. For a width above 1, it no longer leaves unset the faces that a neighboring patch has on its boundary across a gap of exactly the stencil width. For a width of 1, it no longer takes the last-written copy of a shared face.
+<br>
+(Boyce Griffith, 2026/12/18)
