@@ -125,7 +125,10 @@ StaggeredStokesLevelRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, do
     // Smooth the error by the specified number of sweeps.
     for (int isweep = 0; isweep < num_sweeps; ++isweep)
     {
-        // Compute the coarse-fine ghost values from the fine values and the tangential values.
+        // Compute the coarse-fine ghost values from the coarse parts and the fine values. After the first sweep, only
+        // the ghost values with one direction whose fine layers lie in the patch are computed again. The ghost values
+        // with several directions, at reentrant corners and edges of the fine level, keep their values of the first
+        // sweep, so they lag the smoothed values.
         if (level_num > d_coarsest_ln)
         {
             if (isweep > 0)

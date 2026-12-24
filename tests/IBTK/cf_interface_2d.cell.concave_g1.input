@@ -1,0 +1,50 @@
+// The same L-shaped fine region in two layouts, ghost width 1, no refine operator. The region touches a corner of the domain.
+// With 16-byte vectors (two doubles; arm64 at -O3), position p of a slab of length n along x is in the vector body if
+// p < 2*floor(n/2). The shared values (4,26) and (9,26) lie in a slab of 10 in the first layout (body) and at
+// position 4 of slabs of 5 in the second layout (remainder).
+MAX_LEVELS = 2
+N = 16
+REF_RATIO = 2
+
+test {
+   centering = "CELL"
+   ghost_width = 1
+   refine_op = "NONE"
+   fine_boxes = [(0,0),(9,9)], [(10,0),(19,9)], [(0,10),(9,25)]
+   relayout_fine_boxes = [(0,0),(6,9)], [(7,0),(19,9)], [(0,10),(4,25)], [(5,10),(9,25)]
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (N - 1,N - 1)]
+   x_lo               = 0,0
+   x_up               = 1,1
+   periodic_dimension = 0,0
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 = 4,4
+   }
+}
+
+StandardTagAndInitialize {
+  tagging_method = "REFINE_BOXES"
+  RefineBoxes {
+    level_0 = [(0,0),(N - 1,N - 1)]
+  }
+}
+
+LoadBalancer {
+}

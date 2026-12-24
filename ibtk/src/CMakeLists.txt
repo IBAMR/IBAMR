@@ -213,6 +213,7 @@ SET(CXX_SRC
   utilities/transfer_operator_registration.cpp
   utilities/Streamable.cpp
   utilities/CopyToRootTransaction.cpp
+  utilities/ArrayDataTransaction.cpp
   utilities/SideSynchCopyFillPattern.cpp
   utilities/CartGridFunction.cpp
   utilities/NormOps.cpp

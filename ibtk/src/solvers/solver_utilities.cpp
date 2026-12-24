@@ -16,6 +16,7 @@
 #include <ibtk/GeneralSolver.h>
 #include <ibtk/IBTK_CHKERRQ.h>
 #include <ibtk/PETScLevelSolver.h>
+#include <ibtk/private/periodic_image_offsets.h>
 #include <ibtk/solver_utilities.h>
 
 #include <tbox/Utilities.h>
@@ -32,32 +33,6 @@ namespace IBTK
 {
 namespace
 {
-// Return the offsets of the periodic images of a box of the level, including the zero offset.
-std::vector<SAMRAI::hier::IntVector<NDIM>>
-periodic_image_offsets(const SAMRAI::hier::PatchLevel<NDIM>& level)
-{
-    const SAMRAI::hier::IntVector<NDIM> periodic_shift = level.getGridGeometry()->getPeriodicShift(level.getRatio());
-    std::vector<SAMRAI::hier::IntVector<NDIM>> offsets(1, SAMRAI::hier::IntVector<NDIM>(0));
-    for (unsigned int d = 0; d < NDIM; ++d)
-    {
-        if (periodic_shift(d) == 0)
-        {
-            continue;
-        }
-        const auto n = offsets.size();
-        for (int image = -1; image <= 1; image += 2)
-        {
-            for (std::size_t k = 0; k < n; ++k)
-            {
-                SAMRAI::hier::IntVector<NDIM> offset = offsets[k];
-                offset(d) = image * periodic_shift(d);
-                offsets.push_back(offset);
-            }
-        }
-    }
-    return offsets;
-}
-
 // Call zero_entry(i, k) for each index i of the box of degrees of freedom of a patch and each entry k of the stencil
 // such that the index i + stencil[k] is in the physical domain but is not a degree of freedom of the level. The degrees
 // of freedom are the cells if side_axis is negative, and otherwise the sides normal to the axis side_axis.
@@ -86,7 +61,8 @@ for_each_off_level_entry(const SAMRAI::hier::PatchLevel<NDIM>& level,
         }
     }
     const hier::Box<NDIM> ghost_box = hier::Box<NDIM>::grow(dof_box, reach);
-    const std::vector<hier::IntVector<NDIM>> offsets = periodic_image_offsets(level);
+    const std::vector<hier::IntVector<NDIM>> offsets =
+        detail::periodic_image_offsets(level.getGridGeometry()->getPeriodicShift(level.getRatio()));
 
     // Collect the ghost degrees of freedom of the patch that lie in the physical domain or its periodic images but are
     // not degrees of freedom of the level.
