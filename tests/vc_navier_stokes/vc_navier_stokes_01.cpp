@@ -25,9 +25,11 @@
 #include <CellVariable.h>
 #include <LoadBalancer.h>
 #include <RefineOperator.h>
+#include <SideVariable.h>
 #include <StandardTagAndInitialize.h>
 
 // Headers for application-specific algorithm/data structure objects
+#include <ibamr/INSVCStaggeredConservativeHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredNonConservativeHierarchyIntegrator.h>
 
@@ -41,6 +43,9 @@
 #include <ibamr/app_namespaces.h>
 
 // Applications
+#include <cmath>
+#include <memory>
+
 #include "../tests.h"
 #include "SetFluidProperties.cpp"
 
@@ -148,16 +153,23 @@ main(int argc, char* argv[])
         Pointer<INSVCStaggeredHierarchyIntegrator> time_integrator;
         const string discretization_form = app_initializer->getComponentDatabase("Main")->getStringWithDefault(
             "discretization_form", "NON_CONSERVATIVE");
+        const bool is_conservative = (discretization_form == "CONSERVATIVE");
         if (discretization_form == "NON_CONSERVATIVE")
         {
             time_integrator = new INSVCStaggeredNonConservativeHierarchyIntegrator(
                 "INSVCStaggeredNonConservativeHierarchyIntegrator",
                 app_initializer->getComponentDatabase("INSVCStaggeredNonConservativeHierarchyIntegrator"));
         }
+        else if (is_conservative)
+        {
+            time_integrator = new INSVCStaggeredConservativeHierarchyIntegrator(
+                "INSVCStaggeredConservativeHierarchyIntegrator",
+                app_initializer->getComponentDatabase("INSVCStaggeredConservativeHierarchyIntegrator"));
+        }
         else
         {
             TBOX_ERROR("Unsupported discretization_form: " << discretization_form << "\n"
-                                                           << "Valid options are: NON_CONSERVATIVE\n");
+                                                           << "Valid options are: NON_CONSERVATIVE, CONSERVATIVE\n");
         }
 
         Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
@@ -211,7 +223,15 @@ main(int argc, char* argv[])
         }
 
         // Create a density and viscosity field for testing purposes
-        Pointer<CellVariable<NDIM, double>> rho_var = new CellVariable<NDIM, double>("rho_var");
+        Pointer<hier::Variable<NDIM>> rho_var;
+        if (is_conservative)
+        {
+            rho_var = new SideVariable<NDIM, double>("rho_var");
+        }
+        else
+        {
+            rho_var = new CellVariable<NDIM, double>("rho_var");
+        }
         Pointer<CellVariable<NDIM, double>> mu_var = new CellVariable<NDIM, double>("mu_var");
         time_integrator->registerMassDensityVariable(rho_var);
         time_integrator->registerViscosityVariable(mu_var);
@@ -219,17 +239,20 @@ main(int argc, char* argv[])
             "rho_fcn", app_initializer->getComponentDatabase("DensityFunction"), grid_geometry);
         Pointer<CartGridFunction> mu_fcn = new muParserCartGridFunction(
             "mu_fcn", app_initializer->getComponentDatabase("ViscosityFunction"), grid_geometry);
-        SetFluidProperties* ptr_SetFluidProperties = new SetFluidProperties("SetFluidProperties", rho_fcn, mu_fcn);
+        auto ptr_SetFluidProperties = std::make_unique<SetFluidProperties>("SetFluidProperties", rho_fcn, mu_fcn);
 
         // Set the density and viscosity initial condition
         time_integrator->registerViscosityInitialConditions(mu_fcn);
         time_integrator->registerMassDensityInitialConditions(rho_fcn);
 
         // Reset fluid properties if they are time-dependent.
-        time_integrator->registerResetFluidDensityFcn(&callSetFluidDensityCallbackFunction,
-                                                      static_cast<void*>(ptr_SetFluidProperties));
+        if (!is_conservative)
+        {
+            time_integrator->registerResetFluidDensityFcn(&callSetFluidDensityCallbackFunction,
+                                                          static_cast<void*>(ptr_SetFluidProperties.get()));
+        }
         time_integrator->registerResetFluidViscosityFcn(&callSetFluidViscosityCallbackFunction,
-                                                        static_cast<void*>(ptr_SetFluidProperties));
+                                                        static_cast<void*>(ptr_SetFluidProperties.get()));
 
         // Register boundary conditions for rho and mu as they are not set by CartGridFunction
         RobinBcCoefStrategy<NDIM>* rho_bc_coef = nullptr;
@@ -248,12 +271,20 @@ main(int argc, char* argv[])
             time_integrator->registerViscosityBoundaryConditions(mu_bc_coef);
         }
 
-        // Create body force function specification objects (when necessary).
+        // Create body force and fluid source specification objects (when necessary).
         if (input_db->keyExists("ForcingFunction"))
         {
             Pointer<CartGridFunction> f_fcn = new muParserCartGridFunction(
                 "f_fcn", app_initializer->getComponentDatabase("ForcingFunction"), grid_geometry);
             time_integrator->registerBodyForceFunction(f_fcn);
+        }
+
+        Pointer<CartGridFunction> q_fcn;
+        if (input_db->keyExists("FluidSourceFunction"))
+        {
+            q_fcn = new muParserCartGridFunction(
+                "q_fcn", app_initializer->getComponentDatabase("FluidSourceFunction"), grid_geometry);
+            time_integrator->registerVelocityDivergenceFunction(q_fcn);
         }
 
         // Set up visualization plot file writers.
@@ -369,6 +400,46 @@ main(int argc, char* argv[])
         hier_math_ops.resetLevels(coarsest_ln, finest_ln);
         const int wgt_cc_idx = hier_math_ops.getCellWeightPatchDescriptorIndex();
         const int wgt_sc_idx = hier_math_ops.getSideWeightPatchDescriptorIndex();
+
+        if (q_fcn)
+        {
+            Pointer<VariableContext> check_ctx = var_db->getContext("fluid_source_check");
+            Pointer<CellVariable<NDIM, double>> div_u_var = new CellVariable<NDIM, double>("div_u");
+            Pointer<CellVariable<NDIM, double>> q_exact_var = new CellVariable<NDIM, double>("q_exact");
+            const int div_u_idx = var_db->registerVariableAndContext(div_u_var, check_ctx, IntVector<NDIM>(0));
+            const int q_exact_idx = var_db->registerVariableAndContext(q_exact_var, check_ctx, IntVector<NDIM>(0));
+            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+            {
+                Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+                level->allocatePatchData(div_u_idx, loop_time);
+                level->allocatePatchData(q_exact_idx, loop_time);
+            }
+            Pointer<SideVariable<NDIM, double>> u_sc_check_var = u_var;
+            TBOX_ASSERT(u_sc_check_var);
+            hier_math_ops.div(
+                div_u_idx, div_u_var, 1.0, u_idx, u_sc_check_var, nullptr, loop_time, /*src1_cf_bdry_synch*/ false);
+            q_fcn->setDataOnPatchHierarchy(q_exact_idx, q_exact_var, patch_hierarchy, loop_time);
+            HierarchyCellDataOpsReal<NDIM, double> hier_cc_check_ops(patch_hierarchy, coarsest_ln, finest_ln);
+            hier_cc_check_ops.subtract(div_u_idx, div_u_idx, q_exact_idx);
+            const double div_l2 = hier_cc_check_ops.L2Norm(div_u_idx, wgt_cc_idx);
+            const double div_max = hier_cc_check_ops.maxNorm(div_u_idx, wgt_cc_idx);
+            plog << "Discrete divergence residual at t = " << loop_time << ": L2-norm = " << std::setprecision(10)
+                 << div_l2 << ", max-norm = " << div_max << "\n";
+            if (!std::isfinite(div_l2) || !std::isfinite(div_max) || div_max > 1.0e-8)
+            {
+                TBOX_ERROR("vc_navier_stokes_01:\n"
+                           << "  discrete divergence residual exceeds 1.0e-8 at t = " << loop_time << "\n"
+                           << "  L2-norm = " << std::setprecision(10) << div_l2 << ", max-norm = " << div_max << "\n");
+            }
+            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+            {
+                Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+                level->deallocatePatchData(div_u_idx);
+                level->deallocatePatchData(q_exact_idx);
+            }
+            var_db->removePatchDataIndex(div_u_idx);
+            var_db->removePatchDataIndex(q_exact_idx);
+        }
 
         Pointer<CellVariable<NDIM, double>> u_cc_var = u_var;
         if (u_cc_var)
