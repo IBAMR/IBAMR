@@ -1,0 +1,60 @@
+// Unit test for lubrication interpolation kernels, cubic height solvers, and velocity operators.
+
+VelocityInitialConditions {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+IBHierarchyIntegrator {
+   start_time     = 0.0
+   end_time       = 0.1
+   dt_max         = 0.01
+   enable_logging = FALSE
+}
+
+IBMethod {
+   delta_fcn          = "IB_4"
+   enable_lubrication = FALSE // Grid setup only; unit checks evaluate lubrication operators directly.
+}
+
+IBRedundantInitializer {
+   max_levels            = 1
+   structure_levels      = 0
+   num_structures_levels = 2
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu             = 0.02
+   rho            = 1.0
+   dt_max         = 0.01
+   enable_logging = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0, 0), (15, 15) ]
+   x_lo               = -1.0, -1.0
+   x_up               =  1.0,  1.0
+   periodic_dimension = 0, 0
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 8, 8
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method = "SPATIAL"
+}
+
+Main {
+   log_file_name = "output"
+}
