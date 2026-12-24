@@ -674,10 +674,15 @@ PhysicalBoundaryGhostFill::fillCodim1Normal(const int patch_data_idx,
             if (normal_inward_layers_needed > 0 &&
                 patch_box.numberCells(bdry_normal_axis) + filled_width - 1 < normal_inward_layers_needed)
             {
-                // The scheme uses more layers inward from the boundary where b = 0 (Dirichlet) than elsewhere.
+                // A boundary box whose faces all have b = 0 (Dirichlet) needs the Dirichlet layers, a box without such
+                // faces the other layers, and a box with both kinds of faces the larger of the two.
                 const double* const b = bcoef_data->getPointer();
                 const double* const b_end = b + bcoef_data->getBox().size();
                 const bool has_dirichlet = std::find(b, b_end, 0.0) != b_end;
+                const bool has_robin = std::any_of(b, b_end, [](const double b_i) { return b_i != 0.0; });
+                const int layers_needed = !has_robin    ? widths.min_normal_dirichlet_inward_layers :
+                                          has_dirichlet ? normal_inward_layers_needed :
+                                                          widths.min_normal_inward_layers;
 
                 // The face on the opposite boundary is not an interior value if the opposite boundary has a
                 // Dirichlet face, because the fill of that boundary sets it.
@@ -687,8 +692,7 @@ PhysicalBoundaryGhostFill::fillCodim1Normal(const int patch_data_idx,
                                               d_scheme.name(),
                                               patch_box,
                                               bdry_normal_axis,
-                                              has_dirichlet ? widths.min_normal_dirichlet_inward_layers :
-                                                              widths.min_normal_inward_layers,
+                                              layers_needed,
                                               filled_width,
                                               opposite_face_is_set);
             }
