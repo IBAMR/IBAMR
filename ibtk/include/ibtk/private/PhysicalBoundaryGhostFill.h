@@ -164,6 +164,13 @@ public:
                                             double fill_time,
                                             const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill);
 
+    /*!
+     * \brief Set the boundary faces of \a patch at which the normal component of the side-centered data has a
+     * Dirichlet condition (b = 0 in a*u + b*du/dn = g) to g/a, or to zero for homogeneous conditions. Cell-centered
+     * data and schemes without coefficients are left unchanged.
+     */
+    void setDataAtDirichletBoundaries(SAMRAI::hier::Patch<NDIM>& patch, double fill_time);
+
 private:
     PhysicalBoundaryGhostFill(const PhysicalBoundaryGhostFill& from) = delete;
     PhysicalBoundaryGhostFill& operator=(const PhysicalBoundaryGhostFill& that) = delete;

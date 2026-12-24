@@ -1,0 +1,3 @@
+Fixed: In-place side-centered fills of IBTK::HierarchyGhostCellInterpolation no longer depend on the input values at physical boundary faces where the normal component has a Dirichlet condition.
+<br>
+(Boyce Griffith, 2026/10/13)
