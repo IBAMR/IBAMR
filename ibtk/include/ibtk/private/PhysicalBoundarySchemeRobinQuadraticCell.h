@@ -37,9 +37,9 @@ namespace detail
  * interpolation of the Robin boundary condition.
  *
  * With ghost width g, a patch that touches both physical boundaries along an axis must have at least g + 1 cells along
- * that axis. At edges and corners, the scheme extrapolates linearly from the values set at the boundary boxes of lower
- * codimension. The argument axis must be std::nullopt. The scheme has no transposes: they
- * stop with an error.
+ * that axis. At edges and corners, it is exact for quadratic functions and uses only the values set at the boundary
+ * boxes of lower codimension and the two cells nearest to the corner along each boundary normal. The argument axis
+ * must be std::nullopt. The scheme has no transposes: they stop with an error.
  */
 class PhysicalBoundarySchemeRobinQuadraticCell final : public PhysicalBoundarySchemeBoxwise
 {

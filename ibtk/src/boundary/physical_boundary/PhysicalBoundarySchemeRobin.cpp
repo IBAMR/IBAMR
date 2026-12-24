@@ -42,6 +42,7 @@
 #define CC_ROBIN_PHYS_BDRY_QUAD_OP_1_X_FC IBTK_FC_FUNC(ccrobinphysbdryquadop1x2d, CCROBINPHYSBDRYQUADOP1X2D)
 #define CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Y_FC IBTK_FC_FUNC(ccrobinphysbdryquadop1y2d, CCROBINPHYSBDRYQUADOP1Y2D)
 #define CC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryop22d, CCROBINPHYSBDRYOP22D)
+#define CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryquadop22d, CCROBINPHYSBDRYQUADOP22D)
 #endif // if (NDIM == 2)
 
 #if (NDIM == 3)
@@ -53,6 +54,8 @@
 #define CC_ROBIN_PHYS_BDRY_QUAD_OP_1_Z_FC IBTK_FC_FUNC(ccrobinphysbdryquadop1z3d, CCROBINPHYSBDRYQUADOP1Z3D)
 #define CC_ROBIN_PHYS_BDRY_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryop23d, CCROBINPHYSBDRYOP23D)
 #define CC_ROBIN_PHYS_BDRY_OP_3_FC IBTK_FC_FUNC(ccrobinphysbdryop33d, CCROBINPHYSBDRYOP33D)
+#define CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC IBTK_FC_FUNC(ccrobinphysbdryquadop23d, CCROBINPHYSBDRYQUADOP23D)
+#define CC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC IBTK_FC_FUNC(ccrobinphysbdryquadop33d, CCROBINPHYSBDRYQUADOP33D)
 #endif // if (NDIM == 3)
 
 #if (NDIM == 2)
@@ -226,6 +229,28 @@ extern "C"
 #endif
                                     const int& adjoint_op);
 
+    void CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(double* U,
+                                         const int& U_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+#if (NDIM == 3)
+                                         const int& ilower2,
+                                         const int& iupper2,
+#endif
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+#if (NDIM == 2)
+                                         const int& bupper1);
+#else
+                                         const int& bupper1,
+                                         const int& blower2,
+                                         const int& bupper2);
+#endif
+
 #if (NDIM == 3)
     void CC_ROBIN_PHYS_BDRY_OP_3_FC(double* U,
                                     const int& U_gcw,
@@ -243,6 +268,22 @@ extern "C"
                                     const int& blower2,
                                     const int& bupper2,
                                     const int& adjoint_op);
+
+    void CC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC(double* U,
+                                         const int& U_gcw,
+                                         const int& location_index,
+                                         const int& ilower0,
+                                         const int& iupper0,
+                                         const int& ilower1,
+                                         const int& iupper1,
+                                         const int& ilower2,
+                                         const int& iupper2,
+                                         const int& blower0,
+                                         const int& bupper0,
+                                         const int& blower1,
+                                         const int& bupper1,
+                                         const int& blower2,
+                                         const int& bupper2);
 #endif
 
     void SC_ROBIN_PHYS_BDRY_OP_1_X_FC(double* u0,
@@ -947,6 +988,88 @@ compose_side(const int adjoint_op,
     }
 #endif
 }
+
+// Set the ghost values of one component of cell-centered data at a boundary box of codimension two or three, exactly
+// for quadratic functions, from the values at the boundary boxes of lower codimension and the cells nearest to the
+// corner.
+void
+compose_cell_quadratic(double* const U,
+                       const int U_gcw,
+                       const BoundaryBox<NDIM>& boundary_fill_box,
+                       const Box<NDIM>& patch_box)
+{
+    const int location_index = boundary_fill_box.getLocationIndex();
+    const Box<NDIM>& bc_fill_box = boundary_fill_box.getBox();
+    if (boundary_fill_box.getBoundaryType() == 2)
+    {
+        CC_ROBIN_PHYS_BDRY_QUAD_OP_2_FC(U,
+                                        U_gcw,
+                                        location_index,
+                                        patch_box.lower(0),
+                                        patch_box.upper(0),
+                                        patch_box.lower(1),
+                                        patch_box.upper(1),
+#if (NDIM == 3)
+                                        patch_box.lower(2),
+                                        patch_box.upper(2),
+#endif
+                                        bc_fill_box.lower(0),
+                                        bc_fill_box.upper(0),
+                                        bc_fill_box.lower(1),
+#if (NDIM == 2)
+                                        bc_fill_box.upper(1));
+#else
+                                        bc_fill_box.upper(1),
+                                        bc_fill_box.lower(2),
+                                        bc_fill_box.upper(2));
+#endif
+    }
+#if (NDIM > 2)
+    else
+    {
+        CC_ROBIN_PHYS_BDRY_QUAD_OP_3_FC(U,
+                                        U_gcw,
+                                        location_index,
+                                        patch_box.lower(0),
+                                        patch_box.upper(0),
+                                        patch_box.lower(1),
+                                        patch_box.upper(1),
+                                        patch_box.lower(2),
+                                        patch_box.upper(2),
+                                        bc_fill_box.lower(0),
+                                        bc_fill_box.upper(0),
+                                        bc_fill_box.lower(1),
+                                        bc_fill_box.upper(1),
+                                        bc_fill_box.lower(2),
+                                        bc_fill_box.upper(2));
+    }
+#endif
+}
+
+// Set the ghost values of the component of side-centered data normal to axis at a boundary box of codimension two or
+// three, exactly for quadratic functions, as for cell-centered data on the side boxes. The fill box excludes the
+// boundary faces normal to axis, which are set at the adjacent boundaries.
+void
+compose_side_quadratic(double* const u,
+                       const int u_gcw,
+                       const int axis,
+                       const BoundaryBox<NDIM>& boundary_fill_box,
+                       const Box<NDIM>& patch_box)
+{
+    const Box<NDIM> side_box = SideGeometry<NDIM>::toSideBox(patch_box, axis);
+    Box<NDIM> side_bc_fill_box = SideGeometry<NDIM>::toSideBox(boundary_fill_box.getBox(), axis);
+    if (side_bc_fill_box.upper(axis) == side_box.lower(axis))
+    {
+        side_bc_fill_box.upper(axis) -= 1;
+    }
+    else if (side_bc_fill_box.lower(axis) == side_box.upper(axis))
+    {
+        side_bc_fill_box.lower(axis) += 1;
+    }
+    const BoundaryBox<NDIM> side_boundary_fill_box(
+        side_bc_fill_box, boundary_fill_box.getBoundaryType(), boundary_fill_box.getLocationIndex());
+    compose_cell_quadratic(u, u_gcw, side_boundary_fill_box, side_box);
+}
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -1203,11 +1326,10 @@ PhysicalBoundarySchemeRobinQuadraticCell::computeEdgeAndCornerGhostValues(
     TBOX_ASSERT(!axis);
 #endif
     NULL_USE(axis);
-    compose_cell(/*adjoint_op*/ 0,
-                 data.getPointer(depth),
-                 get_ghost_width(data, patch_geometry.patch_box),
-                 boundary_fill_box,
-                 patch_geometry.patch_box);
+    compose_cell_quadratic(data.getPointer(depth),
+                           get_ghost_width(data, patch_geometry.patch_box),
+                           boundary_fill_box,
+                           patch_geometry.patch_box);
 } // computeEdgeAndCornerGhostValues
 
 bool
@@ -1278,12 +1400,11 @@ PhysicalBoundarySchemeRobinQuadraticSide::computeEdgeAndCornerGhostValues(
 #if !defined(NDEBUG)
     TBOX_ASSERT(axis);
 #endif
-    compose_side(/*adjoint_op*/ 0,
-                 data.getPointer(depth),
-                 get_ghost_width(data, patch_geometry.patch_box),
-                 *axis,
-                 boundary_fill_box,
-                 patch_geometry.patch_box);
+    compose_side_quadratic(data.getPointer(depth),
+                           get_ghost_width(data, patch_geometry.patch_box),
+                           *axis,
+                           boundary_fill_box,
+                           patch_geometry.patch_box);
 } // computeEdgeAndCornerGhostValues
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
