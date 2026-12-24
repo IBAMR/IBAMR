@@ -1,0 +1,6 @@
+INSStaggeredHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+Largest magnitude of the residual: 480.8788129
+Largest relative difference between the residual of the FAC strategy and of the operator: 0
+Largest relative change of the exact error by one sweep of the smoother: 5.606661356e-15

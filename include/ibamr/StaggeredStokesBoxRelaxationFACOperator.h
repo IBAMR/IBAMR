@@ -34,6 +34,11 @@
 
 namespace SAMRAI
 {
+namespace pdat
+{
+template <int DIM, class TYPE>
+class SideData;
+} // namespace pdat
 namespace solv
 {
 template <int DIM, class TYPE>
@@ -56,6 +61,8 @@ namespace IBAMR
  *
  * If the hierarchy has physical boundaries, setPhysicalBoundaryHelper() must be called before initialization with a
  * helper that has cached boundary data for the hierarchy.
+ *
+ * With TRACTION conditions, the exact error is a fixed point of the smoother for the StaggeredStokesOperator residual.
  */
 class StaggeredStokesBoxRelaxationFACOperator : public StaggeredStokesFACPreconditionerStrategy
 {
@@ -163,6 +170,28 @@ private:
     std::vector<Mat> d_box_op;
     std::vector<Vec> d_box_e, d_box_r;
     std::vector<KSP> d_box_ksp;
+
+    /*
+     * The box operators with fixed faces, and their solvers, by level and by the index of the set of fixed faces. Index
+     * 0, the set without fixed faces, is unused.
+     */
+    std::vector<std::vector<Mat>> d_fixed_face_box_op;
+    std::vector<std::vector<KSP>> d_fixed_face_box_ksp;
+
+    /*
+     * The rows of the box operator of each set of fixed faces.
+     */
+    std::vector<std::vector<int>> d_fixed_rows;
+
+    /*
+     * The correction of the right-hand side of the box equations, which is nonzero only at the faces on a physical
+     * boundary with a normal stress term, and the mask of the faces with a prescribed normal velocity, for each patch
+     * that touches such a boundary, indexed by level number and patch number, and null for the other patches. The data
+     * cover the cells next to the physical boundaries of the patch. They exist from initializeOperatorState() to
+     * deallocateOperatorState().
+     */
+    std::vector<std::vector<SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>>>> d_boundary_rhs_correction;
+    std::vector<std::vector<SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, int>>>> d_fixed_face_mask;
 };
 } // namespace IBAMR
 

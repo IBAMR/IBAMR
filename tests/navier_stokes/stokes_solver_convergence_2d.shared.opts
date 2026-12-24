@@ -1,0 +1,131 @@
+// The problem of stokes_solver_convergence in 2D, which every input includes: the unsteady Stokes equations with the
+// mass term C = rho/dt and the manufactured solution
+//
+//     u_0 = pi cos(2 x) cos(pi y),  u_1 = 2 sin(2 x) sin(pi y),  p = cos(x + 2 y),
+//
+// which is divergence free, on the unit square. The boundary at x = 0 has TRACTION conditions, with the normal
+// traction g_0 = -p and the tangential traction g_1 = mu (du_1/dx + du_0/dy), and the other boundaries have the
+// velocity of the solution. Because du_0/dx = 0 at x = 0, the normal traction is -p. The fine level covers the domain.
+
+RHO = 1.0
+DT = 0.01
+MU = 1.0
+C = RHO/DT
+resolutions = 16, 32, 64
+refinement_ratio = 2
+
+// The program iterates x <- x + e, in which the solver solves A e = r, until the maximum norm of r has fallen by
+// rel_residual_tol.
+rel_residual_tol = 1.0e-9
+max_iterations = 100
+
+u {
+   function_0 = "PI*cos(2*X_0)*cos(PI*X_1)"
+   function_1 = "2*sin(2*X_0)*sin(PI*X_1)"
+}
+
+p {
+   function = "cos(X_0 + 2*X_1)"
+}
+
+// C u - mu Lap u + grad p, with Lap u = -(4 + pi^2) u.
+f_u {
+   c = C
+   mu = MU
+   function_0 = "(c + mu*(4 + PI^2))*PI*cos(2*X_0)*cos(PI*X_1) - sin(X_0 + 2*X_1)"
+   function_1 = "(c + mu*(4 + PI^2))*2*sin(2*X_0)*sin(PI*X_1) - 2*sin(X_0 + 2*X_1)"
+}
+
+f_p {
+   function = "0.0"
+}
+
+// Robin coefficients: a = 1, b = 0, g = velocity, or a = 0, b = 1, g = traction. The locations are x = 0, x = 1, y = 0,
+// and y = 1.
+VelocityBcCoefs_0 {
+   acoef_function_0 = "0.0"
+   acoef_function_1 = "1.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+
+   bcoef_function_0 = "1.0"
+   bcoef_function_1 = "0.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+
+   gcoef_function_0 = "-cos(2*X_1)"
+   gcoef_function_1 = "PI*cos(2)*cos(PI*X_1)"
+   gcoef_function_2 = "PI*cos(2*X_0)"
+   gcoef_function_3 = "-PI*cos(2*X_0)"
+}
+
+VelocityBcCoefs_1 {
+   mu = MU
+
+   acoef_function_0 = "0.0"
+   acoef_function_1 = "1.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+
+   bcoef_function_0 = "1.0"
+   bcoef_function_1 = "0.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+
+   gcoef_function_0 = "mu*(4 - PI^2)*sin(PI*X_1)"
+   gcoef_function_1 = "2*sin(2)*sin(PI*X_1)"
+   gcoef_function_2 = "0.0"
+   gcoef_function_3 = "0.0"
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu                      = MU
+   rho                     = RHO
+   start_time              = 0.0
+   end_time                = DT
+   dt_max                  = DT
+   traction_bc_type        = "TRACTION"
+   enable_logging          = FALSE
+   tag_buffer              = 0
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+// The coarse level, which the program sets for each resolution: N/refinement_ratio cells in each direction.
+CartesianGeometry {
+   domain_boxes = [ (0,0),(7,7) ]
+   x_lo = 0,0
+   x_up = 1,1
+   periodic_dimension = 0,0
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   ratio_to_coarser {
+      level_1 = refinement_ratio,refinement_ratio
+   }
+   largest_patch_size {
+      level_0 = 16,16
+      level_1 = 16,16
+   }
+   smallest_patch_size {
+      level_0 = 2,2
+      level_1 = 2,2
+   }
+}
+
+// The program sets level_0 to the coarse domain, so that the fine level covers the domain.
+StandardTagAndInitialize {
+   tagging_method = "REFINE_BOXES"
+   RefineBoxes {
+      level_0 = [ (0,0),(7,7) ]
+   }
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}
