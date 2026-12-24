@@ -149,6 +149,30 @@ static const int CFL_WIDTH = 2;
 
 // Version of LDataManager restart file data.
 static const int LDATA_MANAGER_VERSION = 1;
+
+// Stop if a deprecated single-level overload receives a schedule for a level finer than level_num. The overload
+// ignores the schedule, which would silently change the result.
+template <class Schedule>
+void
+check_no_finer_level_schedule(const std::string& object_name,
+                              const std::string& function_name,
+                              const std::string& schedule_name,
+                              const std::vector<Pointer<Schedule>>& scheds,
+                              const int level_num)
+{
+    for (int ln = level_num + 1; ln < static_cast<int>(scheds.size()); ++ln)
+    {
+        if (scheds[ln])
+        {
+            TBOX_ERROR(object_name << "::" << function_name << "():\n"
+                                   << "  the deprecated overload ignores " << schedule_name
+                                   << ", but the entry for level " << ln << " is not null and level_num is "
+                                   << level_num << "\n"
+                                   << "  call the overload without " << schedule_name
+                                   << ", or the overload that takes a range of levels\n");
+        }
+    }
+}
 } // namespace
 
 const std::string LDataManager::POSN_DATA_NAME = "X";
@@ -297,7 +321,6 @@ LDataManager::spread(const int f_data_idx,
                      Pointer<LData> ds_data,
                      RobinPhysBdryPatchStrategy* f_phys_bdry_op,
                      const int level_num,
-                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_prolongation_scheds,
                      const double fill_data_time,
                      const bool F_data_ghost_node_update,
                      const bool X_data_ghost_node_update,
@@ -310,11 +333,76 @@ LDataManager::spread(const int f_data_idx,
            d_default_spread_kernel_fcn,
            f_phys_bdry_op,
            level_num,
-           f_prolongation_scheds,
            fill_data_time,
            F_data_ghost_node_update,
            X_data_ghost_node_update,
            ds_data_ghost_node_update);
+    return;
+} // spread
+
+void
+LDataManager::spread(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     Pointer<LData> ds_data,
+                     RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                     const int level_num,
+                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_prolongation_scheds,
+                     const double fill_data_time,
+                     const bool F_data_ghost_node_update,
+                     const bool X_data_ghost_node_update,
+                     const bool ds_data_ghost_node_update)
+{
+    check_no_finer_level_schedule(d_object_name, "spread", "f_prolongation_scheds", f_prolongation_scheds, level_num);
+    spread(f_data_idx,
+           F_data,
+           X_data,
+           ds_data,
+           f_phys_bdry_op,
+           level_num,
+           fill_data_time,
+           F_data_ghost_node_update,
+           X_data_ghost_node_update,
+           ds_data_ghost_node_update);
+    return;
+} // spread
+
+void
+LDataManager::spread(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     Pointer<LData> ds_data,
+                     const std::string& spread_kernel_fcn,
+                     RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                     const int level_num,
+                     const double fill_data_time,
+                     const bool F_data_ghost_node_update,
+                     const bool X_data_ghost_node_update,
+                     const bool ds_data_ghost_node_update)
+{
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+#if !defined(NDEBUG)
+    TBOX_ASSERT(0 <= level_num && level_num <= finest_ln);
+#endif
+    std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
+    std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
+    std::vector<Pointer<LData>> ds_data_vec(finest_ln + 1);
+    F_data_vec[level_num] = F_data;
+    X_data_vec[level_num] = X_data;
+    ds_data_vec[level_num] = ds_data;
+    spread(f_data_idx,
+           F_data_vec,
+           X_data_vec,
+           ds_data_vec,
+           spread_kernel_fcn,
+           f_phys_bdry_op,
+           std::vector<Pointer<RefineSchedule<NDIM>>>(),
+           fill_data_time,
+           F_data_ghost_node_update,
+           X_data_ghost_node_update,
+           ds_data_ghost_node_update,
+           level_num,
+           level_num);
     return;
 } // spread
 
@@ -332,30 +420,18 @@ LDataManager::spread(const int f_data_idx,
                      const bool X_data_ghost_node_update,
                      const bool ds_data_ghost_node_update)
 {
-    const int coarsest_ln = 0;
-    const int finest_ln = d_hierarchy->getFinestLevelNumber();
-#if !defined(NDEBUG)
-    TBOX_ASSERT(coarsest_ln <= level_num && level_num <= finest_ln);
-#endif
-    std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
-    std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
-    std::vector<Pointer<LData>> ds_data_vec(finest_ln + 1);
-    F_data_vec[level_num] = F_data;
-    X_data_vec[level_num] = X_data;
-    ds_data_vec[level_num] = ds_data;
+    check_no_finer_level_schedule(d_object_name, "spread", "f_prolongation_scheds", f_prolongation_scheds, level_num);
     spread(f_data_idx,
-           F_data_vec,
-           X_data_vec,
-           ds_data_vec,
+           F_data,
+           X_data,
+           ds_data,
            spread_kernel_fcn,
            f_phys_bdry_op,
-           f_prolongation_scheds,
+           level_num,
            fill_data_time,
            F_data_ghost_node_update,
            X_data_ghost_node_update,
-           ds_data_ghost_node_update,
-           coarsest_ln,
-           finest_ln);
+           ds_data_ghost_node_update);
     return;
 } // spread
 
@@ -468,7 +544,6 @@ LDataManager::spread(const int f_data_idx,
                      Pointer<LData> X_data,
                      RobinPhysBdryPatchStrategy* f_phys_bdry_op,
                      const int level_num,
-                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_prolongation_scheds,
                      const double fill_data_time,
                      const bool F_data_ghost_node_update,
                      const bool X_data_ghost_node_update)
@@ -479,10 +554,65 @@ LDataManager::spread(const int f_data_idx,
            d_default_spread_kernel_fcn,
            f_phys_bdry_op,
            level_num,
-           f_prolongation_scheds,
            fill_data_time,
            F_data_ghost_node_update,
            X_data_ghost_node_update);
+    return;
+} // spread
+
+void
+LDataManager::spread(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                     const int level_num,
+                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_prolongation_scheds,
+                     const double fill_data_time,
+                     const bool F_data_ghost_node_update,
+                     const bool X_data_ghost_node_update)
+{
+    check_no_finer_level_schedule(d_object_name, "spread", "f_prolongation_scheds", f_prolongation_scheds, level_num);
+    spread(f_data_idx,
+           F_data,
+           X_data,
+           f_phys_bdry_op,
+           level_num,
+           fill_data_time,
+           F_data_ghost_node_update,
+           X_data_ghost_node_update);
+    return;
+} // spread
+
+void
+LDataManager::spread(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     const std::string& spread_kernel_fcn,
+                     RobinPhysBdryPatchStrategy* f_phys_bdry_op,
+                     const int level_num,
+                     const double fill_data_time,
+                     const bool F_data_ghost_node_update,
+                     const bool X_data_ghost_node_update)
+{
+    const int finest_ln = d_hierarchy->getFinestLevelNumber();
+#if !defined(NDEBUG)
+    TBOX_ASSERT(0 <= level_num && level_num <= finest_ln);
+#endif
+    std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
+    std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
+    F_data_vec[level_num] = F_data;
+    X_data_vec[level_num] = X_data;
+    spread(f_data_idx,
+           F_data_vec,
+           X_data_vec,
+           spread_kernel_fcn,
+           f_phys_bdry_op,
+           std::vector<Pointer<RefineSchedule<NDIM>>>(),
+           fill_data_time,
+           F_data_ghost_node_update,
+           X_data_ghost_node_update,
+           level_num,
+           level_num);
     return;
 } // spread
 
@@ -498,26 +628,16 @@ LDataManager::spread(const int f_data_idx,
                      const bool F_data_ghost_node_update,
                      const bool X_data_ghost_node_update)
 {
-    const int coarsest_ln = 0;
-    const int finest_ln = d_hierarchy->getFinestLevelNumber();
-#if !defined(NDEBUG)
-    TBOX_ASSERT(coarsest_ln <= level_num && level_num <= finest_ln);
-#endif
-    std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
-    std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
-    F_data_vec[level_num] = F_data;
-    X_data_vec[level_num] = X_data;
+    check_no_finer_level_schedule(d_object_name, "spread", "f_prolongation_scheds", f_prolongation_scheds, level_num);
     spread(f_data_idx,
-           F_data_vec,
-           X_data_vec,
+           F_data,
+           X_data,
            spread_kernel_fcn,
            f_phys_bdry_op,
-           f_prolongation_scheds,
+           level_num,
            fill_data_time,
            F_data_ghost_node_update,
-           X_data_ghost_node_update,
-           coarsest_ln,
-           finest_ln);
+           X_data_ghost_node_update);
     return;
 } // spread
 
@@ -566,8 +686,13 @@ LDataManager::spread(const int f_data_idx,
     const int finest_ln = (finest_ln_in == invalid_level_number ? d_hierarchy->getFinestLevelNumber() : finest_ln_in);
 
     // Zero inactivated components.
-    for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
+        if (!levelContainsLagrangianData(ln))
+        {
+            continue;
+        }
+
         zeroInactivatedComponents(F_data[ln], ln);
     }
 
@@ -670,14 +795,12 @@ LDataManager::interp(const int f_data_idx,
                      Pointer<LData> F_data,
                      Pointer<LData> X_data,
                      const int level_num,
-                     const std::vector<Pointer<CoarsenSchedule<NDIM>>>& f_synch_scheds,
                      const std::vector<Pointer<RefineSchedule<NDIM>>>& f_ghost_fill_scheds,
                      const double fill_data_time)
 {
-    const int coarsest_ln = 0;
     const int finest_ln = d_hierarchy->getFinestLevelNumber();
 #if !defined(NDEBUG)
-    TBOX_ASSERT(coarsest_ln <= level_num && level_num <= finest_ln);
+    TBOX_ASSERT(0 <= level_num && level_num <= finest_ln);
 #endif
     std::vector<Pointer<LData>> F_data_vec(finest_ln + 1);
     std::vector<Pointer<LData>> X_data_vec(finest_ln + 1);
@@ -686,11 +809,33 @@ LDataManager::interp(const int f_data_idx,
     interp(f_data_idx,
            F_data_vec,
            X_data_vec,
-           f_synch_scheds,
+           std::vector<Pointer<CoarsenSchedule<NDIM>>>(),
            f_ghost_fill_scheds,
            fill_data_time,
-           coarsest_ln,
-           finest_ln);
+           level_num,
+           level_num);
+    return;
+} // interp
+
+void
+LDataManager::interp(const int f_data_idx,
+                     Pointer<LData> F_data,
+                     Pointer<LData> X_data,
+                     const int level_num,
+                     const std::vector<Pointer<CoarsenSchedule<NDIM>>>& f_synch_scheds,
+                     const std::vector<Pointer<RefineSchedule<NDIM>>>& f_ghost_fill_scheds,
+                     const double fill_data_time)
+{
+    // Coarsen every level that has a synchronization schedule before the interpolation.
+    const int finest_ln = std::min(d_hierarchy->getFinestLevelNumber(), static_cast<int>(f_synch_scheds.size()) - 1);
+    for (int ln = finest_ln; ln > 0; --ln)
+    {
+        if (f_synch_scheds[ln])
+        {
+            f_synch_scheds[ln]->coarsenData();
+        }
+    }
+    interp(f_data_idx, F_data, X_data, level_num, f_ghost_fill_scheds, fill_data_time);
     return;
 } // interp
 
@@ -802,8 +947,13 @@ LDataManager::interp(const int f_data_idx,
     }
 
     // Zero inactivated components.
-    for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
     {
+        if (!levelContainsLagrangianData(ln))
+        {
+            continue;
+        }
+
         zeroInactivatedComponents(F_data[ln], ln);
     }
 
