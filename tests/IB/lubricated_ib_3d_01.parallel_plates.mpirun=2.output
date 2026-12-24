@@ -1,0 +1,6 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+BENCHMARK=PARALLEL_PLATES_3D enabled=1 num_pairs=1 shear_angle=0.000000e+00 N=16 step=1600
+u_Linf_err=2.300824e-03 u_L1_err=4.239012e-03 v_Linf_err=8.598591e-08 X_Linf_err=1.956942e-05 U_Linf_err=4.218875e-08 gamma_dot_rel_err=9.298821e-06 mean_h=4.166667e-02
