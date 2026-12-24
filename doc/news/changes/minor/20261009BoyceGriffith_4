@@ -1,0 +1,3 @@
+Changed: The INS integrators, IBAMR::CIBSaddlePointSolver, and IBAMR::KrylovMobilitySolver now give the boundary conditions of the intermediate velocity to every Stokes preconditioner. Previously, a level solver used as the preconditioner did not get them, and in the two CIB solvers neither did a FAC preconditioner.
+<br>
+(Boyce Griffith, 2026/10/09)

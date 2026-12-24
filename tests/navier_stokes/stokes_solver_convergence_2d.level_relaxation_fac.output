@@ -1,0 +1,31 @@
+WARNING: CartSideDoubleCubicCoarsen::coarsen():
+  cubic coarsening requires a refinement ratio of 4 or larger.
+  reverting to weighted averaging.
+
+WARNING: CartCellDoubleCubicCoarsen::coarsen():
+  cubic coarsening requires a refinement ratio of 4 or larger.
+  reverting to weighted averaging.
+
+N = 16
+  converged: yes
+  velocity errors: max = 0.006734879492, L2 = 0.002358081094, L1 = 0.002380728867
+  pressure errors: max = 0.4726518316, L2 = 0.07480861652, L1 = 0.04813623768
+  errors in the cells next to x = 0: pressure max = 0.02997019697, normal stress max = 0.02704887754
+N = 32
+  converged: yes
+  velocity errors: max = 0.002429677456, L2 = 0.0006512419227, L1 = 0.0006456884926
+  pressure errors: max = 0.2602148899, L2 = 0.0227943184, L1 = 0.01314751735
+  errors in the cells next to x = 0: pressure max = 0.01320583452, normal stress max = 0.006673401942
+N = 64
+  converged: yes
+  velocity errors: max = 0.000729688225, L2 = 0.0001681208213, L1 = 0.0001652711841
+  pressure errors: max = 0.1350503823, L2 = 0.006517701055, L1 = 0.003396779379
+  errors in the cells next to x = 0: pressure max = 0.005690495532, normal stress max = 0.001668033115
+Observed order from N = 16 to 32
+  velocity: max = 1.471, L2 = 1.856, L1 = 1.882
+  pressure: max = 0.8611, L2 = 1.715, L1 = 1.872
+  next to x = 0: pressure max = 1.182, normal stress max = 2.019
+Observed order from N = 32 to 64
+  velocity: max = 1.735, L2 = 1.954, L1 = 1.966
+  pressure: max = 0.9462, L2 = 1.806, L1 = 1.953
+  next to x = 0: pressure max = 1.215, normal stress max = 2

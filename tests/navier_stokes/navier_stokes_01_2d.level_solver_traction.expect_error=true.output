@@ -1,0 +1,13 @@
+INSStaggeredHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+At beginning of timestep # 0
+Simulation time is 0
+Program abort called with error message
+
+    INSStaggeredHierarchyIntegrator::stokes_solver::initializeSolverStateSpecialized():
+  the velocity boundary conditions have TRACTION conditions at an open boundary, which this solver does not solve
+  use it as the preconditioner of PETSC_KRYLOV_SOLVER, or use PSEUDO_TRACTION
+

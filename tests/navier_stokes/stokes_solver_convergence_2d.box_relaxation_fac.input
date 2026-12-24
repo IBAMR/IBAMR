@@ -1,0 +1,13 @@
+// The FAC preconditioner with box relaxation, on two levels.
+// Only the preconditioner block differs between the inputs stokes_solver_convergence_2d.*.
+
+// ---- The preconditioner block ----
+precond_type = "BOX_RELAXATION_FAC_PRECONDITIONER"
+solver_coarsest_ln = 0
+precond_db {
+   num_pre_sweeps = 3
+   num_post_sweeps = 3
+}
+// ---- End of the preconditioner block ----
+
+#include "stokes_solver_convergence_2d.shared.opts"

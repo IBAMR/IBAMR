@@ -23,6 +23,7 @@
 #include <ibamr/StaggeredStokesSolverManager.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/private/solver_input_utilities.h>
+#include <ibamr/private/stokes_preconditioner.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -723,20 +724,11 @@ KrylovMobilitySolver::initializeStokesSolver(const SAMRAIVectorReal<NDIM, double
     }
     if (p_stokes_linear_solver)
     {
-        auto p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(p_stokes_linear_solver);
-        if (!p_stokes_block_pc)
+        // The Stokes preconditioner gets the conditions of the intermediate velocity.
+        if (StaggeredStokesSolver* p_stokes_pc = detail::get_stokes_preconditioner(p_stokes_linear_solver))
         {
-            auto p_stokes_krylov_solver = dynamic_cast<IBTK::KrylovLinearSolver*>(p_stokes_linear_solver);
-            if (p_stokes_krylov_solver)
-            {
-                p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(
-                    p_stokes_krylov_solver->getPreconditioner().getPointer());
-            }
-        }
-        if (p_stokes_block_pc)
-        {
-            p_stokes_block_pc->setPhysicalBcCoefs(d_ins_integrator->getIntermediateVelocityBoundaryConditions(),
-                                                  d_ins_integrator->getProjectionBoundaryConditions());
+            p_stokes_pc->setPhysicalBcCoefs(d_ins_integrator->getIntermediateVelocityBoundaryConditions(),
+                                            d_ins_integrator->getProjectionBoundaryConditions());
         }
 
         // In preconditioner initial guess has to be zero.

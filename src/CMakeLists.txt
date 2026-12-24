@@ -102,6 +102,7 @@ SET(CXX_SRC
   navier_stokes/INSStaggeredVelocityBcCoef.cpp
   navier_stokes/ins_staggered_traction_stencil.cpp
   navier_stokes/ins_velocity_boundary_condition.cpp
+  navier_stokes/stokes_preconditioner.cpp
   navier_stokes/INSStaggeredCUIConvectiveOperator.cpp
   navier_stokes/INSCollocatedPPMConvectiveOperator.cpp
   navier_stokes/INSStaggeredWavePropConvectiveOperator.cpp

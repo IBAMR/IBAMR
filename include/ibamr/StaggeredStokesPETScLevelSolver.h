@@ -73,6 +73,11 @@ namespace IBAMR
  *
  * The matrix and right-hand side use linear boundary interpolation.
  *
+ * At a TRACTION open boundary, the matrix leaves out the viscous part of the normal traction, so the level solver
+ * can only be a preconditioner there. With inhomogeneous boundary conditions, initializeSolverState() stops with an
+ * error if the velocity boundary conditions have a TRACTION condition at an open boundary. The check cannot detect a
+ * program that uses the level solver alone with homogeneous boundary conditions.
+ *
  * If the level has physical boundaries, setPhysicalBoundaryHelper() must be called before initialization with a
  * helper that has cached boundary data for the hierarchy.
  *

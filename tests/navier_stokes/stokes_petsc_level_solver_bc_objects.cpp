@@ -74,7 +74,8 @@ main(int argc, char* argv[])
         level->allocatePatchData(idx);
     }
 
-    // The boundary condition objects of the integrator. A Neumann condition on the velocity is a traction condition.
+    // The boundary condition objects of the integrator. A Neumann condition on the velocity is a traction condition, of
+    // type PSEUDO_TRACTION, because the level solver does not solve TRACTION conditions at open boundaries.
     Pointer<INSStaggeredHierarchyIntegrator> integrator = new INSStaggeredHierarchyIntegrator(
         "INSStaggeredHierarchyIntegrator", input_db->getDatabase("INSStaggeredHierarchyIntegrator"), false);
     std::vector<std::unique_ptr<LocationIndexRobinBcCoefs<NDIM>>> physical_storage;
@@ -100,10 +101,10 @@ main(int argc, char* argv[])
     for (unsigned int axis = 0; axis < NDIM; ++axis)
     {
         velocity_storage.push_back(
-            std::make_unique<INSStaggeredVelocityBcCoef>(axis, integrator, physical_bcs, TRACTION));
+            std::make_unique<INSStaggeredVelocityBcCoef>(axis, integrator, physical_bcs, PSEUDO_TRACTION));
         velocity_bcs[axis] = velocity_storage.back().get();
     }
-    INSStaggeredPressureBcCoef pressure_bc(integrator, physical_bcs, TRACTION);
+    INSStaggeredPressureBcCoef pressure_bc(integrator, physical_bcs, PSEUDO_TRACTION);
     Pointer<StaggeredStokesPhysicalBoundaryHelper> helper = new StaggeredStokesPhysicalBoundaryHelper();
     helper->cacheBcCoefData(physical_bcs, 0.0, hierarchy);
 

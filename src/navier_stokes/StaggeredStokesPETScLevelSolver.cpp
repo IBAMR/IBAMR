@@ -323,6 +323,25 @@ StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVe
         }
     }
 
+    // The matrix leaves out the viscous part of the normal traction of TRACTION conditions at open boundaries, so the
+    // level solver can precondition these equations but cannot solve them. As a preconditioner, smoother, or coarse
+    // solver, it has homogeneous conditions.
+    if (!d_homogeneous_bc)
+    {
+        const bool has_traction_open_boundary =
+            StaggeredStokesPhysicalBoundaryHelper::findNormalTractionBoundaryCondition(
+                d_U_bc_coefs, d_new_time, d_hierarchy)
+                .has_value();
+        if (IBTK_MPI::maxReduction(static_cast<int>(has_traction_open_boundary)))
+        {
+            TBOX_ERROR(d_object_name << "::initializeSolverStateSpecialized():\n"
+                                     << "  the velocity boundary conditions have TRACTION conditions at an open "
+                                        "boundary, which this solver does not solve\n"
+                                     << "  use it as the preconditioner of PETSC_KRYLOV_SOLVER, or use "
+                                        "PSEUDO_TRACTION\n");
+        }
+    }
+
     // Allocate DOF index data.
     if (!d_level->checkAllocated(d_u_dof_index_idx)) d_level->allocatePatchData(d_u_dof_index_idx);
     if (!d_level->checkAllocated(d_p_dof_index_idx)) d_level->allocatePatchData(d_p_dof_index_idx);

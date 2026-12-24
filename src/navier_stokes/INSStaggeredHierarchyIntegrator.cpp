@@ -24,7 +24,6 @@
 #include <ibamr/INSStaggeredPressureBcCoef.h>
 #include <ibamr/INSStaggeredVelocityBcCoef.h>
 #include <ibamr/StaggeredStokesBlockPreconditioner.h>
-#include <ibamr/StaggeredStokesFACPreconditioner.h>
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StaggeredStokesSolverManager.h>
@@ -32,6 +31,7 @@
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
 #include <ibamr/private/solver_input_utilities.h>
+#include <ibamr/private/stokes_preconditioner.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/CartCellDoubleBoundsPreservingConservativeLinearRefine.h>
@@ -2659,47 +2659,21 @@ INSStaggeredHierarchyIntegrator::reinitializeOperatorsAndSolvers(const double cu
     }
     if (p_stokes_linear_solver)
     {
-        auto p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(p_stokes_linear_solver);
-        auto p_stokes_fac_pc = dynamic_cast<StaggeredStokesFACPreconditioner*>(p_stokes_linear_solver);
-        bool has_krylov_preconditioner = false;
-        if (!(p_stokes_block_pc || p_stokes_fac_pc))
+        // The Stokes preconditioner gets the conditions of the intermediate velocity.
+        if (StaggeredStokesSolver* p_stokes_pc = detail::get_stokes_preconditioner(p_stokes_linear_solver))
+        {
+            auto p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(p_stokes_pc);
+            if (p_stokes_block_pc) p_stokes_block_pc->setPressurePoissonSpecifications(P_problem_coefs);
+            p_stokes_pc->setPhysicalBcCoefs(d_U_star_bc_coefs, d_Phi_bc_coef.get());
+            p_stokes_pc->setComponentsHaveNullSpace(has_velocity_nullspace, has_pressure_nullspace);
+        }
+        else
         {
             auto p_stokes_krylov_solver = dynamic_cast<KrylovLinearSolver*>(p_stokes_linear_solver);
-            if (p_stokes_krylov_solver)
+            if (p_stokes_krylov_solver && !p_stokes_krylov_solver->getPreconditioner().isNull())
             {
-                has_krylov_preconditioner = !p_stokes_krylov_solver->getPreconditioner().isNull();
-                p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(
-                    p_stokes_krylov_solver->getPreconditioner().getPointer());
-                p_stokes_fac_pc = dynamic_cast<StaggeredStokesFACPreconditioner*>(
-                    p_stokes_krylov_solver->getPreconditioner().getPointer());
-                if (!(p_stokes_block_pc || p_stokes_fac_pc))
-                {
-                    KrylovLinearSolver* p_stokes_krylov_precond =
-                        dynamic_cast<KrylovLinearSolver*>(p_stokes_krylov_solver->getPreconditioner().getPointer());
-                    if (p_stokes_krylov_precond)
-                    {
-                        p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(
-                            p_stokes_krylov_precond->getPreconditioner().getPointer());
-                        p_stokes_fac_pc = dynamic_cast<StaggeredStokesFACPreconditioner*>(
-                            p_stokes_krylov_precond->getPreconditioner().getPointer());
-                    }
-                }
+                TBOX_WARNING("No special BCs set for the preconditioner \n");
             }
-        }
-        if (p_stokes_block_pc)
-        {
-            p_stokes_block_pc->setPressurePoissonSpecifications(P_problem_coefs);
-            p_stokes_block_pc->setPhysicalBcCoefs(d_U_star_bc_coefs, d_Phi_bc_coef.get());
-            p_stokes_block_pc->setComponentsHaveNullSpace(has_velocity_nullspace, has_pressure_nullspace);
-        }
-        else if (p_stokes_fac_pc)
-        {
-            p_stokes_fac_pc->setPhysicalBcCoefs(d_U_star_bc_coefs, d_Phi_bc_coef.get());
-            p_stokes_fac_pc->setComponentsHaveNullSpace(has_velocity_nullspace, has_pressure_nullspace);
-        }
-        else if (has_krylov_preconditioner)
-        {
-            TBOX_WARNING("No special BCs set for the preconditioner \n");
         }
     }
     if (d_stokes_solver_needs_init)

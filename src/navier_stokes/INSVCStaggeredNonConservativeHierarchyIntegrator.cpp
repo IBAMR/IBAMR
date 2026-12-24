@@ -20,13 +20,13 @@
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredNonConservativeHierarchyIntegrator.h>
 #include <ibamr/StaggeredStokesBlockPreconditioner.h>
-#include <ibamr/StaggeredStokesFACPreconditioner.h>
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/StaggeredStokesSolver.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/VCStaggeredStokesProjectionPreconditioner.h>
 #include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/stokes_preconditioner.h>
 
 #include <ibtk/CCPoissonSolverManager.h>
 #include <ibtk/CartGridFunction.h>
@@ -1442,46 +1442,25 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::updateOperatorsAndSolvers(cons
     }
     if (p_stokes_linear_solver)
     {
-        auto p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(p_stokes_linear_solver);
-        auto p_stokes_fac_pc = dynamic_cast<StaggeredStokesFACPreconditioner*>(p_stokes_linear_solver);
-        bool has_krylov_preconditioner = false;
-        auto p_vc_stokes_proj_pc = dynamic_cast<VCStaggeredStokesProjectionPreconditioner*>(p_stokes_linear_solver);
-        if (!(p_stokes_block_pc || p_stokes_fac_pc))
+        // The Stokes preconditioner gets the conditions of the intermediate velocity.
+        StaggeredStokesSolver* p_stokes_pc = detail::get_stokes_preconditioner(p_stokes_linear_solver);
+        if (p_stokes_pc)
+        {
+            auto p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(p_stokes_pc);
+            if (p_stokes_block_pc) p_stokes_block_pc->setPressurePoissonSpecifications(P_problem_coefs);
+            p_stokes_pc->setPhysicalBcCoefs(d_U_star_bc_coefs, d_Phi_bc_coef.get());
+            p_stokes_pc->setComponentsHaveNullSpace(has_velocity_nullspace, has_pressure_nullspace);
+        }
+        else
         {
             auto p_stokes_krylov_solver = dynamic_cast<KrylovLinearSolver*>(p_stokes_linear_solver);
-            if (p_stokes_krylov_solver)
+            if (p_stokes_krylov_solver && !p_stokes_krylov_solver->getPreconditioner().isNull())
             {
-                has_krylov_preconditioner = !p_stokes_krylov_solver->getPreconditioner().isNull();
-                p_stokes_block_pc = dynamic_cast<StaggeredStokesBlockPreconditioner*>(
-                    p_stokes_krylov_solver->getPreconditioner().getPointer());
-
-                p_stokes_fac_pc = dynamic_cast<StaggeredStokesFACPreconditioner*>(
-                    p_stokes_krylov_solver->getPreconditioner().getPointer());
-
-                p_vc_stokes_proj_pc = dynamic_cast<VCStaggeredStokesProjectionPreconditioner*>(
-                    p_stokes_krylov_solver->getPreconditioner().getPointer());
+                TBOX_WARNING("No special BCs set for the preconditioner \n");
             }
         }
-        if (p_stokes_block_pc)
-        {
-            p_stokes_block_pc->setPressurePoissonSpecifications(P_problem_coefs);
-            p_stokes_block_pc->setPhysicalBcCoefs(d_U_star_bc_coefs, d_Phi_bc_coef.get());
-            p_stokes_block_pc->setComponentsHaveNullSpace(has_velocity_nullspace, has_pressure_nullspace);
-        }
-        else if (p_stokes_fac_pc)
-        {
-            p_stokes_fac_pc->setPhysicalBcCoefs(d_U_star_bc_coefs, d_Phi_bc_coef.get());
-            p_stokes_fac_pc->setComponentsHaveNullSpace(has_velocity_nullspace, has_pressure_nullspace);
-        }
-        else if (has_krylov_preconditioner)
-        {
-            TBOX_WARNING("No special BCs set for the preconditioner \n");
-        }
-
-        if (p_vc_stokes_proj_pc)
-        {
-            p_vc_stokes_proj_pc->setVelocityCellCenteredDCoefficient(d_velocity_D_cc_idx);
-        }
+        auto p_vc_stokes_proj_pc = dynamic_cast<VCStaggeredStokesProjectionPreconditioner*>(p_stokes_pc);
+        if (p_vc_stokes_proj_pc) p_vc_stokes_proj_pc->setVelocityCellCenteredDCoefficient(d_velocity_D_cc_idx);
     }
     if (d_stokes_solver_needs_init)
     {
