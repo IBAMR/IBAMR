@@ -21,6 +21,8 @@
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
 #include <LoadBalancer.h>
+#include <SideGeometry.h>
+#include <SideIndex.h>
 #include <StandardTagAndInitialize.h>
 
 // other samrai stuff
@@ -458,6 +460,33 @@ main(int argc, char** argv)
                 if (printed_value) out << patch_out.str();
             }
         }
+
+        if (input_db->isDatabase("test") && input_db->getDatabase("test")->getBoolWithDefault("reuse_bdry_op", false))
+        {
+            // Without resetting its patch data index, fill the physical
+            // boundary ghost values of f_ghost_idx, which are still zero.
+            double max_ghost_value = 0.0;
+            Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_ghost_idx);
+                bdry_op->setPhysicalBoundaryConditions(*patch, data_time, f_data->getGhostCellWidth());
+                for (int axis = 0; axis < NDIM; ++axis)
+                {
+                    const Box<NDIM> interior_box = SideGeometry<NDIM>::toSideBox(patch->getBox(), axis);
+                    const Box<NDIM> ghost_box = SideGeometry<NDIM>::toSideBox(f_data->getGhostBox(), axis);
+                    for (Box<NDIM>::Iterator b(ghost_box); b; b++)
+                    {
+                        if (interior_box.contains(b())) continue;
+                        const SideIndex<NDIM> i(b(), axis, SideIndex<NDIM>::Lower);
+                        max_ghost_value = std::max(max_ghost_value, std::abs((*f_data)(i)));
+                    }
+                }
+            }
+            out << "max ghost value after boundary fill: " << max_ghost_value << '\n';
+        }
+
         IBTK_MPI::barrier();
 
         print_strings_on_plog_0(out.str());

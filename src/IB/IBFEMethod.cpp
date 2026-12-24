@@ -1070,9 +1070,9 @@ IBFEMethod::spreadForce(const int f_data_idx,
     // handle this before we do that.
     if (f_phys_bdry_op)
     {
+        f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
         for (int ln = getCoarsestPatchLevelNumber(); ln <= getFinestPatchLevelNumber(); ++ln)
         {
-            f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
@@ -1081,6 +1081,7 @@ IBFEMethod::spreadForce(const int f_data_idx,
                 f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
             }
         }
+        f_phys_bdry_op->setPatchDataIndex(f_data_idx);
     }
 
     // Accumulate forces spread into patch ghost regions.
