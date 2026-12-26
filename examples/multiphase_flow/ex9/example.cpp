@@ -496,14 +496,9 @@ main(int argc, char* argv[])
         ofstream mass_file, umax_file;
         if (!IBTK_MPI::getRank())
         {
-            if (is_from_restart)
-                mass_file.open("mass_fluid.txt", std::fstream::app);
-            else
-                mass_file.open("mass_fluid.txt", std::fstream::out);
-            if (is_from_restart)
-                umax_file.open("Umax_fluid.txt", std::fstream::app);
-            else
-                umax_file.open("Umax_fluid.txt", std::fstream::out);
+            const auto file_mode = is_from_restart ? std::fstream::app : std::fstream::out;
+            mass_file.open("mass_fluid.txt", file_mode);
+            umax_file.open("Umax_fluid.txt", file_mode);
         }
 
         // Main time step loop.
