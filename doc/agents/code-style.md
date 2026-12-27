@@ -77,7 +77,11 @@
   files; put visible template, `constexpr`, and inline definitions in matching
   private inline headers included by the declaration header. A one-line body is
   still an implementation.
-- Keep algorithm-specific helper types and functions in their owning
+- Put a class or function in the public API if application codes need it to use
+  the library, or if it can simplify application codes and save them from
+  reimplementing it. The number of callers inside IBAMR does not decide this. A
+  design that is still expected to change may stay internal until it is settled.
+- Keep other algorithm-specific helper types and functions in their owning
   implementation, not the public API. Reusable kernel evaluation, for example,
   need not belong to PETSc matrix utilities. Do not add C++ headers under `src/`
   or `ibtk/src/`. Put a helper that several implementation files share, and
