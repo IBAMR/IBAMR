@@ -586,6 +586,27 @@ BrinkmanAdvDiffSemiImplicitHierarchyIntegrator::integrateHierarchySpecialized(co
         const int D_new_idx =
             (D_var ? var_db->mapVariableAndContextToIndex(D_var, getNewContext()) : IBTK::invalid_index);
 
+        // Setup the time stepping weight of the implicit terms.
+        double K = 0.0;
+        switch (diffusion_time_stepping_type)
+        {
+        case BACKWARD_EULER:
+            K = 1.0;
+            break;
+        case FORWARD_EULER:
+            K = 0.0;
+            break;
+        case TRAPEZOIDAL_RULE:
+            K = 0.5;
+            break;
+        default:
+            TBOX_ERROR(d_object_name << "::integrateHierarchy():\n"
+                                     << "  unsupported diffusion time stepping type: "
+                                     << enum_to_string<TimeSteppingType>(diffusion_time_stepping_type) << " \n"
+                                     << "  valid choices are: BACKWARD_EULER, "
+                                        "FORWARD_EULER, TRAPEZOIDAL_RULE\n");
+        }
+
         // Get Brinkman penalization variables and data indices if necessary
         int Fb_scratch_idx = IBTK::invalid_index;
         const bool apply_brinkman =
@@ -595,7 +616,6 @@ BrinkmanAdvDiffSemiImplicitHierarchyIntegrator::integrateHierarchySpecialized(co
 #if !defined(NDEBUG)
             TBOX_ASSERT(d_Q_damping_coef[Q_var] == 0.0);
 #endif
-            TimeSteppingType diffusion_time_stepping_type = d_Q_diffusion_time_stepping_type[Q_var];
             const std::vector<RobinBcCoefStrategy<NDIM>*>& Q_bc_coef = d_Q_bc_coef[Q_var];
             Pointer<SideVariable<NDIM, double>> D_var = d_Q_diffusion_coef_variable[Q_var];
             Pointer<CellVariable<NDIM, double>> Cb_var = d_Q_Cb_map[Q_var];
@@ -619,26 +639,6 @@ BrinkmanAdvDiffSemiImplicitHierarchyIntegrator::integrateHierarchySpecialized(co
             d_brinkman_penalization->computeDiffusionCoefficient(
                 Db_new_idx, Q_var, D_new_idx, d_Q_diffusion_coef[Q_var]);
 
-            // Setup the problem coefficients for the linear solve
-            double K = 0.0;
-            switch (diffusion_time_stepping_type)
-            {
-            case BACKWARD_EULER:
-                K = 1.0;
-                break;
-            case FORWARD_EULER:
-                K = 0.0;
-                break;
-            case TRAPEZOIDAL_RULE:
-                K = 0.5;
-                break;
-            default:
-                TBOX_ERROR(d_object_name << "::integrateHierarchy():\n"
-                                         << "  unsupported diffusion time stepping type: "
-                                         << enum_to_string<TimeSteppingType>(diffusion_time_stepping_type) << " \n"
-                                         << "  valid choices are: BACKWARD_EULER, "
-                                            "FORWARD_EULER, TRAPEZOIDAL_RULE\n");
-            }
             PoissonSpecifications solver_spec(d_object_name + "::solver_spec::" + Q_var->getName());
 
             // set 1.0/dt + K*Cb in solver_spec (lambda is included within Cb).
@@ -682,25 +682,6 @@ BrinkmanAdvDiffSemiImplicitHierarchyIntegrator::integrateHierarchySpecialized(co
         else
         {
             // Setup the problem coefficients for the linear solve for Q(n+1).
-            double K = 0.0;
-            switch (diffusion_time_stepping_type)
-            {
-            case BACKWARD_EULER:
-                K = 1.0;
-                break;
-            case FORWARD_EULER:
-                K = 0.0;
-                break;
-            case TRAPEZOIDAL_RULE:
-                K = 0.5;
-                break;
-            default:
-                TBOX_ERROR(d_object_name << "::integrateHierarchy():\n"
-                                         << "  unsupported diffusion time stepping type: "
-                                         << enum_to_string<TimeSteppingType>(diffusion_time_stepping_type) << " \n"
-                                         << "  valid choices are: BACKWARD_EULER, "
-                                            "FORWARD_EULER, TRAPEZOIDAL_RULE\n");
-            }
             PoissonSpecifications solver_spec(d_object_name + "::solver_spec::" + Q_var->getName());
 
             // In the case of Poisson applications zero out the temporal contribution.
@@ -887,8 +868,8 @@ BrinkmanAdvDiffSemiImplicitHierarchyIntegrator::integrateHierarchySpecialized(co
         }
         else
         {
-            // No solve needed for Q(n+1)
-            d_hier_cc_data_ops->scale(Q_new_idx, dt, Q_rhs_scratch_idx);
+            // No solve needed for Q(n+1): (1/dt + K*lambda) Q(n+1) = rhs.
+            d_hier_cc_data_ops->scale(Q_new_idx, dt / (1.0 + K * lambda * dt), Q_rhs_scratch_idx);
             if (d_enable_logging) plog << d_object_name << "::integrateHierarchy(): completed solution update.\n";
         }
 
