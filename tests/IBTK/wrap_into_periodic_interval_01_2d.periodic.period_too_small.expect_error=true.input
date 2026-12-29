@@ -1,0 +1,12 @@
+// A position that the period does not change, which must stop the program with an error.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+test {
+   x_lo = 0.1
+   x_up = 1.1
+   x = 1.0e300
+   num_periods = 0
+}

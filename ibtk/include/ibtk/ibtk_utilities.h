@@ -176,6 +176,14 @@ double get_min_patch_dx(const SAMRAI::hier::PatchLevel<NDIM>& patch_level);
  */
 void copy_ghost_region(const SAMRAI::hier::PatchLevel<NDIM>& patch_level, int dst_idx, int src_idx);
 
+/*!
+ * \brief Return x mapped into the periodic interval [x_lo, x_up) by whole periods, so that x_lo <= result < x_up
+ * holds exactly.
+ *
+ * Stops with an error if x is not finite or the period does not change x.
+ */
+double wrap_into_periodic_interval(double x, double x_lo, double x_up);
+
 namespace detail
 {
 /*!

@@ -1,0 +1,3 @@
+Fixed: Periodic positions of Lagrangian points are wrapped into the domain exactly by the new IBTK::wrap_into_periodic_interval(), so a position at the upper end of the domain no longer rounds to a position below the lower end. A position that is not finite, or that the period does not change, stops with an error instead of a loop that never ends or a NaN position.
+<br>
+(Boyce Griffith, 2026/12/17)

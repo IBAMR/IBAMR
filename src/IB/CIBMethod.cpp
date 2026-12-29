@@ -687,11 +687,6 @@ CIBMethod::forwardEulerStep(double current_time, double new_time)
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     const double* const domain_x_lower = grid_geom->getXLower();
     const double* const domain_x_upper = grid_geom->getXUpper();
-    double domain_length[NDIM];
-    for (int d = 0; d < NDIM; ++d)
-    {
-        domain_length[d] = domain_x_upper[d] - domain_x_lower[d];
-    }
     const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift();
 
     // Rotate the body with current rotational velocity about origin
@@ -741,14 +736,7 @@ CIBMethod::forwardEulerStep(double current_time, double new_time)
 
                 if (periodic_shift[d])
                 {
-                    while (X_half[d] < domain_x_lower[d])
-                    {
-                        X_half[d] += domain_length[d];
-                    }
-                    while (X_half[d] >= domain_x_upper[d])
-                    {
-                        X_half[d] -= domain_length[d];
-                    }
+                    X_half[d] = wrap_into_periodic_interval(X_half[d], domain_x_lower[d], domain_x_upper[d]);
                 }
             }
         }
@@ -766,14 +754,8 @@ CIBMethod::forwardEulerStep(double current_time, double new_time)
                 d_center_of_mass_current[struct_no][d] + 0.5 * dt * d_trans_vel_current[struct_no][d];
             if (periodic_shift[d])
             {
-                while (d_center_of_mass_half[struct_no][d] < domain_x_lower[d])
-                {
-                    d_center_of_mass_half[struct_no][d] += domain_length[d];
-                }
-                while (d_center_of_mass_half[struct_no][d] >= domain_x_upper[d])
-                {
-                    d_center_of_mass_half[struct_no][d] -= domain_length[d];
-                }
+                d_center_of_mass_half[struct_no][d] = wrap_into_periodic_interval(
+                    d_center_of_mass_half[struct_no][d], domain_x_lower[d], domain_x_upper[d]);
             }
         }
     }
@@ -807,11 +789,6 @@ CIBMethod::midpointStep(double current_time, double new_time)
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
     const double* const domain_x_lower = grid_geom->getXLower();
     const double* const domain_x_upper = grid_geom->getXUpper();
-    double domain_length[NDIM];
-    for (int d = 0; d < NDIM; ++d)
-    {
-        domain_length[d] = domain_x_upper[d] - domain_x_lower[d];
-    }
     const IntVector<NDIM>& periodic_shift = grid_geom->getPeriodicShift();
 
     // Rotate the body with new rotational velocity about origin
@@ -862,14 +839,11 @@ CIBMethod::midpointStep(double current_time, double new_time)
 
                 if (periodic_shift[d])
                 {
-                    while (X_new[d] < domain_x_lower[d])
+                    const double X_wrapped =
+                        wrap_into_periodic_interval(X_new[d], domain_x_lower[d], domain_x_upper[d]);
+                    if (X_wrapped != X_new[d])
                     {
-                        X_new[d] += domain_length[d];
-                        flag_regrid = 1;
-                    }
-                    while (X_new[d] >= domain_x_upper[d])
-                    {
-                        X_new[d] -= domain_length[d];
+                        X_new[d] = X_wrapped;
                         flag_regrid = 1;
                     }
                 }
@@ -892,14 +866,7 @@ CIBMethod::midpointStep(double current_time, double new_time)
 
             if (periodic_shift[d])
             {
-                while (new_com[d] < domain_x_lower[d])
-                {
-                    new_com[d] += domain_length[d];
-                }
-                while (new_com[d] >= domain_x_upper[d])
-                {
-                    new_com[d] -= domain_length[d];
-                }
+                new_com[d] = wrap_into_periodic_interval(new_com[d], domain_x_lower[d], domain_x_upper[d]);
             }
         }
     }

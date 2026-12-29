@@ -37,6 +37,7 @@
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/SAMRAIDataCache.h>
 #include <ibtk/compiler_hints.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -1623,9 +1624,7 @@ LDataManager::beginDataRedistribution(const int coarsest_ln_in, const int finest
             {
                 if (periodic_shift[d])
                 {
-                    double domain_length = domain_x_upper[d] - domain_x_lower[d];
-                    while (X[d] < domain_x_lower[d]) X[d] += domain_length;
-                    while (X[d] >= domain_x_upper[d]) X[d] -= domain_length;
+                    X[d] = wrap_into_periodic_interval(X[d], domain_x_lower[d], domain_x_upper[d]);
                     TBOX_ASSERT(X[d] >= domain_x_lower[d] && X[d] < domain_x_upper[d]);
                 }
                 else if (d_error_if_points_leave_domain)
