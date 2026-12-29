@@ -1,0 +1,20 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+IB points = 128
+ghost faces = 656
+sum of ghost values = 105.88542365126
+sum of squares of ghost values = 5783.7996258343
+max ghost value = 30.701707661671
+largest difference between a ghost copy and the copy of the patch with priority = 0
+(F, J u) = -2.9367198374751
+sum of squares of J u = 105.21990778476
+max J u = 1.0906314388584
+sum of S F = 35.542736478849
+sum of squares of S F = 714796.32367086
+max S F = 172.41787441769
+(S F, u) = -751.80027839363
+sum of N = 310.06519724003
+sum of squares of N = 6535.1743871845
+max N = 20.066556233704
