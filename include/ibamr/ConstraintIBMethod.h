@@ -397,6 +397,12 @@ private:
     void applyProjection();
 
     /*!
+     * \brief Return the half-step positions, or the current positions before the first forward Euler step of a time
+     * step.
+     */
+    SAMRAI::tbox::Pointer<IBTK::LData> getHalfStepPositionData(int ln) const;
+
+    /*!
      * \brief Predict the position of structures according to forward Euler step method.
      */
     void updateStructurePositionEulerStep();
@@ -583,6 +589,11 @@ private:
      */
     std::vector<SAMRAI::tbox::Pointer<IBTK::LData>> d_l_data_U_interp, d_l_data_U_correction, d_l_data_U_new,
         d_l_data_U_current, d_l_data_U_half, d_l_data_X_half_Euler, d_l_data_X_new_MidPoint;
+
+    /*!
+     * Whether forwardEulerStep() has set d_l_data_X_half_Euler during the current time step.
+     */
+    bool d_X_half_Euler_filled = false;
 
     /*!
      * Hierarchy operations object. Needed for projection step.

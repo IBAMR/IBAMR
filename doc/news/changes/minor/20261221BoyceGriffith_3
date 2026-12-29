@@ -1,0 +1,3 @@
+Fixed: IBAMR::ConstraintIBMethod no longer uses zero-filled half-step positions before the first Lagrangian update of a time step, which happened without the structure predictor.
+<br>
+(Boyce Griffith, 2026/12/21)
