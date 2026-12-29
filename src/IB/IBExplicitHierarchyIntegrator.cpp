@@ -387,6 +387,18 @@ IBExplicitHierarchyIntegrator::postprocessIntegrateHierarchy(const double curren
 {
     auto ops = HierarchyDataOpsManager<NDIM>::getManager()->getOperationsDouble(d_u_var, d_hierarchy, true);
 
+    // Assign the markers to patches again once one of them has moved half a cell since its last assignment, so that a
+    // step of at most half a cell keeps every marker within one cell of its patch.
+    const double max_marker_displacement = d_markers ? d_markers->getMaxPointDisplacement() : 0.0;
+    if (max_marker_displacement >= 0.5)
+    {
+        if (d_enable_logging)
+            plog << d_object_name << "::postprocessIntegrateHierarchy(): marker points have moved "
+                 << max_marker_displacement << " cells; assigning them to patches again\n";
+        const auto markers = d_markers->collectAllMarkers();
+        d_markers->reinit(markers.first, markers.second);
+    }
+
     // Update the marker points, should they exist:
     if (d_markers && !d_marker_velocities_set)
     {

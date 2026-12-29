@@ -1,0 +1,113 @@
+// Three steps without reassigning the markers to patches, with an outflow
+// velocity that is zero except near x = 1. The markers at x = 0.9 leave the
+// domain in step 1 and must stay at their position in steps 2 and 3, although
+// the velocity at that position would move them more than one cell.
+test {
+   set_velocity = TRUE
+   timestep = TRUE
+
+   num_timesteps = 3
+
+   // Larger than num_timesteps: the markers are not reassigned to patches.
+   reinit_interval = 4
+
+   kernel = "PIECEWISE_LINEAR"
+
+   U = "X_0 > 0.85 ? 0.9 : 0.0"
+   V = "0.0"
+   u {
+      function_0 = U
+      function_1 = V
+   }
+
+   UBcCoefs_0 {
+      acoef_function_0 = "1.0"
+      acoef_function_1 = "1.0"
+      acoef_function_2 = "1.0"
+      acoef_function_3 = "1.0"
+
+      bcoef_function_0 = "0.0"
+      bcoef_function_1 = "0.0"
+      bcoef_function_2 = "0.0"
+      bcoef_function_3 = "0.0"
+
+      gcoef_function_0 = U
+      gcoef_function_1 = U
+      gcoef_function_2 = U
+      gcoef_function_3 = U
+   }
+
+   UBcCoefs_1 {
+      acoef_function_0 = "1.0"
+      acoef_function_1 = "1.0"
+      acoef_function_2 = "1.0"
+      acoef_function_3 = "1.0"
+
+      bcoef_function_0 = "0.0"
+      bcoef_function_1 = "0.0"
+      bcoef_function_2 = "0.0"
+      bcoef_function_3 = "0.0"
+
+      gcoef_function_0 = V
+      gcoef_function_1 = V
+      gcoef_function_2 = V
+      gcoef_function_3 = V
+   }
+}
+
+Main {
+// log file parameters
+   log_file_name = "output"
+   log_all_nodes = FALSE
+
+// visualization dump parameters
+   viz_writer = "VisIt"
+   viz_dump_dirname = "viz2d"
+   visit_number_procs_per_file = 1
+
+// timer dump parameters
+   timer_enabled = TRUE
+}
+
+N = 4
+CartesianGeometry {
+   domain_boxes       = [(0,0), (N - 1,N - 1)]
+   x_lo               = 0, 0      // lower end of computational domain.
+   x_up               = 1, 1      // upper end of computational domain.
+   periodic_dimension = 0, 0
+}
+
+GriddingAlgorithm {
+   max_levels = 1                 // Maximum number of levels in hierarchy.
+
+   largest_patch_size {
+      level_0 = 4, 4
+   }
+
+   smallest_patch_size {
+      level_0 = 4, 4
+   }
+
+   efficiency_tolerance = 0.70e0  // min % of tag cells in new patch level
+   combine_efficiency   = 0.85e0  // chop box if sum of volumes of smaller
+                                  // boxes < efficiency * vol of large box
+}
+
+StandardTagAndInitialize {
+   tagging_method = "REFINE_BOXES"
+   RefineBoxes {
+      level_0 = [( N/4 , N/4 ),( N/2 - 1 , N/2 - 1 )]
+   }
+}
+
+LoadBalancer {
+   bin_pack_method = "SPATIAL"
+   max_workload_factor = 1
+}
+
+TimerManager{
+   print_exclusive = FALSE
+   print_total = TRUE
+   print_threshold = 1.0
+   timer_list = "IBTK::*::*"
+}

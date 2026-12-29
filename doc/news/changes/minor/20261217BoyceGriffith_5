@@ -1,0 +1,3 @@
+Improved: IBAMR::IBExplicitHierarchyIntegrator assigns marker points to patches again at a regrid and once a marker point has moved half a cell since its last assignment, and no longer after every time step. The check is one global reduction of one number per step.
+<br>
+(Boyce Griffith, 2026/12/17)
