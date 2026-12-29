@@ -710,7 +710,7 @@ BrinkmanAdvDiffSemiImplicitHierarchyIntegrator::integrateHierarchySpecialized(co
             }
             else
             {
-                solver_spec.setCConstant(1.0 / dt - (1.0 - K) * lambda);
+                solver_spec.setCConstant(1.0 / dt + K * lambda);
             }
 
             if (isDiffusionCoefficientVariable(Q_var))

@@ -27,6 +27,8 @@
 // Headers for application-specific algorithm/data structure objects
 #include <ibamr/AdvDiffPredictorCorrectorHierarchyIntegrator.h>
 #include <ibamr/AdvDiffSemiImplicitHierarchyIntegrator.h>
+#include <ibamr/BrinkmanAdvDiffBcHelper.h>
+#include <ibamr/BrinkmanAdvDiffSemiImplicitHierarchyIntegrator.h>
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/IBTKInit.h>
@@ -86,10 +88,22 @@ main(int argc, char* argv[])
                 "AdvDiffSemiImplicitHierarchyIntegrator",
                 app_initializer->getComponentDatabase("AdvDiffSemiImplicitHierarchyIntegrator"));
         }
+        else if (solver_type == "BRINKMAN_SEMI_IMPLICIT")
+        {
+            Pointer<BrinkmanAdvDiffSemiImplicitHierarchyIntegrator> brinkman_integrator =
+                new BrinkmanAdvDiffSemiImplicitHierarchyIntegrator(
+                    "BrinkmanAdvDiffSemiImplicitHierarchyIntegrator",
+                    app_initializer->getComponentDatabase("BrinkmanAdvDiffSemiImplicitHierarchyIntegrator"));
+            // The integrator requires a helper, which here has no Brinkman boundary conditions.
+            brinkman_integrator->registerBrinkmanAdvDiffBcHelper(
+                new BrinkmanAdvDiffBcHelper("BrinkmanAdvDiffBcHelper", brinkman_integrator));
+            time_integrator = brinkman_integrator;
+        }
         else
         {
-            TBOX_ERROR("Unsupported solver type: " << solver_type << "\n"
-                                                   << "Valid options are: GODUNOV, SEMI_IMPLICIT");
+            TBOX_ERROR("Unsupported solver type: "
+                       << solver_type << "\n"
+                       << "Valid options are: GODUNOV, SEMI_IMPLICIT, BRINKMAN_SEMI_IMPLICIT");
         }
         Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
             "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
@@ -112,6 +126,8 @@ main(int argc, char* argv[])
         Pointer<CellVariable<NDIM, double>> C_var = new CellVariable<NDIM, double>("U");
         time_integrator->registerTransportedQuantity(C_var);
         time_integrator->setDiffusionCoefficient(C_var, input_db->getDouble("KAPPA"));
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        if (test_db) time_integrator->setDampingCoefficient(C_var, test_db->getDouble("damping_coefficient"));
         RobinBcCoefStrategy<NDIM>* C_bc_coef = new muParserRobinBcCoefs(
             "C_bc_coef", app_initializer->getComponentDatabase("ConcentrationBcCoefs"), grid_geometry);
         time_integrator->setPhysicalBcCoef(C_var, C_bc_coef);
