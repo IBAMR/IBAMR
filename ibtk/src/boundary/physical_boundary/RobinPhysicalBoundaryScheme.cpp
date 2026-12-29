@@ -1039,6 +1039,17 @@ public:
         return true;
     }
 
+    GhostValueWeights ghostValueWeights(const double a, const double b, const double dx, const int ghost_layer) const
+    {
+        const double n = 1.0 + 2.0 * ghost_layer;
+        GhostValueWeights w;
+        w.num_interior_values = 1;
+        w.interior_layers[0] = ghost_layer;
+        w.interior_weights[0] = -(a * n * dx - 2.0 * b) / (a * n * dx + 2.0 * b);
+        w.g_weight = 2.0 * n * dx / (a * n * dx + 2.0 * b);
+        return w;
+    }
+
     void complete(const BoundaryConditionCoefficients* const coefficients,
                   CellData<NDIM, double>& data,
                   const int depth,

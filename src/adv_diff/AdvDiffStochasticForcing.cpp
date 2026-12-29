@@ -21,6 +21,7 @@
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/SideDataSynchronization.h>
+#include <ibtk/private/robin_bc_classification.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -318,7 +319,8 @@ AdvDiffStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
                             const hier::Index<NDIM>& i = it();
                             const double& alpha = (*acoef_data)(i, 0);
                             const double& beta = (*bcoef_data)(i, 0);
-                            const bool dirichlet_bc = (alpha != 0.0 && beta == 0.0);
+                            const bool dirichlet_bc =
+                                IBTK::detail::classify_robin_bc(alpha, beta) == IBTK::detail::RobinBcType::DIRICHLET;
 
                             SideIndex<NDIM> s_i(i, bdry_normal_axis, 0);
                             if (dirichlet_bc)

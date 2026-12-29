@@ -15,10 +15,12 @@
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/IndexUtilities.h>
+#include <ibtk/PhysicalBoundaryScheme.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/PoissonUtilities.h>
 #include <ibtk/ibtk_enums.h>
 #include <ibtk/private/ScopedShiftedPatchGeometry.h>
+#include <ibtk/private/robin_bc_classification.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -178,8 +180,8 @@ private:
 };
 
 // Determines whether a side of a patch lies on a physical boundary normal to its component at which the Robin
-// coefficient b is exactly zero. The classifier evaluates the boundary condition coefficients only for physical
-// boundaries that contain a queried side.
+// coefficients impose a Dirichlet condition. The classifier evaluates the boundary condition coefficients only for
+// physical boundaries that contain a queried side.
 class DirichletRowClassifier
 {
 public:
@@ -217,7 +219,8 @@ public:
         {
             evaluate(location_index);
         }
-        return (*d_bcoef_data[location_index])(i, 0) == 0.0;
+        return detail::classify_robin_bc((*d_acoef_data[location_index])(i, 0),
+                                         (*d_bcoef_data[location_index])(i, 0)) == detail::RobinBcType::DIRICHLET;
     }
 
 private:
@@ -247,6 +250,7 @@ private:
                 extended_bc_coef->setHomogeneousBc(d_homogeneous_bc);
             }
             bc_coef->setBcCoefs(acoef_data, bcoef_data, gcoef_data, nullptr, *d_patch, trimmed_bdry_box, d_data_time);
+            d_acoef_data[location_index] = acoef_data;
             d_bcoef_data[location_index] = bcoef_data;
             return;
         }
@@ -258,6 +262,7 @@ private:
     const std::vector<RobinBcCoefStrategy<NDIM>*>& d_bc_coefs;
     const double d_data_time;
     const bool d_homogeneous_bc;
+    Pointer<ArrayData<NDIM, double>> d_acoef_data[2 * NDIM];
     Pointer<ArrayData<NDIM, double>> d_bcoef_data[2 * NDIM];
 };
 
@@ -524,6 +529,7 @@ PoissonUtilities::computeMatrixCoefficients(CellData<NDIM, double>& matrix_coeff
                                             const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs,
                                             double data_time)
 {
+    const PhysicalBoundaryScheme scheme = make_linear_robin_physical_boundary_scheme();
     const int stencil_sz = static_cast<int>(stencil.size());
 #if !defined(NDEBUG)
     TBOX_ASSERT(stencil_sz == 2 * NDIM + 1);
@@ -696,14 +702,16 @@ PoissonUtilities::computeMatrixCoefficients(CellData<NDIM, double>& matrix_coeff
                 if (is_lower)
                 {
                     const SideIndex<NDIM> ilower(i_c_intr, bdry_normal_axis, SideIndex<NDIM>::Lower);
-                    diagonal(i_c_intr, d) += off_diagonal(ilower, d) * (-(a * h - 2.0 * b) / (a * h + 2.0 * b));
+                    diagonal(i_c_intr, d) +=
+                        off_diagonal(ilower, d) * scheme.ghostValueWeights(a, b, h, 0).interior_weights[0];
                     off_diagonal(ilower, d) = 0.0;
                 }
 
                 if (is_upper)
                 {
                     const SideIndex<NDIM> iupper(i_c_intr, bdry_normal_axis, SideIndex<NDIM>::Upper);
-                    diagonal(i_c_intr, d) += off_diagonal(iupper, d) * (-(a * h - 2.0 * b) / (a * h + 2.0 * b));
+                    diagonal(i_c_intr, d) +=
+                        off_diagonal(iupper, d) * scheme.ghostValueWeights(a, b, h, 0).interior_weights[0];
                     off_diagonal(iupper, d) = 0.0;
                 }
             }
@@ -741,6 +749,7 @@ PoissonUtilities::computeMatrixCoefficients(SideData<NDIM, double>& matrix_coeff
 #if !defined(NDEBUG)
     TBOX_ASSERT(bc_coefs.size() == NDIM);
 #endif
+    const PhysicalBoundaryScheme scheme = make_linear_robin_physical_boundary_scheme();
     const int stencil_sz = static_cast<int>(stencil.size());
 #if !defined(NDEBUG)
     TBOX_ASSERT(stencil_sz == 2 * NDIM + 1);
@@ -888,6 +897,7 @@ PoissonUtilities::computeMatrixCoefficients(SideData<NDIM, double>& matrix_coeff
                 const double& a = (*acoef_data)(i, 0);
                 const double& b = (*bcoef_data)(i, 0);
                 const double& h = dx[bdry_normal_axis];
+                const double w_i = scheme.ghostValueWeights(a, b, h, 0).interior_weights[0];
 
                 hier::Index<NDIM> i_intr = i;
                 if (is_lower)
@@ -903,15 +913,13 @@ PoissonUtilities::computeMatrixCoefficients(SideData<NDIM, double>& matrix_coeff
                 if (is_lower)
                 {
                     matrix_coefficients(i_s, stencil_index_diag) +=
-                        matrix_coefficients(i_s, stencil_index_lower[bdry_normal_axis]) *
-                        (-(a * h - 2.0 * b) / (a * h + 2.0 * b));
+                        matrix_coefficients(i_s, stencil_index_lower[bdry_normal_axis]) * w_i;
                     matrix_coefficients(i_s, stencil_index_lower[bdry_normal_axis]) = 0.0;
                 }
                 else
                 {
                     matrix_coefficients(i_s, stencil_index_diag) +=
-                        matrix_coefficients(i_s, stencil_index_upper[bdry_normal_axis]) *
-                        (-(a * h - 2.0 * b) / (a * h + 2.0 * b));
+                        matrix_coefficients(i_s, stencil_index_upper[bdry_normal_axis]) * w_i;
                     matrix_coefficients(i_s, stencil_index_upper[bdry_normal_axis]) = 0.0;
                 }
             }
@@ -986,7 +994,7 @@ PoissonUtilities::computeMatrixCoefficients(SideData<NDIM, double>& matrix_coeff
                 const SideIndex<NDIM> i_s(i, axis, SideIndex<NDIM>::Lower);
                 const double& a = (*acoef_data)(i, 0);
                 const double& b = (*bcoef_data)(i, 0);
-                if (b == 0.0)
+                if (detail::classify_robin_bc(a, b) == detail::RobinBcType::DIRICHLET)
                 {
                     for (int k = 0; k < stencil_sz; ++k)
                     {
@@ -1039,6 +1047,7 @@ PoissonUtilities::computeVCSCViscousOpMatrixCoefficients(
 #if !defined(NDEBUG)
     TBOX_ASSERT(bc_coefs.size() == NDIM);
 #endif
+    const PhysicalBoundaryScheme scheme = make_linear_robin_physical_boundary_scheme();
     const int stencil_sz = (2 * NDIM + 1) + 4 * (NDIM - 1);
 
 #if !defined(NDEBUG)
@@ -1243,6 +1252,7 @@ PoissonUtilities::computeVCSCViscousOpMatrixCoefficients(
                 const double& a = (*acoef_data)(i, 0);
                 const double& b = (*bcoef_data)(i, 0);
                 const double& h = dx[bdry_normal_axis];
+                const double w_i = scheme.ghostValueWeights(a, b, h, 0).interior_weights[0];
 
                 hier::Index<NDIM> i_intr = i;
                 if (is_lower)
@@ -1258,15 +1268,13 @@ PoissonUtilities::computeVCSCViscousOpMatrixCoefficients(
                 if (is_lower)
                 {
                     hier::Index<NDIM> shift = get_shift(bdry_normal_axis, -1);
-                    matrix_coefficients(i_s, stencil_map[ORIGIN]) +=
-                        matrix_coefficients(i_s, stencil_map[shift]) * (-(a * h - 2.0 * b) / (a * h + 2.0 * b));
+                    matrix_coefficients(i_s, stencil_map[ORIGIN]) += matrix_coefficients(i_s, stencil_map[shift]) * w_i;
                     matrix_coefficients(i_s, stencil_map[shift]) = 0.0;
                 }
                 else
                 {
                     hier::Index<NDIM> shift = get_shift(bdry_normal_axis, 1);
-                    matrix_coefficients(i_s, stencil_map[ORIGIN]) +=
-                        matrix_coefficients(i_s, stencil_map[shift]) * (-(a * h - 2.0 * b) / (a * h + 2.0 * b));
+                    matrix_coefficients(i_s, stencil_map[ORIGIN]) += matrix_coefficients(i_s, stencil_map[shift]) * w_i;
                     matrix_coefficients(i_s, stencil_map[shift]) = 0.0;
                 }
             }
@@ -1365,14 +1373,14 @@ PoissonUtilities::computeVCSCViscousOpMatrixCoefficients(
                         hier::Index<NDIM> shift_inner_lower = get_shift(bdry_normal_axis, 1) + get_shift(comp, -1);
                         matrix_coefficients(i_s, stencil_map[shift_inner_lower]) +=
                             matrix_coefficients(i_s, stencil_map[shift_outer_lower]) *
-                            (-(a_lower * h - 2.0 * b_lower) / (a_lower * h + 2.0 * b_lower));
+                            scheme.ghostValueWeights(a_lower, b_lower, h, 0).interior_weights[0];
                         matrix_coefficients(i_s, stencil_map[shift_outer_lower]) = 0.0;
 
                         hier::Index<NDIM> shift_outer_upper = get_shift(bdry_normal_axis, -1) + get_shift(comp, 1);
                         hier::Index<NDIM> shift_inner_upper = get_shift(bdry_normal_axis, 1) + get_shift(comp, 1);
                         matrix_coefficients(i_s, stencil_map[shift_inner_upper]) +=
                             matrix_coefficients(i_s, stencil_map[shift_outer_upper]) *
-                            (-(a_upper * h - 2.0 * b_upper) / (a_upper * h + 2.0 * b_upper));
+                            scheme.ghostValueWeights(a_upper, b_upper, h, 0).interior_weights[0];
                         matrix_coefficients(i_s, stencil_map[shift_outer_upper]) = 0.0;
                     }
                     else
@@ -1381,14 +1389,14 @@ PoissonUtilities::computeVCSCViscousOpMatrixCoefficients(
                         hier::Index<NDIM> shift_inner_lower = get_shift(bdry_normal_axis, -1) + get_shift(comp, -1);
                         matrix_coefficients(i_s, stencil_map[shift_inner_lower]) +=
                             matrix_coefficients(i_s, stencil_map[shift_outer_lower]) *
-                            (-(a_lower * h - 2.0 * b_lower) / (a_lower * h + 2.0 * b_lower));
+                            scheme.ghostValueWeights(a_lower, b_lower, h, 0).interior_weights[0];
                         matrix_coefficients(i_s, stencil_map[shift_outer_lower]) = 0.0;
 
                         hier::Index<NDIM> shift_outer_upper = get_shift(bdry_normal_axis, 1) + get_shift(comp, 1);
                         hier::Index<NDIM> shift_inner_upper = get_shift(bdry_normal_axis, -1) + get_shift(comp, 1);
                         matrix_coefficients(i_s, stencil_map[shift_inner_upper]) +=
                             matrix_coefficients(i_s, stencil_map[shift_outer_upper]) *
-                            (-(a_upper * h - 2.0 * b_upper) / (a_upper * h + 2.0 * b_upper));
+                            scheme.ghostValueWeights(a_upper, b_upper, h, 0).interior_weights[0];
                         matrix_coefficients(i_s, stencil_map[shift_outer_upper]) = 0.0;
                     }
                 }
@@ -1467,7 +1475,7 @@ PoissonUtilities::computeVCSCViscousOpMatrixCoefficients(
                 const SideIndex<NDIM> i_s(i, axis, SideIndex<NDIM>::Lower);
                 const double& a = (*acoef_data)(i, 0);
                 const double& b = (*bcoef_data)(i, 0);
-                if (b == 0.0)
+                if (detail::classify_robin_bc(a, b) == detail::RobinBcType::DIRICHLET)
                 {
                     for (int k = 0; k < stencil_sz; ++k)
                     {
@@ -1812,11 +1820,12 @@ PoissonUtilities::adjustRHSAtPhysicalBoundary(SideData<NDIM, double>& rhs_data,
             for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
             {
                 const hier::Index<NDIM>& i = bc();
+                const double& a = (*acoef_data)(i, 0);
                 const double& b = (*bcoef_data)(i, 0);
                 const double& g = (*gcoef_data)(i, 0);
                 const double& h = dx[bdry_normal_axis];
                 const SideIndex<NDIM> i_s_bdry(i, bdry_normal_axis, SideIndex<NDIM>::Lower);
-                if (b != 0.0)
+                if (detail::classify_robin_bc(a, b) != detail::RobinBcType::DIRICHLET)
                 {
 #if !defined(NDEBUG)
                     TBOX_ASSERT(!IBTK::abs_equal_eps(b, 0.0));
@@ -2154,6 +2163,7 @@ PoissonUtilities::adjustVCSCViscousOpRHSAtPhysicalBoundary(SideData<NDIM, double
             for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
             {
                 const hier::Index<NDIM>& i = bc();
+                const double& a = (*acoef_data)(i, 0);
                 const double& b = (*bcoef_data)(i, 0);
                 const double& g = (*gcoef_data)(i, 0);
                 const double& h = dx[bdry_normal_axis];
@@ -2178,7 +2188,7 @@ PoissonUtilities::adjustVCSCViscousOpRHSAtPhysicalBoundary(SideData<NDIM, double
                 }
                 const double D = is_lower ? mu_lower : mu_upper;
 
-                if (b != 0.0)
+                if (detail::classify_robin_bc(a, b) != detail::RobinBcType::DIRICHLET)
                 {
 #if !defined(NDEBUG)
                     TBOX_ASSERT(!IBTK::abs_equal_eps(b, 0.0));

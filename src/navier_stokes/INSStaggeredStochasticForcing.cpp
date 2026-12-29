@@ -22,6 +22,7 @@
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/private/ScopedShiftedPatchGeometry.h>
+#include <ibtk/private/robin_bc_classification.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -458,7 +459,8 @@ INSStaggeredStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
                             const NodeIndex<NDIM> n_i(i, 0);
                             const double& alpha = (*acoef_data)(i, 0);
                             const double& beta = (*bcoef_data)(i, 0);
-                            const bool velocity_bc = (alpha != 0.0 && beta == 0.0);
+                            const bool velocity_bc =
+                                IBTK::detail::classify_robin_bc(alpha, beta) == IBTK::detail::RobinBcType::DIRICHLET;
                             if (velocity_bc)
                             {
                                 (*W_nc_data)(n_i, d) *= d_velocity_bc_scaling;
@@ -519,7 +521,8 @@ INSStaggeredStochasticForcing::setDataOnPatchHierarchy(const int data_idx,
                                 const EdgeIndex<NDIM> e_i(i, edge_axis, 0);
                                 const double& alpha = (*acoef_data)(i, 0);
                                 const double& beta = (*bcoef_data)(i, 0);
-                                const bool velocity_bc = (alpha != 0.0 && beta == 0.0);
+                                const bool velocity_bc = IBTK::detail::classify_robin_bc(alpha, beta) ==
+                                                         IBTK::detail::RobinBcType::DIRICHLET;
                                 if (velocity_bc)
                                 {
                                     (*W_ec_data)(e_i, data_depth) *= d_velocity_bc_scaling;

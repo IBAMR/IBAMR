@@ -16,6 +16,7 @@
 #include <ibamr/AdvDiffPhysicalBoundaryUtilities.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
+#include <ibtk/PhysicalBoundaryScheme.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 
 #include <tbox/Array.h>
@@ -63,6 +64,7 @@ AdvDiffPhysicalBoundaryUtilities::setPhysicalBoundaryConditions(Pointer<CellData
     // Loop over the boundary fill boxes and set boundary conditions.
     const Box<NDIM>& patch_box = patch->getBox();
     const double* const dx = pgeom->getDx();
+    const IBTK::PhysicalBoundaryScheme scheme = IBTK::make_linear_robin_physical_boundary_scheme();
 
     // Setup any extended Robin BC coef objects.
     for (int depth = 0; depth < Q_data->getDepth(); ++depth)
@@ -134,11 +136,9 @@ AdvDiffPhysicalBoundaryUtilities::setPhysicalBoundaryConditions(Pointer<CellData
                     }
                     for (int k = 0; k < gcw(bdry_normal_axis); ++k)
                     {
-                        const double n = 1.0 + 2.0 * k;
-                        const double f_i = -(a * n * h - 2.0 * b) / (a * n * h + 2.0 * b);
-                        const double f_g = 2.0 * n * h / (a * n * h + 2.0 * b);
+                        const IBTK::GhostValueWeights w = scheme.ghostValueWeights(a, b, h, k);
                         const double Q_i = (*Q_data)(i_i, depth);
-                        (*Q_data)(i_g, depth) = f_i * Q_i + f_g * g;
+                        (*Q_data)(i_g, depth) = w.interior_weights[0] * Q_i + w.g_weight * g;
                         i_g(bdry_normal_axis) += sgn;
                         i_i(bdry_normal_axis) -= sgn;
                     }

@@ -50,6 +50,12 @@ PhysicalBoundaryScheme::hasTranspose() const
     return d_operations->hasTranspose();
 }
 
+GhostValueWeights
+PhysicalBoundaryScheme::ghostValueWeights(const double a, const double b, const double dx, const int ghost_layer) const
+{
+    return d_operations->ghostValueWeights(a, b, dx, ghost_layer);
+}
+
 void
 PhysicalBoundaryScheme::complete(const BoundaryConditionCoefficients* coefficients,
                                  SAMRAI::pdat::CellData<NDIM, double>& data,
