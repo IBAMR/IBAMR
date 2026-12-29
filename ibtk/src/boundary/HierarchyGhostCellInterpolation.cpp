@@ -13,13 +13,11 @@
 
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
-#include <ibtk/CartCellRobinPhysBdryOp.h>
-#include <ibtk/CartExtrapPhysBdryOp.h>
-#include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/RefinePatchStrategySet.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
+#include <ibtk/private/PhysicalBoundaryGhostFill.h>
 #include <ibtk/private/physical_boundary_geometry.h>
 #include <ibtk/private/transfer_operator_registration.h>
 
@@ -113,8 +111,10 @@ required_stencil_width(const HierarchyGhostCellInterpolation::InterpolationTrans
     int width = 0;
     if (comp.d_phys_bdry_extrap_type != "NONE")
     {
-        width = std::min(detail::get_extrapolation_stencil_width(comp.d_phys_bdry_extrap_type),
-                         destination_ghost_width(comp).min());
+        const IntVector<NDIM> ghost_width = destination_ghost_width(comp);
+        width = detail::make_extrapolation_physical_boundary_scheme(comp.d_phys_bdry_extrap_type)
+                    .widths(ghost_width.min(), ghost_width.max())
+                    .refine_op_stencil_width;
     }
     width = std::max(width, cf_stencil_width);
     return width;
@@ -303,9 +303,8 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     std::vector<std::optional<detail::CoarseFineGhostFill::ComponentSettings>> cf_components(
         d_transaction_comps.size());
     d_cf_stencil_widths.assign(d_transaction_comps.size(), 0);
-    d_extrap_bc_ops.resize(d_transaction_comps.size());
-    d_cc_robin_bc_ops.resize(d_transaction_comps.size());
-    d_sc_robin_bc_ops.resize(d_transaction_comps.size());
+    d_extrap_fills.resize(d_transaction_comps.size());
+    d_robin_fills.resize(d_transaction_comps.size());
     std::vector<Pointer<RefineOperator<NDIM>>> refine_ops(d_transaction_comps.size());
     std::vector<std::vector<RefinePatchStrategy<NDIM>*>> comp_strategies(d_transaction_comps.size());
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
@@ -410,8 +409,11 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         const std::string& phys_bdry_extrap_type = d_transaction_comps[comp_idx].d_phys_bdry_extrap_type;
         if (phys_bdry_extrap_type != "NONE")
         {
-            d_extrap_bc_ops[comp_idx] = new CartExtrapPhysBdryOp(dst_data_idx, phys_bdry_extrap_type);
-            comp_strategies[comp_idx].push_back(d_extrap_bc_ops[comp_idx]);
+            d_extrap_fills[comp_idx] = std::make_unique<detail::PhysicalBoundaryGhostFill>(
+                "HierarchyGhostCellInterpolation",
+                detail::make_extrapolation_physical_boundary_scheme(phys_bdry_extrap_type));
+            d_extrap_fills[comp_idx]->setPatchDataIndex(dst_data_idx);
+            comp_strategies[comp_idx].push_back(d_extrap_fills[comp_idx].get());
         }
 
         const std::vector<RobinBcCoefStrategy<NDIM>*>& robin_bc_coefs = d_transaction_comps[comp_idx].d_robin_bc_coefs;
@@ -420,18 +422,16 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         {
             if (robin_bc_coef) null_bc_coefs = false;
         }
-        if (!null_bc_coefs && cc_var)
-        {
-            d_cc_robin_bc_ops[comp_idx] =
-                new CartCellRobinPhysBdryOp(dst_data_idx, robin_bc_coefs, d_homogeneous_bc, phys_bdry_type);
-        }
-        if (!null_bc_coefs && sc_var)
+        if (!null_bc_coefs && (cc_var || sc_var))
         {
 #if !defined(NDEBUG)
-            TBOX_ASSERT(robin_bc_coefs.size() % NDIM == 0);
+            TBOX_ASSERT(!sc_var || robin_bc_coefs.size() % NDIM == 0);
 #endif
-            d_sc_robin_bc_ops[comp_idx] =
-                new CartSideRobinPhysBdryOp(dst_data_idx, robin_bc_coefs, d_homogeneous_bc, phys_bdry_type);
+            d_robin_fills[comp_idx] = std::make_unique<detail::PhysicalBoundaryGhostFill>(
+                "HierarchyGhostCellInterpolation", detail::make_robin_physical_boundary_scheme(phys_bdry_type));
+            d_robin_fills[comp_idx]->setPatchDataIndex(dst_data_idx);
+            d_robin_fills[comp_idx]->setPhysicalBcCoefs(robin_bc_coefs);
+            d_robin_fills[comp_idx]->setHomogeneousBc(d_homogeneous_bc);
         }
     }
 
@@ -648,13 +648,14 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         refine_ops[comp_idx] = refine_op;
 
         const std::string& phys_bdry_extrap_type = d_transaction_comps[comp_idx].d_phys_bdry_extrap_type;
-        if (d_extrap_bc_ops[comp_idx])
+        if (d_extrap_fills[comp_idx])
         {
 #if !defined(NDEBUG)
             TBOX_ASSERT(phys_bdry_extrap_type != "NONE");
 #endif
-            d_extrap_bc_ops[comp_idx]->setPatchDataIndex(dst_data_idx);
-            d_extrap_bc_ops[comp_idx]->setExtrapolationType(phys_bdry_extrap_type);
+            d_extrap_fills[comp_idx]->setPatchDataIndex(dst_data_idx);
+            d_extrap_fills[comp_idx]->setScheme(
+                detail::make_extrapolation_physical_boundary_scheme(phys_bdry_extrap_type));
         }
 #if !defined(NDEBUG)
         else
@@ -671,24 +672,15 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
             if (robin_bc_coef) null_bc_coefs = false;
         }
 #endif
-        if (d_cc_robin_bc_ops[comp_idx])
+        if (d_robin_fills[comp_idx])
         {
 #if !defined(NDEBUG)
             TBOX_ASSERT(!null_bc_coefs);
-            TBOX_ASSERT(cc_var);
+            TBOX_ASSERT(cc_var || sc_var);
+            TBOX_ASSERT(!sc_var || robin_bc_coefs.size() % NDIM == 0);
 #endif
-            d_cc_robin_bc_ops[comp_idx]->setPhysicalBcCoefs(robin_bc_coefs);
-            d_cc_robin_bc_ops[comp_idx]->setPatchDataIndex(dst_data_idx);
-        }
-        if (d_sc_robin_bc_ops[comp_idx])
-        {
-#if !defined(NDEBUG)
-            TBOX_ASSERT(!null_bc_coefs);
-            TBOX_ASSERT(sc_var);
-            TBOX_ASSERT(robin_bc_coefs.size() % NDIM == 0);
-#endif
-            d_sc_robin_bc_ops[comp_idx]->setPhysicalBcCoefs(robin_bc_coefs);
-            d_sc_robin_bc_ops[comp_idx]->setPatchDataIndex(dst_data_idx);
+            d_robin_fills[comp_idx]->setPhysicalBcCoefs(robin_bc_coefs);
+            d_robin_fills[comp_idx]->setPatchDataIndex(dst_data_idx);
         }
     }
 
@@ -750,9 +742,8 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
 
     // Clear cached refinement operators.
     d_cf_stencil_widths.clear();
-    d_extrap_bc_ops.clear();
-    d_cc_robin_bc_ops.clear();
-    d_sc_robin_bc_ops.clear();
+    d_extrap_fills.clear();
+    d_robin_fills.clear();
 
     // Indicate that the operator is NOT initialized.
     d_is_initialized = false;
@@ -772,8 +763,7 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     // Ensure the boundary condition objects are in the correct state.
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
-        if (d_cc_robin_bc_ops[comp_idx]) d_cc_robin_bc_ops[comp_idx]->setHomogeneousBc(d_homogeneous_bc);
-        if (d_sc_robin_bc_ops[comp_idx]) d_sc_robin_bc_ops[comp_idx]->setHomogeneousBc(d_homogeneous_bc);
+        if (d_robin_fills[comp_idx]) d_robin_fills[comp_idx]->setHomogeneousBc(d_homogeneous_bc);
     }
 
     // Synchronize data on the patch hierarchy prior to filling ghost cell
@@ -810,21 +800,12 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
             {
                 for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
                 {
-                    if (d_cc_robin_bc_ops[comp_idx])
+                    if (d_robin_fills[comp_idx])
                     {
                         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
                         const IntVector<NDIM>& ghost_width_to_fill =
                             patch->getPatchData(dst_data_idx)->getGhostCellWidth();
-                        d_cc_robin_bc_ops[comp_idx]->setPhysicalBoundaryConditions(
-                            *patch, fill_time, ghost_width_to_fill);
-                    }
-                    if (d_sc_robin_bc_ops[comp_idx])
-                    {
-                        const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
-                        const IntVector<NDIM>& ghost_width_to_fill =
-                            patch->getPatchData(dst_data_idx)->getGhostCellWidth();
-                        d_sc_robin_bc_ops[comp_idx]->setPhysicalBoundaryConditions(
-                            *patch, fill_time, ghost_width_to_fill);
+                        d_robin_fills[comp_idx]->setPhysicalBoundaryConditions(*patch, fill_time, ghost_width_to_fill);
                     }
                 }
             }

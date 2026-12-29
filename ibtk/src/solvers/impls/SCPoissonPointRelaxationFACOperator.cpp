@@ -13,13 +13,11 @@
 
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
-#include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
 #include <ibtk/LinearSolver.h>
 #include <ibtk/PoissonFACPreconditionerStrategy.h>
 #include <ibtk/PoissonSolver.h>
-#include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/SCPoissonPointRelaxationFACOperator.h>
 #include <ibtk/SCPoissonSolverManager.h>
 #include <ibtk/SideNoCornersFillPattern.h>
@@ -729,9 +727,6 @@ SCPoissonPointRelaxationFACOperator::initializeOperatorStateSpecialized(const SA
     // Setup specialized transfer operators.
     Pointer<CartesianGridGeometry<NDIM>> geometry = d_hierarchy->getGridGeometry();
     detail::register_ibtk_transfer_operators(*geometry);
-
-    // Setup the physical boundary operator, which re-initialization keeps (see d_bc_op).
-    if (!d_bc_op) d_bc_op = new CartSideRobinPhysBdryOp(d_scratch_idx, d_bc_coefs, false);
 
     // Setup fill pattern spec objects.
     d_op_stencil_fill_pattern = new SideNoCornersFillPattern(d_gcw.max(), /*overwrite_interior*/ true);

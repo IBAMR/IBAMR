@@ -19,8 +19,6 @@
 #include <ibamr/StaggeredStokesSolverManager.h>
 #include <ibamr/ibamr_utilities.h>
 
-#include <ibtk/CartCellRobinPhysBdryOp.h>
-#include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -33,6 +31,7 @@
 #include <ibtk/SideSynchCopyFillPattern.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
+#include <ibtk/private/PhysicalBoundaryGhostFill.h>
 #include <ibtk/private/transfer_operator_registration.h>
 #include <ibtk/solver_utilities.h>
 
@@ -737,8 +736,16 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     d_finest_ln = solution.getFinestLevelNumber();
 
     // Setup boundary condition handling objects.
-    d_U_bc_op = new CartSideRobinPhysBdryOp(d_side_scratch_idx, d_U_bc_coefs, false);
-    d_P_bc_op = new CartCellRobinPhysBdryOp(d_cell_scratch_idx, d_P_bc_coef, false);
+    d_U_bc_fill = std::make_unique<IBTK::detail::PhysicalBoundaryGhostFill>(
+        d_object_name, IBTK::make_linear_robin_physical_boundary_scheme());
+    d_U_bc_fill->setPatchDataIndex(d_side_scratch_idx);
+    d_U_bc_fill->setPhysicalBcCoefs(d_U_bc_coefs);
+    d_U_bc_fill->setHomogeneousBc(false);
+    d_P_bc_fill = std::make_unique<IBTK::detail::PhysicalBoundaryGhostFill>(
+        d_object_name, IBTK::make_linear_robin_physical_boundary_scheme());
+    d_P_bc_fill->setPatchDataIndex(d_cell_scratch_idx);
+    d_P_bc_fill->setPhysicalBcCoefs({ d_P_bc_coef });
+    d_P_bc_fill->setHomogeneousBc(false);
     d_U_op_stencil_fill_pattern = new SideNoCornersFillPattern(d_gcw, /*overwrite_interior*/ false);
     d_P_op_stencil_fill_pattern = new CellNoCornersFillPattern(d_gcw, /*overwrite_interior*/ false);
     d_U_synch_fill_pattern = new SideSynchCopyFillPattern();
@@ -841,8 +848,8 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     // state above.
     std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
     prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
-    prolongation_refine_patch_strategies.push_back(d_U_bc_op);
-    prolongation_refine_patch_strategies.push_back(d_P_bc_op);
+    prolongation_refine_patch_strategies.push_back(d_U_bc_fill.get());
+    prolongation_refine_patch_strategies.push_back(d_P_bc_fill.get());
     d_prolongation_refine_patch_strategy = new RefinePatchStrategySet(
         prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
 
@@ -920,8 +927,8 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
                                              d_U_synch_fill_pattern);
 
     std::vector<RefinePatchStrategy<NDIM>*> bc_op_ptrs(2);
-    bc_op_ptrs[0] = d_U_bc_op;
-    bc_op_ptrs[1] = d_P_bc_op;
+    bc_op_ptrs[0] = d_U_bc_fill.get();
+    bc_op_ptrs[1] = d_P_bc_fill.get();
     d_U_P_bc_op = new RefinePatchStrategySet(bc_op_ptrs.begin(), bc_op_ptrs.end(), false);
 
     // Schedules are created on first use and discarded when the operator state is reset.
@@ -1051,13 +1058,13 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleProlongation(const std::pai
 {
     const int U_dst_idx = dst_idxs.first;
     const int U_src_idx = src_idxs.first;
-    d_U_bc_op->setPatchDataIndex(U_dst_idx);
-    d_U_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_U_bc_fill->setPatchDataIndex(U_dst_idx);
+    d_U_bc_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
 
     const int P_dst_idx = dst_idxs.second;
     const int P_src_idx = src_idxs.second;
-    d_P_bc_op->setPatchDataIndex(P_dst_idx);
-    d_P_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_P_bc_fill->setPatchDataIndex(P_dst_idx);
+    d_P_bc_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
 
     const bool dst_is_wide = U_dst_idx != d_side_scratch_idx && !d_prolongation_wide_refine_algorithm.isNull();
     const Pointer<RefineAlgorithm<NDIM>>& algorithm =
@@ -1158,12 +1165,12 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleGhostFillImpl(const std::pa
                                                                    const bool fill_coarse_fine)
 {
     const int U_dst_idx = dst_idxs.first;
-    d_U_bc_op->setPatchDataIndex(U_dst_idx);
-    d_U_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_U_bc_fill->setPatchDataIndex(U_dst_idx);
+    d_U_bc_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
 
     const int P_dst_idx = dst_idxs.second;
-    d_P_bc_op->setPatchDataIndex(P_dst_idx);
-    d_P_bc_op->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
+    d_P_bc_fill->setPatchDataIndex(P_dst_idx);
+    d_P_bc_fill->setHomogeneousBc(ALWAYS_HOMOGENEOUS_BC);
 
     const bool dst_is_scratch =
         U_dst_idx == d_side_scratch_idx && !d_ghostfill_nocoarse_scratch_refine_algorithm.isNull();

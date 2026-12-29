@@ -23,8 +23,6 @@
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/StaggeredStokesSolver.h>
 
-#include <ibtk/CartCellRobinPhysBdryOp.h>
-#include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/ibtk_utilities.h>
@@ -60,6 +58,7 @@ class HierarchyMathOps;
 namespace detail
 {
 class CoarseFineGhostFill;
+class PhysicalBoundaryGhostFill;
 } // namespace detail
 } // namespace IBTK
 namespace SAMRAI
@@ -551,10 +550,9 @@ protected:
     //\{
 
     /*
-     * Physical boundary operators.
+     * Physical boundary fill objects for the velocity and the pressure.
      */
-    SAMRAI::tbox::Pointer<IBTK::CartSideRobinPhysBdryOp> d_U_bc_op;
-    SAMRAI::tbox::Pointer<IBTK::CartCellRobinPhysBdryOp> d_P_bc_op;
+    std::unique_ptr<IBTK::detail::PhysicalBoundaryGhostFill> d_U_bc_fill, d_P_bc_fill;
 
     /*
      * Coarse-fine interface ghost fill object of the velocity and the pressure in the prolongation and ghost fill

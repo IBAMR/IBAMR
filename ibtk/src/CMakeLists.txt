@@ -87,6 +87,10 @@ SET(CXX_SRC
   boundary/physical_boundary/StaggeredPhysicalBoundaryHelper.cpp
   boundary/physical_boundary/CartExtrapPhysBdryOp.cpp
   boundary/physical_boundary/CartSideRobinPhysBdryOp.cpp
+  boundary/physical_boundary/ExtrapolationPhysicalBoundaryScheme.cpp
+  boundary/physical_boundary/PhysicalBoundaryGhostFill.cpp
+  boundary/physical_boundary/PhysicalBoundaryScheme.cpp
+  boundary/physical_boundary/RobinPhysicalBoundaryScheme.cpp
   boundary/physical_boundary/PhysicalBoundaryUtilities.cpp
   boundary/physical_boundary/muParserRobinBcCoefs.cpp
   boundary/physical_boundary/ExtendedRobinBcCoefStrategy.cpp

@@ -25,10 +25,9 @@
 #include <IntVector.h>
 #include <RefinePatchStrategy.h>
 
+#include <memory>
 #include <set>
 #include <string>
-#include <utility>
-#include <vector>
 
 namespace SAMRAI
 {
@@ -38,6 +37,14 @@ template <int DIM>
 class Patch;
 } // namespace hier
 } // namespace SAMRAI
+
+namespace IBTK
+{
+namespace detail
+{
+class PhysicalBoundaryGhostFill;
+} // namespace detail
+} // namespace IBTK
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 
@@ -67,7 +74,7 @@ public:
      * \see setPatchDataIndices
      * \see setExtrapolationType
      */
-    CartExtrapPhysBdryOp() = default;
+    CartExtrapPhysBdryOp();
 
     /*!
      * \brief Constructor.
@@ -105,7 +112,7 @@ public:
     /*!
      * \brief Destructor.
      */
-    ~CartExtrapPhysBdryOp() = default;
+    ~CartExtrapPhysBdryOp();
 
     /*!
      * \brief Reset the patch data index operated upon by this class.
@@ -236,67 +243,7 @@ private:
      */
     CartExtrapPhysBdryOp& operator=(const CartExtrapPhysBdryOp& that) = delete;
 
-    /*!
-     * \brief The implementation of setPhysicalBoundaryConditions() for
-     * cell-centered quantities, with the extrapolation of stencil width \a stencil_width.
-     */
-    void setPhysicalBoundaryConditions_cell(
-        SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
-        int stencil_width);
-
-    /*!
-     * \brief The implementation of setPhysicalBoundaryConditions() for
-     * edge-centered quantities, with the extrapolation of stencil width \a stencil_width.
-     */
-    void setPhysicalBoundaryConditions_edge(
-        SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
-        int stencil_width);
-
-    /*!
-     * \brief The implementation of setPhysicalBoundaryConditions() for
-     * face-centered quantities, with the extrapolation of stencil width \a stencil_width.
-     */
-    void setPhysicalBoundaryConditions_face(
-        SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
-        int stencil_width);
-
-    /*!
-     * \brief The implementation of setPhysicalBoundaryConditions() for
-     * node-centered quantities, with the extrapolation of stencil width \a stencil_width.
-     */
-    void setPhysicalBoundaryConditions_node(
-        SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
-        int stencil_width);
-
-    /*!
-     * \brief The implementation of setPhysicalBoundaryConditions() for
-     * side-centered quantities, with the extrapolation of stencil width \a stencil_width.
-     */
-    void setPhysicalBoundaryConditions_side(
-        SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
-        int stencil_width);
-
-    /*
-     * The patch data indices corresponding to the "scratch" patch data that
-     * requires extrapolation of ghost cell values at physical boundaries.
-     */
-    std::set<int> d_patch_data_indices;
-
-    /*
-     * The type of extrapolation to perform.  Choices are presently "CONSTANT",
-     * "LINEAR", or "QUADRATIC".
-     */
-    std::string d_extrap_type = "nullptr";
-
-    /*
-     * The stencil width of the extrapolation type.
-     */
-    int d_stencil_width = 0;
+    std::unique_ptr<detail::PhysicalBoundaryGhostFill> d_fill;
 };
 } // namespace IBTK
 

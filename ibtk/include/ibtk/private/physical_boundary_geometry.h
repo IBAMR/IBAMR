@@ -18,6 +18,8 @@
 
 #include <ibtk/config.h>
 
+#include <ibtk/PhysicalBoundaryScheme.h>
+
 #include <tbox/Array.h>
 
 #include <BoundaryBox.h>
@@ -40,6 +42,18 @@ bool touches_opposite_boundary(const SAMRAI::tbox::Array<SAMRAI::hier::BoundaryB
  * the first that it uses: zero for \p "CONSTANT", one for \p "LINEAR", and two for \p "QUADRATIC".
  */
 int get_extrapolation_stencil_width(const std::string& extrap_type);
+
+/*!
+ * \brief Return the Robin physical boundary scheme of interpolation type \a type, which is \p "LINEAR" or
+ * \p "QUADRATIC".
+ */
+PhysicalBoundaryScheme make_robin_physical_boundary_scheme(const std::string& type);
+
+/*!
+ * \brief Return the extrapolation physical boundary scheme of extrapolation type \a extrap_type, which is
+ * \p "CONSTANT", \p "LINEAR", or \p "QUADRATIC". Stop with an error for another type.
+ */
+PhysicalBoundaryScheme make_extrapolation_physical_boundary_scheme(const std::string& extrap_type);
 } // namespace detail
 } // namespace IBTK
 
