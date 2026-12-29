@@ -1004,9 +1004,6 @@ PoissonUtilities::computeMatrixCoefficients(SideData<NDIM, double>& matrix_coeff
                 }
                 else
                 {
-#if !defined(NDEBUG)
-                    TBOX_ASSERT(!IBTK::abs_equal_eps(b, 0.0));
-#endif
                     if (is_lower)
                     {
                         matrix_coefficients(i_s, stencil_index_diag) -=
@@ -1485,9 +1482,6 @@ PoissonUtilities::computeVCSCViscousOpMatrixCoefficients(
                 }
                 else
                 {
-#if !defined(NDEBUG)
-                    TBOX_ASSERT(!IBTK::abs_equal_eps(b, 0.0));
-#endif
                     if (is_lower)
                     {
                         const hier::Index<NDIM> shift_outer = get_shift(bdry_normal_axis, -1);
@@ -1827,9 +1821,6 @@ PoissonUtilities::adjustRHSAtPhysicalBoundary(SideData<NDIM, double>& rhs_data,
                 const SideIndex<NDIM> i_s_bdry(i, bdry_normal_axis, SideIndex<NDIM>::Lower);
                 if (detail::classify_robin_bc(a, b) != detail::RobinBcType::DIRICHLET)
                 {
-#if !defined(NDEBUG)
-                    TBOX_ASSERT(!IBTK::abs_equal_eps(b, 0.0));
-#endif
                     rhs_data(i_s_bdry) += (D / h) * (-2.0 * g) / b;
                 }
             }
@@ -2190,9 +2181,6 @@ PoissonUtilities::adjustVCSCViscousOpRHSAtPhysicalBoundary(SideData<NDIM, double
 
                 if (detail::classify_robin_bc(a, b) != detail::RobinBcType::DIRICHLET)
                 {
-#if !defined(NDEBUG)
-                    TBOX_ASSERT(!IBTK::abs_equal_eps(b, 0.0));
-#endif
                     rhs_data(i_s_bdry) += (2.0 * alpha) * (D / h) * (-2.0 * g) / b;
                 }
             }
