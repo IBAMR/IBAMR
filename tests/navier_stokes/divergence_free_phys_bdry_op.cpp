@@ -51,6 +51,8 @@
 #include <string>
 #include <vector>
 
+#include "../tests.h"
+
 #include <ibamr/app_namespaces.h>
 
 // A velocity given by muParser expressions function_0, function_1, ... of the
@@ -738,6 +740,8 @@ main(int argc, char* argv[])
                 "mu_fcn", app_initializer->getComponentDatabase("ViscosityFunction"), grid_geometry);
             vc_integrator->registerViscosityVariable(mu_var);
             vc_integrator->registerViscosityInitialConditions(mu_fcn);
+            vc_integrator->registerResetFluidViscosityFcn(&callSetFluidPropertyCallbackFunction,
+                                                          static_cast<void*>(mu_fcn.getPointer()));
             mu_bc_coefs.push_back(std::make_unique<muParserRobinBcCoefs>(
                 "mu_bc_coef", app_initializer->getComponentDatabase("ViscosityBoundaryConditions"), grid_geometry));
             vc_integrator->registerViscosityBoundaryConditions(mu_bc_coefs.back().get());
@@ -746,7 +750,7 @@ main(int argc, char* argv[])
         // The filled velocity has ghost width G.
         const int extension_ghost_width = test_db->getInteger("extension_ghost_width");
         VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
-        const Pointer<Variable<NDIM>> u_var = ins_integrator->getVelocityVariable();
+        const Pointer<hier::Variable<NDIM>> u_var = ins_integrator->getVelocityVariable();
         const int u_idx = var_db->registerVariableAndContext(
             u_var, var_db->getContext("divergence_free_extension"), IntVector<NDIM>(extension_ghost_width));
         const int y_idx = var_db->registerClonedPatchDataIndex(u_var, u_idx);
@@ -760,9 +764,9 @@ main(int argc, char* argv[])
         {
             const double current_time = ins_integrator->getIntegratorTime();
 #if (NDIM == 2)
-            Pointer<Variable<NDIM>> mu_interp_var = new NodeVariable<NDIM, double>("mu_interp");
+            Pointer<hier::Variable<NDIM>> mu_interp_var = new NodeVariable<NDIM, double>("mu_interp");
 #else
-            Pointer<Variable<NDIM>> mu_interp_var = new EdgeVariable<NDIM, double>("mu_interp");
+            Pointer<hier::Variable<NDIM>> mu_interp_var = new EdgeVariable<NDIM, double>("mu_interp");
 #endif
             mu_interp_idx = var_db->registerVariableAndContext(
                 mu_interp_var, var_db->getContext("divergence_free_extension"), IntVector<NDIM>(extension_ghost_width));

@@ -57,6 +57,9 @@ namespace IBAMR
  * momentum convection to obtain \f$N(\rho u)\f$ and mass advection to obtain \f$\rho^{n+1}\f$. Hence, a consistent
  * momentum and mass transport is carried out, which leads to stable solutions for high-density ratio flows.
  *
+ * \note Because the density is updated only together with the convective momentum, this class does not
+ * support creeping flow and stops with an error if it is requested. Use
+ * INSVCStaggeredNonConservativeHierarchyIntegrator for creeping flow.
  */
 class INSVCStaggeredConservativeHierarchyIntegrator : public INSVCStaggeredHierarchyIntegrator
 {
