@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSVCStaggeredVelocityBcCoef now evaluates the TRACTION condition for the tangential velocity next to a physical boundary corner as IBAMR::INSStaggeredVelocityBcCoef does. Its tangential velocity ghost values there were wrong.
+<br>
+(Boyce Griffith, 2026/10/06)
