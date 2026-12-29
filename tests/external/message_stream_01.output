@@ -1,0 +1,3 @@
+bytes in a full stream after packing no values: 16
+values unpacked from a full stream: 1 2
+buffer of an empty stream is a null pointer: yes
