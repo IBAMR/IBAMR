@@ -3,6 +3,7 @@ N = 8
 test {
     VAR_CENTERING = "CELL"
     EXTRAP_TYPE = "LINEAR"
+    CHECK_GHOST_VALUE_WEIGHTS = TRUE
 }
 
 Q = "X_0 + 2.0*X_1 + 3.0*X_2"

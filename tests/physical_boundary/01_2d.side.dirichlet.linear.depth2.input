@@ -3,6 +3,7 @@ N = 8
 test {
     VAR_CENTERING = "SIDE"
     EXTRAP_TYPE = "LINEAR"
+    CHECK_GHOST_VALUE_WEIGHTS = TRUE
     DEPTH = 2
 }
 

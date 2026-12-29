@@ -31,10 +31,16 @@
 #include <ibtk/CartExtrapPhysBdryOp.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/IBTKInit.h>
+#include <ibtk/PhysicalBoundaryScheme.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/muParserRobinBcCoefs.h>
+#include <ibtk/private/ScopedShiftedPatchGeometry.h>
 
 #include <tbox/Array.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
 
 #include "../tests.h"
 
@@ -62,6 +68,106 @@ quadratic_f(const double* const x)
     }
     return val;
 }
+
+// Compare the ghost values that the LINEAR Robin fill set on a patch with the values that the ghost-value weights of
+// the scheme give from the interior values and g. The check covers the cell-centered data or the components of the
+// side-centered data that are tangential to each boundary, in every ghost layer of the boundary boxes of codimension
+// one. It adds the number of values checked to n_checked and the number that disagree to n_failed.
+void
+check_ghost_value_weights(Patch<NDIM>& patch,
+                          const int data_idx,
+                          const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs,
+                          int& n_checked,
+                          int& n_failed)
+{
+    const PhysicalBoundaryScheme scheme = make_linear_robin_physical_boundary_scheme();
+    const Box<NDIM>& patch_box = patch.getBox();
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    const double* const dx = pgeom->getDx();
+    Pointer<hier::Variable<NDIM>> var;
+    VariableDatabase<NDIM>::getDatabase()->mapIndexToVariable(data_idx, var);
+    Pointer<CellData<NDIM, double>> cell_data = patch.getPatchData(data_idx);
+    Pointer<SideData<NDIM, double>> side_data = patch.getPatchData(data_idx);
+    const bool is_side = side_data;
+    const IntVector<NDIM>& gcw = is_side ? side_data->getGhostCellWidth() : cell_data->getGhostCellWidth();
+    const int depth = is_side ? side_data->getDepth() : cell_data->getDepth();
+    const auto value = [&](const hier::Index<NDIM>& i, const int axis, const int comp)
+    { return is_side ? (*side_data)(SideIndex<NDIM>(i, axis, SideIndex<NDIM>::Lower), comp) : (*cell_data)(i, comp); };
+
+    const tbox::Array<BoundaryBox<NDIM>>& codim1_boxes =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    for (int n = 0; n < codim1_boxes.size(); ++n)
+    {
+        const BoundaryBox<NDIM>& bdry_box = codim1_boxes[n];
+        const unsigned int location_index = bdry_box.getLocationIndex();
+        const unsigned int normal_axis = location_index / 2;
+        const bool lower = location_index % 2 == 0;
+        const Box<NDIM> fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, gcw);
+        const BoundaryBox<NDIM> trimmed_bdry_box(
+            bdry_box.getBox() * fill_box, bdry_box.getBoundaryType(), location_index);
+        for (unsigned int axis = 0; axis < (is_side ? NDIM : 1); ++axis)
+        {
+            // The normal components of side-centered data are not described by the weights.
+            if (is_side && axis == normal_axis) continue;
+
+            // As in the fill, the coefficients of a tangential component lie on the faces of that component, at the
+            // locations of the faces.
+            Box<NDIM> coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+            std::array<double, NDIM> shift{};
+            if (is_side)
+            {
+                coef_box.upper()(axis) += 1;
+                shift[axis] = -0.5 * dx[axis];
+            }
+            for (int comp = 0; comp < depth; ++comp)
+            {
+                Pointer<ArrayData<NDIM, double>> a_data = new ArrayData<NDIM, double>(coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> b_data = new ArrayData<NDIM, double>(coef_box, 1);
+                Pointer<ArrayData<NDIM, double>> g_data = new ArrayData<NDIM, double>(coef_box, 1);
+                {
+                    const IBTK::detail::ScopedShiftedPatchGeometry shifted_geometry(patch, shift);
+                    bc_coefs[is_side ? NDIM * comp + axis : comp]->setBcCoefs(
+                        a_data, b_data, g_data, var, patch, trimmed_bdry_box, 0.0);
+                }
+                for (Box<NDIM>::Iterator bi(coef_box); bi; bi++)
+                {
+                    const hier::Index<NDIM>& coef_index = bi();
+                    const double a = (*a_data)(coef_index, 0);
+                    const double b = (*b_data)(coef_index, 0);
+                    const double g = (*g_data)(coef_index, 0);
+                    for (int layer = 0; layer < gcw(normal_axis); ++layer)
+                    {
+                        // The coefficients are indexed by the faces on the boundary. On the lower side, ghost layer
+                        // 0 is the cell below that face; on the upper side, it is the cell above it.
+                        hier::Index<NDIM> ghost_index = coef_index;
+                        ghost_index(normal_axis) += lower ? -1 - layer : layer;
+                        const GhostValueWeights weights = scheme.ghostValueWeights(a, b, dx[normal_axis], layer);
+                        double weighted = weights.g_weight * g;
+                        for (int j = 0; j < weights.num_interior_values; ++j)
+                        {
+                            hier::Index<NDIM> interior_index = ghost_index;
+                            interior_index(normal_axis) =
+                                lower ? patch_box.lower(normal_axis) + weights.interior_layers[j] :
+                                        patch_box.upper(normal_axis) - weights.interior_layers[j];
+                            weighted += weights.interior_weights[j] * value(interior_index, axis, comp);
+                        }
+                        const double filled = value(ghost_index, axis, comp);
+                        ++n_checked;
+                        if (std::abs(filled - weighted) >
+                            1.0e-14 * std::max({ std::abs(filled), std::abs(weighted), 1.0 }))
+                        {
+                            ++n_failed;
+                            pout << "  ghost value at index " << ghost_index;
+                            if (is_side) pout << " axis " << axis;
+                            pout << " depth " << comp << ": filled value = " << filled
+                                 << "   weights value = " << weighted << "\n";
+                        }
+                    }
+                }
+            }
+        }
+    }
+} // check_ghost_value_weights
 
 /*******************************************************************************
  * For each run, the input filename must be given on the command line.  In all *
@@ -127,6 +233,15 @@ main(int argc, char* argv[])
         TBOX_ASSERT(var_centering == "CELL" || var_centering == "SIDE");
         TBOX_ASSERT(extrap_type == "LINEAR" || extrap_type == "QUADRATIC");
         TBOX_ASSERT(function_type == "LINEAR" || function_type == "QUADRATIC");
+
+        // Compare the LINEAR Robin fill with the ghost-value weights of the scheme, which only that scheme provides.
+        const bool check_weights = test_db->getBoolWithDefault("CHECK_GHOST_VALUE_WEIGHTS", false);
+        if (check_weights && (extrap_type != "LINEAR" || (var_centering != "CELL" && var_centering != "SIDE")))
+        {
+            TBOX_ERROR(
+                "CHECK_GHOST_VALUE_WEIGHTS requires EXTRAP_TYPE = \"LINEAR\" and VAR_CENTERING = \"CELL\" or "
+                "\"SIDE\"\n");
+        }
 
         using fcn_type = double (*)(const double* const);
         std::map<std::string, fcn_type> fcn_map;
@@ -325,6 +440,24 @@ main(int argc, char* argv[])
                 else
                 {
                     pout << "possible errors encountered in extrapolated boundary data.\n";
+                }
+
+                if (check_weights)
+                {
+                    int n_checked = 0;
+                    int n_failed = 0;
+                    check_ghost_value_weights(
+                        *patch, var_centering == "CELL" ? c_idx : s_idx, bc_coefs, n_checked, n_failed);
+                    if (n_failed == 0)
+                    {
+                        pout << "ghost values agree with the ghost-value weights (" << n_checked
+                             << " values checked)\n";
+                    }
+                    else
+                    {
+                        pout << "ghost values disagree with the ghost-value weights (" << n_failed << " of "
+                             << n_checked << " values)\n";
+                    }
                 }
             }
         }
