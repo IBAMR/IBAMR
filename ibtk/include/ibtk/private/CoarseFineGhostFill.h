@@ -24,14 +24,15 @@
 
 #include <tbox/Pointer.h>
 
-#include <ArrayData.h>
 #include <Box.h>
 #include <IntVector.h>
 #include <Patch.h>
 #include <PatchHierarchy.h>
 #include <RefinePatchStrategy.h>
 #include <RefineSchedule.h>
+#include <VariableFillPattern.h>
 
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -58,27 +59,35 @@ void check_coarse_fine_scheme_has_refine_operator(
  * \brief Class CoarseFineGhostFill fills the ghost cells (cell data) or ghost faces (side data) of a patch level at
  * coarse-fine interfaces with a CoarseFineInterpolationScheme.
  *
- * The coarse part of a ghost value is the part that the scheme computes from coarse data only. The class stores the
- * coarse parts for each local patch of each level above coarsest_ln, on the ghost cells (cell data) or ghost faces
- * (side data) that the scheme fills. They are obtained from the prolongation (prolong()), or set to zero for the
- * pre-smoothing of an error that is zero (zero()). The scheme then completes the ghost values from the coarse parts
- * and the current fine values, so computeValues() and computeLocalValues() update the ghost values without
- * communication with the coarser level. A scheme that fills no ghost values makes the object leave the ghost values
- * to the refine operator of the schedule.
+ * Each patch computes every value in its own ghost region, so the values do not depend on the patch layout. A ghost
+ * value has one or more directions (axis and sign) in which the fine level lies within the fill ghost width, the
+ * layers needed, and the refinement ratio. The value of a ghost with several directions is the average of the values of
+ * its directions. The coarse part of the value of a direction is computed from coarse data when the refine schedule
+ * runs, and the class stores it for each local patch and direction. The scheme completes the value from the coarse part
+ * and the fine layers next to the ghost cell. Those layers can lie on other patches. The fine values of other patches
+ * travel in the input messages of the fill, which overlap with the refine schedule that fill() executes, so the fill
+ * adds no round of messages. A prolongation without inputs that is not followed by a fill leaves the ghost values that
+ * read fine values of other patches, at reentrant corners and edges, with the values of the refine operator.
+ *
+ * The coarse parts come from the prolongation (prolong()), or are zero for the pre-smoothing of an error that is zero
+ * (zero()). computeValues() and computeLocalValues() then update the ghost values without communication with the
+ * coarser level. A scheme that fills no ghost values makes the object leave the ghost values to the refine operator.
+ * The fill ghost width is the smaller of the ghost width and the width of the fill pattern. A patch must be at least as
+ * wide as the number of fine layers that the scheme reads.
  *
  * Each object serves the components that one refine schedule fills, such as the velocity and the pressure of a Stokes
  * solver. Each component is a CellVariable<double> or a SideVariable<double>. Every call takes the patch data indices
- * of the components, in the order of the constructor, because the vectors that a solver passes can change from one call
- * to the next. The patch data of each call must have a uniform ghost cell width, which may differ from that of the
- * constructor arguments and between calls, because the coarse parts are stored on the first ghost layer only. The
- * object is the RefinePatchStrategy of the schedules that fill the patch data.
+ * of the components, in the order of the constructor. The object is the RefinePatchStrategy of the schedules that fill
+ * the patch data.
  *
  * Usage in a solver that fills a level after a prolongation, and in later sweeps:
  * \code
  * CoarseFineGhostFill fill(
  *     hierarchy, coarsest_ln, finest_ln, { { U_scratch_idx, scheme }, { P_scratch_idx, scheme } });
- * // The schedule has fill as a patch strategy.
- * fill.prolong({ U_scratch_idx, P_scratch_idx }, ln, *prolongation_schedule, time);
+ * // The schedules have fill as a patch strategy.
+ * // The prolongation of a correction that is added to the solution has no inputs, because the refill that follows it
+ * // sends them. The prolongation of an error that is smoothed has them only if the caller asks for an exchange.
+ * fill.prolong({ U_scratch_idx, P_scratch_idx }, ln, *prolongation_schedule, time, false);
  * ...
  * fill.zero({ U_error_idx, P_error_idx }, ln); // when smoothing an error that is zero
  * fill.computeValues({ U_error_idx, P_error_idx }, ln);
@@ -86,10 +95,9 @@ void check_coarse_fine_scheme_has_refine_operator(
  * fill.refill({ U_error_idx, P_error_idx }, ln, *same_level_schedule, time);
  * \endcode
  *
- * \note refill() and computeLocalValues() use the coarse parts of the most recent prolong() or zero() on the
- * level, and require that one of them has been called. computeValues() uses the coarse parts that are in the
- * ghost values of its patch data. The object is valid only for the hierarchy at its construction; construct a new
- * object after the hierarchy changes.
+ * \note refill() and computeLocalValues() use the coarse parts of the most recent prolong() or zero() on the level, and
+ * require that one of them has been called. The object is valid only for the hierarchy at its construction, except for
+ * levels set up again with resetLevels().
  */
 class CoarseFineGhostFill : public SAMRAI::xfer::RefinePatchStrategy<NDIM>
 {
@@ -101,7 +109,7 @@ public:
     {
         /*!
          * A patch data index of a CellVariable<double> or SideVariable<double> with uniform ghost cell width. The
-         * index determines the data layout of the component and is not stored.
+         * index determines the data layout and the fill ghost width of the component.
          */
         int data_idx = invalid_index;
 
@@ -109,15 +117,34 @@ public:
          * The scheme that fills the ghost values. It must support the variable of data_idx.
          */
         CoarseFineInterpolationScheme scheme;
+
+        /*!
+         * The fill pattern of the schedules that fill the data, or null for the default pattern. Its width limits the
+         * fill ghost width.
+         */
+        SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> fill_pattern = nullptr;
+
+        /*!
+         * Whether the refine operator of the schedules sets the ghost values that this fill leaves unset. If it does
+         * not, the smaller of the fill ghost width and coarse_fine_ghost_layers_needed must not exceed the refinement
+         * ratio.
+         */
+        bool has_refine_op = true;
+
+        /*!
+         * Number of layers of ghost cells next to the coarse-fine interface that the user of the data reads; the fill
+         * sets no more layers than this. By default, every layer of the fill ghost width.
+         */
+        int coarse_fine_ghost_layers_needed = std::numeric_limits<int>::max();
     };
 
     /*!
-     * \brief Constructor.
+     * \brief Constructor. Sets up the levels above coarsest_ln (level 0 has no coarse-fine interface).
      *
-     * \param hierarchy   The patch hierarchy.
-     * \param coarsest_ln The coarsest level number. Levels above coarsest_ln are filled from the next coarser level.
-     * \param finest_ln   The finest level number.
-     * \param components  The settings of each component.
+     * \param hierarchy    The patch hierarchy.
+     * \param coarsest_ln  The coarsest level number. Levels above coarsest_ln are filled from the next coarser level.
+     * \param finest_ln    The finest level number.
+     * \param components   The settings of each component.
      */
     CoarseFineGhostFill(SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
                         int coarsest_ln,
@@ -135,40 +162,66 @@ public:
      * Executes the schedule, which must have this object as a patch strategy and data_idxs as destinations, and then
      * computes the ghost values with computeValues(). The level may be coarsest_ln, where the schedule contains no
      * coarse-fine interface.
+     *
+     * input_data_idxs are the data that the input messages read for each component, which the fill does not write.
+     * They are the sources of the same-level copy of the schedule. If input_data_idxs is empty, the input messages read
+     * data_idxs.
      */
-    void fill(const std::vector<int>& data_idxs, int ln, SAMRAI::xfer::RefineSchedule<NDIM>& schedule, double time);
+    void fill(const std::vector<int>& data_idxs,
+              int ln,
+              SAMRAI::xfer::RefineSchedule<NDIM>& schedule,
+              double time,
+              const std::vector<int>& input_data_idxs = {});
 
     /*!
      * \brief Execute a schedule that prolongs coarser level data into the patch data of data_idxs, and store the
      * coarse parts.
      *
-     * Does not complete the ghost values.
+     * Does not complete the ghost values. If with_inputs, then also bring the input values of the fine values that lie
+     * on other patches, after the prolongation has set the fine values. If not, the next computeValues() of the level
+     * computes only the ghost values that need no inputs, like computeLocalValues(), and the other ghost values keep
+     * the values of the refine operator, until a fill() or zero() of the level.
      */
-    void prolong(const std::vector<int>& data_idxs, int ln, SAMRAI::xfer::RefineSchedule<NDIM>& schedule, double time);
+    void prolong(const std::vector<int>& data_idxs,
+                 int ln,
+                 SAMRAI::xfer::RefineSchedule<NDIM>& schedule,
+                 double time,
+                 bool with_inputs);
 
     /*!
-     * \brief Fill the ghost values of data_idxs on level ln with a schedule that does not interpolate from the next
-     * coarser level.
+     * \brief Refresh the ghost values of data_idxs on level ln after the data changed, with a schedule that does not
+     * interpolate from the next coarser level.
      *
-     * Restores the stored coarse parts, executes the schedule, and then computes the ghost values with
-     * computeValues().
+     * The same as fill(): the coarse parts that prolong() or zero() stored stay valid, so nothing else is needed.
      */
     void refill(const std::vector<int>& data_idxs, int ln, SAMRAI::xfer::RefineSchedule<NDIM>& schedule, double time);
 
     /*!
-     * \brief Set the stored coarse parts on level ln to zero, with the depths of data_idxs.
+     * \brief Set the finest level to finest_ln and set up the levels coarsest_reset_ln to finest_reset_ln again, and
+     * every level whose patch level object changed. If the width of the input data changes, all levels are set up
+     * again. The coarsest level, the data layouts, and the fill patterns stay the same.
+     */
+    void resetLevels(int finest_ln, int coarsest_reset_ln, int finest_reset_ln);
+
+    /*!
+     * \brief Set the coarse parts and the input values of data_idxs on level ln to zero. computeValues() then computes
+     * zero from zero fine data, as for an error that is zero on the level and on the coarser levels.
      */
     void zero(const std::vector<int>& data_idxs, int ln);
 
     /*!
-     * \brief Compute the ghost values of data_idxs on level ln from the coarse parts in the ghost values and
-     * the fine values.
+     * \brief Compute the ghost values of data_idxs on level ln from the stored coarse parts, the fine values of
+     * data_idxs on the level, and the input values.
      */
     void computeValues(const std::vector<int>& data_idxs, int ln);
 
     /*!
-     * \brief Restore the stored coarse parts into data_idxs on level ln, and compute the ghost values from them
-     * and the fine values. Uses no communication.
+     * \brief Compute the ghost values of data_idxs on level ln whose fine layers lie on the patch, without
+     * communication.
+     *
+     * Only ghost cells (faces) that have one direction are computed. A ghost with several directions keeps its value
+     * from the last computeValues(), because the other directions use fine values of other patches that only a
+     * schedule brings.
      */
     void computeLocalValues(const std::vector<int>& data_idxs, int ln);
 
@@ -200,69 +253,19 @@ private:
 
     CoarseFineGhostFill& operator=(const CoarseFineGhostFill& that) = delete;
 
-    /*!
-     * \brief The coarse parts of side data, for one axis, on one boundary fill box of the coarse-fine boundary of a
-     * patch.
-     */
-    struct StoredCoarseFineBoundaryValues
-    {
-        unsigned int axis;
-        SAMRAI::hier::Box<NDIM> box;
-        std::unique_ptr<SAMRAI::pdat::ArrayData<NDIM, double>> data;
-    };
-
     class Backend;
 
     template <class Policy>
     class BackendImpl;
 
     /*!
-     * \brief One component: the calls to the scheme for its data layout, the patch data index to which they are bound,
-     * and the stored values on the boundary fill boxes of the coarse-fine boundary of each local patch of each level,
-     * indexed by level number and local patch counter.
+     * \brief One component: the calls to the scheme for its data layout. They are bound to the data of the call that is
+     * in progress.
      */
     struct Component
     {
         std::unique_ptr<Backend> backend;
-        int bound_idx = invalid_index;
-        std::vector<std::vector<std::vector<StoredCoarseFineBoundaryValues>>> stored_cf_boundary_values;
     };
-
-    /*!
-     * \brief Make later calls for the component operate on the patch data index data_idx.
-     */
-    void bind(Component& comp, int data_idx);
-
-    /*!
-     * \brief Create the stored values of the component on the boundary fill boxes of the coarse-fine boundary of each
-     * local patch of level ln, if they do not exist.
-     */
-    void buildStoredCoarseFineBoundaryValues(Component& comp, int ln);
-
-    /*!
-     * \brief Copy the ghost values of data_idx on the coarse-fine boundary of level ln into the stored coarse parts of
-     * the component.
-     */
-    void store(Component& comp, int data_idx, int ln);
-
-    /*!
-     * \brief Copy the stored coarse parts of the component into the ghost values of data_idx on the coarse-fine
-     * boundary of level ln.
-     */
-    void restore(Component& comp, int data_idx, int ln);
-
-    /*!
-     * \brief Set the stored coarse parts of the component on level ln to zero, with the depth of data_idx.
-     */
-    void zero(Component& comp, int data_idx, int ln);
-
-    /*!
-     * \brief Compute the ghost values of data_idx, a patch data index of the component, on level ln.
-     */
-    void computeValues(Component& comp, int data_idx, int ln);
-
-    SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> d_hierarchy;
-    int d_coarsest_ln;
 
     // The components, in the order of the constructor arguments.
     std::vector<Component> d_components;

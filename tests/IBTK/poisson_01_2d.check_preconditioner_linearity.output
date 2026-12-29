@@ -1,7 +1,7 @@
-poisson_solver::solveSystem(): KSP type fgmres, relative additivity defect of the preconditioner = 3.940e-03
+poisson_solver::solveSystem(): KSP type fgmres, relative additivity defect of the preconditioner = 3.967e-03
 |e|_oo = 0.0135852
-|e|_2  = 0.00557651
+|e|_2  = 0.00557652
 |e|_1  = 0.00448269
-|r|_oo = 0.00307277
-|r|_2  = 0.000218037
-|r|_1  = 7.58061e-05
+|r|_oo = 0.00315261
+|r|_2  = 0.000213058
+|r|_1  = 7.37867e-05

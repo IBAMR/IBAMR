@@ -1,0 +1,3 @@
+New: IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent::d_coarse_fine_ghost_layers_needed declares how many layers of ghost cells next to the coarse-fine interface the user of a fill reads; the coarse-fine ghost fill sets no more layers than that.
+<br>
+(Boyce Griffith, 2026/12/20)

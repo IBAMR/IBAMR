@@ -205,6 +205,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     std::vector<detail::CoarseFineGhostFill::ComponentSettings> cf_components;
     d_cf_comp_idxs.clear();
     d_cf_data_idxs.clear();
+    d_cf_input_data_idxs.clear();
     d_extrap_bc_ops.resize(d_transaction_comps.size());
     d_cc_robin_bc_ops.resize(d_transaction_comps.size());
     d_sc_robin_bc_ops.resize(d_transaction_comps.size());
@@ -235,9 +236,14 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             // A scheme that fills no ghost values leaves them to the refine operator.
             if (cf_scheme.widths(*cc_var).max_layers > 0)
             {
-                cf_components.push_back({ dst_data_idx, cf_scheme });
+                cf_components.push_back({ dst_data_idx,
+                                          cf_scheme,
+                                          fill_pattern,
+                                          d_transaction_comps[comp_idx].d_refine_op_name != "NONE",
+                                          d_transaction_comps[comp_idx].d_coarse_fine_ghost_layers_needed });
                 d_cf_comp_idxs.push_back(comp_idx);
                 d_cf_data_idxs.push_back(dst_data_idx);
+                d_cf_input_data_idxs.push_back(src_data_idx);
             }
         }
         else if (nc_var)
@@ -262,9 +268,14 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             // A scheme that fills no ghost values leaves them to the refine operator.
             if (cf_scheme.widths(*sc_var).max_layers > 0)
             {
-                cf_components.push_back({ dst_data_idx, cf_scheme });
+                cf_components.push_back({ dst_data_idx,
+                                          cf_scheme,
+                                          fill_pattern,
+                                          d_transaction_comps[comp_idx].d_refine_op_name != "NONE",
+                                          d_transaction_comps[comp_idx].d_coarse_fine_ghost_layers_needed });
                 d_cf_comp_idxs.push_back(comp_idx);
                 d_cf_data_idxs.push_back(dst_data_idx);
+                d_cf_input_data_idxs.push_back(src_data_idx);
             }
         }
         else if (ec_var)
@@ -385,14 +396,19 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                       "interpolation transaction components.\n");
     }
 
-    for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
+    // The coarse-fine fills are set up once, in initializeOperatorState(). The new components must be compatible with
+    // them.
+    for (unsigned int comp_idx = 0; comp_idx < transaction_comps.size(); ++comp_idx)
     {
-        if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation !=
-            transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
+        const InterpolationTransactionComponent& new_comp = transaction_comps[comp_idx];
+        const InterpolationTransactionComponent& old_comp = d_transaction_comps[comp_idx];
+        if (new_comp.d_use_cf_bdry_interpolation != old_comp.d_use_cf_bdry_interpolation)
         {
-            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():"
-                       << "  invalid reset operation.  attempting to change which interpolation transaction "
-                          "components use coarse-fine boundary interpolation.\n");
+            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                       << "  new transaction component " << comp_idx << " sets use_cf_bdry_interpolation to "
+                       << std::boolalpha << new_comp.d_use_cf_bdry_interpolation
+                       << ", but initializeOperatorState() set it to " << old_comp.d_use_cf_bdry_interpolation << "\n"
+                       << "  call initializeOperatorState() with the new transaction components instead\n");
         }
     }
 
@@ -436,6 +452,7 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
     for (std::size_t k = 0; k < d_cf_comp_idxs.size(); ++k)
     {
         d_cf_data_idxs[k] = d_transaction_comps[d_cf_comp_idxs[k]].d_dst_data_idx;
+        d_cf_input_data_idxs[k] = d_transaction_comps[d_cf_comp_idxs[k]].d_src_data_idx;
     }
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
@@ -561,15 +578,7 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
 
     IBTK_TIMER_START(t_deallocate_operator_state);
 
-    // Clear cached refinement operators.
-    d_cf_fill.reset();
-    d_cf_comp_idxs.clear();
-    d_cf_data_idxs.clear();
-    d_extrap_bc_ops.clear();
-    d_cc_robin_bc_ops.clear();
-    d_sc_robin_bc_ops.clear();
-
-    // Clear cached communication schedules.
+    // Clear cached communication schedules. Their transactions refer to the coarse-fine fills.
     d_coarsen_alg.setNull();
     d_coarsen_strategy = nullptr;
     d_coarsen_scheds.clear();
@@ -577,6 +586,15 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
     d_refine_alg.setNull();
     d_refine_strategy = nullptr;
     d_refine_scheds.clear();
+
+    // Clear cached refinement operators.
+    d_cf_fill.reset();
+    d_cf_comp_idxs.clear();
+    d_cf_data_idxs.clear();
+    d_cf_input_data_idxs.clear();
+    d_extrap_bc_ops.clear();
+    d_cc_robin_bc_ops.clear();
+    d_sc_robin_bc_ops.clear();
 
     // Indicate that the operator is NOT initialized.
     d_is_initialized = false;
@@ -614,7 +632,7 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     IBTK_TIMER_START(t_fill_data_refine);
     for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
     {
-        d_cf_fill->fill(d_cf_data_idxs, dst_ln, *d_refine_scheds[dst_ln], fill_time);
+        d_cf_fill->fill(d_cf_data_idxs, dst_ln, *d_refine_scheds[dst_ln], fill_time, d_cf_input_data_idxs);
     }
     IBTK_TIMER_STOP(t_fill_data_refine);
 

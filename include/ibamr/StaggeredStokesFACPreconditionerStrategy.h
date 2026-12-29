@@ -103,6 +103,7 @@ namespace IBAMR
 
  U_prolongation_method = "CONSTANT_REFINE"      // see setProlongationMethods()
  P_prolongation_method = "LINEAR_REFINE"        // see setProlongationMethods()
+ average_reentrant_ghost_values_after_prolongation = FALSE  // see StaggeredStokesFACPreconditionerStrategy
  U_restriction_method = "CONSERVATIVE_COARSEN"  // see setRestrictionMethods()
  P_restriction_method = "CONSERVATIVE_COARSEN"  // see setRestrictionMethods()
  coarse_solver_type = "LEVEL_SMOOTHER"          // or the type of a Stokes solver for the coarsest level
@@ -113,6 +114,16 @@ namespace IBAMR
  coarse
  level solver
  \endverbatim
+ *
+ * The key average_reentrant_ghost_values_after_prolongation is a bool, which is FALSE by default.
+ * If TRUE, after prolongation with no pre-sweeps, exchange fine values between neighboring patches so that each
+ * coarse-fine ghost value read from two or more directions (at reentrant corners and edges of the coarse-fine
+ * interface) is the average of the coarse-fine interpolation values, as in every ghost fill. This costs one exchange
+ * per level. If FALSE, those ghost values keep the refine operator's values.
+ *
+ * With the key FALSE, a level smoother keeps the refine operator's values at those ghosts for the whole smoothing
+ * call, and point and box smoothers keep them in the first sweep. Ghosts read from one direction are refreshed as
+ * before.
  *
  * By default, a PETSc level solver used as the coarse solver applies coarse_solver_max_iterations Richardson iterations
  * with no convergence test. A KSP type set in coarse_solver_db or in the PETSc options database takes precedence.
@@ -397,9 +408,12 @@ protected:
 
     /*!
      * \brief Execute schedule for filling ghosts on the specified level, and compute the coarse-fine ghost values from
-     * the tangential values that the last prolongation or zeroing on the level stored.
+     * the coarse parts that the last prolongation or zeroing on the level stored.
      *
-     * \a dst_idxs refer to the scratch data or to data with the ghost cell widths of the solution vector.
+     * The fine values of other patches that the coarse-fine ghost values use are sent while the same-level fill
+     * runs.
+     *
+     * \a dst_idxs refer to data with the ghost cell widths of the solution vector.
      */
     void xeqScheduleGhostFill(const std::pair<int, int>& dst_idxs, int dst_ln);
 
@@ -483,6 +497,12 @@ protected:
      * correction.
      */
     std::string d_U_prolongation_method = "CONSTANT_REFINE", d_P_prolongation_method = "LINEAR_REFINE";
+
+    /*
+     * Whether the prolongation that precedes smoothing with no pre-sweeps exchanges the inputs of the coarse-fine ghost
+     * values that several directions determine.
+     */
+    bool d_average_reentrant_ghost_values_after_prolongation = false;
 
     /*
      * The names of the coarsening operators used to restrict the fine grid

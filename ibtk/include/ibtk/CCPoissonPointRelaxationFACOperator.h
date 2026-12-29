@@ -89,6 +89,7 @@ namespace IBTK
 
  smoother_type = "PATCH_GAUSS_SEIDEL"         // or "PROCESSOR_GAUSS_SEIDEL", "RED_BLACK_GAUSS_SEIDEL"
  prolongation_method = "LINEAR_REFINE"        // see setProlongationMethod()
+ average_reentrant_ghost_values_after_prolongation = FALSE  // see PoissonFACPreconditionerStrategy
  restriction_method = "CONSERVATIVE_COARSEN"  // see setRestrictionMethod()
  coarse_solver_type = "HYPRE_LEVEL_SOLVER"    // smoother or solver type for the coarsest level
  coarse_solver_rel_residual_tol = 1.0e-5      // see setCoarseSolverRelativeTolerance()

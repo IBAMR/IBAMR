@@ -47,6 +47,12 @@ struct CoarseFineStencilWidths
      * The number of fine ghost layers that the scheme fills. Zero means that the scheme fills none.
      */
     int max_layers = 0;
+
+    /*!
+     * Number of layers of fine cells next to the coarse-fine interface, on the fine side, that the scheme reads (2 for
+     * the quadratic scheme).
+     */
+    int fine_layers_read = 2;
 };
 
 /*!
@@ -55,7 +61,8 @@ struct CoarseFineStencilWidths
 struct CoarseFineBoundaryFillBox
 {
     /*!
-     * The ghost cells to fill, which are the boundary fill box of the interface box.
+     * The ghost cells to fill, which are the boundary fill box of the interface box. The box is up to
+     * CoarseFineStencilWidths::max_layers layers deep, and it can extend beyond the tangential bounds of the patch.
      */
     SAMRAI::hier::Box<NDIM> box;
 
@@ -186,7 +193,7 @@ private:
  * The scheme interpolates coarse values tangentially, that is, along the coarse-fine interface in the directions
  * normal to the interface normal, with quadratic interpolation through three coarse values. It then interpolates along
  * the normal through the tangentially interpolated value and the two nearest fine values. The scheme reads one coarse
- * ghost cell and fills one fine ghost layer.
+ * ghost cell and fills up to eight fine ghost layers, at most the refinement ratio.
  *
  * The kernels read the coarse part and the fine values from the same array. For cell-centered data, complete()
  * reads and writes only ghost_data, so the caller must pass the same data as coarse_part_data, fine_data, and

@@ -93,6 +93,7 @@ namespace IBTK
  * values): \verbatim
 
  prolongation_method = "LINEAR_REFINE"        // see setProlongationMethod()
+ average_reentrant_ghost_values_after_prolongation = FALSE  // see PoissonFACPreconditionerStrategy
  restriction_method = "CONSERVATIVE_COARSEN"  // see setRestrictionMethod()
  level_solver_type = "PETSC_LEVEL_SOLVER"
  level_solver_rel_residual_tol = 1.0e-5

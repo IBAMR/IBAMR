@@ -182,12 +182,12 @@ class QuadraticScheme
 public:
     CoarseFineStencilWidths widths(const CellVariable<NDIM, double>& /*var*/) const
     {
-        return { COARSE_STENCIL_WIDTH, MAX_LAYERS };
+        return { COARSE_STENCIL_WIDTH, MAX_LAYERS, FINE_LAYERS_READ };
     }
 
     CoarseFineStencilWidths widths(const SideVariable<NDIM, double>& /*var*/) const
     {
-        return { COARSE_STENCIL_WIDTH, MAX_LAYERS };
+        return { COARSE_STENCIL_WIDTH, MAX_LAYERS, FINE_LAYERS_READ };
     }
 
     void coarsePart(const CellData<NDIM, double>& coarse_data,
@@ -390,7 +390,8 @@ public:
 
 private:
     static constexpr int COARSE_STENCIL_WIDTH = 1;
-    static constexpr int MAX_LAYERS = 1;
+    static constexpr int MAX_LAYERS = 8;
+    static constexpr int FINE_LAYERS_READ = 2;
 };
 } // namespace
 

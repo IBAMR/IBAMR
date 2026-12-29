@@ -114,6 +114,9 @@ PoissonFACPreconditionerStrategy::PoissonFACPreconditionerStrategy(std::string o
         if (input_db->keyExists("smoother_type")) d_smoother_type = input_db->getString("smoother_type");
         if (input_db->keyExists("prolongation_method"))
             d_prolongation_method = input_db->getString("prolongation_method");
+        if (input_db->keyExists("average_reentrant_ghost_values_after_prolongation"))
+            d_average_reentrant_ghost_values_after_prolongation =
+                input_db->getBool("average_reentrant_ghost_values_after_prolongation");
         if (input_db->keyExists("restriction_method")) d_restriction_method = input_db->getString("restriction_method");
         if (input_db->keyExists("coarse_solver_type")) d_coarse_solver_type = input_db->getString("coarse_solver_type");
         if (input_db->keyExists("coarse_solver_rel_residual_tol"))
@@ -346,15 +349,10 @@ PoissonFACPreconditionerStrategy::prolongErrorAndCorrect(const SAMRAIVectorReal<
     }
     xeqScheduleProlongation(d_scratch_idx, src_idx, dst_ln);
 
-    // Correct the interior values and overwrite the ghost values with the prolonged correction. Coarse-fine
-    // interpolation requires the coarse-fine ghost cells to contain values interpolated from the coarse level alone.
+    // Correct the interior values, then refill the ghost cells. The coarse-fine ghost values use the coarse parts that
+    // the prolongation stored and the corrected interior values.
     d_level_data_ops[dst_ln]->add(dst_idx, dst_idx, d_scratch_idx, /*interior_only*/ true);
-    Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(dst_ln);
-    copy_ghost_region(*level, dst_idx, d_scratch_idx);
-
-    // Refill the physical-boundary and same-level ghost cells. The coarse-fine ghost cells still contain the prolonged
-    // values.
-    xeqScheduleGhostFillNoCoarse(dst_idx, dst_ln);
+    xeqScheduleGhostFill(dst_idx, dst_ln);
 
     IBTK_TIMER_STOP(t_prolong_error_and_correct);
     return;
@@ -380,6 +378,12 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
         (d_coarsest_reset_ln != invalid_level_number && d_finest_reset_ln != invalid_level_number ?
              d_finest_reset_ln :
              solution.getFinestLevelNumber());
+
+    // A partial reset keeps the coarse-fine fill, and the schedules of the levels that it does not reset.
+    const bool partial_reset = d_is_initialized && d_cf_fill && d_coarsest_reset_ln != invalid_level_number &&
+                               d_finest_reset_ln != invalid_level_number &&
+                               d_coarsest_ln == solution.getCoarsestLevelNumber() &&
+                               d_hierarchy == solution.getPatchHierarchy();
 
     // Deallocate the solver state if the solver is already initialized.
     if (d_is_initialized) deallocateOperatorState();
@@ -447,11 +451,22 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
     Pointer<CartesianGridGeometry<NDIM>> geometry = d_hierarchy->getGridGeometry();
     d_prolongation_refine_operator = geometry->lookupRefineOperator(sol_var, d_prolongation_method);
     d_restriction_coarsen_operator = geometry->lookupCoarsenOperator(sol_var, d_restriction_method);
-    d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(
-        d_hierarchy,
-        d_coarsest_ln,
-        d_finest_ln,
-        std::vector<detail::CoarseFineGhostFill::ComponentSettings>{ { d_scratch_idx, d_cf_scheme } });
+
+    // Set up the coarse-fine ghost values of the error, whose fill ghost width is the width of the stencil of the
+    // operator. The prolongation sets every ghost value.
+    if (partial_reset)
+    {
+        d_cf_fill->resetLevels(d_finest_ln, coarsest_reset_ln, finest_reset_ln);
+    }
+    else
+    {
+        d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(
+            d_hierarchy,
+            d_coarsest_ln,
+            d_finest_ln,
+            std::vector<detail::CoarseFineGhostFill::ComponentSettings>{
+                { d_scratch_idx, d_cf_scheme, d_op_stencil_fill_pattern, /*has_refine_op*/ true } });
+    }
 
     // Make space for saving communication schedules.  There is no need to
     // delete the old schedules first because we have deallocated the solver
@@ -582,6 +597,7 @@ PoissonFACPreconditionerStrategy::deallocateOperatorState()
 
         d_ghostfill_nocoarse_refine_algorithm.setNull();
         d_ghostfill_nocoarse_refine_schedules.resize(0);
+        d_cf_fill.reset();
 
         d_synch_refine_algorithm.setNull();
         d_synch_refine_schedules.resize(0);
@@ -632,7 +648,12 @@ PoissonFACPreconditionerStrategy::xeqScheduleProlongation(const int dst_idx, con
     RefineAlgorithm<NDIM> refiner;
     refiner.registerRefine(dst_idx, src_idx, dst_idx, d_prolongation_refine_operator, d_op_stencil_fill_pattern);
     refiner.resetSchedule(schedule);
-    d_cf_fill->prolong({ dst_idx }, dst_ln, *schedule, d_solution_time);
+    // The prolongation into the scratch data is followed by a refill, which brings the input values.
+    d_cf_fill->prolong({ dst_idx },
+                       dst_ln,
+                       *schedule,
+                       d_solution_time,
+                       /*with_inputs*/ dst_idx != d_scratch_idx && d_average_reentrant_ghost_values_after_prolongation);
     algorithm->resetSchedule(schedule);
     for (const auto& bc_coef : d_bc_coefs)
     {

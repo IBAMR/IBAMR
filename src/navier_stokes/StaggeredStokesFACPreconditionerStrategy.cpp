@@ -173,6 +173,9 @@ StaggeredStokesFACPreconditionerStrategy::StaggeredStokesFACPreconditionerStrate
             d_U_prolongation_method = input_db->getString("U_prolongation_method");
         if (input_db->keyExists("P_prolongation_method"))
             d_P_prolongation_method = input_db->getString("P_prolongation_method");
+        if (input_db->keyExists("average_reentrant_ghost_values_after_prolongation"))
+            d_average_reentrant_ghost_values_after_prolongation =
+                input_db->getBool("average_reentrant_ghost_values_after_prolongation");
         if (input_db->keyExists("U_restriction_method"))
             d_U_restriction_method = input_db->getString("U_restriction_method");
         if (input_db->keyExists("P_restriction_method"))
@@ -484,17 +487,11 @@ StaggeredStokesFACPreconditionerStrategy::prolongErrorAndCorrect(const SAMRAIVec
     }
     xeqScheduleProlongation(scratch_idxs, src_idxs, dst_ln);
 
-    // Correct the interior values and overwrite the ghost values with the prolonged correction. Coarse-fine
-    // interpolation requires the coarse-fine ghost cells to contain values interpolated from the coarse level alone.
+    // Correct the interior values, then refill the ghost cells. The coarse-fine ghost values use the coarse parts that
+    // the prolongation stored and the corrected interior values.
     d_level_U_data_ops[dst_ln]->add(U_dst_idx, U_dst_idx, d_side_scratch_idx, /*interior_only*/ true);
     d_level_P_data_ops[dst_ln]->add(P_dst_idx, P_dst_idx, d_cell_scratch_idx, /*interior_only*/ true);
-    Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(dst_ln);
-    copy_ghost_region(*level, U_dst_idx, d_side_scratch_idx);
-    copy_ghost_region(*level, P_dst_idx, d_cell_scratch_idx);
-
-    // Refill the physical-boundary and same-level ghost cells. The coarse-fine ghost cells still contain the prolonged
-    // values.
-    xeqScheduleGhostFillNoCoarse(std::make_pair(U_dst_idx, P_dst_idx), dst_ln);
+    xeqScheduleGhostFill(std::make_pair(U_dst_idx, P_dst_idx), dst_ln);
 
     IBAMR_TIMER_STOP(t_prolong_error_and_correct);
     return;
@@ -708,6 +705,12 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
              d_finest_reset_ln :
              solution.getFinestLevelNumber());
 
+    // A partial reset keeps the coarse-fine fill.
+    const bool partial_reset = d_is_initialized && d_cf_fill && d_coarsest_reset_ln != IBTK::invalid_level_number &&
+                               d_finest_reset_ln != IBTK::invalid_level_number &&
+                               d_coarsest_ln == solution.getCoarsestLevelNumber() &&
+                               d_hierarchy == solution.getPatchHierarchy();
+
     // Deallocate the solver state if the solver is already initialized.
     if (d_is_initialized) deallocateOperatorState();
 
@@ -808,12 +811,24 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     var_db->mapIndexToVariable(d_cell_scratch_idx, var);
     d_P_prolongation_refine_operator = geometry->lookupRefineOperator(var, d_P_prolongation_method);
 
-    d_cf_fill = std::make_unique<IBTK::detail::CoarseFineGhostFill>(
-        d_hierarchy,
-        d_coarsest_ln,
-        d_finest_ln,
-        std::vector<IBTK::detail::CoarseFineGhostFill::ComponentSettings>{ { d_side_scratch_idx, d_cf_scheme },
-                                                                           { d_cell_scratch_idx, d_cf_scheme } });
+    // Set up the coarse-fine ghost values of the velocity and pressure errors, whose fill ghost widths are the widths
+    // of the stencils of the operator. The prolongation sets every ghost value, and the ghost fills of each level carry
+    // the fine values that the coarse-fine ghost values use on other patches. A partial reset keeps the levels that it
+    // does not reset. All schedules are built again below, as without the fills.
+    if (partial_reset)
+    {
+        d_cf_fill->resetLevels(d_finest_ln, coarsest_reset_ln, finest_reset_ln);
+    }
+    else
+    {
+        d_cf_fill = std::make_unique<IBTK::detail::CoarseFineGhostFill>(
+            d_hierarchy,
+            d_coarsest_ln,
+            d_finest_ln,
+            std::vector<IBTK::detail::CoarseFineGhostFill::ComponentSettings>{
+                { d_side_scratch_idx, d_cf_scheme, d_U_op_stencil_fill_pattern, /*has_refine_op*/ true },
+                { d_cell_scratch_idx, d_cf_scheme, d_P_op_stencil_fill_pattern, /*has_refine_op*/ true } });
+    }
 
     var_db->mapIndexToVariable(d_side_scratch_idx, var);
     d_U_restriction_coarsen_operator = geometry->lookupCoarsenOperator(var, d_U_restriction_method);
@@ -1063,7 +1078,13 @@ StaggeredStokesFACPreconditionerStrategy::xeqScheduleProlongation(const std::pai
     refine_alg.registerRefine(
         P_dst_idx, P_src_idx, P_dst_idx, d_P_prolongation_refine_operator, d_P_op_stencil_fill_pattern);
     refine_alg.resetSchedule(schedule);
-    d_cf_fill->prolong({ U_dst_idx, P_dst_idx }, dst_ln, *schedule, d_new_time);
+    // The prolongation into the scratch data is followed by a refill, which brings the input values.
+    d_cf_fill->prolong({ U_dst_idx, P_dst_idx },
+                       dst_ln,
+                       *schedule,
+                       d_new_time,
+                       /*with_inputs*/ U_dst_idx != d_side_scratch_idx &&
+                           d_average_reentrant_ghost_values_after_prolongation);
     algorithm->resetSchedule(schedule);
     return;
 } // xeqScheduleProlongation

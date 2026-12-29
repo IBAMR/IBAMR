@@ -1,0 +1,3 @@
+Changed: IBTK::HierarchyGhostCellInterpolation::initializeOperatorState() stops with an error if a component with the refine operator "NONE" uses coarse-fine boundary interpolation and both its fill ghost width and its number of coarse-fine ghost layers needed exceed the refinement ratio, because the deeper coarse-fine ghost layers would stay unset. It previously left them unset without an error. Use a ghost width or a fill pattern width of at most the refinement ratio, or set InterpolationTransactionComponent::d_coarse_fine_ghost_layers_needed to the number of layers that the user of the data reads.
+<br>
+(Boyce Griffith, 2026/12/20)

@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    CoarseFineGhostFill::checkFillGhostWidth():
+  the quadratic coarse-fine interpolation of variable Q fills 4 ghost cell layers along axis 0, but the refinement ratio of level 2 is 2
+  use a ghost width or a fill pattern width of at most the refinement ratio, or set a smaller coarse_fine_ghost_layers_needed
+

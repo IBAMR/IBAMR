@@ -157,6 +157,9 @@ CIBStaggeredStokesOperator::apply(Vec x, Vec y)
     {
         transaction_comps[0].d_coarse_fine_interpolation_scheme = d_cf_scheme;
     }
+    // The Stokes rows read one coarse-fine ghost layer of u, and IB interpolation reads none, because grid generation
+    // keeps the structures away from coarse-fine interfaces.
+    transaction_comps[0].d_coarse_fine_ghost_layers_needed = 1;
     transaction_comps[1] = InterpolationTransactionComponent(P_idx,
                                                              d_refine_type,
                                                              d_use_cf_interpolation,
@@ -271,6 +274,9 @@ CIBStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM,
     {
         d_transaction_comps[0].d_coarse_fine_interpolation_scheme = d_cf_scheme;
     }
+    // The Stokes rows read one coarse-fine ghost layer of u, and IB interpolation reads none, because grid generation
+    // keeps the structures away from coarse-fine interfaces.
+    d_transaction_comps[0].d_coarse_fine_ghost_layers_needed = 1;
     d_transaction_comps[1] = InterpolationTransactionComponent(in.getComponentDescriptorIndex(1),
                                                                d_refine_type,
                                                                d_use_cf_interpolation,
