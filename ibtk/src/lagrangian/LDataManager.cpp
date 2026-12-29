@@ -180,7 +180,8 @@ LDataManager::getManager(const std::string& name,
                                                           default_spread_kernel_fcn,
                                                           error_if_points_leave_domain,
                                                           ghost_width,
-                                                          register_for_restart);
+                                                          register_for_restart,
+                                                          min_ghost_width);
     }
     if (!s_registered_callback)
     {
@@ -2804,13 +2805,20 @@ LDataManager::LDataManager(std::string object_name,
                            std::string default_spread_kernel_fcn,
                            bool error_if_points_leave_domain,
                            IntVector<NDIM> ghost_width,
-                           bool register_for_restart)
+                           bool register_for_restart,
+                           IntVector<NDIM> min_index_ghost_width)
     : d_object_name(std::move(object_name)),
       d_registered_for_restart(register_for_restart),
       d_default_interp_kernel_fcn(std::move(default_interp_kernel_fcn)),
       d_default_spread_kernel_fcn(std::move(default_spread_kernel_fcn)),
       d_error_if_points_leave_domain(error_if_points_leave_domain),
-      d_ghost_width(std::move(ghost_width))
+      d_ghost_width(std::move(ghost_width)),
+      // min_index_ghost_width allows for points that move more than one cell between redistributions. The interpolation
+      // kernel does not enter, because interpolation reads only the points stored in the patch box.
+      d_index_ghost_width(IntVector<NDIM>::max(
+          IntVector<NDIM>::max(min_index_ghost_width,
+                               IntVector<NDIM>(LEInteractor::getMinimumIndexGhostWidth(d_default_spread_kernel_fcn))),
+          IntVector<NDIM>(CFL_WIDTH)))
 {
 #if !defined(NDEBUG)
     TBOX_ASSERT(!d_object_name.empty());
@@ -2839,7 +2847,7 @@ LDataManager::LDataManager(std::string object_name,
 
     // Setup the current context.
     d_lag_node_index_current_idx =
-        var_db->registerVariableAndContext(d_lag_node_index_var, d_current_context, d_ghost_width);
+        var_db->registerVariableAndContext(d_lag_node_index_var, d_current_context, d_index_ghost_width);
     d_current_data.setFlag(d_lag_node_index_current_idx);
 
     if (d_registered_for_restart)
@@ -2849,7 +2857,7 @@ LDataManager::LDataManager(std::string object_name,
 
     // Setup the scratch context.
     d_lag_node_index_scratch_idx =
-        var_db->registerVariableAndContext(d_lag_node_index_var, d_scratch_context, d_ghost_width);
+        var_db->registerVariableAndContext(d_lag_node_index_var, d_scratch_context, d_index_ghost_width);
     d_scratch_data.setFlag(d_lag_node_index_scratch_idx);
 
     // Setup a refine algorithm, used to fill LNode boundary data.

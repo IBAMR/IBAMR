@@ -117,6 +117,26 @@ public:
     static int getMinimumGhostWidth(const std::string& kernel_fcn);
 
     /*!
+     * \brief Returns the minimum ghost width of the Lagrangian index data
+     * (the cells that store the Lagrangian points) with which spreading with
+     * the specified kernel function is complete on cell-, side-, node-, and
+     * edge-centered data. This is the largest of the widths that the four
+     * centerings need.
+     *
+     * Spreading is complete if the index data of each patch contain every point
+     * whose stencil overlaps the data of the patch, including the sides, nodes,
+     * and edges that it shares with its neighbors. For a point that moves one
+     * cell width from the cell that stores it, some kernels with an odd stencil
+     * extend one cell further than getMinimumGhostWidth() allows for on these
+     * data. The width is one more than getMinimumGhostWidth() for
+     * PIECEWISE_CONSTANT, COMPOSITE_BSPLINE_54, COMPOSITE_BSPLINE_45, and
+     * USER_DEFINED with an odd stencil size, and equal to
+     * getMinimumGhostWidth() for every other kernel. The Eulerian data require
+     * only getMinimumGhostWidth().
+     */
+    static int getMinimumIndexGhostWidth(const std::string& kernel_fcn);
+
+    /*!
      * \brief Interpolate data from an Eulerian grid to a Lagrangian mesh.  The
      * positions of the nodes of the Lagrangian mesh are specified by X_data.
      *
