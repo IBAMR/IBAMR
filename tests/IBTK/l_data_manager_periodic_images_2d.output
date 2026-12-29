@@ -1,0 +1,23 @@
+patches on the level = 4
+points in each set = 81
+points of the first set that cross a periodic boundary = 72
+USER_DEFINED: integral of the spread force of the first set: cell = 113.4, node = 113.4
+BSPLINE_4: integral of the spread force of the first set: cell = 113.4, node = 113.4
+BSPLINE_6: integral of the spread force of the first set: cell = 113.4, node = 113.4
+PIECEWISE_CUBIC: integral of the spread force of the first set: cell = 113.4, node = 113.4
+COMPOSITE_BSPLINE_34: integral of the spread force of the first set: cell = 113.4, node = 113.4
+COMPOSITE_BSPLINE_43: integral of the spread force of the first set: cell = 113.4, node = 113.4
+COMPOSITE_BSPLINE_56: integral of the spread force of the first set: cell = 113.4, node = 113.4
+COMPOSITE_BSPLINE_65: integral of the spread force of the first set: cell = 113.4, node = 113.4
+BSPLINE_3: integral of the spread force of the first set: cell = 113.4, node = 113.4
+BSPLINE_5: integral of the spread force of the first set: cell = 113.4, node = 113.4
+COMPOSITE_BSPLINE_23: integral of the spread force of the first set: cell = 113.4, node = 113.4
+COMPOSITE_BSPLINE_32: integral of the spread force of the first set: cell = 113.4, node = 113.4
+COMPOSITE_BSPLINE_45: integral of the spread force of the first set: cell = 113.4, node = 113.4
+COMPOSITE_BSPLINE_54: integral of the spread force of the first set: cell = 113.4, node = 113.4
+IB_3: integral of the spread force of the first set: cell = 113.4, node = 113.4
+IB_4: integral of the spread force of the first set: cell = 113.4, node = 113.4
+IB_5: integral of the spread force of the first set: cell = 113.4, node = 113.4
+IB_6: integral of the spread force of the first set: cell = 113.4, node = 113.4
+PIECEWISE_LINEAR: integral of the spread force of the first set: cell = 113.4, node = 113.4
+PIECEWISE_CONSTANT: integral of the spread force of the first set: cell = 113.4, node = 113.4
