@@ -25,6 +25,7 @@
 #include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/LinearOperator.h>
+#include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
 
@@ -81,8 +82,7 @@ public:
      * <code>use_cf_interpolation<\code>: Bool that specifies whether to use interpolation involving both coarse and
      * fine components, default TRUE
      *
-     * <code>consistent_type_2_bdry<\code>: Bool that specifies whether the "type 2" boundary should be consistently
-     * filled, default FALSE
+     * <code>consistent_type_2_bdry<\code>: Option with no effect; TRUE issues a warning once, default FALSE
      */
     StaggeredStokesOperator(const std::string& object_name,
                             bool homogeneous_bc = true,
@@ -248,9 +248,12 @@ protected:
     std::string d_coarsen_type = "CUBIC_COARSEN";
     std::string d_bdry_extrap_type = "LINEAR";
     std::string d_bdry_interp_type = "LINEAR";
-    bool d_consistent_type_2_bdry = false;
     bool d_use_cf_interpolation = true;
     IBTK::CoarseFineInterpolationScheme d_cf_scheme = IBTK::make_quadratic_coarse_fine_interpolation_scheme();
+
+    // The option has no effect.
+    IBTK_DEPRECATED("The option consistent_type_2_bdry has no effect.")
+    bool d_consistent_type_2_bdry = false;
 
 private:
     /*!

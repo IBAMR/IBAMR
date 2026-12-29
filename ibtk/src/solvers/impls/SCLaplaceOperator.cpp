@@ -76,8 +76,13 @@ SCLaplaceOperator::SCLaplaceOperator(std::string object_name, Pointer<Database> 
             d_use_cf_interpolation = input_db->getBool("use_cf_interpolation");
         if (input_db->isString("data_coarsen_type")) d_data_coarsen_type = input_db->getString("data_coarsen_type");
         if (input_db->isString("bdry_extrap_type")) d_bdry_extrap_type = input_db->getString("bdry_extrap_type");
-        if (input_db->isBool("use_consistent_type_2_bdry"))
-            d_use_consistent_type_2_bdry = input_db->getBool("use_consistent_type_2_bdry");
+        if (input_db->getBoolWithDefault("use_consistent_type_2_bdry", false))
+        {
+            IBTK_DO_ONCE(TBOX_WARNING(d_object_name
+                                      << "::SCLaplaceOperator():\n"
+                                      << "  the input key use_consistent_type_2_bdry is TRUE, which has no effect\n"
+                                      << "  remove it\n"));
+        }
     }
 
     // Setup the operator to use default vector-valued boundary conditions.
@@ -152,7 +157,7 @@ SCLaplaceOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorReal<NDI
                                                       d_use_cf_interpolation,
                                                       d_data_coarsen_type,
                                                       d_bdry_extrap_type,
-                                                      d_use_consistent_type_2_bdry,
+                                                      /*consistent_type_2_bdry*/ false,
                                                       d_bc_coefs,
                                                       d_fill_pattern);
         if (d_use_cf_interpolation)
@@ -241,7 +246,7 @@ SCLaplaceOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, double>&
                                                     d_use_cf_interpolation,
                                                     d_data_coarsen_type,
                                                     d_bdry_extrap_type,
-                                                    d_use_consistent_type_2_bdry,
+                                                    /*consistent_type_2_bdry*/ false,
                                                     d_bc_coefs,
                                                     d_fill_pattern);
         if (d_use_cf_interpolation)
