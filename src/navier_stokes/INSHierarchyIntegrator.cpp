@@ -209,6 +209,18 @@ INSHierarchyIntegrator::getVelocityBoundaryConditions() const
     return d_U_bc_coefs;
 } // getVelocityBoundaryConditions
 
+const std::vector<RobinBcCoefStrategy<NDIM>*>&
+INSHierarchyIntegrator::getRegisteredVelocityBoundaryConditions() const
+{
+    return d_bc_coefs;
+} // getRegisteredVelocityBoundaryConditions
+
+TractionBcType
+INSHierarchyIntegrator::getTractionBcType() const
+{
+    return d_traction_bc_type;
+} // getTractionBcType
+
 RobinBcCoefStrategy<NDIM>*
 INSHierarchyIntegrator::getPressureBoundaryConditions() const
 {
@@ -300,6 +312,12 @@ INSHierarchyIntegrator::registerVelocityDivergenceFunction(Pointer<CartGridFunct
     }
     return;
 } // registerVelocityDivergenceFunction
+
+bool
+INSHierarchyIntegrator::hasVelocityDivergenceFunction() const
+{
+    return static_cast<bool>(d_Q_fcn);
+} // hasVelocityDivergenceFunction
 
 Pointer<Variable<NDIM>>
 INSHierarchyIntegrator::getVelocityVariable() const
