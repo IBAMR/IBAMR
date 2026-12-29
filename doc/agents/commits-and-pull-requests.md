@@ -30,7 +30,8 @@ names, and use the remote specified in the publication authorization.
 - When a review comment reveals a repeated issue, check other instances introduced
   by the change. Remove unused helpers and obsolete tests or explanations left
   from abandoned approaches, keeping the cleanup within the change's scope.
-  Retain tests that still cover supported behavior.
+  Retain tests that still cover supported behavior. After a change request, reread
+  the whole revision, not only the requested change.
 
 Record unrelated defects with their location, trigger or reproducer, and impact
 in the task report; propose a separate follow-up instead of expanding this PR.

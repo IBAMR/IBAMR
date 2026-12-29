@@ -122,6 +122,16 @@ it as pending, not passed. Local success does not establish hosted CI success.
   them or adding unnecessary dependencies. Share definitions of the same
   mathematical object across consumers rather than maintaining parallel enums;
   different numerical implementations may still be appropriate.
+- Before adding a class, registry, cache, or second interface, look for the class
+  that already does or owns the job, and change that class. If it does not fit,
+  say why in one sentence in the PR description. If every derived class can make
+  the same mistake, fix it in the base class. A small, correct local fix is still
+  fine if the general fix is much larger.
+- Before writing a new public interface, or a class that several components will
+  use, write a short plan: the problem, what the existing classes lack, the new
+  functions, and which code calls them. The person who requested the work reads
+  the plan before the code is written and decides whether to show it to a
+  reviewer first.
 - Avoid unneeded ceremony: extra classes, wrappers, constants, comments, and
   checks should make the code clearer or serve a real purpose. Reasonable
   exceptions to conventions are welcome when they improve the result.
