@@ -1676,12 +1676,6 @@ IBFEMethod::endDataRedistribution(Pointer<PatchHierarchy<NDIM>> /*hierarchy*/,
 
         reinitElementMappings();
 
-        // Reinitialize System vector objects that depend on the IB partitioning.
-        d_X_IB_vecs->reinit();
-        d_U_IB_vecs->reinit();
-        d_F_IB_vecs->reinit();
-        if (d_Q_IB_vecs) d_Q_IB_vecs->reinit();
-
         // This condition is complex - we only want to log the workload if we are
         // - logging
         // - using the scratch hierarchy
@@ -3264,6 +3258,12 @@ IBFEMethod::reinitElementMappings()
             d_scratch_fe_data_managers[part]->reinitElementMappings();
         }
     }
+
+    // The ghost entries of these vectors depend on the mappings.
+    d_X_IB_vecs->reinit();
+    d_U_IB_vecs->reinit();
+    d_F_IB_vecs->reinit();
+    if (d_Q_IB_vecs) d_Q_IB_vecs->reinit();
 }
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
