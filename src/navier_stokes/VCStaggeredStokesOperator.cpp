@@ -104,6 +104,10 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                                                              d_U_bc_coefs,
                                                              d_U_fill_pattern,
                                                              d_bdry_interp_type);
+    if (d_use_cf_interpolation)
+    {
+        transaction_comps[0].d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    }
     transaction_comps[1] = InterpolationTransactionComponent(P_idx,
                                                              d_refine_type,
                                                              d_use_cf_interpolation,
@@ -113,6 +117,10 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                                                              d_P_bc_coef,
                                                              d_P_fill_pattern,
                                                              d_bdry_interp_type);
+    if (d_use_cf_interpolation)
+    {
+        transaction_comps[1].d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    }
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(d_homogeneous_bc);
     StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(

@@ -25,6 +25,7 @@
 
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
+#include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 
@@ -229,6 +230,13 @@ public:
      * this value.
      */
     void setCoarseSolverRelativeTolerance(double coarse_solver_rel_residual_tol);
+
+    /*!
+     * \brief Set the scheme that fills fine ghost values at coarse-fine interfaces. The default is the quadratic
+     * scheme. The function must be called before the operator state is initialized.
+     * A scheme that fills no ghost values leaves them to the prolongation refine operator, which is never "NONE".
+     */
+    void setCoarseFineInterpolationScheme(IBTK::CoarseFineInterpolationScheme scheme);
 
     /*!
      * \brief Set the prolongation methods.
@@ -532,6 +540,7 @@ protected:
      * Coarse-fine interface ghost fill object of the velocity and the pressure in the prolongation and ghost fill
      * schedules.
      */
+    IBTK::CoarseFineInterpolationScheme d_cf_scheme = IBTK::make_quadratic_coarse_fine_interpolation_scheme();
     std::unique_ptr<IBTK::detail::CoarseFineGhostFill> d_cf_fill;
 
     /*

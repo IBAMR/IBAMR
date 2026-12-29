@@ -535,6 +535,10 @@ VCSCViscousOpPointRelaxationFACOperator::computeResidual(SAMRAIVectorReal<NDIM, 
                                                        /*consistent_type_2_bdry*/ false,
                                                        d_bc_coefs,
                                                        fill_pattern);
+    if (d_use_cf_interpolation)
+    {
+        transaction_comp.d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    }
     if (d_level_bdry_fill_ops[finest_level_num])
     {
         d_level_bdry_fill_ops[finest_level_num]->resetTransactionComponent(transaction_comp);
@@ -555,6 +559,10 @@ VCSCViscousOpPointRelaxationFACOperator::computeResidual(SAMRAIVectorReal<NDIM, 
                                                                /*consistent_type_2_bdry*/ false,
                                                                d_bc_coefs,
                                                                fill_pattern);
+    if (d_use_cf_interpolation)
+    {
+        default_transaction_comp.d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    }
     d_level_bdry_fill_ops[finest_level_num]->resetTransactionComponent(default_transaction_comp);
 
     // Compute the residual, r = f - A*u.

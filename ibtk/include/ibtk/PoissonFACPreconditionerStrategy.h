@@ -20,6 +20,7 @@
 
 #include <ibtk/config.h>
 
+#include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/FACPreconditionerStrategy.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
@@ -221,6 +222,13 @@ public:
      * this value.
      */
     void setCoarseSolverRelativeTolerance(double coarse_solver_rel_residual_tol);
+
+    /*!
+     * \brief Set the scheme that fills fine ghost values at coarse-fine interfaces. The default is the quadratic
+     * scheme. The function must be called before the operator state is initialized.
+     * A scheme that fills no ghost values leaves them to the prolongation refine operator, which is never "NONE".
+     */
+    void setCoarseFineInterpolationScheme(CoarseFineInterpolationScheme scheme);
 
     /*!
      * \brief Set the name of the prolongation method.
@@ -466,6 +474,7 @@ protected:
      */
     std::string d_data_refine_type = "NONE";
     bool d_use_cf_interpolation = true;
+    CoarseFineInterpolationScheme d_cf_scheme = make_quadratic_coarse_fine_interpolation_scheme();
     std::string d_data_coarsen_type = "CUBIC_COARSEN";
     std::string d_bdry_extrap_type = "LINEAR";
 

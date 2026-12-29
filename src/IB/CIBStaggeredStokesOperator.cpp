@@ -22,6 +22,7 @@
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
 #include <ibtk/PETScSAMRAIVectorReal.h>
+#include <ibtk/private/CoarseFineGhostFill.h>
 
 #include <tbox/MathUtilities.h>
 #include <tbox/Timer.h>
@@ -152,6 +153,10 @@ CIBStaggeredStokesOperator::apply(Vec x, Vec y)
                                                              d_U_bc_coefs,
                                                              d_U_fill_pattern,
                                                              d_bdry_interp_type);
+    if (d_use_cf_interpolation)
+    {
+        transaction_comps[0].d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    }
     transaction_comps[1] = InterpolationTransactionComponent(P_idx,
                                                              d_refine_type,
                                                              d_use_cf_interpolation,
@@ -161,6 +166,10 @@ CIBStaggeredStokesOperator::apply(Vec x, Vec y)
                                                              d_P_bc_coef,
                                                              d_P_fill_pattern,
                                                              d_bdry_interp_type);
+    if (d_use_cf_interpolation)
+    {
+        transaction_comps[1].d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    }
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(d_homogeneous_bc);
     StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
@@ -258,6 +267,10 @@ CIBStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM,
                                                                d_U_bc_coefs,
                                                                d_U_fill_pattern,
                                                                d_bdry_interp_type);
+    if (d_use_cf_interpolation)
+    {
+        d_transaction_comps[0].d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    }
     d_transaction_comps[1] = InterpolationTransactionComponent(in.getComponentDescriptorIndex(1),
                                                                d_refine_type,
                                                                d_use_cf_interpolation,
@@ -267,9 +280,14 @@ CIBStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM,
                                                                d_P_bc_coef,
                                                                d_P_fill_pattern,
                                                                d_bdry_interp_type);
+    if (d_use_cf_interpolation)
+    {
+        d_transaction_comps[1].d_coarse_fine_interpolation_scheme = d_cf_scheme;
+    }
 
     // Initialize the interpolation operators.
     d_hier_bdry_fill = new HierarchyGhostCellInterpolation();
+    IBTK::detail::check_coarse_fine_scheme_has_refine_operator(d_object_name, d_transaction_comps);
     d_hier_bdry_fill->initializeOperatorState(d_transaction_comps, in.getPatchHierarchy());
 
     // Initialize hierarchy math ops object.

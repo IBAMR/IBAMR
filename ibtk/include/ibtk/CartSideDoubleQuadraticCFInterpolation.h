@@ -21,6 +21,7 @@
 #include <ibtk/config.h>
 
 #include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
+#include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
@@ -31,7 +32,6 @@
 #include <IntVector.h>
 #include <PatchHierarchy.h>
 #include <RefineOperator.h>
-#include <SideVariable.h>
 
 #include <set>
 #include <vector>
@@ -301,13 +301,16 @@ private:
         new SAMRAI::geom::CartesianSideDoubleConservativeLinearRefine<NDIM>();
 
     /*!
+     * Scheme that computes the fine ghost values.
+     */
+    CoarseFineInterpolationScheme d_scheme = make_quadratic_coarse_fine_interpolation_scheme();
+
+    /*!
      * Cached hierarchy-related information.
      */
     SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> d_hierarchy;
     std::vector<SAMRAI::hier::CoarseFineBoundary<NDIM>> d_cf_boundary;
-    SAMRAI::tbox::Pointer<SAMRAI::pdat::SideVariable<NDIM, int>> d_sc_indicator_var =
-        new SAMRAI::pdat::SideVariable<NDIM, int>("CartSideDoubleQuadraticCFInterpolation::sc_indicator_var");
-    int d_sc_indicator_idx = IBTK::invalid_index;
+    int d_fine_face_indicator_idx = IBTK::invalid_index;
 };
 } // namespace IBTK
 

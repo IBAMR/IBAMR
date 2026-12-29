@@ -18,6 +18,8 @@
 
 #include <ibtk/config.h>
 
+#include <ibtk/CoarseFineInterpolationScheme.h>
+#include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/Pointer.h>
@@ -31,12 +33,8 @@
 #include <RefineSchedule.h>
 
 #include <memory>
+#include <string>
 #include <vector>
-
-namespace IBTK
-{
-class CoarseFineBoundaryRefinePatchStrategy;
-} // namespace IBTK
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 
@@ -45,39 +43,40 @@ namespace IBTK
 namespace detail
 {
 /*!
+ * \brief Throw an error if a coarse-fine interpolation scheme that fills no ghost values would leave the coarse-fine
+ * ghost values of a transaction component unset.
+ *
+ * That happens when a component uses coarse-fine boundary interpolation with a scheme that fills no ghost values and
+ * its refine operator is "NONE", because then nothing fills the coarse-fine ghost values. Call this function when the
+ * object that owns the components sets up its state, not when it applies. The error names the object.
+ */
+void check_coarse_fine_scheme_has_refine_operator(
+    const std::string& object_name,
+    const std::vector<HierarchyGhostCellInterpolation::InterpolationTransactionComponent>& transaction_comps);
+
+/*!
  * \brief Class CoarseFineGhostFill fills the ghost cells (cell data) or ghost faces (side data) of a patch level at
- * coarse-fine interfaces by quadratic interpolation.
+ * coarse-fine interfaces with a CoarseFineInterpolationScheme.
  *
- * Consider a coarse-fine interface face with normal direction d. A ghost value beside the face is computed in two
- * steps:
- *
- * - The tangential step interpolates the coarse data along the directions other than d. Its target is the position of
- *   the ghost value projected onto the first coarse ghost layer. For cell data, this position is the center of a fine
- *   cell. For side data of component a, this position is the center of a fine face. If a equals d, the faces lie in
- *   planes parallel to the interface and the step interpolates along all directions other than d. If a differs from
- *   d, the position is a half index away from the cells in direction a, and the step interpolates along the
- *   directions other than d at those positions.
- * - The normal step is the quadratic polynomial in direction d that passes through the tangential value and the fine
- *   values at depths 1 and 2. It computes the ghost values.
- *
- * A ghost value beside several interface faces is the average of the values for each face.
- *
- * The tangential values are the part of a coarse-fine ghost value computed from coarse data only (the coarse part).
- * The class stores them for each local patch of each level above coarsest_ln, on the ghost cells (cell data) or ghost
- * faces (side data) that the tangential step fills. They are obtained from the prolongation (prolong()), or set to
- * zero for the pre-smoothing of an error that is zero (zero()). The normal step uses the current fine values, so
- * computeValues() and computeLocalValues() update the ghost values without communication with the coarser level.
+ * The coarse part of a ghost value is the part that the scheme computes from coarse data only. The class stores the
+ * coarse parts for each local patch of each level above coarsest_ln, on the ghost cells (cell data) or ghost faces
+ * (side data) that the scheme fills. They are obtained from the prolongation (prolong()), or set to zero for the
+ * pre-smoothing of an error that is zero (zero()). The scheme then completes the ghost values from the coarse parts
+ * and the current fine values, so computeValues() and computeLocalValues() update the ghost values without
+ * communication with the coarser level. A scheme that fills no ghost values makes the object leave the ghost values
+ * to the refine operator of the schedule.
  *
  * Each object serves the components that one refine schedule fills, such as the velocity and the pressure of a Stokes
  * solver. Each component is a CellVariable<double> or a SideVariable<double>. Every call takes the patch data indices
  * of the components, in the order of the constructor, because the vectors that a solver passes can change from one call
  * to the next. The patch data of each call must have a uniform ghost cell width, which may differ from that of the
- * constructor arguments and between calls, because the tangential values are stored on the first ghost layer only. The
+ * constructor arguments and between calls, because the coarse parts are stored on the first ghost layer only. The
  * object is the RefinePatchStrategy of the schedules that fill the patch data.
  *
  * Usage in a solver that fills a level after a prolongation, and in later sweeps:
  * \code
- * CoarseFineGhostFill fill(hierarchy, coarsest_ln, finest_ln, { U_scratch_idx, P_scratch_idx });
+ * CoarseFineGhostFill fill(
+ *     hierarchy, coarsest_ln, finest_ln, { { U_scratch_idx, scheme }, { P_scratch_idx, scheme } });
  * // The schedule has fill as a patch strategy.
  * fill.prolong({ U_scratch_idx, P_scratch_idx }, ln, *prolongation_schedule, time);
  * ...
@@ -87,8 +86,8 @@ namespace detail
  * fill.refill({ U_error_idx, P_error_idx }, ln, *same_level_schedule, time);
  * \endcode
  *
- * \note refill() and computeLocalValues() use the tangential values of the most recent prolong() or zero() on the
- * level, and require that one of them has been called. computeValues() uses the tangential values that are in the
+ * \note refill() and computeLocalValues() use the coarse parts of the most recent prolong() or zero() on the
+ * level, and require that one of them has been called. computeValues() uses the coarse parts that are in the
  * ghost values of its patch data. The object is valid only for the hierarchy at its construction; construct a new
  * object after the hierarchy changes.
  */
@@ -96,19 +95,34 @@ class CoarseFineGhostFill : public SAMRAI::xfer::RefinePatchStrategy<NDIM>
 {
 public:
     /*!
+     * \brief The settings of one component that are known at construction.
+     */
+    struct ComponentSettings
+    {
+        /*!
+         * A patch data index of a CellVariable<double> or SideVariable<double> with uniform ghost cell width. The
+         * index determines the data layout of the component and is not stored.
+         */
+        int data_idx = invalid_index;
+
+        /*!
+         * The scheme that fills the ghost values. It must support the variable of data_idx.
+         */
+        CoarseFineInterpolationScheme scheme;
+    };
+
+    /*!
      * \brief Constructor.
      *
      * \param hierarchy   The patch hierarchy.
      * \param coarsest_ln The coarsest level number. Levels above coarsest_ln are filled from the next coarser level.
      * \param finest_ln   The finest level number.
-     * \param data_idxs   One patch data index for each component, of a CellVariable<double> or SideVariable<double>
-     *                    with uniform ghost cell width. The indices determine the data layouts of the components and
-     *                    are not stored.
+     * \param components  The settings of each component.
      */
     CoarseFineGhostFill(SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
                         int coarsest_ln,
                         int finest_ln,
-                        const std::vector<int>& data_idxs);
+                        const std::vector<ComponentSettings>& components);
 
     /*!
      * \brief Destructor.
@@ -126,9 +140,9 @@ public:
 
     /*!
      * \brief Execute a schedule that prolongs coarser level data into the patch data of data_idxs, and store the
-     * tangential values.
+     * coarse parts.
      *
-     * Does not compute the normal step.
+     * Does not complete the ghost values.
      */
     void prolong(const std::vector<int>& data_idxs, int ln, SAMRAI::xfer::RefineSchedule<NDIM>& schedule, double time);
 
@@ -136,24 +150,24 @@ public:
      * \brief Fill the ghost values of data_idxs on level ln with a schedule that does not interpolate from the next
      * coarser level.
      *
-     * Restores the stored tangential values, executes the schedule, and then computes the ghost values with
+     * Restores the stored coarse parts, executes the schedule, and then computes the ghost values with
      * computeValues().
      */
     void refill(const std::vector<int>& data_idxs, int ln, SAMRAI::xfer::RefineSchedule<NDIM>& schedule, double time);
 
     /*!
-     * \brief Set the stored tangential values on level ln to zero, with the depths of data_idxs.
+     * \brief Set the stored coarse parts on level ln to zero, with the depths of data_idxs.
      */
     void zero(const std::vector<int>& data_idxs, int ln);
 
     /*!
-     * \brief Compute the ghost values of data_idxs on level ln from the tangential values in the ghost values and
+     * \brief Compute the ghost values of data_idxs on level ln from the coarse parts in the ghost values and
      * the fine values.
      */
     void computeValues(const std::vector<int>& data_idxs, int ln);
 
     /*!
-     * \brief Restore the stored tangential values into data_idxs on level ln, and compute the ghost values from them
+     * \brief Restore the stored coarse parts into data_idxs on level ln, and compute the ghost values from them
      * and the fine values. Uses no communication.
      */
     void computeLocalValues(const std::vector<int>& data_idxs, int ln);
@@ -187,8 +201,8 @@ private:
     CoarseFineGhostFill& operator=(const CoarseFineGhostFill& that) = delete;
 
     /*!
-     * \brief The tangential values of side data, for one axis, on one boundary fill box of the coarse-fine boundary of
-     * a patch.
+     * \brief The coarse parts of side data, for one axis, on one boundary fill box of the coarse-fine boundary of a
+     * patch.
      */
     struct StoredCoarseFineBoundaryValues
     {
@@ -197,15 +211,19 @@ private:
         std::unique_ptr<SAMRAI::pdat::ArrayData<NDIM, double>> data;
     };
 
+    class Backend;
+
+    template <class Policy>
+    class BackendImpl;
+
     /*!
-     * \brief One component: the interpolation object for its data layout, the patch data index to which the object is
-     * bound, and the stored values on the boundary fill boxes of the coarse-fine boundary of each local patch of each
-     * level, indexed by level number and local patch counter.
+     * \brief One component: the calls to the scheme for its data layout, the patch data index to which they are bound,
+     * and the stored values on the boundary fill boxes of the coarse-fine boundary of each local patch of each level,
+     * indexed by level number and local patch counter.
      */
     struct Component
     {
-        bool is_side_data = false;
-        std::unique_ptr<CoarseFineBoundaryRefinePatchStrategy> backend;
+        std::unique_ptr<Backend> backend;
         int bound_idx = invalid_index;
         std::vector<std::vector<std::vector<StoredCoarseFineBoundaryValues>>> stored_cf_boundary_values;
     };
@@ -222,19 +240,19 @@ private:
     void buildStoredCoarseFineBoundaryValues(Component& comp, int ln);
 
     /*!
-     * \brief Copy the ghost values of data_idx on the coarse-fine boundary of level ln into the stored tangential
-     * values of the component.
+     * \brief Copy the ghost values of data_idx on the coarse-fine boundary of level ln into the stored coarse parts of
+     * the component.
      */
     void store(Component& comp, int data_idx, int ln);
 
     /*!
-     * \brief Copy the stored tangential values of the component into the ghost values of data_idx on the coarse-fine
+     * \brief Copy the stored coarse parts of the component into the ghost values of data_idx on the coarse-fine
      * boundary of level ln.
      */
     void restore(Component& comp, int data_idx, int ln);
 
     /*!
-     * \brief Set the stored tangential values of the component on level ln to zero, with the depth of data_idx.
+     * \brief Set the stored coarse parts of the component on level ln to zero, with the depth of data_idx.
      */
     void zero(Component& comp, int data_idx, int ln);
 

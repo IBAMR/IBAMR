@@ -1,0 +1,3 @@
+New: Add IBTK::CoarseFineInterpolationScheme, which selects the coarse-fine interpolation that fills fine ghost values, the member IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent::d_coarse_fine_interpolation_scheme, and setCoarseFineInterpolationScheme() to IBTK::PoissonFACPreconditionerStrategy, IBAMR::StaggeredStokesFACPreconditionerStrategy, IBTK::CCLaplaceOperator, IBTK::SCLaplaceOperator, and IBAMR::StaggeredStokesOperator.
+<br>
+(Boyce Griffith, 2026/12/19)

@@ -20,6 +20,7 @@
 #include <ibtk/SideNoCornersFillPattern.h>
 #include <ibtk/StaggeredPhysicalBoundaryHelper.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseFineGhostFill.h>
 
 #include <tbox/Timer.h>
 
@@ -98,6 +99,18 @@ SCLaplaceOperator::~SCLaplaceOperator()
 } // ~SCLaplaceOperator()
 
 void
+SCLaplaceOperator::setCoarseFineInterpolationScheme(CoarseFineInterpolationScheme scheme)
+{
+    if (d_is_initialized)
+    {
+        TBOX_ERROR(d_object_name << "::setCoarseFineInterpolationScheme():\n"
+                                 << "  cannot be called while operator state is initialized" << std::endl);
+    }
+    d_cf_scheme = scheme;
+    return;
+} // setCoarseFineInterpolationScheme
+
+void
 SCLaplaceOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorReal<NDIM, double>& y)
 {
     IBTK_TIMER_START(t_apply);
@@ -142,6 +155,10 @@ SCLaplaceOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorReal<NDI
                                                       d_use_consistent_type_2_bdry,
                                                       d_bc_coefs,
                                                       d_fill_pattern);
+        if (d_use_cf_interpolation)
+        {
+            x_component.d_coarse_fine_interpolation_scheme = d_cf_scheme;
+        }
         transaction_comps.push_back(x_component);
     }
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
@@ -227,11 +244,16 @@ SCLaplaceOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, double>&
                                                     d_use_consistent_type_2_bdry,
                                                     d_bc_coefs,
                                                     d_fill_pattern);
+        if (d_use_cf_interpolation)
+        {
+            component.d_coarse_fine_interpolation_scheme = d_cf_scheme;
+        }
         d_transaction_comps.push_back(component);
     }
 
     // Initialize the interpolation operators.
     d_hier_bdry_fill = new HierarchyGhostCellInterpolation();
+    detail::check_coarse_fine_scheme_has_refine_operator(d_object_name, d_transaction_comps);
     d_hier_bdry_fill->initializeOperatorState(d_transaction_comps, d_hierarchy, d_coarsest_ln, d_finest_ln);
 
     // Indicate the operator is initialized.

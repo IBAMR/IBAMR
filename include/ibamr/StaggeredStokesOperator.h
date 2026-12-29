@@ -22,6 +22,7 @@
 
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 
+#include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/LinearOperator.h>
 
@@ -220,6 +221,13 @@ public:
 
     //\}
 
+    /*!
+     * \brief Set the scheme that fills fine ghost values at coarse-fine interfaces. The default is the quadratic
+     * scheme. The function must be called before the operator state is initialized.
+     * A scheme that fills no ghost values needs a refine operator, which initializeOperatorState() requires.
+     */
+    void setCoarseFineInterpolationScheme(IBTK::CoarseFineInterpolationScheme scheme);
+
 protected:
     // Problem specification.
     SAMRAI::solv::PoissonSpecifications d_U_problem_coefs;
@@ -242,6 +250,7 @@ protected:
     std::string d_bdry_interp_type = "LINEAR";
     bool d_consistent_type_2_bdry = false;
     bool d_use_cf_interpolation = true;
+    IBTK::CoarseFineInterpolationScheme d_cf_scheme = IBTK::make_quadratic_coarse_fine_interpolation_scheme();
 
 private:
     /*!

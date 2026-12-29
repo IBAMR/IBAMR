@@ -338,6 +338,18 @@ StaggeredStokesFACPreconditionerStrategy::setCoarseSolverRelativeTolerance(doubl
 } // setCoarseSolverRelativeTolerance
 
 void
+StaggeredStokesFACPreconditionerStrategy::setCoarseFineInterpolationScheme(IBTK::CoarseFineInterpolationScheme scheme)
+{
+    if (d_is_initialized)
+    {
+        TBOX_ERROR(d_object_name << "::setCoarseFineInterpolationScheme():\n"
+                                 << "  cannot be called while operator state is initialized" << std::endl);
+    }
+    d_cf_scheme = scheme;
+    return;
+} // setCoarseFineInterpolationScheme
+
+void
 StaggeredStokesFACPreconditionerStrategy::setProlongationMethods(const std::string& U_prolongation_method,
                                                                  const std::string& P_prolongation_method)
 {
@@ -576,6 +588,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                           CONSISTENT_TYPE_2_BDRY,
                                                           d_U_bc_coefs,
                                                           sc_fill_pattern);
+    U_scratch_component.d_coarse_fine_interpolation_scheme = d_cf_scheme;
     InterpolationTransactionComponent P_scratch_component(P_sol_idx,
                                                           DATA_REFINE_TYPE,
                                                           USE_CF_INTERPOLATION,
@@ -584,6 +597,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                           CONSISTENT_TYPE_2_BDRY,
                                                           d_P_bc_coef,
                                                           cc_fill_pattern);
+    P_scratch_component.d_coarse_fine_interpolation_scheme = d_cf_scheme;
     std::vector<InterpolationTransactionComponent> U_P_components(2);
     U_P_components[0] = U_scratch_component;
     U_P_components[1] = P_scratch_component;
@@ -608,6 +622,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                                   CONSISTENT_TYPE_2_BDRY,
                                                                   d_U_bc_coefs,
                                                                   sc_fill_pattern);
+    default_U_scratch_component.d_coarse_fine_interpolation_scheme = d_cf_scheme;
 
     InterpolationTransactionComponent default_P_scratch_component(d_solution->getComponentDescriptorIndex(1),
                                                                   DATA_REFINE_TYPE,
@@ -617,6 +632,7 @@ StaggeredStokesFACPreconditionerStrategy::computeResidual(SAMRAIVectorReal<NDIM,
                                                                   CONSISTENT_TYPE_2_BDRY,
                                                                   d_P_bc_coef,
                                                                   cc_fill_pattern);
+    default_P_scratch_component.d_coarse_fine_interpolation_scheme = d_cf_scheme;
     std::vector<InterpolationTransactionComponent> default_U_P_components(2);
     default_U_P_components[0] = default_U_scratch_component;
     default_U_P_components[1] = default_P_scratch_component;
@@ -793,7 +809,11 @@ StaggeredStokesFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVe
     d_P_prolongation_refine_operator = geometry->lookupRefineOperator(var, d_P_prolongation_method);
 
     d_cf_fill = std::make_unique<IBTK::detail::CoarseFineGhostFill>(
-        d_hierarchy, d_coarsest_ln, d_finest_ln, std::vector<int>{ d_side_scratch_idx, d_cell_scratch_idx });
+        d_hierarchy,
+        d_coarsest_ln,
+        d_finest_ln,
+        std::vector<IBTK::detail::CoarseFineGhostFill::ComponentSettings>{ { d_side_scratch_idx, d_cf_scheme },
+                                                                           { d_cell_scratch_idx, d_cf_scheme } });
 
     var_db->mapIndexToVariable(d_side_scratch_idx, var);
     d_U_restriction_coarsen_operator = geometry->lookupCoarsenOperator(var, d_U_restriction_method);

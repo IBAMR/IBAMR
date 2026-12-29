@@ -247,6 +247,18 @@ PoissonFACPreconditionerStrategy::setCoarseSolverRelativeTolerance(double coarse
 } // setCoarseSolverRelativeTolerance
 
 void
+PoissonFACPreconditionerStrategy::setCoarseFineInterpolationScheme(CoarseFineInterpolationScheme scheme)
+{
+    if (d_is_initialized)
+    {
+        TBOX_ERROR(d_object_name << "::setCoarseFineInterpolationScheme():\n"
+                                 << "  cannot be called while operator state is initialized" << std::endl);
+    }
+    d_cf_scheme = scheme;
+    return;
+} // setCoarseFineInterpolationScheme
+
+void
 PoissonFACPreconditionerStrategy::setProlongationMethod(const std::string& prolongation_method)
 {
     if (d_is_initialized)
@@ -436,7 +448,10 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
     d_prolongation_refine_operator = geometry->lookupRefineOperator(sol_var, d_prolongation_method);
     d_restriction_coarsen_operator = geometry->lookupCoarsenOperator(sol_var, d_restriction_method);
     d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(
-        d_hierarchy, d_coarsest_ln, d_finest_ln, std::vector<int>{ d_scratch_idx });
+        d_hierarchy,
+        d_coarsest_ln,
+        d_finest_ln,
+        std::vector<detail::CoarseFineGhostFill::ComponentSettings>{ { d_scratch_idx, d_cf_scheme } });
 
     // Make space for saving communication schedules.  There is no need to
     // delete the old schedules first because we have deallocated the solver

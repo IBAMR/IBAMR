@@ -13,6 +13,8 @@
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/CartCellDoubleQuadraticCFInterpolation.h>
+#include <ibtk/CartSideDoubleQuadraticCFInterpolation.h>
+#include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/muParserCartGridFunction.h>
@@ -26,6 +28,7 @@
 #include <GriddingAlgorithm.h>
 #include <LoadBalancer.h>
 #include <RefineAlgorithm.h>
+#include <RefineOperator.h>
 #include <RefineSchedule.h>
 #include <StandardTagAndInitialize.h>
 
@@ -69,10 +72,12 @@ main(int argc, char* argv[])
                                         load_balancer);
         // Create cell-centered and node-centered quantities, and initialize them with a function read from the input
         // file
+        Pointer<Database> test_db = input_db->getDatabase("test");
+        const std::string centering = test_db->getString("centering");
         Pointer<Variable<NDIM>> Q_var;
-        if (input_db->getString("CENTERING").compare("CELL") == 0)
+        if (centering.compare("CELL") == 0)
             Q_var = new CellVariable<NDIM, double>("Q");
-        else if (input_db->getString("CENTERING").compare("SIDE") == 0)
+        else if (centering.compare("SIDE") == 0)
             Q_var = new SideVariable<NDIM, double>("Q");
 
         auto Q_fcn = [](const VectorNd& x) -> double
@@ -105,60 +110,103 @@ main(int argc, char* argv[])
             level->allocatePatchData(Q_idx);
         }
 
-        // Fill in initial data
-        for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
+        // Set the data to the exact values in the patch interiors and to zero in the ghost cells
+        auto initialize_data = [&]()
         {
-            Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
-            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
             {
-                Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-                const double* const dx = pgeom->getDx();
-                const double* const xlow = pgeom->getXLower();
-                const hier::Index<NDIM>& idx_low = patch->getBox().lower();
-                Pointer<CellData<NDIM, double>> Q_cc_data = patch->getPatchData(Q_idx);
-                Pointer<SideData<NDIM, double>> Q_sc_data = patch->getPatchData(Q_idx);
-                if (Q_cc_data)
+                Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
                 {
-                    for (CellIterator<NDIM> ci(patch->getBox()); ci; ci++)
+                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+                    const double* const dx = pgeom->getDx();
+                    const double* const xlow = pgeom->getXLower();
+                    const hier::Index<NDIM>& idx_low = patch->getBox().lower();
+                    Pointer<CellData<NDIM, double>> Q_cc_data = patch->getPatchData(Q_idx);
+                    Pointer<SideData<NDIM, double>> Q_sc_data = patch->getPatchData(Q_idx);
+                    if (Q_cc_data)
                     {
-                        const CellIndex<NDIM>& idx = ci();
-                        VectorNd x;
-                        for (int d = 0; d < NDIM; ++d)
-                            x[d] = xlow[d] + dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + 0.5);
-                        (*Q_cc_data)(idx) = Q_fcn(x);
-                    }
-                }
-                else if (Q_sc_data)
-                {
-                    for (int axis = 0; axis < NDIM; ++axis)
-                    {
-                        for (SideIterator<NDIM> si(patch->getBox(), axis); si; si++)
+                        Q_cc_data->fillAll(0.0);
+                        for (CellIterator<NDIM> ci(patch->getBox()); ci; ci++)
                         {
-                            const SideIndex<NDIM>& idx = si();
+                            const CellIndex<NDIM>& idx = ci();
                             VectorNd x;
                             for (int d = 0; d < NDIM; ++d)
-                                x[d] = xlow[d] +
-                                       dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + (d == axis ? 0.0 : 0.5));
-                            (*Q_sc_data)(idx) = Q_fcn(x);
+                                x[d] = xlow[d] + dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + 0.5);
+                            (*Q_cc_data)(idx) = Q_fcn(x);
+                        }
+                    }
+                    else if (Q_sc_data)
+                    {
+                        Q_sc_data->fillAll(0.0);
+                        for (int axis = 0; axis < NDIM; ++axis)
+                        {
+                            for (SideIterator<NDIM> si(patch->getBox(), axis); si; si++)
+                            {
+                                const SideIndex<NDIM>& idx = si();
+                                VectorNd x;
+                                for (int d = 0; d < NDIM; ++d)
+                                    x[d] = xlow[d] +
+                                           dx[d] * (static_cast<double>(idx(d) - idx_low(d)) + (d == axis ? 0.0 : 0.5));
+                                (*Q_sc_data)(idx) = Q_fcn(x);
+                            }
                         }
                     }
                 }
             }
-        }
+        };
+        initialize_data();
 
         // Test out the filling of coarse fine interfaces. We only use the coarse fine interface operator, which fills
-        // one layer of ghost cells using quadratic interpolation.
-        using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-        std::vector<InterpolationTransactionComponent> ghost_cell_comps(1);
-        ghost_cell_comps[0] =
-            InterpolationTransactionComponent(Q_idx, "NONE", true, "NONE", "NONE", false, nullptr /*bdry_conds*/);
-        HierarchyGhostCellInterpolation hier_ghost_cell;
-        hier_ghost_cell.initializeOperatorState(ghost_cell_comps, patch_hierarchy);
-        hier_ghost_cell.fillData(0.0);
-
+        // one layer of ghost cells using quadratic interpolation. The ghost cells are filled first by
+        // HierarchyGhostCellInterpolation and then, after the ghost cells are reset, by the quadratic interpolation
+        // strategy of the data centering as the patch strategy of a refine schedule.
+        auto fill_with_hierarchy_ghost_cell_interpolation = [&]()
         {
-            int ln = patch_hierarchy->getFinestLevelNumber();
+            using InterpolationTransactionComponent =
+                HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
+            std::vector<InterpolationTransactionComponent> ghost_cell_comps(1);
+            ghost_cell_comps[0] =
+                InterpolationTransactionComponent(Q_idx, "NONE", true, "NONE", "NONE", false, nullptr /*bdry_conds*/);
+            HierarchyGhostCellInterpolation hier_ghost_cell;
+            hier_ghost_cell.initializeOperatorState(ghost_cell_comps, patch_hierarchy);
+            hier_ghost_cell.fillData(0.0);
+        };
+
+        auto fill_with_patch_strategy = [&]()
+        {
+            std::unique_ptr<CoarseFineBoundaryRefinePatchStrategy> cf_strategy;
+            if (centering.compare("CELL") == 0)
+            {
+                cf_strategy = std::make_unique<CartCellDoubleQuadraticCFInterpolation>();
+            }
+            else
+            {
+                cf_strategy = std::make_unique<CartSideDoubleQuadraticCFInterpolation>();
+            }
+            cf_strategy->setPatchDataIndex(Q_idx);
+            cf_strategy->setPatchHierarchy(patch_hierarchy);
+            Pointer<RefineAlgorithm<NDIM>> refine_alg = new RefineAlgorithm<NDIM>();
+            Pointer<RefineOperator<NDIM>> refine_op = nullptr;
+            refine_alg->registerRefine(Q_idx, Q_idx, Q_idx, refine_op);
+            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+            {
+                Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+                refine_alg->createSchedule(level, ln - 1, patch_hierarchy, cf_strategy.get())->fillData(0.0);
+                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+                {
+                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                    cf_strategy->computeNormalExtension(
+                        *patch, level->getRatioToCoarserLevel(), patch->getPatchData(Q_idx)->getGhostCellWidth());
+                }
+            }
+            cf_strategy->clearPatchHierarchy();
+        };
+
+        auto check_ghost_values = [&]()
+        {
+            const int ln = patch_hierarchy->getFinestLevelNumber();
             Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
@@ -223,7 +271,13 @@ main(int argc, char* argv[])
                     }
                 }
             }
-        }
+        };
+
+        fill_with_hierarchy_ghost_cell_interpolation();
+        check_ghost_values();
+        initialize_data();
+        fill_with_patch_strategy();
+        check_ghost_values();
 
         // Deallocate patch data
         for (int ln = coarsest_ln; ln <= finest_ln; ++ln)

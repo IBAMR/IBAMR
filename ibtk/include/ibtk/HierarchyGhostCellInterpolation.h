@@ -20,6 +20,7 @@
 
 #include <ibtk/config.h>
 
+#include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/ibtk_utilities.h>
 
 #include <tbox/DescribedClass.h>
@@ -113,6 +114,9 @@ public:
               d_src_data_idx(data_idx),
               d_refine_op_name(refine_op_name),
               d_use_cf_bdry_interpolation(use_cf_bdry_interpolation),
+              d_coarse_fine_interpolation_scheme(use_cf_bdry_interpolation ?
+                                                     make_quadratic_coarse_fine_interpolation_scheme() :
+                                                     make_refine_operator_only_coarse_fine_interpolation_scheme()),
               d_coarsen_op_name(coarsen_op_name),
               d_phys_bdry_extrap_type(phys_bdry_extrap_type),
               d_consistent_type_2_bdry(consistent_type_2_bdry),
@@ -142,6 +146,9 @@ public:
               d_src_data_idx(data_idx),
               d_refine_op_name(refine_op_name),
               d_use_cf_bdry_interpolation(use_cf_bdry_interpolation),
+              d_coarse_fine_interpolation_scheme(use_cf_bdry_interpolation ?
+                                                     make_quadratic_coarse_fine_interpolation_scheme() :
+                                                     make_refine_operator_only_coarse_fine_interpolation_scheme()),
               d_coarsen_op_name(coarsen_op_name),
               d_phys_bdry_extrap_type(phys_bdry_extrap_type),
               d_consistent_type_2_bdry(consistent_type_2_bdry),
@@ -171,6 +178,9 @@ public:
               d_src_data_idx(src_data_idx),
               d_refine_op_name(refine_op_name),
               d_use_cf_bdry_interpolation(use_cf_bdry_interpolation),
+              d_coarse_fine_interpolation_scheme(use_cf_bdry_interpolation ?
+                                                     make_quadratic_coarse_fine_interpolation_scheme() :
+                                                     make_refine_operator_only_coarse_fine_interpolation_scheme()),
               d_coarsen_op_name(coarsen_op_name),
               d_phys_bdry_extrap_type(phys_bdry_extrap_type),
               d_consistent_type_2_bdry(consistent_type_2_bdry),
@@ -201,6 +211,9 @@ public:
               d_src_data_idx(src_data_idx),
               d_refine_op_name(refine_op_name),
               d_use_cf_bdry_interpolation(use_cf_bdry_interpolation),
+              d_coarse_fine_interpolation_scheme(use_cf_bdry_interpolation ?
+                                                     make_quadratic_coarse_fine_interpolation_scheme() :
+                                                     make_refine_operator_only_coarse_fine_interpolation_scheme()),
               d_coarsen_op_name(coarsen_op_name),
               d_phys_bdry_extrap_type(phys_bdry_extrap_type),
               d_consistent_type_2_bdry(consistent_type_2_bdry),
@@ -222,6 +235,7 @@ public:
               d_src_data_idx(from.d_src_data_idx),
               d_refine_op_name(from.d_refine_op_name),
               d_use_cf_bdry_interpolation(from.d_use_cf_bdry_interpolation),
+              d_coarse_fine_interpolation_scheme(from.d_coarse_fine_interpolation_scheme),
               d_coarsen_op_name(from.d_coarsen_op_name),
               d_phys_bdry_extrap_type(from.d_phys_bdry_extrap_type),
               d_consistent_type_2_bdry(from.d_consistent_type_2_bdry),
@@ -248,6 +262,7 @@ public:
                 d_src_data_idx = that.d_src_data_idx;
                 d_refine_op_name = that.d_refine_op_name;
                 d_use_cf_bdry_interpolation = that.d_use_cf_bdry_interpolation;
+                d_coarse_fine_interpolation_scheme = that.d_coarse_fine_interpolation_scheme;
                 d_coarsen_op_name = that.d_coarsen_op_name;
                 d_phys_bdry_extrap_type = that.d_phys_bdry_extrap_type;
                 d_consistent_type_2_bdry = that.d_consistent_type_2_bdry;
@@ -271,6 +286,11 @@ public:
         int d_dst_data_idx, d_src_data_idx;
         std::string d_refine_op_name;
         bool d_use_cf_bdry_interpolation;
+        /*!
+         * Scheme that fills fine ghost values at coarse-fine interfaces of cell- and side-centered data. The
+         * constructors set it from use_cf_bdry_interpolation. For these data, only the scheme is used.
+         */
+        CoarseFineInterpolationScheme d_coarse_fine_interpolation_scheme;
         std::string d_coarsen_op_name;
         std::string d_phys_bdry_extrap_type;
         bool d_consistent_type_2_bdry;
@@ -316,11 +336,17 @@ public:
 
     /*!
      * \brief Reset transaction component with the interpolation operator.
+     *
+     * The coarse-fine interpolation schemes that the components had at initialization stay in effect; the schemes of
+     * the new components are not used.
      */
     void resetTransactionComponent(const InterpolationTransactionComponent& transaction_comps);
 
     /*!
      * \brief Reset transaction components with the interpolation operator.
+     *
+     * The coarse-fine interpolation schemes that the components had at initialization stay in effect; the schemes of
+     * the new components are not used.
      */
     void resetTransactionComponents(const std::vector<InterpolationTransactionComponent>& transaction_comps);
 
@@ -386,9 +412,10 @@ private:
     std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_refine_strategy;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_refine_scheds;
 
-    // The coarse-fine ghost fill of the components that use coarse-fine interpolation, and their destination patch
-    // data indices.
+    // The coarse-fine ghost fill of the components whose coarse-fine interpolation scheme fills ghost values, the
+    // positions of those components in the transaction components, and their destination patch data indices.
     std::unique_ptr<detail::CoarseFineGhostFill> d_cf_fill;
+    std::vector<unsigned int> d_cf_comp_idxs;
     std::vector<int> d_cf_data_idxs;
 
     // Cached physical boundary condition handlers.

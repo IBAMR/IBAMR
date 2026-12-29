@@ -20,6 +20,7 @@
 
 #include <ibtk/config.h>
 
+#include <ibtk/CoarseFineInterpolationScheme.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/LaplaceOperator.h>
 #include <ibtk/ibtk_utilities.h>
@@ -122,6 +123,13 @@ public:
 
     //\}
 
+    /*!
+     * \brief Set the scheme that fills fine ghost values at coarse-fine interfaces. The default is the quadratic
+     * scheme. The function must be called before the operator state is initialized.
+     * A scheme that fills no ghost values needs a refine operator, which initializeOperatorState() requires.
+     */
+    void setCoarseFineInterpolationScheme(CoarseFineInterpolationScheme scheme);
+
 private:
     /*!
      * \brief Default constructor.
@@ -166,6 +174,7 @@ private:
     // cell values.
     std::string d_data_refine_type = "NONE";
     bool d_use_cf_interpolation = true;
+    CoarseFineInterpolationScheme d_cf_scheme = make_quadratic_coarse_fine_interpolation_scheme();
     std::string d_data_coarsen_type = "CUBIC_COARSEN";
 
     // Type of extrapolation to use at physical boundaries.
