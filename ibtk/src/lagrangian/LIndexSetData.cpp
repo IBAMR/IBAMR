@@ -22,6 +22,7 @@
 #include <tbox/Pointer.h>
 
 #include <Box.h>
+#include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <CellIndex.h>
 #include <IntVector.h>
@@ -50,7 +51,34 @@ LIndexSetData<T>::LIndexSetData(Box<NDIM> box, IntVector<NDIM> ghosts) : LSetDat
 
 template <class T>
 void
+LIndexSetData<T>::cacheLocalIndices(Pointer<Patch<NDIM>> patch,
+                                    Pointer<CartesianGridGeometry<NDIM>> grid_geom,
+                                    const IntVector<NDIM>& ratio)
+{
+    const Box<NDIM> domain_box = Box<NDIM>::refine(grid_geom->getPhysicalDomain().getBoundingBox(), ratio);
+    d_level_grid_geometry = LevelGridGeometry();
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        d_level_grid_geometry->x_lower[d] = grid_geom->getXLower()[d];
+        d_level_grid_geometry->dx[d] = grid_geom->getDx()[d] / static_cast<double>(ratio(d));
+        d_level_grid_geometry->index_lower[d] = domain_box.lower(d);
+    }
+    cacheLocalIndicesImpl(patch);
+    return;
+} // cacheLocalIndices
+
+template <class T>
+void
 LIndexSetData<T>::cacheLocalIndices(Pointer<Patch<NDIM>> patch, const IntVector<NDIM>& /*periodic_shift*/)
+{
+    d_level_grid_geometry.reset();
+    cacheLocalIndicesImpl(patch);
+    return;
+} // cacheLocalIndices
+
+template <class T>
+void
+LIndexSetData<T>::cacheLocalIndicesImpl(Pointer<Patch<NDIM>> patch)
 {
     d_lag_indices.clear();
     d_interior_lag_indices.clear();
@@ -112,7 +140,7 @@ LIndexSetData<T>::cacheLocalIndices(Pointer<Patch<NDIM>> patch, const IntVector<
         }
     }
     return;
-} // cacheLocalIndices
+} // cacheLocalIndicesImpl
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 

@@ -71,6 +71,16 @@ namespace IBTK
  * to interpolate data from Eulerian grid patches onto Lagrangian meshes and to
  * spread values (\em not densities) from Lagrangian meshes to Eulerian grid
  * patches.
+ *
+ * The functions that take an LIndexSetData object locate each point from its
+ * position and the grid geometry of the level, which the index data store if
+ * they were cached with LIndexSetData::cacheLocalIndices(patch, grid_geom,
+ * ratio). Their interpolated values are then bitwise independent of the patch
+ * layout and of the periodic image of a point, if the Eulerian ghost values
+ * are, and their spread values agree to round-off. Index data cached with the
+ * deprecated overload that takes a periodic shift have no grid geometry, so
+ * these functions locate the points in the frame of the patch, and their
+ * values depend on the patch layout in the last bits.
  */
 class LEInteractor
 {
@@ -1389,27 +1399,30 @@ private:
     };
 
     /*!
-     * Implementation of the IB interpolation operation.
+     * Implementation of the IB interpolation operation. nearest_indices, bracket_indices, and offsets give, NDIM per
+     * entry of local_indices, the data point nearest each point, the data point below it, and the distance from the
+     * latter in units of dx.
      */
     static void interpolate(double* Q_data,
                             int Q_depth,
-                            const double* X_data,
                             const double* q_data,
                             const SAMRAI::hier::Box<NDIM>& q_data_box,
                             const SAMRAI::hier::IntVector<NDIM>& q_gcw,
                             int q_depth,
-                            const double* x_lower,
-                            const double* x_upper,
                             const double* dx,
                             const std::array<int, NDIM>& patch_touches_lower_physical_bdry,
                             const std::array<int, NDIM>& patch_touches_upper_physical_bdry,
                             const Eigen::Map<Eigen::VectorXi>& local_indices,
-                            const Eigen::Map<Eigen::VectorXd>& periodic_shifts,
                             const std::string& interp_fcn,
-                            int axis = 0);
+                            int axis,
+                            const int* nearest_indices,
+                            const int* bracket_indices,
+                            const double* offsets);
 
     /*!
      * Implementation of the IB spreading operation.
+     *
+     * nearest_indices, bracket_indices, and offsets are as in interpolate().
      */
     static void spread(double* q_data,
                        const SAMRAI::hier::Box<NDIM>& q_data_box,
@@ -1417,27 +1430,31 @@ private:
                        int q_depth,
                        const double* Q_data,
                        int Q_depth,
-                       const double* X_data,
-                       const double* x_lower,
-                       const double* x_upper,
                        const double* dx,
                        const std::array<int, NDIM>& patch_touches_lower_physical_bdry,
                        const std::array<int, NDIM>& patch_touches_upper_physical_bdry,
                        const Eigen::Map<Eigen::VectorXi>& local_indices,
-                       const Eigen::Map<Eigen::VectorXd>& periodic_shifts,
                        const std::string& spread_fcn,
-                       int axis = 0);
+                       int axis,
+                       const int* nearest_indices,
+                       const int* bracket_indices,
+                       const double* offsets);
 
     /*!
-     * \brief Compute the local PETSc indices located within the provided box
-     * based on the LNodeIndexSetData values.
+     * \brief Compute the local PETSc indices of the points whose index lies in \a box. If idx_data stores the grid
+     * geometry of the level, also compute the cell of the level and the in-cell fraction of each point, NDIM per
+     * point; otherwise compute the periodic shifts of the points in the frame of the patch.
      */
     template <class T>
     static void buildLocalIndices(std::vector<int>& local_indices,
+                                  std::vector<int>& cell_indices,
+                                  std::vector<double>& cell_fractions,
                                   std::vector<double>& periodic_shifts,
                                   const SAMRAI::hier::Box<NDIM>& box,
                                   SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
                                   const SAMRAI::hier::IntVector<NDIM>& periodic_shift,
+                                  const double* X_data,
+                                  int X_depth,
                                   SAMRAI::tbox::Pointer<LIndexSetData<T>> idx_data);
 
     /*!
@@ -1458,16 +1475,14 @@ private:
      */
     static void userDefinedInterpolate(double* Q,
                                        int Q_depth,
-                                       const double* X,
                                        const double* q,
                                        const SAMRAI::hier::Box<NDIM>& q_data_box,
                                        const int* q_gcw,
                                        int q_depth,
-                                       const double* x_lower,
-                                       const double* x_upper,
-                                       const double* dx,
                                        const int* local_indices,
-                                       const double* X_shift,
+                                       const double* offsets,
+                                       const int* nearest_indices,
+                                       const int* bracket_indices,
                                        int num_local_indices);
 
     /*!
@@ -1477,14 +1492,13 @@ private:
                                   const SAMRAI::hier::Box<NDIM>& q_data_box,
                                   const int* q_gcw,
                                   int q_depth,
-                                  const double* x_lower,
-                                  const double* x_upper,
                                   const double* dx,
                                   const double* Q,
                                   int Q_depth,
-                                  const double* X,
                                   const int* local_indices,
-                                  const double* X_shift,
+                                  const double* offsets,
+                                  const int* nearest_indices,
+                                  const int* bracket_indices,
                                   int num_local_indices);
 };
 } // namespace IBTK
