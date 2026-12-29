@@ -1,0 +1,3 @@
+Fixed: IBAMR::IBFEMethod now rebuilds its IB ghosted vectors whenever it assigns elements to patches again. Before, it rebuilt them only after a regrid, so in parallel runs in which the structure moved more than patch_association_cfl cells between regrids, the ghost entries of these vectors did not match the elements on each process.
+<br>
+(Boyce Griffith, 2026/12/28)

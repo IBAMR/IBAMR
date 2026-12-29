@@ -1120,7 +1120,8 @@ private:
     /*!
      * Convenience function that reinitializes the patch-to-element mappings on
      * all relevant FEDataManagers (i.e., for all parts and, if enabled, on the
-     * scratch hierarchy).
+     * scratch hierarchy) and discards the IB ghosted vectors, whose ghost
+     * entries depend on those mappings.
      */
     void reinitElementMappings();
 };
