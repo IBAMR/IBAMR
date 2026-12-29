@@ -66,6 +66,11 @@ namespace IBTK
  * \warning Presently, this class only supports pure Dirichlet or pure Neumann
  * boundary conditions for the normal component of the vector field.  Mixed
  * (Robin) boundary conditions are \em not supported in the normal direction.
+ *
+ * "QUADRATIC" interpolation with ghost cell width g uses the g + 1 cells inward from a physical boundary for the
+ * tangential components, and for the normal component g + 1 cells where the boundary condition is Dirichlet and g
+ * cells elsewhere. These cells must lie in the patch or in the ghost cells filled before this operator runs. The fill
+ * at the opposite boundary does not use the faces on a Dirichlet boundary.
  */
 class CartSideRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {

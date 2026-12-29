@@ -37,6 +37,8 @@
 
 #include <LocationIndexRobinBcCoefs.h>
 
+#include "../tests.h"
+
 // Set up application namespace declarations
 #include <ibtk/app_namespaces.h>
 
@@ -88,6 +90,9 @@ main(int argc, char* argv[])
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
 
+    // Do not print file names or line numbers to the output file.
+    Logger::getInstance()->setAbortAppender(Pointer<Logger::Appender>(new TestAppender()));
+
     { // cleanup dynamically allocated objects prior to shutdown
         // prevent a warning about timer initializations
         TimerManager::createManager(nullptr);
@@ -127,8 +132,9 @@ main(int argc, char* argv[])
         }
 
         // Get extrapolation type and variable centering
-        std::string extrap_type = input_db->getString("EXTRAP_TYPE");
-        std::string var_centering = input_db->getString("VAR_CENTERING");
+        Pointer<Database> test_db = input_db->getDatabase("test");
+        std::string extrap_type = test_db->getString("EXTRAP_TYPE");
+        std::string var_centering = test_db->getString("VAR_CENTERING");
         TBOX_ASSERT(extrap_type == "CONSTANT" || extrap_type == "LINEAR" || extrap_type == "QUADRATIC");
         TBOX_ASSERT(var_centering == "CELL" || var_centering == "SIDE" || var_centering == "FACE" ||
                     var_centering == "NODE" || var_centering == "EDGE");

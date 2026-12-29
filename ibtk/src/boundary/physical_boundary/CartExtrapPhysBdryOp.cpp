@@ -220,6 +220,22 @@ CartExtrapPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
         const Box<NDIM> bdry_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, ghost_width_to_fill);
         const unsigned int location_index = bdry_box.getLocationIndex();
         const int codim = 1;
+        const unsigned int axis = location_index / 2;
+        // The cells used must lie in the patch or in the ghost cells set before this operator runs. On temporary
+        // patches, SAMRAI sets them through the stencil width, except where the patch touches the opposite boundary.
+        // The check runs in the fill, not at set-up, because SAMRAI's temporary coarse patches are private to the
+        // refine schedule and exist only during the fill.
+        const int min_inward_layers = stencil_width + 1;
+        if (patch_box.numberCells(axis) < min_inward_layers &&
+            detail::touches_opposite_boundary(physical_codim1_boxes, location_index))
+        {
+            TBOX_ERROR("CartExtrapPhysBdryOp::setPhysicalBoundaryConditions():\n"
+                       << "  the extrapolation along axis " << axis << " uses " << min_inward_layers
+                       << " cells inward from the boundary, more than the patch width (" << patch_box.numberCells(axis)
+                       << ") between the two boundaries\n"
+                       << "  the domain must be at least " << min_inward_layers << " cells wide along axis " << axis
+                       << "\n");
+        }
         bdry_fill_boxes.push_back(std::make_pair(bdry_fill_box, std::make_pair(location_index, codim)));
     }
 #if (NDIM > 1)

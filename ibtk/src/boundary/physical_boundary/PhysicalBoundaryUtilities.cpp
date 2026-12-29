@@ -245,6 +245,21 @@ PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(const BoundaryBox<NDIM>& bd
 
 namespace detail
 {
+bool
+touches_opposite_boundary(const Array<BoundaryBox<NDIM>>& physical_codim1_boxes, const unsigned int location_index)
+{
+    // The boundaries of an axis have the location indices 2 * axis and 2 * axis + 1.
+    const int opposite_index = location_index % 2 == 0 ? location_index + 1 : location_index - 1;
+    for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+    {
+        if (physical_codim1_boxes[n].getLocationIndex() == opposite_index)
+        {
+            return true;
+        }
+    }
+    return false;
+} // touches_opposite_boundary
+
 int
 get_extrapolation_stencil_width(const std::string& extrap_type)
 {
