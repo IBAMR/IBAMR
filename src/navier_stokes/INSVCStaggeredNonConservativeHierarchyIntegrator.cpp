@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibamr/AdvDiffHierarchyIntegrator.h>
+#include <ibamr/BrinkmanPenalizationStrategy.h>
 #include <ibamr/ConvectiveOperator.h>
 #include <ibamr/INSStaggeredConvectiveOperatorManager.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
@@ -901,6 +902,15 @@ INSVCStaggeredNonConservativeHierarchyIntegrator::setTransportedMassDensityVaria
     d_rho_adv_diff_idx = adv_diff_idx;
     return;
 } // setTransportedMassDensityVariable
+
+void
+INSVCStaggeredNonConservativeHierarchyIntegrator::registerBrinkmanPenalizationStrategy(
+    Pointer<BrinkmanPenalizationStrategy> /*brinkman_force*/)
+{
+    TBOX_ERROR(d_object_name << "::registerBrinkmanPenalizationStrategy():\n"
+                             << "  Brinkman penalization requires the conservative form; use "
+                                "INSVCStaggeredConservativeHierarchyIntegrator.\n");
+} // registerBrinkmanPenalizationStrategy
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 

@@ -145,6 +145,13 @@ public:
     setTransportedMassDensityVariable(SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> rho_adv_diff_var,
                                       unsigned int adv_diff_idx = 0);
 
+    /*!
+     * \brief Stop with an error. This integrator does not apply Brinkman
+     * penalization; use INSVCStaggeredConservativeHierarchyIntegrator instead.
+     */
+    void registerBrinkmanPenalizationStrategy(
+        SAMRAI::tbox::Pointer<IBAMR::BrinkmanPenalizationStrategy> brinkman_force) override;
+
 protected:
     /*!
      * Synchronously advance each level in the hierarchy over the given time
