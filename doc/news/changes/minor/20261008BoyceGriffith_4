@@ -1,0 +1,3 @@
+Fixed: The matrix of IBAMR::StaggeredStokesPETScLevelSolver now includes the dependence of tangential TRACTION conditions on the normal velocity.
+<br>
+(Boyce Griffith, 2026/10/08)

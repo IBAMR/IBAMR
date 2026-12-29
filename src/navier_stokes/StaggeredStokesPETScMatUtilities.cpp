@@ -14,6 +14,9 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibamr/StaggeredStokesPETScMatUtilities.h>
+#include <ibamr/StokesBcCoefStrategy.h>
+#include <ibamr/ibamr_enums.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 #include <ibamr/private/ins_velocity_bc.h>
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
@@ -90,6 +93,132 @@ compute_tangential_extension(const Box<NDIM>& box, const int data_axis)
     extended_box.upper()(data_axis) += 1;
     return extended_box;
 } // compute_tangential_extension
+
+// A physical boundary of a patch with TRACTION faces for the tangential velocity component axis: the coefficients that
+// identify the TRACTION faces and the stencils of their ghost values, both on bc_coef_box.
+struct TractionBoundary
+{
+    unsigned int axis;
+    unsigned int bdry_normal_axis;
+    bool is_lower;
+    Box<NDIM> bc_coef_box;
+    Pointer<ArrayData<NDIM, double>> acoef_data, bcoef_data;
+    std::vector<std::vector<std::pair<SideIndex<NDIM>, double>>> stencils;
+};
+
+// Return the physical boundaries of the patch with TRACTION faces for a tangential velocity component.
+std::vector<TractionBoundary>
+get_traction_boundaries(Patch<NDIM>& patch,
+                        const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                        const double data_time)
+{
+    std::vector<TractionBoundary> traction_boundaries;
+    if (!patch.getPatchGeometry()->getTouchesRegularBoundary())
+    {
+        return traction_boundaries;
+    }
+    const Box<NDIM> ghost_box = Box<NDIM>::grow(patch.getBox(), IntVector<NDIM>(1));
+    const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+        PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    for (unsigned int axis = 0; axis < NDIM; ++axis)
+    {
+        auto stokes_bc_coef = dynamic_cast<StokesBcCoefStrategy*>(u_bc_coefs[axis]);
+        if (!stokes_bc_coef || stokes_bc_coef->getTractionBcType() != TRACTION)
+        {
+            continue;
+        }
+        for (int n = 0; n < physical_codim1_boxes.size(); ++n)
+        {
+            const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
+            const unsigned int location_index = bdry_box.getLocationIndex();
+            const unsigned int bdry_normal_axis = location_index / 2;
+            if (bdry_normal_axis == axis)
+            {
+                continue;
+            }
+            const BoundaryBox<NDIM> trimmed_bdry_box =
+                PhysicalBoundaryUtilities::trimBoundaryCodim1Box(bdry_box, patch);
+            const Box<NDIM> bc_coef_box = compute_tangential_extension(
+                PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box), axis);
+            Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+            Pointer<ArrayData<NDIM, double>> gcoef_data;
+            static const bool homogeneous_bc = true;
+            stokes_bc_coef->clearTargetPatchDataIndex();
+            stokes_bc_coef->setHomogeneousBc(homogeneous_bc);
+            detail::set_component_bc_coefs(
+                *stokes_bc_coef, axis, patch, trimmed_bdry_box, acoef_data, bcoef_data, gcoef_data, data_time);
+            if (!detail::has_traction_face(*acoef_data, *bcoef_data))
+            {
+                continue;
+            }
+            traction_boundaries.push_back(
+                { axis,
+                  bdry_normal_axis,
+                  location_index % 2 == 0,
+                  bc_coef_box,
+                  acoef_data,
+                  bcoef_data,
+                  stokes_bc_coef->getTractionStencils(patch, trimmed_bdry_box, bc_coef_box, ghost_box, data_time) });
+        }
+    }
+    return traction_boundaries;
+} // get_traction_boundaries
+
+// Append to the row of the tangential velocity at is its couplings to the normal velocities on TRACTION boundaries: D/h
+// times the derivative of gamma in u_G = u_I + h*gamma, with ghost value u_G, interior value u_I, and gamma the
+// inhomogeneous coefficient of the TRACTION condition. A column that occurs more than once gets the sum of its
+// coefficients. Coarse-fine ghost values have no column.
+void
+add_traction_couplings(std::vector<int>& cols,
+                       std::vector<double>& vals,
+                       const SideIndex<NDIM>& is,
+                       const std::vector<TractionBoundary>& traction_boundaries,
+                       const double D,
+                       const double* const dx,
+                       const SideData<NDIM, int>& u_dof_index_data)
+{
+    const std::size_t first_coupling = cols.size();
+    for (const TractionBoundary& bdry : traction_boundaries)
+    {
+        if (bdry.axis != static_cast<unsigned int>(is.getAxis()))
+        {
+            continue;
+        }
+        // The face of the boundary next to the side of the row.
+        hier::Index<NDIM> i = is;
+        if (!bdry.is_lower)
+        {
+            i(bdry.bdry_normal_axis) += 1;
+        }
+        if (!bdry.bc_coef_box.contains(i) ||
+            detail::classify_velocity_bc((*bdry.acoef_data)(i, 0), (*bdry.bcoef_data)(i, 0)) !=
+                detail::VelocityBcType::TRACTION)
+        {
+            continue;
+        }
+        const double h = dx[bdry.bdry_normal_axis];
+        for (const auto& entry : bdry.stencils[bdry.bc_coef_box.offset(i)])
+        {
+            const int column = u_dof_index_data(entry.first);
+            if (column < 0)
+            {
+                continue;
+            }
+            const auto it = std::find(cols.begin() + first_coupling, cols.end(), column);
+            if (it == cols.end())
+            {
+                cols.push_back(column);
+                vals.push_back(D / h * entry.second);
+            }
+            else
+            {
+                vals[it - cols.begin()] += D / h * entry.second;
+            }
+        }
+    }
+    return;
+} // add_traction_couplings
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -177,96 +306,387 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
     const int nlocal = num_dofs_per_proc[mpi_rank];
     const int ilower = std::accumulate(num_dofs_per_proc.begin(), num_dofs_per_proc.begin() + mpi_rank, 0);
     const int iupper = ilower + nlocal;
-    const int ntotal = std::accumulate(num_dofs_per_proc.begin(), num_dofs_per_proc.end(), 0);
 
-    // Determine the non-zero structure of the matrix.
-    std::vector<int> d_nnz(nlocal, 0), o_nnz(nlocal, 0);
-    for (PatchLevel<NDIM>::Iterator p(patch_level); p; p++)
+    const double C = (u_problem_coefs.cIsZero() ? 0.0 : u_problem_coefs.getCConstant());
+    const double D = u_problem_coefs.getDConstant();
+
+    // Set the matrix coefficients in m, which is either a MATPREALLOCATOR matrix that determines the nonzero structure
+    // or the matrix itself.
+    const auto set_values = [&](Mat m)
     {
-        Pointer<Patch<NDIM>> patch = patch_level->getPatch(p());
-        const Box<NDIM>& patch_box = patch->getBox();
-        Pointer<SideData<NDIM, int>> u_dof_index_data = patch->getPatchData(u_dof_index_idx);
-        Pointer<CellData<NDIM, int>> p_dof_index_data = patch->getPatchData(p_dof_index_idx);
-        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        for (PatchLevel<NDIM>::Iterator p(patch_level); p; p++)
         {
-            for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
+            Pointer<Patch<NDIM>> patch = patch_level->getPatch(p());
+            const std::vector<TractionBoundary> traction_boundaries =
+                get_traction_boundaries(*patch, u_bc_coefs, data_time);
+            const Box<NDIM>& patch_box = patch->getBox();
+            Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+            const double* const dx = pgeom->getDx();
+
+            const IntVector<NDIM> no_ghosts(0);
+            SideData<NDIM, double> uu_matrix_coefs(patch_box, uu_stencil_sz, no_ghosts);
+            SideData<NDIM, double> up_matrix_coefs(patch_box, up_stencil_sz, no_ghosts);
+            CellData<NDIM, double> pu_matrix_coefs(patch_box, pu_stencil_sz, no_ghosts);
+            // Whether the velocity of each side is prescribed.
+            SideData<NDIM, int> velocity_rows(patch_box, 1, no_ghosts);
+            velocity_rows.fillAll(0);
+
+            // Compute all matrix coefficients, including those on the physical
+            // boundary; however, do not yet take physical boundary conditions into
+            // account.  Boundary conditions are handled subsequently.
+            for (unsigned int axis = 0; axis < NDIM; ++axis)
             {
-                const CellIndex<NDIM>& ic = b();
-                const SideIndex<NDIM> is(ic, axis, SideIndex<NDIM>::Lower);
-                const int u_dof_index = (*u_dof_index_data)(is);
-                if (UNLIKELY(ilower > u_dof_index || u_dof_index >= iupper)) continue;
-                const int u_local_idx = u_dof_index - ilower;
-                d_nnz[u_local_idx] += 1;
-                for (unsigned int d = 0, uu_stencil_index = 1; d < NDIM; ++d)
+                std::vector<double> uu_mat_vals(uu_stencil_sz, 0.0);
+                uu_mat_vals[0] = C; // diagonal
+                for (unsigned int d = 0; d < NDIM; ++d)
                 {
-                    for (int side = 0; side <= 1; ++side, ++uu_stencil_index)
+                    const double dx_sq = dx[d] * dx[d];
+                    uu_mat_vals[0] -= 2 * D / dx_sq;    // diagonal
+                    uu_mat_vals[2 * d + 1] = D / dx_sq; // lower off-diagonal
+                    uu_mat_vals[2 * d + 2] = D / dx_sq; // upper off-diagonal
+                }
+                for (int uu_stencil_index = 0; uu_stencil_index < uu_stencil_sz; ++uu_stencil_index)
+                {
+                    uu_matrix_coefs.fill(uu_mat_vals[uu_stencil_index], uu_stencil_index);
+                }
+
+                // grad p
+                for (int d = 0; d < NDIM; ++d)
+                {
+                    up_matrix_coefs.getArrayData(d).fill(-1.0 / dx[d], 0);
+                    up_matrix_coefs.getArrayData(d).fill(+1.0 / dx[d], 1);
+                }
+
+                // -div u
+                std::vector<double> pu_mat_vals(pu_stencil_sz, 0.0);
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    pu_matrix_coefs.fill(+1.0 / dx[d], 2 * d);
+                    pu_matrix_coefs.fill(-1.0 / dx[d], 2 * d + 1);
+                }
+            }
+
+            // Data structures required to set physical boundary conditions.
+            const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+                PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
+            const int n_physical_codim1_boxes = physical_codim1_boxes.size();
+
+            // Modify matrix coefficients to account for physical boundary
+            // conditions along boundaries which ARE NOT aligned with the data axis.
+            //
+            // NOTE: It important to set these values first to avoid problems at
+            // corners in the physical domain.  In particular, since Dirichlet
+            // boundary conditions for values located on the physical boundary
+            // override all other boundary conditions, we set those values last.
+            for (unsigned int axis = 0; axis < NDIM; ++axis)
+            {
+                for (int n = 0; n < n_physical_codim1_boxes; ++n)
+                {
+                    const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
+                    const unsigned int location_index = bdry_box.getLocationIndex();
+                    const unsigned int bdry_normal_axis = location_index / 2;
+                    const bool is_lower = location_index % 2 == 0;
+
+                    if (bdry_normal_axis == axis) continue;
+
+                    const Box<NDIM> bc_fill_box =
+                        pgeom->getBoundaryFillBox(bdry_box, patch_box, /* ghost_width_to_fill */ IntVector<NDIM>(1));
+                    const BoundaryBox<NDIM> trimmed_bdry_box =
+                        PhysicalBoundaryUtilities::trimBoundaryCodim1Box(bdry_box, *patch);
+                    const Box<NDIM> bc_coef_box = compute_tangential_extension(
+                        PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box), axis);
+
+                    Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                    Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                    Pointer<ArrayData<NDIM, double>> gcoef_data;
+
+                    // Temporarily shift the patch geometry so that boundary conditions are set at the correct spatial
+                    // locations.
+                    std::array<double, NDIM> shift{};
+                    shift[axis] = -0.5 * dx[axis];
+
+                    // Set the boundary condition coefficients.
                     {
-                        const int uu_dof_index = (*u_dof_index_data)(is + uu_stencil[uu_stencil_index]);
-                        if (LIKELY(uu_dof_index >= ilower && uu_dof_index < iupper))
+                        const IBTK::detail::ScopedShiftedPatchGeometry shifted_geometry(*patch, shift);
+                        static const bool homogeneous_bc = true;
+                        auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(u_bc_coefs[axis]);
+                        if (extended_bc_coef)
                         {
-                            d_nnz[u_local_idx] += 1;
+                            extended_bc_coef->clearTargetPatchDataIndex();
+                            extended_bc_coef->setHomogeneousBc(homogeneous_bc);
+                        }
+                        u_bc_coefs[axis]->setBcCoefs(
+                            acoef_data, bcoef_data, gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
+                        if (gcoef_data && homogeneous_bc && !extended_bc_coef)
+                        {
+                            gcoef_data->fillAll(0.0);
+                        }
+                    }
+
+                    // Modify the matrix coefficients to account for homogeneous
+                    // boundary conditions.
+                    for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
+                    {
+                        const hier::Index<NDIM>& i = bc();
+                        const double& a = (*acoef_data)(i, 0);
+                        const double& b = (*bcoef_data)(i, 0);
+                        hier::Index<NDIM> i_intr = i;
+                        if (is_lower)
+                        {
+                            i_intr(bdry_normal_axis) += 0;
                         }
                         else
                         {
-                            o_nnz[u_local_idx] += 1;
+                            i_intr(bdry_normal_axis) -= 1;
+                        }
+                        const SideIndex<NDIM> i_s(i_intr, axis, SideIndex<NDIM>::Lower);
+
+                        if (detail::classify_velocity_bc(a, b) == detail::VelocityBcType::VELOCITY)
+                        {
+                            if (is_lower)
+                            {
+                                uu_matrix_coefs(i_s, 0) -= uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1);
+                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) = 0.0;
+                            }
+                            else
+                            {
+                                uu_matrix_coefs(i_s, 0) -= uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
+                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
+                            }
+                        }
+                        else
+                        {
+                            // A traction condition prescribes the normal derivative of a tangential velocity
+                            // component, so the ghost value is the interior value plus boundary data. Add the ghost
+                            // coefficient to the diagonal.
+                            if (is_lower)
+                            {
+                                uu_matrix_coefs(i_s, 0) += uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1);
+                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) = 0.0;
+                            }
+                            else
+                            {
+                                uu_matrix_coefs(i_s, 0) += uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
+                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
+                            }
                         }
                     }
                 }
-                for (int side = 0, up_stencil_index = 0; side <= 1; ++side, ++up_stencil_index)
-                {
-                    const int up_dof_index = (*p_dof_index_data)(ic + up_stencil[axis][up_stencil_index]);
-                    if (LIKELY(up_dof_index >= ilower && up_dof_index < iupper))
-                    {
-                        d_nnz[u_local_idx] += 1;
-                    }
-                    else
-                    {
-                        o_nnz[u_local_idx] += 1;
-                    }
-                }
-                d_nnz[u_local_idx] = std::min(nlocal, d_nnz[u_local_idx]);
-                o_nnz[u_local_idx] = std::min(ntotal - nlocal, o_nnz[u_local_idx]);
             }
-        }
-        for (Box<NDIM>::Iterator b(CellGeometry<NDIM>::toCellBox(patch_box)); b; b++)
-        {
-            const CellIndex<NDIM>& ic = b();
-            const int p_dof_index = (*p_dof_index_data)(ic);
-            if (UNLIKELY(ilower > p_dof_index || p_dof_index >= iupper)) continue;
-            const int p_local_idx = p_dof_index - ilower;
-            d_nnz[p_local_idx] += 1;
-            for (unsigned int axis = 0, pu_stencil_index = 0; axis < NDIM; ++axis)
-            {
-                for (int side = 0; side <= 1; ++side, ++pu_stencil_index)
-                {
-                    const int pu_dof_index = (*u_dof_index_data)(
-                        SideIndex<NDIM>(ic + pu_stencil[pu_stencil_index], axis, SideIndex<NDIM>::Lower));
-                    if (LIKELY(pu_dof_index >= ilower && pu_dof_index < iupper))
-                    {
-                        d_nnz[p_local_idx] += 1;
-                    }
-                    else
-                    {
-                        o_nnz[p_local_idx] += 1;
-                    }
-                }
-            }
-            d_nnz[p_local_idx] = std::min(nlocal, d_nnz[p_local_idx]);
-            o_nnz[p_local_idx] = std::min(ntotal - nlocal, o_nnz[p_local_idx]);
-        }
-    }
 
-    // Create an empty matrix.
-    ierr = MatCreateAIJ(PETSC_COMM_WORLD,
-                        nlocal,
-                        nlocal,
-                        PETSC_DETERMINE,
-                        PETSC_DETERMINE,
-                        0,
-                        get_data_or_null(d_nnz),
-                        0,
-                        get_data_or_null(o_nnz),
-                        &mat);
+            // Modify matrix coefficients to account for physical boundary
+            // conditions along boundaries which ARE aligned with the data axis.
+            //
+            // NOTE: It important to set these values last to avoid problems at corners
+            // in the physical domain.  In particular, since Dirichlet boundary
+            // conditions for values located on the physical boundary override all other
+            // boundary conditions, we set those values last.
+            for (unsigned int axis = 0; axis < NDIM; ++axis)
+            {
+                for (int n = 0; n < n_physical_codim1_boxes; ++n)
+                {
+                    const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
+                    const unsigned int location_index = bdry_box.getLocationIndex();
+                    const unsigned int bdry_normal_axis = location_index / 2;
+                    const bool is_lower = location_index % 2 == 0;
+
+                    if (bdry_normal_axis != axis) continue;
+
+                    const Box<NDIM> bc_fill_box =
+                        pgeom->getBoundaryFillBox(bdry_box, patch_box, /* ghost_width_to_fill */ IntVector<NDIM>(1));
+                    const BoundaryBox<NDIM> trimmed_bdry_box =
+                        PhysicalBoundaryUtilities::trimBoundaryCodim1Box(bdry_box, *patch);
+                    const Box<NDIM> bc_coef_box =
+                        PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
+
+                    Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                    Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                    Pointer<ArrayData<NDIM, double>> gcoef_data;
+
+                    // Set the boundary condition coefficients.
+                    static const bool homogeneous_bc = true;
+                    auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(u_bc_coefs[axis]);
+                    if (extended_bc_coef)
+                    {
+                        extended_bc_coef->clearTargetPatchDataIndex();
+                        extended_bc_coef->setHomogeneousBc(homogeneous_bc);
+                    }
+                    u_bc_coefs[axis]->setBcCoefs(
+                        acoef_data, bcoef_data, gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
+                    if (gcoef_data && homogeneous_bc && !extended_bc_coef) gcoef_data->fillAll(0.0);
+
+                    Pointer<ArrayData<NDIM, double>> p_acoef_data, p_bcoef_data;
+                    if (p_bc_coef)
+                    {
+                        p_acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                        p_bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+                        Pointer<ArrayData<NDIM, double>> p_gcoef_data;
+                        auto extended_p_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(p_bc_coef);
+                        if (extended_p_bc_coef)
+                        {
+                            extended_p_bc_coef->clearTargetPatchDataIndex();
+                            extended_p_bc_coef->setHomogeneousBc(homogeneous_bc);
+                        }
+                        p_bc_coef->setBcCoefs(
+                            p_acoef_data, p_bcoef_data, p_gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
+                    }
+
+                    // Modify the matrix coefficients to account for homogeneous
+                    // boundary conditions.
+                    for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
+                    {
+                        const hier::Index<NDIM>& i = bc();
+                        const SideIndex<NDIM> i_s(i, axis, SideIndex<NDIM>::Lower);
+                        const double& a = (*acoef_data)(i, 0);
+                        const double& b = (*bcoef_data)(i, 0);
+                        if (detail::classify_velocity_bc(a, b) == detail::VelocityBcType::VELOCITY)
+                        {
+                            velocity_rows(i_s) = 1;
+                            uu_matrix_coefs(i_s, 0) = 1.0;
+                            for (int k = 1; k < uu_stencil_sz; ++k)
+                            {
+                                uu_matrix_coefs(i_s, k) = 0.0;
+                            }
+                            for (int k = 0; k < up_stencil_sz; ++k)
+                            {
+                                up_matrix_coefs(i_s, k) = 0.0;
+                            }
+                        }
+                        else
+                        {
+                            if (is_lower)
+                            {
+                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) +=
+                                    uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1);
+                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) = 0.0;
+                            }
+                            else
+                            {
+                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) +=
+                                    uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
+                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
+                            }
+
+                            if (p_bc_coef)
+                            {
+                                // Replace the ghost pressure p_G by interior_weight*p_I, with interior pressure p_I.
+                                // The level solver moves the remaining term of p_G, which comes from the boundary data,
+                                // to the right-hand side.
+                                const double h = dx[bdry_normal_axis];
+                                const double p_a = (*p_acoef_data)(i, 0);
+                                const double p_b = (*p_bcoef_data)(i, 0);
+                                const double interior_weight =
+                                    linear_robin_scheme.ghostValueWeights(p_a, p_b, h, /*ghost_layer*/ 0)
+                                        .interior_weights[0];
+                                const int ghost_index = is_lower ? 0 : 1;
+                                const int interior_index = is_lower ? 1 : 0;
+                                up_matrix_coefs(i_s, interior_index) +=
+                                    interior_weight * up_matrix_coefs(i_s, ghost_index);
+                                up_matrix_coefs(i_s, ghost_index) = 0.0;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Set matrix coefficients.
+            Pointer<SideData<NDIM, int>> u_dof_index_data = patch->getPatchData(u_dof_index_idx);
+            Pointer<CellData<NDIM, int>> p_dof_index_data = patch->getPatchData(p_dof_index_idx);
+            for (unsigned int axis = 0; axis < NDIM; ++axis)
+            {
+                for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
+                {
+                    const CellIndex<NDIM>& ic = b();
+                    const SideIndex<NDIM> is(ic, axis, SideIndex<NDIM>::Lower);
+                    const int u_dof_index = (*u_dof_index_data)(is);
+                    if (UNLIKELY(ilower > u_dof_index || u_dof_index >= iupper)) continue;
+
+                    const int u_stencil_sz = uu_stencil_sz + up_stencil_sz;
+                    std::vector<double> u_mat_vals(u_stencil_sz);
+                    std::vector<int> u_mat_cols(u_stencil_sz);
+
+                    u_mat_vals[0] = uu_matrix_coefs(is, 0);
+                    u_mat_cols[0] = u_dof_index;
+                    for (unsigned int d = 0, uu_stencil_index = 1; d < NDIM; ++d)
+                    {
+                        for (int side = 0; side <= 1; ++side, ++uu_stencil_index)
+                        {
+                            u_mat_vals[uu_stencil_index] = uu_matrix_coefs(is, uu_stencil_index);
+                            u_mat_cols[uu_stencil_index] = (*u_dof_index_data)(is + uu_stencil[uu_stencil_index]);
+                        }
+                    }
+                    for (int side = 0, up_stencil_index = 0; side <= 1; ++side, ++up_stencil_index)
+                    {
+                        u_mat_vals[uu_stencil_sz + side] = up_matrix_coefs(is, up_stencil_index);
+                        u_mat_cols[uu_stencil_sz + side] = (*p_dof_index_data)(ic + up_stencil[axis][up_stencil_index]);
+                    }
+                    if (!velocity_rows(is))
+                    {
+                        add_traction_couplings(
+                            u_mat_cols, u_mat_vals, is, traction_boundaries, D, dx, *u_dof_index_data);
+                    }
+
+                    const int u_num_vals = static_cast<int>(u_mat_vals.size());
+                    ierr = MatSetValues(
+                        m, 1, &u_dof_index, u_num_vals, u_mat_cols.data(), u_mat_vals.data(), INSERT_VALUES);
+                    IBTK_CHKERRQ(ierr);
+                }
+            }
+
+            for (Box<NDIM>::Iterator b(CellGeometry<NDIM>::toCellBox(patch_box)); b; b++)
+            {
+                const CellIndex<NDIM>& ic = b();
+                const int p_dof_index = (*p_dof_index_data)(ic);
+                if (UNLIKELY(ilower > p_dof_index || p_dof_index >= iupper)) continue;
+
+                const int p_stencil_sz = pu_stencil_sz + 1;
+                std::vector<double> p_mat_vals(p_stencil_sz);
+                std::vector<int> p_mat_cols(p_stencil_sz);
+
+                for (unsigned int axis = 0, pu_stencil_index = 0; axis < NDIM; ++axis)
+                {
+                    for (int side = 0; side <= 1; ++side, ++pu_stencil_index)
+                    {
+                        p_mat_vals[pu_stencil_index] = pu_matrix_coefs(ic, pu_stencil_index);
+                        p_mat_cols[pu_stencil_index] = (*u_dof_index_data)(
+                            SideIndex<NDIM>(ic + pu_stencil[pu_stencil_index], axis, SideIndex<NDIM>::Lower));
+                    }
+                }
+                p_mat_vals[pu_stencil_sz] = 0.0;
+                p_mat_cols[pu_stencil_sz] = p_dof_index;
+
+                ierr =
+                    MatSetValues(m, 1, &p_dof_index, p_stencil_sz, p_mat_cols.data(), p_mat_vals.data(), INSERT_VALUES);
+                IBTK_CHKERRQ(ierr);
+            }
+        }
+
+        ierr = MatAssemblyBegin(m, MAT_FINAL_ASSEMBLY);
+        IBTK_CHKERRQ(ierr);
+        ierr = MatAssemblyEnd(m, MAT_FINAL_ASSEMBLY);
+        IBTK_CHKERRQ(ierr);
+    };
+
+    // Determine the nonzero structure of the matrix, and create it.
+    Mat preallocator;
+    ierr = MatCreate(PETSC_COMM_WORLD, &preallocator);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatSetSizes(preallocator, nlocal, nlocal, PETSC_DETERMINE, PETSC_DETERMINE);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatSetType(preallocator, MATPREALLOCATOR);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatSetUp(preallocator);
+    IBTK_CHKERRQ(ierr);
+    set_values(preallocator);
+    ierr = MatCreate(PETSC_COMM_WORLD, &mat);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatSetSizes(mat, nlocal, nlocal, PETSC_DETERMINE, PETSC_DETERMINE);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatSetType(mat, MATAIJ);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatPreallocatorPreallocate(preallocator, PETSC_FALSE, mat);
+    IBTK_CHKERRQ(ierr);
+    ierr = MatDestroy(&preallocator);
     IBTK_CHKERRQ(ierr);
 
 // Set some general matrix options.
@@ -277,347 +697,7 @@ StaggeredStokesPETScMatUtilities::constructPatchLevelMACStokesOp(
     IBTK_CHKERRQ(ierr);
 #endif
 
-    // Set the matrix coefficients.
-    const double C = (u_problem_coefs.cIsZero() ? 0.0 : u_problem_coefs.getCConstant());
-    const double D = u_problem_coefs.getDConstant();
-    for (PatchLevel<NDIM>::Iterator p(patch_level); p; p++)
-    {
-        Pointer<Patch<NDIM>> patch = patch_level->getPatch(p());
-        const Box<NDIM>& patch_box = patch->getBox();
-        Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
-        const double* const dx = pgeom->getDx();
-
-        const IntVector<NDIM> no_ghosts(0);
-        SideData<NDIM, double> uu_matrix_coefs(patch_box, uu_stencil_sz, no_ghosts);
-        SideData<NDIM, double> up_matrix_coefs(patch_box, up_stencil_sz, no_ghosts);
-        CellData<NDIM, double> pu_matrix_coefs(patch_box, pu_stencil_sz, no_ghosts);
-
-        // Compute all matrix coefficients, including those on the physical
-        // boundary; however, do not yet take physical boundary conditions into
-        // account.  Boundary conditions are handled subsequently.
-        for (unsigned int axis = 0; axis < NDIM; ++axis)
-        {
-            std::vector<double> uu_mat_vals(uu_stencil_sz, 0.0);
-            uu_mat_vals[0] = C; // diagonal
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                const double dx_sq = dx[d] * dx[d];
-                uu_mat_vals[0] -= 2 * D / dx_sq;    // diagonal
-                uu_mat_vals[2 * d + 1] = D / dx_sq; // lower off-diagonal
-                uu_mat_vals[2 * d + 2] = D / dx_sq; // upper off-diagonal
-            }
-            for (int uu_stencil_index = 0; uu_stencil_index < uu_stencil_sz; ++uu_stencil_index)
-            {
-                uu_matrix_coefs.fill(uu_mat_vals[uu_stencil_index], uu_stencil_index);
-            }
-
-            // grad p
-            for (int d = 0; d < NDIM; ++d)
-            {
-                up_matrix_coefs.getArrayData(d).fill(-1.0 / dx[d], 0);
-                up_matrix_coefs.getArrayData(d).fill(+1.0 / dx[d], 1);
-            }
-
-            // -div u
-            std::vector<double> pu_mat_vals(pu_stencil_sz, 0.0);
-            for (unsigned int d = 0; d < NDIM; ++d)
-            {
-                pu_matrix_coefs.fill(+1.0 / dx[d], 2 * d);
-                pu_matrix_coefs.fill(-1.0 / dx[d], 2 * d + 1);
-            }
-        }
-
-        // Data structures required to set physical boundary conditions.
-        const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
-            PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
-        const int n_physical_codim1_boxes = physical_codim1_boxes.size();
-
-        // Modify matrix coefficients to account for physical boundary
-        // conditions along boundaries which ARE NOT aligned with the data axis.
-        //
-        // NOTE: It important to set these values first to avoid problems at
-        // corners in the physical domain.  In particular, since Dirichlet
-        // boundary conditions for values located on the physical boundary
-        // override all other boundary conditions, we set those values last.
-        for (unsigned int axis = 0; axis < NDIM; ++axis)
-        {
-            for (int n = 0; n < n_physical_codim1_boxes; ++n)
-            {
-                const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
-                const unsigned int location_index = bdry_box.getLocationIndex();
-                const unsigned int bdry_normal_axis = location_index / 2;
-                const bool is_lower = location_index % 2 == 0;
-
-                if (bdry_normal_axis == axis) continue;
-
-                const Box<NDIM> bc_fill_box =
-                    pgeom->getBoundaryFillBox(bdry_box, patch_box, /* ghost_width_to_fill */ IntVector<NDIM>(1));
-                const BoundaryBox<NDIM> trimmed_bdry_box =
-                    PhysicalBoundaryUtilities::trimBoundaryCodim1Box(bdry_box, *patch);
-                const Box<NDIM> bc_coef_box = compute_tangential_extension(
-                    PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box), axis);
-
-                Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
-                Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
-                Pointer<ArrayData<NDIM, double>> gcoef_data;
-
-                // Temporarily shift the patch geometry so that boundary conditions are set at the correct spatial
-                // locations.
-                std::array<double, NDIM> shift{};
-                shift[axis] = -0.5 * dx[axis];
-
-                // Set the boundary condition coefficients.
-                {
-                    const IBTK::detail::ScopedShiftedPatchGeometry shifted_geometry(*patch, shift);
-                    static const bool homogeneous_bc = true;
-                    auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(u_bc_coefs[axis]);
-                    if (extended_bc_coef)
-                    {
-                        extended_bc_coef->clearTargetPatchDataIndex();
-                        extended_bc_coef->setHomogeneousBc(homogeneous_bc);
-                    }
-                    u_bc_coefs[axis]->setBcCoefs(
-                        acoef_data, bcoef_data, gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
-                    if (gcoef_data && homogeneous_bc && !extended_bc_coef)
-                    {
-                        gcoef_data->fillAll(0.0);
-                    }
-                }
-
-                // Modify the matrix coefficients to account for homogeneous
-                // boundary conditions.
-                for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
-                {
-                    const hier::Index<NDIM>& i = bc();
-                    const double& a = (*acoef_data)(i, 0);
-                    const double& b = (*bcoef_data)(i, 0);
-                    hier::Index<NDIM> i_intr = i;
-                    if (is_lower)
-                    {
-                        i_intr(bdry_normal_axis) += 0;
-                    }
-                    else
-                    {
-                        i_intr(bdry_normal_axis) -= 1;
-                    }
-                    const SideIndex<NDIM> i_s(i_intr, axis, SideIndex<NDIM>::Lower);
-
-                    if (detail::classify_velocity_bc(a, b) == detail::VelocityBcType::VELOCITY)
-                    {
-                        if (is_lower)
-                        {
-                            uu_matrix_coefs(i_s, 0) -= uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1);
-                            uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) = 0.0;
-                        }
-                        else
-                        {
-                            uu_matrix_coefs(i_s, 0) -= uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
-                            uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
-                        }
-                    }
-                    else
-                    {
-                        // A traction condition prescribes the normal derivative of a tangential velocity
-                        // component, so the ghost value is the interior value plus boundary data. Add the ghost
-                        // coefficient to the diagonal.
-                        if (is_lower)
-                        {
-                            uu_matrix_coefs(i_s, 0) += uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1);
-                            uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) = 0.0;
-                        }
-                        else
-                        {
-                            uu_matrix_coefs(i_s, 0) += uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
-                            uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Modify matrix coefficients to account for physical boundary
-        // conditions along boundaries which ARE aligned with the data axis.
-        //
-        // NOTE: It important to set these values last to avoid problems at corners
-        // in the physical domain.  In particular, since Dirichlet boundary
-        // conditions for values located on the physical boundary override all other
-        // boundary conditions, we set those values last.
-        for (unsigned int axis = 0; axis < NDIM; ++axis)
-        {
-            for (int n = 0; n < n_physical_codim1_boxes; ++n)
-            {
-                const BoundaryBox<NDIM>& bdry_box = physical_codim1_boxes[n];
-                const unsigned int location_index = bdry_box.getLocationIndex();
-                const unsigned int bdry_normal_axis = location_index / 2;
-                const bool is_lower = location_index % 2 == 0;
-
-                if (bdry_normal_axis != axis) continue;
-
-                const Box<NDIM> bc_fill_box =
-                    pgeom->getBoundaryFillBox(bdry_box, patch_box, /* ghost_width_to_fill */ IntVector<NDIM>(1));
-                const BoundaryBox<NDIM> trimmed_bdry_box =
-                    PhysicalBoundaryUtilities::trimBoundaryCodim1Box(bdry_box, *patch);
-                const Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_bdry_box);
-
-                Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
-                Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
-                Pointer<ArrayData<NDIM, double>> gcoef_data;
-
-                // Set the boundary condition coefficients.
-                static const bool homogeneous_bc = true;
-                auto extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(u_bc_coefs[axis]);
-                if (extended_bc_coef)
-                {
-                    extended_bc_coef->clearTargetPatchDataIndex();
-                    extended_bc_coef->setHomogeneousBc(homogeneous_bc);
-                }
-                u_bc_coefs[axis]->setBcCoefs(
-                    acoef_data, bcoef_data, gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
-                if (gcoef_data && homogeneous_bc && !extended_bc_coef) gcoef_data->fillAll(0.0);
-
-                Pointer<ArrayData<NDIM, double>> p_acoef_data, p_bcoef_data;
-                if (p_bc_coef)
-                {
-                    p_acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
-                    p_bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
-                    Pointer<ArrayData<NDIM, double>> p_gcoef_data;
-                    auto extended_p_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(p_bc_coef);
-                    if (extended_p_bc_coef)
-                    {
-                        extended_p_bc_coef->clearTargetPatchDataIndex();
-                        extended_p_bc_coef->setHomogeneousBc(homogeneous_bc);
-                    }
-                    p_bc_coef->setBcCoefs(
-                        p_acoef_data, p_bcoef_data, p_gcoef_data, nullptr, *patch, trimmed_bdry_box, data_time);
-                }
-
-                // Modify the matrix coefficients to account for homogeneous
-                // boundary conditions.
-                for (Box<NDIM>::Iterator bc(bc_coef_box); bc; bc++)
-                {
-                    const hier::Index<NDIM>& i = bc();
-                    const SideIndex<NDIM> i_s(i, axis, SideIndex<NDIM>::Lower);
-                    const double& a = (*acoef_data)(i, 0);
-                    const double& b = (*bcoef_data)(i, 0);
-                    if (detail::classify_velocity_bc(a, b) == detail::VelocityBcType::VELOCITY)
-                    {
-                        uu_matrix_coefs(i_s, 0) = 1.0;
-                        for (int k = 1; k < uu_stencil_sz; ++k)
-                        {
-                            uu_matrix_coefs(i_s, k) = 0.0;
-                        }
-                        for (int k = 0; k < up_stencil_sz; ++k)
-                        {
-                            up_matrix_coefs(i_s, k) = 0.0;
-                        }
-                    }
-                    else
-                    {
-                        if (is_lower)
-                        {
-                            uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) +=
-                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1);
-                            uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) = 0.0;
-                        }
-                        else
-                        {
-                            uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 1) +=
-                                uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2);
-                            uu_matrix_coefs(i_s, 2 * bdry_normal_axis + 2) = 0.0;
-                        }
-
-                        if (p_bc_coef)
-                        {
-                            // Replace the ghost pressure p_G by interior_weight*p_I, with interior pressure p_I. The
-                            // level solver moves the remaining term of p_G, which comes from the boundary data, to the
-                            // right-hand side.
-                            const double h = dx[bdry_normal_axis];
-                            const double p_a = (*p_acoef_data)(i, 0);
-                            const double p_b = (*p_bcoef_data)(i, 0);
-                            const double interior_weight =
-                                linear_robin_scheme.ghostValueWeights(p_a, p_b, h, /*ghost_layer*/ 0)
-                                    .interior_weights[0];
-                            const int ghost_index = is_lower ? 0 : 1;
-                            const int interior_index = is_lower ? 1 : 0;
-                            up_matrix_coefs(i_s, interior_index) += interior_weight * up_matrix_coefs(i_s, ghost_index);
-                            up_matrix_coefs(i_s, ghost_index) = 0.0;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Set matrix coefficients.
-        Pointer<SideData<NDIM, int>> u_dof_index_data = patch->getPatchData(u_dof_index_idx);
-        Pointer<CellData<NDIM, int>> p_dof_index_data = patch->getPatchData(p_dof_index_idx);
-        for (unsigned int axis = 0; axis < NDIM; ++axis)
-        {
-            for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
-            {
-                const CellIndex<NDIM>& ic = b();
-                const SideIndex<NDIM> is(ic, axis, SideIndex<NDIM>::Lower);
-                const int u_dof_index = (*u_dof_index_data)(is);
-                if (UNLIKELY(ilower > u_dof_index || u_dof_index >= iupper)) continue;
-
-                const int u_stencil_sz = uu_stencil_sz + up_stencil_sz;
-                std::vector<double> u_mat_vals(u_stencil_sz);
-                std::vector<int> u_mat_cols(u_stencil_sz);
-
-                u_mat_vals[0] = uu_matrix_coefs(is, 0);
-                u_mat_cols[0] = u_dof_index;
-                for (unsigned int d = 0, uu_stencil_index = 1; d < NDIM; ++d)
-                {
-                    for (int side = 0; side <= 1; ++side, ++uu_stencil_index)
-                    {
-                        u_mat_vals[uu_stencil_index] = uu_matrix_coefs(is, uu_stencil_index);
-                        u_mat_cols[uu_stencil_index] = (*u_dof_index_data)(is + uu_stencil[uu_stencil_index]);
-                    }
-                }
-                for (int side = 0, up_stencil_index = 0; side <= 1; ++side, ++up_stencil_index)
-                {
-                    u_mat_vals[uu_stencil_sz + side] = up_matrix_coefs(is, up_stencil_index);
-                    u_mat_cols[uu_stencil_sz + side] = (*p_dof_index_data)(ic + up_stencil[axis][up_stencil_index]);
-                }
-
-                ierr = MatSetValues(
-                    mat, 1, &u_dof_index, u_stencil_sz, u_mat_cols.data(), u_mat_vals.data(), INSERT_VALUES);
-                IBTK_CHKERRQ(ierr);
-            }
-        }
-
-        for (Box<NDIM>::Iterator b(CellGeometry<NDIM>::toCellBox(patch_box)); b; b++)
-        {
-            const CellIndex<NDIM>& ic = b();
-            const int p_dof_index = (*p_dof_index_data)(ic);
-            if (UNLIKELY(ilower > p_dof_index || p_dof_index >= iupper)) continue;
-
-            const int p_stencil_sz = pu_stencil_sz + 1;
-            std::vector<double> p_mat_vals(p_stencil_sz);
-            std::vector<int> p_mat_cols(p_stencil_sz);
-
-            for (unsigned int axis = 0, pu_stencil_index = 0; axis < NDIM; ++axis)
-            {
-                for (int side = 0; side <= 1; ++side, ++pu_stencil_index)
-                {
-                    p_mat_vals[pu_stencil_index] = pu_matrix_coefs(ic, pu_stencil_index);
-                    p_mat_cols[pu_stencil_index] = (*u_dof_index_data)(
-                        SideIndex<NDIM>(ic + pu_stencil[pu_stencil_index], axis, SideIndex<NDIM>::Lower));
-                }
-            }
-            p_mat_vals[pu_stencil_sz] = 0.0;
-            p_mat_cols[pu_stencil_sz] = p_dof_index;
-
-            ierr =
-                MatSetValues(mat, 1, &p_dof_index, p_stencil_sz, p_mat_cols.data(), p_mat_vals.data(), INSERT_VALUES);
-            IBTK_CHKERRQ(ierr);
-        }
-    }
-
-    // Assemble the matrix.
-    ierr = MatAssemblyBegin(mat, MAT_FINAL_ASSEMBLY);
-    IBTK_CHKERRQ(ierr);
-    ierr = MatAssemblyEnd(mat, MAT_FINAL_ASSEMBLY);
-    IBTK_CHKERRQ(ierr);
+    set_values(mat);
     return;
 } // constructPatchLevelMACStokesOp
 

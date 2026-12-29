@@ -25,10 +25,10 @@
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/LinearSolver.h>
 #include <ibtk/PETScLevelSolver.h>
-#include <ibtk/PETScVecUtilities.h>
 #include <ibtk/PhysicalBoundaryScheme.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/PoissonUtilities.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -53,8 +53,6 @@
 #include <PatchGeometry.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
-#include <RefineAlgorithm.h>
-#include <RefineClasses.h>
 #include <RefineSchedule.h>
 #include <RobinBcCoefStrategy.h>
 #include <SAMRAIVectorReal.h>
@@ -190,6 +188,31 @@ adjust_rhs_for_ghost_pressure(SideData<NDIM, double>& rhs_data,
     }
     return;
 } // adjust_rhs_for_ghost_pressure
+
+// Return whether, on any processor, the boundary data of a velocity boundary condition object on a physical boundary
+// box of a patch of the level depend on the target patch data. This function is collective.
+bool
+velocity_bc_data_depend_on_target_data(const PatchLevel<NDIM>& level,
+                                       const std::vector<RobinBcCoefStrategy<NDIM>*>& U_bc_coefs,
+                                       const double fill_time)
+{
+    bool data_depend_on_target_data = false;
+    for (PatchLevel<NDIM>::Iterator p(level); p && !data_depend_on_target_data; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level.getPatch(p());
+        const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
+            PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(*patch);
+        for (int n = 0; n < physical_codim1_boxes.size() && !data_depend_on_target_data; ++n)
+        {
+            for (unsigned int axis = 0; axis < NDIM && !data_depend_on_target_data; ++axis)
+            {
+                data_depend_on_target_data = IBTK::detail::depends_on_target_patch_data(
+                    U_bc_coefs[axis], *patch, physical_codim1_boxes[n], fill_time);
+            }
+        }
+    }
+    return IBTK_MPI::maxReduction(static_cast<int>(data_depend_on_target_data)) > 0;
+} // velocity_bc_data_depend_on_target_data
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -240,6 +263,16 @@ StaggeredStokesPETScLevelSolver::StaggeredStokesPETScLevelSolver(const std::stri
         var_db->removePatchDataIndex(d_p_nullspace_idx);
     }
     d_p_nullspace_idx = var_db->registerVariableAndContext(d_p_nullspace_var, d_context, NOGHOST);
+
+    // Construct the variable/index of the velocity that the velocity boundary conditions use.
+    d_u_bc_target_var = new SideVariable<NDIM, double>(object_name + "::u_bc_target_var");
+    if (var_db->checkVariableExists(d_u_bc_target_var->getName()))
+    {
+        d_u_bc_target_var = var_db->getVariable(d_u_bc_target_var->getName());
+        d_u_bc_target_idx = var_db->mapVariableAndContextToIndex(d_u_bc_target_var, d_context);
+        var_db->removePatchDataIndex(d_u_bc_target_idx);
+    }
+    d_u_bc_target_idx = var_db->registerVariableAndContext(d_u_bc_target_var, d_context, SIDEG);
 
     return;
 } // StaggeredStokesPETScLevelSolver
@@ -327,6 +360,18 @@ StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVe
     // Allocate DOF index data.
     if (!d_level->checkAllocated(d_u_dof_index_idx)) d_level->allocatePatchData(d_u_dof_index_idx);
     if (!d_level->checkAllocated(d_p_dof_index_idx)) d_level->allocatePatchData(d_p_dof_index_idx);
+    if (velocity_bc_data_depend_on_target_data(*d_level, d_U_bc_coefs, d_solution_time))
+    {
+        if (!d_level->checkAllocated(d_u_bc_target_idx))
+        {
+            d_level->allocatePatchData(d_u_bc_target_idx);
+        }
+        for (PatchLevel<NDIM>::Iterator p(d_level); p; p++)
+        {
+            Pointer<SideData<NDIM, double>> u_bc_target_data = d_level->getPatch(p())->getPatchData(d_u_bc_target_idx);
+            u_bc_target_data->fillAll(0.0);
+        }
+    }
     StaggeredStokesPETScVecUtilities::constructPatchLevelDOFIndices(
         d_num_dofs_per_proc, d_u_dof_index_idx, d_p_dof_index_idx, d_level);
 
@@ -401,7 +446,6 @@ StaggeredStokesPETScLevelSolver::initializeSolverStateSpecialized(const SAMRAIVe
     const int u_idx = x.getComponentDescriptorIndex(0);
     const int p_idx = x.getComponentDescriptorIndex(1);
     d_data_synch_sched = StaggeredStokesPETScVecUtilities::constructDataSynchSchedule(u_idx, p_idx, d_level);
-    d_ghost_fill_sched = PETScVecUtilities::constructGhostFillSchedule(u_idx, d_level);
     return;
 } // initializeSolverStateSpecialized
 
@@ -411,6 +455,10 @@ StaggeredStokesPETScLevelSolver::deallocateSolverStateSpecialized()
     // Deallocate DOF index data.
     if (d_level->checkAllocated(d_u_dof_index_idx)) d_level->deallocatePatchData(d_u_dof_index_idx);
     if (d_level->checkAllocated(d_p_dof_index_idx)) d_level->deallocatePatchData(d_p_dof_index_idx);
+    if (d_level->checkAllocated(d_u_bc_target_idx))
+    {
+        d_level->deallocatePatchData(d_u_bc_target_idx);
+    }
     return;
 } // deallocateSolverStateSpecialized
 
@@ -443,15 +491,6 @@ StaggeredStokesPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
     const int u_idx = x.getComponentDescriptorIndex(0);
     const int p_idx = x.getComponentDescriptorIndex(1);
 
-    // Fill the velocity ghost values that lie in other patches of the level, including across periodic boundaries:
-    // the traction boundary condition objects read the normal velocity of x at adjacent sides.
-    Pointer<RefineClasses<NDIM>> ghost_fill_config = d_ghost_fill_sched->getEquivalenceClasses();
-    RefineAlgorithm<NDIM> ghost_fill_alg;
-    ghost_fill_alg.registerRefine(u_idx, u_idx, u_idx, nullptr);
-    ghost_fill_alg.resetSchedule(d_ghost_fill_sched);
-    d_ghost_fill_sched->fillData(0.0);
-    d_ghost_fill_sched->reset(ghost_fill_config);
-
     if (d_initial_guess_nonzero)
     {
         copyToPETScVec(petsc_x, x);
@@ -477,16 +516,6 @@ StaggeredStokesPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
         f_adj_data->copy(*f_data);
         h_adj_data->copy(*h_data);
         const bool at_physical_bdry = pgeom->intersectsPhysicalBoundary();
-        // TODO: should we be using target data idx's here?
-        StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
-            d_U_bc_coefs, d_P_bc_coef, u_idx, p_idx, d_homogeneous_bc);
-        if (at_physical_bdry)
-        {
-            PoissonUtilities::adjustRHSAtPhysicalBoundary(
-                *f_adj_data, patch, d_U_problem_coefs, d_U_bc_coefs, d_solution_time, d_homogeneous_bc);
-            adjust_rhs_for_ghost_pressure(
-                *f_adj_data, *patch, d_U_bc_coefs, d_P_bc_coef, d_solution_time, d_homogeneous_bc);
-        }
         const Array<BoundaryBox<NDIM>> empty_bdry_boxes;
         const Array<BoundaryBox<NDIM>>& type_1_cf_bdry = level_zero ?
                                                              empty_bdry_boxes :
@@ -497,8 +526,56 @@ StaggeredStokesPETScLevelSolver::setupKSPVecs(Vec& petsc_x,
                                                              d_cf_boundary->getBoundaries(patch->getPatchNumber(),
                                                                                           /* boundary type */ 2);
         const bool at_cf_bdry = type_1_cf_bdry.size() > 0;
+
+        // Because the matrix contains the dependence of TRACTION conditions on the normal velocity, the boundary
+        // condition objects use zero velocities, except in coarse-fine ghost cells, where they use the solution vector.
+        // If no boundary data depend on the velocity, the scratch velocity does not exist and is never read.
+        const bool has_u_bc_target = d_level->checkAllocated(d_u_bc_target_idx);
+        StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
+            d_U_bc_coefs, d_P_bc_coef, has_u_bc_target ? d_u_bc_target_idx : u_idx, p_idx, d_homogeneous_bc);
+        if (at_physical_bdry)
+        {
+            const bool set_u_bc_target_at_cf_bdry = has_u_bc_target && at_cf_bdry;
+            Pointer<SideData<NDIM, double>> u_bc_target_data;
+            if (has_u_bc_target)
+            {
+                u_bc_target_data = patch->getPatchData(d_u_bc_target_idx);
+            }
+            if (set_u_bc_target_at_cf_bdry)
+            {
+                // Copy the solution into the faces of the ghost cells of the coarse-fine boundary that no DOF
+                // represents.
+                Pointer<SideData<NDIM, int>> u_dof_index_data = patch->getPatchData(d_u_dof_index_idx);
+                for (int n = 0; n < type_1_cf_bdry.size(); ++n)
+                {
+                    const Box<NDIM> cf_ghost_box = type_1_cf_bdry[n].getBox() * u_bc_target_data->getGhostBox();
+                    for (unsigned int axis = 0; axis < NDIM; ++axis)
+                    {
+                        for (Box<NDIM>::Iterator b(cf_ghost_box); b; b++)
+                        {
+                            const SideIndex<NDIM> is(b(), axis, SideIndex<NDIM>::Lower);
+                            if ((*u_dof_index_data)(is) < 0)
+                            {
+                                (*u_bc_target_data)(is) = (*u_data)(is);
+                            }
+                        }
+                    }
+                }
+            }
+            PoissonUtilities::adjustRHSAtPhysicalBoundary(
+                *f_adj_data, patch, d_U_problem_coefs, d_U_bc_coefs, d_solution_time, d_homogeneous_bc);
+            if (set_u_bc_target_at_cf_bdry)
+            {
+                u_bc_target_data->fillAll(0.0);
+            }
+            adjust_rhs_for_ghost_pressure(
+                *f_adj_data, *patch, d_U_bc_coefs, d_P_bc_coef, d_solution_time, d_homogeneous_bc);
+        }
         if (at_cf_bdry)
         {
+            // The coarse-fine adjustment evaluates the boundary condition objects with the solution vector.
+            StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(
+                d_U_bc_coefs, d_P_bc_coef, u_idx, p_idx, d_homogeneous_bc);
             PoissonUtilities::adjustRHSAtCoarseFineBoundary(*f_adj_data,
                                                             *u_data,
                                                             patch,

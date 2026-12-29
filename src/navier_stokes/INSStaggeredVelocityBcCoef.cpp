@@ -23,6 +23,7 @@
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/private/depends_on_target_patch_data.h>
+#include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/MathUtilities.h>
 #include <tbox/Pointer.h>
@@ -31,6 +32,7 @@
 #include <ArrayData.h>
 #include <BoundaryBox.h>
 #include <Box.h>
+#include <BoxArray.h>
 #include <Index.h>
 #include <IntVector.h>
 #include <Patch.h>
@@ -211,6 +213,43 @@ INSStaggeredVelocityBcCoef::requiresTwoGhostLayers(const Patch<NDIM>& patch, con
            detail::has_nonzero_robin_b(
                d_bc_coefs[d_comp_idx], d_comp_idx, patch, bdry_box, d_fluid_solver->getIntegratorTime());
 } // requiresTwoGhostLayers
+
+std::vector<std::vector<std::pair<SideIndex<NDIM>, double>>>
+INSStaggeredVelocityBcCoef::getTractionStencils(const Patch<NDIM>& patch,
+                                                const BoundaryBox<NDIM>& bdry_box,
+                                                const Box<NDIM>& bc_coef_box,
+                                                const Box<NDIM>& ghost_box,
+                                                const double fill_time) const
+{
+    std::vector<std::vector<std::pair<SideIndex<NDIM>, double>>> stencils(bc_coef_box.size());
+    const unsigned int location_index = bdry_box.getLocationIndex();
+    const unsigned int bdry_normal_axis = location_index / 2;
+    if (d_traction_bc_type != TRACTION || d_comp_idx == bdry_normal_axis)
+    {
+        return stencils;
+    }
+    if (!d_fluid_solver->getPatchHierarchy())
+    {
+        TBOX_ERROR("INSStaggeredVelocityBcCoef::getTractionStencils():\n"
+                   << "  the fluid solver has no patch hierarchy\n"
+                   << "  call initializePatchHierarchy() on the fluid solver before applying these boundary "
+                      "conditions\n");
+    }
+    const BoxArray<NDIM> domain = IBTK::detail::get_periodic_physical_domain(
+        d_fluid_solver->getPatchHierarchy()->getGridGeometry(), patch.getPatchGeometry()->getRatio());
+    detail::NormalVelocityPatch normal_velocity_patch(patch, bdry_normal_axis, d_comp_idx);
+    for (Box<NDIM>::Iterator it(bc_coef_box); it; it++)
+    {
+        stencils[bc_coef_box.offset(it())] = detail::get_traction_stencil(it(),
+                                                                          location_index % 2 == 0,
+                                                                          d_bc_coefs[bdry_normal_axis],
+                                                                          normal_velocity_patch,
+                                                                          domain,
+                                                                          ghost_box,
+                                                                          fill_time);
+    }
+    return stencils;
+} // getTractionStencils
 
 void
 INSStaggeredVelocityBcCoef::setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,

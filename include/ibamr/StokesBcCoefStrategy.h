@@ -25,10 +25,25 @@
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 
+#include <SideIndex.h>
+
+#include <utility>
+#include <vector>
+
 namespace IBAMR
 {
 class StokesSpecifications;
 } // namespace IBAMR
+namespace SAMRAI
+{
+namespace hier
+{
+template <int DIM>
+class BoundaryBox;
+template <int DIM>
+class Patch;
+} // namespace hier
+} // namespace SAMRAI
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 
@@ -97,6 +112,28 @@ public:
      * \brief Get the type of traction boundary conditions.
      */
     virtual TractionBcType getTractionBcType() const;
+
+    /*!
+     * \brief Return, for each face of \a bc_coef_box (indexed by its Box::offset()), the normal velocities on which the
+     * inhomogeneous coefficient \f$ \gamma \f$ of the tangential TRACTION condition depends, as side indices each
+     * with the derivative of \f$ \gamma \f$ with respect to that velocity, for linear interpolation of the velocity
+     * ghost values at the boundary. The derivative of a repeated index is the sum of its entries.
+     *
+     * \param patch  Patch with the geometry that setBcCoefs() requires for this component.
+     * \param bdry_box  Boundary box of the faces.
+     * \param bc_coef_box  Faces, in the index space of the Robin coefficients, at which the traction is prescribed.
+     * \param ghost_box  Ghost box of the data that the returned side indices refer to.
+     * \param fill_time  Time at which the boundary conditions are evaluated.
+     *
+     * \note The default returns empty stencils for PSEUDO_TRACTION, which does not depend on the normal velocity, and
+     * stops with an error for TRACTION.
+     */
+    virtual std::vector<std::vector<std::pair<SAMRAI::pdat::SideIndex<NDIM>, double>>>
+    getTractionStencils(const SAMRAI::hier::Patch<NDIM>& patch,
+                        const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box,
+                        const SAMRAI::hier::Box<NDIM>& bc_coef_box,
+                        const SAMRAI::hier::Box<NDIM>& ghost_box,
+                        double fill_time) const;
 
 protected:
     /*

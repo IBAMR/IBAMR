@@ -197,6 +197,19 @@ public:
     //\}
 
     /*!
+     * \brief Return the TRACTION stencils; they are empty unless this object imposes TRACTION conditions on a
+     * tangential component.
+     *
+     * \see StokesBcCoefStrategy::getTractionStencils
+     */
+    std::vector<std::vector<std::pair<SAMRAI::pdat::SideIndex<NDIM>, double>>>
+    getTractionStencils(const SAMRAI::hier::Patch<NDIM>& patch,
+                        const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box,
+                        const SAMRAI::hier::Box<NDIM>& bc_coef_box,
+                        const SAMRAI::hier::Box<NDIM>& ghost_box,
+                        double fill_time) const override;
+
+    /*!
      * \name Implementation of SAMRAI::solv::RobinBcCoefStrategy interface.
      */
     //\{
