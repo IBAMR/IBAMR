@@ -92,6 +92,11 @@ IBAMR_CONVERT_MD_TO_H(git.md git.h
   "Introduction to using git"
   "How IBAMR uses git for developing new features.")
 
+IBAMR_CONVERT_MD_TO_H(glossary.md glossary.h
+  "glossary"
+  "Glossary"
+  "Definitions of the terms used in IBAMR's documentation, comments, error messages, changelog entries, and pull requests.")
+
 IBAMR_CONVERT_MD_TO_H(input-and-restart-databases.md input-and-restart-databases.h
   "databases"
   "Input and Restart Databases"
