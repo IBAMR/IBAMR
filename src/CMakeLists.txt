@@ -245,6 +245,7 @@ IF(${IBAMR_HAVE_LIBMESH})
     IB/IMPMethod.cpp
     IB/MaterialPointSpec.cpp
     IB/MaterialPointSpecFactory.cpp
+    IB/jump_condition_faces.cpp
 
     level_set/FESurfaceDistanceEvaluator.cpp
     )
