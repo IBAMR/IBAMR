@@ -144,6 +144,10 @@ public:
      * \param fill_time            Double simulation time for boundary filling.
      * \param ghost_width_to_fill  Integer vector describing maximum ghost width to fill over
      * all registered scratch components.
+     *
+     * On a patch of the hierarchy, the operator uses the requested extrapolation type. On a temporary patch of a refine
+     * schedule, whose ghost cells beyond the patch the schedule sets only to getRefineOpStencilWidth(), it uses the
+     * type of that width: \p "QUADRATIC" for two, \p "LINEAR" for one, and \p "CONSTANT" for zero.
      */
     void setPhysicalBoundaryConditions(SAMRAI::hier::Patch<NDIM>& patch,
                                        double fill_time,
@@ -154,7 +158,8 @@ public:
      * interpolation operations.  This is needed to determine the correct
      * interpolation data dependencies.
      *
-     * Presently, the refine operator stencil width is zero.
+     * The width is the smaller of the stencil width of the extrapolation type, zero for \p "CONSTANT", one for
+     * \p "LINEAR", and two for \p "QUADRATIC", and the smallest ghost width of the scratch components.
      */
     SAMRAI::hier::IntVector<NDIM> getRefineOpStencilWidth() const override;
 
@@ -230,43 +235,48 @@ private:
 
     /*!
      * \brief The implementation of setPhysicalBoundaryConditions() for
-     * cell-centered quantities.
+     * cell-centered quantities, with the extrapolation of stencil width \a stencil_width.
      */
     void setPhysicalBoundaryConditions_cell(
         SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes);
+        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+        int stencil_width);
 
     /*!
      * \brief The implementation of setPhysicalBoundaryConditions() for
-     * edge-centered quantities.
+     * edge-centered quantities, with the extrapolation of stencil width \a stencil_width.
      */
     void setPhysicalBoundaryConditions_edge(
         SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes);
+        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+        int stencil_width);
 
     /*!
      * \brief The implementation of setPhysicalBoundaryConditions() for
-     * face-centered quantities.
+     * face-centered quantities, with the extrapolation of stencil width \a stencil_width.
      */
     void setPhysicalBoundaryConditions_face(
         SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes);
+        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+        int stencil_width);
 
     /*!
      * \brief The implementation of setPhysicalBoundaryConditions() for
-     * node-centered quantities.
+     * node-centered quantities, with the extrapolation of stencil width \a stencil_width.
      */
     void setPhysicalBoundaryConditions_node(
         SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes);
+        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+        int stencil_width);
 
     /*!
      * \brief The implementation of setPhysicalBoundaryConditions() for
-     * side-centered quantities.
+     * side-centered quantities, with the extrapolation of stencil width \a stencil_width.
      */
     void setPhysicalBoundaryConditions_side(
         SAMRAI::hier::Patch<NDIM>& patch,
-        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes);
+        const std::vector<std::pair<SAMRAI::hier::Box<NDIM>, std::pair<int, int>>>& bdry_fill_boxes,
+        int stencil_width);
 
     /*
      * The patch data indices corresponding to the "scratch" patch data that
@@ -279,6 +289,11 @@ private:
      * "LINEAR", or "QUADRATIC".
      */
     std::string d_extrap_type = "nullptr";
+
+    /*
+     * The stencil width of the extrapolation type.
+     */
+    int d_stencil_width = 0;
 };
 } // namespace IBTK
 

@@ -26,6 +26,8 @@
 #include <CartesianPatchGeometry.h>
 #include <ComponentSelector.h>
 #include <Patch.h>
+#include <PatchDataFactory.h>
+#include <PatchDescriptor.h>
 #include <PatchGeometry.h>
 #include <RobinBcCoefStrategy.h>
 #include <SideData.h>
@@ -33,6 +35,7 @@
 #include <Variable.h>
 #include <VariableDatabase.h>
 
+#include <algorithm>
 #include <array>
 #include <ostream>
 #include <set>
@@ -546,7 +549,17 @@ CartSideRobinPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
 IntVector<NDIM>
 CartSideRobinPhysBdryOp::getRefineOpStencilWidth() const
 {
-    return REFINE_OP_STENCIL_WIDTH;
+    // QUADRATIC interpolation uses g cells beyond the first, in which g is the ghost cell width of the data.
+    int width = REFINE_OP_STENCIL_WIDTH;
+    if (d_type == "QUADRATIC")
+    {
+        Pointer<PatchDescriptor<NDIM>> patch_descriptor = VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor();
+        for (const int patch_data_idx : d_patch_data_indices)
+        {
+            width = std::max(width, patch_descriptor->getPatchDataFactory(patch_data_idx)->getGhostCellWidth().max());
+        }
+    }
+    return IntVector<NDIM>(width);
 } // getRefineOpStencilWidth
 
 void

@@ -1,0 +1,3 @@
+Fixed: IBTK::CartExtrapPhysBdryOp extrapolates on the temporary coarse patches of a refine schedule with the order that the ghost width of its data allows.
+<br>
+(Boyce Griffith, 2026/11/04)

@@ -1,0 +1,3 @@
+Changed: A refine schedule that uses IBTK::CartCellRobinPhysBdryOp or IBTK::CartSideRobinPhysBdryOp stops with an error if its scratch data have fewer ghost cells than the stencil width of the operator beyond the first cell (the ghost width of the data for QUADRATIC interpolation).
+<br>
+(Boyce Griffith, 2026/11/04)
