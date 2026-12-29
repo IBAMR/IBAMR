@@ -213,6 +213,13 @@ c
          ic1 = NINT((X(1,s)+Xshift(1,l)-x_lower(1))/dx(1)-0.5d0)+ilower1
          ic2 = NINT((X(2,s)+Xshift(2,l)-x_lower(2))/dx(2)-0.5d0)+ilower2
 c
+c     Skip the point if its cell lies outside the data, ghost cells
+c     included, as the other kernels trim their stencils to the data.
+c
+         if (ic0 .lt. ilower0-nugc0 .or. ic0 .gt. iupper0+nugc0 .or.
+     &       ic1 .lt. ilower1-nugc1 .or. ic1 .gt. iupper1+nugc1 .or.
+     &       ic2 .lt. ilower2-nugc2 .or. ic2 .gt. iupper2+nugc2) cycle
+c
 c     Spread V onto u.
 c
          do d = 0,depth-1
