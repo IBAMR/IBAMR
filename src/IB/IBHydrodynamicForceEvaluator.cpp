@@ -234,21 +234,11 @@ IBHydrodynamicForceEvaluator::registerStructure(IBTK::Vector3d& box_X_lower,
     if (IBTK_MPI::getRank() == 0)
     {
         const std::string strct_id_str = std::to_string(strct_id);
-
-        if (from_restart)
-        {
-            force_obj.drag_CV_stream = new std::ofstream("Drag_CV_strct_id_" + strct_id_str, std::fstream::app);
-            force_obj.torque_CV_stream = new std::ofstream("Torque_CV_strct_id_" + strct_id_str, std::fstream::app);
-            (force_obj.drag_CV_stream)->precision(10);
-            (force_obj.torque_CV_stream)->precision(10);
-        }
-        else
-        {
-            force_obj.drag_CV_stream = new std::ofstream("Drag_CV_strct_id_" + strct_id_str, std::fstream::out);
-            force_obj.torque_CV_stream = new std::ofstream("Torque_CV_strct_id_" + strct_id_str, std::fstream::out);
-            (force_obj.drag_CV_stream)->precision(10);
-            (force_obj.torque_CV_stream)->precision(10);
-        }
+        const auto file_mode = from_restart ? std::fstream::app : std::fstream::out;
+        force_obj.drag_CV_stream = new std::ofstream("Drag_CV_strct_id_" + strct_id_str, file_mode);
+        force_obj.torque_CV_stream = new std::ofstream("Torque_CV_strct_id_" + strct_id_str, file_mode);
+        (force_obj.drag_CV_stream)->precision(10);
+        (force_obj.torque_CV_stream)->precision(10);
     }
 
     d_hydro_objs[strct_id] = force_obj;

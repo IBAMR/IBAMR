@@ -1720,10 +1720,8 @@ CIBMethod::getFromInput(Pointer<Database> input_db)
         if (IBTK_MPI::getRank() == 0)
         {
             std::string filename = dir_name + "/" + "lambda";
-            if (from_restart)
-                d_lambda_stream.open(filename.c_str(), std::ofstream::app | std::ofstream::out);
-            else
-                d_lambda_stream.open(filename.c_str(), std::ofstream::out);
+            const auto file_mode = from_restart ? std::ofstream::app : std::ofstream::out;
+            d_lambda_stream.open(filename.c_str(), file_mode);
 
             d_lambda_stream.precision(16);
             d_lambda_stream << std::scientific;
