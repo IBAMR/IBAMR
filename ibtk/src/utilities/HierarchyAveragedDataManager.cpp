@@ -91,18 +91,7 @@ HierarchyAveragedDataManager::HierarchyAveragedDataManager(const std::string& ob
     double dt = d_period_length / num_snapshots;
     for (int i = 0; i < num_snapshots; ++i) d_snapshot_time_pts.insert(d_period_start + static_cast<double>(i) * dt);
 
-    commonConstructor(input_db);
-
-    auto restart_manager = RestartManager::getManager();
-    if (register_for_restart)
-    {
-        restart_manager->registerRestartItem(d_object_name, this);
-        auto var_db = VariableDatabase<NDIM>::getDatabase();
-        var_db->registerPatchDataForRestart(d_scratch_idx);
-    }
-
-    bool from_restart = restart_manager->isFromRestart();
-    if (from_restart) getFromRestart();
+    commonConstructor(input_db, register_for_restart);
 }
 
 HierarchyAveragedDataManager::HierarchyAveragedDataManager(const std::string& object_name,
@@ -129,11 +118,11 @@ HierarchyAveragedDataManager::HierarchyAveragedDataManager(const std::string& ob
         if (std::isnan(time_point))
             TBOX_ERROR(d_object_name + "::HierarchyAveragedDataManager(): NaN found in the time point!\n");
     }
-    commonConstructor(input_db);
+    commonConstructor(input_db, register_for_restart);
 }
 
 void
-HierarchyAveragedDataManager::commonConstructor(Pointer<Database> input_db)
+HierarchyAveragedDataManager::commonConstructor(Pointer<Database> input_db, const bool register_for_restart)
 {
     // Get some information from the database
     d_enable_logging = input_db->getBool("enable_logging");
@@ -197,6 +186,21 @@ HierarchyAveragedDataManager::commonConstructor(Pointer<Database> input_db)
             }
         }
     }
+
+    d_register_for_restart = register_for_restart;
+    auto restart_manager = RestartManager::getManager();
+    if (d_register_for_restart)
+    {
+        restart_manager->registerRestartItem(d_object_name, this);
+        auto var_db = VariableDatabase<NDIM>::getDatabase();
+        var_db->registerPatchDataForRestart(d_scratch_idx);
+    }
+    if (restart_manager->isFromRestart()) getFromRestart();
+}
+
+HierarchyAveragedDataManager::~HierarchyAveragedDataManager()
+{
+    if (d_register_for_restart) RestartManager::getManager()->unregisterRestartItem(d_object_name);
 }
 
 void
@@ -354,12 +358,17 @@ HierarchyAveragedDataManager::putToDatabase(Pointer<Database> db)
     int i = 0;
     for (const auto& time : d_snapshot_time_pts)
     {
+        // A time point has no map entries before its first update.
+        const auto steady_it = d_idx_steady_state_map.find(time);
+        const auto updates_it = d_idx_num_updates_map.find(time);
         db->putDouble("time_" + std::to_string(i), time);
-        db->putBool("at_steady_state_" + std::to_string(i), d_idx_steady_state_map.at(time));
-        db->putInteger("num_updates_" + std::to_string(i), d_idx_num_updates_map.at(time));
+        db->putBool("at_steady_state_" + std::to_string(i),
+                    steady_it != d_idx_steady_state_map.end() && steady_it->second);
+        db->putInteger("num_updates_" + std::to_string(i),
+                       updates_it != d_idx_num_updates_map.end() ? updates_it->second : 0);
+        ++i;
     }
 
-    d_snapshot_cache.putToDatabase(db);
     if (d_output_data) db->putInteger("visit_ts", d_visit_ts);
     db->putDouble("period_start", d_period_start);
     db->putDouble("period_end", d_period_end);
@@ -380,10 +389,13 @@ HierarchyAveragedDataManager::getFromRestart()
     int num_snapshots = db->getInteger("num_snapshots");
     for (int i = 0; i < num_snapshots; ++i)
     {
-        double time = db->getDouble("time_" + std::to_string(i));
+        const double time = db->getDouble("time_" + std::to_string(i));
+        const bool at_steady_state = db->getBool("at_steady_state_" + std::to_string(i));
+        const int num_updates = db->getInteger("num_updates_" + std::to_string(i));
         d_snapshot_time_pts.insert(time);
-        d_idx_steady_state_map.insert(std::make_pair(time, db->getBool("at_steady_state_" + std::to_string(i))));
-        d_idx_num_updates_map.insert(std::make_pair(time, db->getInteger("num_updates_" + std::to_string(i))));
+        if (num_updates == 0 && !at_steady_state) continue;
+        d_idx_steady_state_map.insert(std::make_pair(time, at_steady_state));
+        d_idx_num_updates_map.insert(std::make_pair(time, num_updates));
     }
 
     if (d_output_data) d_visit_ts = db->getInteger("visit_ts");
