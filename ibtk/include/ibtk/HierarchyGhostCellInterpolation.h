@@ -43,6 +43,7 @@
 
 namespace IBTK
 {
+class RobinPhysBdryPatchStrategy;
 namespace detail
 {
 class CoarseFineGhostFill;
@@ -208,7 +209,8 @@ public:
             bool consistent_type_2_bdry,
             const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& robin_bc_coefs,
             SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> fill_pattern = nullptr,
-            const std::string& phys_bdry_type = "LINEAR")
+            const std::string& phys_bdry_type = "LINEAR",
+            RobinPhysBdryPatchStrategy* sc_phys_bdry_op = nullptr)
             : d_dst_data_idx(dst_data_idx),
               d_src_data_idx(src_data_idx),
               d_refine_op_name(refine_op_name),
@@ -222,7 +224,8 @@ public:
               d_consistent_type_2_bdry(consistent_type_2_bdry),
               d_robin_bc_coefs(robin_bc_coefs),
               d_fill_pattern(fill_pattern ? fill_pattern : new SAMRAI::xfer::BoxGeometryFillPattern<NDIM>()),
-              d_phys_bdry_type(phys_bdry_type)
+              d_phys_bdry_type(phys_bdry_type),
+              d_sc_phys_bdry_op(sc_phys_bdry_op)
         {
             // intentionally blank
             return;
@@ -246,7 +249,8 @@ public:
               d_consistent_type_2_bdry(from.d_consistent_type_2_bdry),
               d_robin_bc_coefs(from.d_robin_bc_coefs),
               d_fill_pattern(from.d_fill_pattern),
-              d_phys_bdry_type(from.d_phys_bdry_type)
+              d_phys_bdry_type(from.d_phys_bdry_type),
+              d_sc_phys_bdry_op(from.d_sc_phys_bdry_op)
         {
             // intentionally blank
             return;
@@ -276,6 +280,7 @@ public:
                 d_robin_bc_coefs = that.d_robin_bc_coefs;
                 d_fill_pattern = that.d_fill_pattern;
                 d_phys_bdry_type = that.d_phys_bdry_type;
+                d_sc_phys_bdry_op = that.d_sc_phys_bdry_op;
             }
             return *this;
         } // operator=
@@ -318,6 +323,12 @@ public:
         std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_robin_bc_coefs;
         SAMRAI::tbox::Pointer<SAMRAI::xfer::VariableFillPattern<NDIM>> d_fill_pattern;
         std::string d_phys_bdry_type;
+
+        /*!
+         * Operator, owned by another object, that sets the physical boundary values of side-centered data in place of
+         * the Robin fill. Only the constructor that takes sc_phys_bdry_op sets it. Null selects the Robin fill.
+         */
+        RobinPhysBdryPatchStrategy* d_sc_phys_bdry_op = nullptr;
     };
 
     /*!

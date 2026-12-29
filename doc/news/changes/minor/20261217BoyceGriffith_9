@@ -1,0 +1,3 @@
+Deprecated: The constructors, allocate_operator() functions, and IBAMR::INSStaggeredConvectiveOperatorManager::allocateOperator() and registerOperatorFactoryFunction() overloads of the IBAMR::INSStaggered convective operators that take the Robin boundary condition objects of the velocity, and IBAMR::INSVCStaggeredConservativeMassMomentumRKIntegrator::setSideCenteredVelocityBoundaryConditions(). They keep the Robin fill. Use the overloads that take the operator from IBAMR::INSHierarchyIntegrator::getDivergenceFreeVelocityPhysBdryOp(), and setSideCenteredVelocityPhysBdryOp().
+<br>
+(Boyce Griffith, 2026/12/17)

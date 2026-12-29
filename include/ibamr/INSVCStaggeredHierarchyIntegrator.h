@@ -178,9 +178,11 @@ public:
      * Get the divergence-free velocity boundary operator. It sets the velocity ghost values outside the physical
      * boundaries so that each ghost cell has zero discrete divergence, or the divergence of the adjacent interior cell
      * if a velocity divergence function is registered. The integrator owns the operator and creates it at the first
-     * call, from the registered velocity boundary conditions and the interpolated viscosity, so call this after
-     * registerPhysicalBoundaryConditions() and initializeHierarchyIntegrator(). Callers share the operator: each sets
-     * its patch data index and homogeneous flag before each use and restores them afterwards.
+     * call, from the registered velocity boundary conditions, so call this after registerPhysicalBoundaryConditions().
+     * The convective operator takes the operator when it is created, before the interpolated viscosity exists, so
+     * initializeHierarchyIntegrator() initializes the operator with the viscosity after it registers it. A fill
+     * before then stops with an error. Callers share the operator: each sets its patch data index and homogeneous
+     * flag before each use and restores them afterwards.
      */
     IBTK::RobinPhysBdryPatchStrategy* getDivergenceFreeVelocityPhysBdryOp() override;
 
@@ -433,6 +435,16 @@ public:
     } // getOldVelocityVariable
 
 protected:
+    /*!
+     * Return the ghost width of the velocity that the convective operator or integrator fills through the
+     * divergence-free velocity boundary operator, which
+     * INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator() gives the interpolated viscosity. The default
+     * returns ConvectiveOperator::getVelocityGhostWidth() of the convective operator, or zero if there is none.
+     * INSVCStaggeredConservativeHierarchyIntegrator, which has no convective operator, overrides it to return the
+     * width of its mass and momentum integrator.
+     */
+    virtual SAMRAI::hier::IntVector<NDIM> getConvectiveVelocityGhostWidth() const;
+
     /*!
      * \brief Set d_mu_linear_op_idx and d_mu_interp_linear_op_idx from the viscosity with patch data index mu_idx at
      * time, including the ghost values of the interpolated viscosity inside the domain.

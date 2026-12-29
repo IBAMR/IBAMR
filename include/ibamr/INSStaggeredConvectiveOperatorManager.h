@@ -30,6 +30,10 @@
 #include <string>
 #include <vector>
 
+namespace IBTK
+{
+class RobinPhysBdryPatchStrategy;
+} // namespace IBTK
 namespace SAMRAI
 {
 namespace solv
@@ -81,8 +85,22 @@ public:
     static void freeManager();
 
     /*!
-     * Allocate a new INSStaggeredConvectiveOperator object of the specified type.
+     * Allocate a new INSStaggeredConvectiveOperator object of the specified type. The caller owns the non-null operator
+     * u_phys_bdry_op, which fills the velocity ghost values at physical boundaries.
      */
+    SAMRAI::tbox::Pointer<ConvectiveOperator> allocateOperator(const std::string& operator_type,
+                                                               const std::string& operator_object_name,
+                                                               SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                                                               ConvectiveDifferencingType difference_form,
+                                                               IBTK::RobinPhysBdryPatchStrategy* u_phys_bdry_op) const;
+
+    /*!
+     * Allocate a new INSStaggeredConvectiveOperator object of the specified type that fills the velocity ghost values
+     * at physical boundaries with the Robin coefficients bc_coefs.
+     *
+     * \deprecated Use the function that takes the velocity boundary operator of the fluid solver.
+     */
+    IBTK_DEPRECATED("Use the function that takes the velocity boundary operator of the fluid solver.")
     SAMRAI::tbox::Pointer<ConvectiveOperator>
     allocateOperator(const std::string& operator_type,
                      const std::string& operator_object_name,
@@ -91,7 +109,20 @@ public:
                      const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs) const;
 
     /*!
-     * Typedef for functions to construct cell-centered ConvectiveOperators.
+     * Typedef for functions to construct staggered-grid ConvectiveOperators that fill the velocity ghost values at
+     * physical boundaries with the velocity boundary operator of the fluid solver.
+     */
+    using PhysBdryOpOperatorMaker =
+        SAMRAI::tbox::Pointer<ConvectiveOperator> (*)(const std::string& operator_object_name,
+                                                      SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                                                      ConvectiveDifferencingType difference_form,
+                                                      IBTK::RobinPhysBdryPatchStrategy* u_phys_bdry_op);
+
+    /*!
+     * Typedef for functions to construct staggered-grid ConvectiveOperators that fill the velocity ghost values at
+     * physical boundaries with Robin coefficients.
+     *
+     * \deprecated Use PhysBdryOpOperatorMaker.
      */
     using OperatorMaker = SAMRAI::tbox::Pointer<ConvectiveOperator> (*)(
         const std::string& operator_object_name,
@@ -102,6 +133,15 @@ public:
     /*!
      * Register a operator factory function with the operator manager class.
      */
+    void registerOperatorFactoryFunction(const std::string& operator_type, PhysBdryOpOperatorMaker operator_maker);
+
+    /*!
+     * Register a operator factory function that takes Robin coefficients with the operator manager class. The
+     * operator type then has no factory function that takes the velocity boundary operator.
+     *
+     * \deprecated Use the overload that takes a PhysBdryOpOperatorMaker.
+     */
+    IBTK_DEPRECATED("Use the overload that takes a PhysBdryOpOperatorMaker.")
     void registerOperatorFactoryFunction(const std::string& operator_type, OperatorMaker operator_maker);
 
 protected:
@@ -147,7 +187,8 @@ private:
     /*!
      * Mapping from operator type names to operator maker functions.
      */
-    std::map<std::string, OperatorMaker> d_operator_maker_map;
+    std::map<std::string, PhysBdryOpOperatorMaker> d_operator_maker_map;
+    std::map<std::string, OperatorMaker> d_bc_coefs_operator_maker_map;
 };
 } // namespace IBAMR
 

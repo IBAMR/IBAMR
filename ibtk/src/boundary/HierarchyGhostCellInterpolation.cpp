@@ -15,6 +15,7 @@
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/RefinePatchStrategySet.h>
+#include <ibtk/RobinPhysBdryPatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
 #include <ibtk/private/PhysicalBoundaryGhostFill.h>
@@ -172,6 +173,27 @@ group_components(const std::vector<HierarchyGhostCellInterpolation::Interpolatio
     }
     return groups;
 } // group_components
+
+// Stop with an error if the transaction component has a physical boundary operator but its destination is not
+// side-centered double precision data, to which the operator applies.
+void
+check_phys_bdry_op_destination(const HierarchyGhostCellInterpolation::InterpolationTransactionComponent& comp,
+                               const unsigned int comp_idx,
+                               const std::string& function_name)
+{
+    if (!comp.d_sc_phys_bdry_op) return;
+    Pointer<Variable<NDIM>> var;
+    VariableDatabase<NDIM>::getDatabase()->mapIndexToVariable(comp.d_dst_data_idx, var);
+    if (!Pointer<SideVariable<NDIM, double>>(var))
+    {
+        TBOX_ERROR("HierarchyGhostCellInterpolation::" << function_name << "():\n"
+                                                       << "  transaction component " << comp_idx
+                                                       << " has a physical boundary operator, but its destination is "
+                                                          "not side-centered double precision data\n"
+                                                       << "  the operator applies to side-centered data only\n");
+    }
+    return;
+} // check_phys_bdry_op_destination
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -311,6 +333,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     {
         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
         const int src_data_idx = d_transaction_comps[comp_idx].d_src_data_idx;
+        check_phys_bdry_op_destination(d_transaction_comps[comp_idx], comp_idx, "initializeOperatorState");
         const std::string& phys_bdry_type = d_transaction_comps[comp_idx].d_phys_bdry_type;
         Pointer<Variable<NDIM>> var;
         var_db->mapIndexToVariable(src_data_idx, var);
@@ -424,7 +447,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         {
             if (robin_bc_coef) null_bc_coefs = false;
         }
-        if (!null_bc_coefs && (cc_var || sc_var))
+        if (!null_bc_coefs && (cc_var || (sc_var && !d_transaction_comps[comp_idx].d_sc_phys_bdry_op)))
         {
 #if !defined(NDEBUG)
             TBOX_ASSERT(!sc_var || robin_bc_coefs.size() % NDIM == 0);
@@ -538,6 +561,18 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                        << "  new transaction component " << comp_idx << " sets use_cf_bdry_interpolation to "
                        << std::boolalpha << new_comp.d_use_cf_bdry_interpolation
                        << ", but initializeOperatorState() set it to " << old_comp.d_use_cf_bdry_interpolation << "\n"
+                       << "  call initializeOperatorState() with the new transaction components instead\n");
+        }
+
+        check_phys_bdry_op_destination(new_comp, comp_idx, "resetTransactionComponents");
+
+        // A reset must not remove the operator: initializeOperatorState() sets up the Robin fill of a side-centered
+        // component only if the component has no physical boundary operator.
+        if (d_transaction_comps[comp_idx].d_sc_phys_bdry_op && !transaction_comps[comp_idx].d_sc_phys_bdry_op)
+        {
+            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                       << "  new transaction component " << comp_idx
+                       << " has no physical boundary operator, unlike the current one\n"
                        << "  call initializeOperatorState() with the new transaction components instead\n");
         }
     }
@@ -814,6 +849,16 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
                         const IntVector<NDIM>& ghost_width_to_fill =
                             patch->getPatchData(dst_data_idx)->getGhostCellWidth();
                         d_robin_fills[comp_idx]->setPhysicalBoundaryConditions(*patch, fill_time, ghost_width_to_fill);
+                    }
+                    else if (RobinPhysBdryPatchStrategy* const sc_phys_bdry_op =
+                                 d_transaction_comps[comp_idx].d_sc_phys_bdry_op)
+                    {
+                        const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
+                        const IntVector<NDIM>& ghost_width_to_fill =
+                            patch->getPatchData(dst_data_idx)->getGhostCellWidth();
+                        sc_phys_bdry_op->setPatchDataIndex(dst_data_idx);
+                        sc_phys_bdry_op->setHomogeneousBc(d_homogeneous_bc);
+                        sc_phys_bdry_op->setPhysicalBoundaryConditions(*patch, fill_time, ghost_width_to_fill);
                     }
                 }
             }

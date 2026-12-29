@@ -21,7 +21,6 @@
 #include <ibamr/config.h>
 
 #include <ibamr/ConvectiveOperator.h>
-#include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/ibamr_enums.h>
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -37,6 +36,10 @@
 #include <string>
 #include <vector>
 
+namespace IBTK
+{
+class RobinPhysBdryPatchStrategy;
+} // namespace IBTK
 namespace SAMRAI
 {
 namespace solv
@@ -68,6 +71,18 @@ public:
     INSStaggeredCenteredConvectiveOperator(std::string object_name,
                                            SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
                                            ConvectiveDifferencingType difference_form,
+                                           IBTK::RobinPhysBdryPatchStrategy* u_phys_bdry_op);
+
+    /*!
+     * \brief Class constructor that fills the velocity ghost values at physical boundaries with the Robin
+     * coefficients bc_coefs.
+     *
+     * \deprecated Use the constructor that takes the divergence-free velocity boundary operator of the fluid solver.
+     */
+    IBTK_DEPRECATED("Use the constructor that takes the velocity boundary operator of the fluid solver.")
+    INSStaggeredCenteredConvectiveOperator(std::string object_name,
+                                           SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                                           ConvectiveDifferencingType difference_form,
                                            std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> bc_coefs);
 
     /*!
@@ -83,6 +98,22 @@ public:
     allocate_operator(const std::string& object_name,
                       SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
                       ConvectiveDifferencingType difference_form,
+                      IBTK::RobinPhysBdryPatchStrategy* u_phys_bdry_op)
+    {
+        return new INSStaggeredCenteredConvectiveOperator(object_name, input_db, difference_form, u_phys_bdry_op);
+    } // allocate_operator
+
+    /*!
+     * \brief Static function to construct an INSStaggeredCenteredConvectiveOperator that fills the velocity ghost
+     * values at physical boundaries with the Robin coefficients bc_coefs.
+     *
+     * \deprecated Use the function that takes the divergence-free velocity boundary operator of the fluid solver.
+     */
+    IBTK_DEPRECATED("Use the function that takes the velocity boundary operator of the fluid solver.")
+    static SAMRAI::tbox::Pointer<ConvectiveOperator>
+    allocate_operator(const std::string& object_name,
+                      SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                      ConvectiveDifferencingType difference_form,
                       const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs)
     {
         return new INSStaggeredCenteredConvectiveOperator(object_name, input_db, difference_form, bc_coefs);
@@ -92,6 +123,12 @@ public:
      * \brief Compute the action of the convective operator.
      */
     void applyConvectiveOperator(int U_idx, int N_idx) override;
+
+    /*!
+     * \brief Return the ghost width of the velocity that this operator fills through the divergence-free velocity
+     * boundary operator.
+     */
+    SAMRAI::hier::IntVector<NDIM> getVelocityGhostWidth() const override;
 
     /*!
      * \name General operator functionality.
@@ -146,6 +183,15 @@ public:
 
 private:
     /*!
+     * \brief Class constructor that the public constructors share.
+     */
+    INSStaggeredCenteredConvectiveOperator(std::string object_name,
+                                           SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
+                                           ConvectiveDifferencingType difference_form,
+                                           IBTK::RobinPhysBdryPatchStrategy* u_phys_bdry_op,
+                                           std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> bc_coefs);
+
+    /*!
      * \brief Default constructor.
      *
      * \note This constructor is not implemented and should not be used.
@@ -172,11 +218,12 @@ private:
      */
     INSStaggeredCenteredConvectiveOperator& operator=(const INSStaggeredCenteredConvectiveOperator& that) = delete;
 
-    // Boundary condition helper object.
-    SAMRAI::tbox::Pointer<StaggeredStokesPhysicalBoundaryHelper> d_bc_helper;
+    // Operator of the fluid solver that fills the velocity ghost values at physical boundaries, or null if the
+    // deprecated constructor chose the Robin fill with d_bc_coefs.
+    IBTK::RobinPhysBdryPatchStrategy* const d_u_phys_bdry_op;
+    std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_bc_coefs;
 
     // Cached communications operators.
-    std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> d_bc_coefs;
     std::string d_bdry_extrap_type = "CONSTANT";
     std::vector<IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent> d_transaction_comps;
     SAMRAI::tbox::Pointer<IBTK::HierarchyGhostCellInterpolation> d_hier_bdry_fill;

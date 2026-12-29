@@ -216,7 +216,7 @@ INSVCStaggeredConservativeHierarchyIntegrator::initializeHierarchyIntegrator(
 
     // Set various objects with conservative time integrator.
     Pointer<INSVCStaggeredConservativeMassMomentumRKIntegrator> rho_p_rk_integrator = d_rho_p_integrator;
-    rho_p_rk_integrator->setSideCenteredVelocityBoundaryConditions(d_U_bc_coefs);
+    rho_p_rk_integrator->setSideCenteredVelocityPhysBdryOp(getDivergenceFreeVelocityPhysBdryOp());
     d_rho_p_integrator->setDensityBoundaryConditions(d_rho_sc_bc_coefs);
     if (d_S_fcn) rho_p_rk_integrator->setMassDensitySourceTerm(d_S_fcn);
 
@@ -501,6 +501,13 @@ INSVCStaggeredConservativeHierarchyIntegrator::preprocessIntegrateHierarchy(cons
     executePreprocessIntegrateHierarchyCallbackFcns(current_time, new_time, num_cycles);
     return;
 } // preprocessIntegrateHierarchy
+
+IntVector<NDIM>
+INSVCStaggeredConservativeHierarchyIntegrator::getConvectiveVelocityGhostWidth() const
+{
+    Pointer<INSVCStaggeredConservativeMassMomentumRKIntegrator> rho_p_rk_integrator = d_rho_p_integrator;
+    return rho_p_rk_integrator->getVelocityGhostWidth();
+} // getConvectiveVelocityGhostWidth
 
 void
 INSVCStaggeredConservativeHierarchyIntegrator::integrateHierarchySpecialized(const double current_time,
