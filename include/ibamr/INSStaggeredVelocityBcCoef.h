@@ -74,6 +74,11 @@ namespace IBAMR
  *
  * Dirichlet, true traction, and pseudo-traction boundary conditions are
  * all supported.
+ *
+ * The tangential velocity ghost values at the ends of the ghost box beside a
+ * TRACTION boundary are NaN, because the condition requires normal velocities
+ * outside the ghost box. The fluid solver must have initialized its patch
+ * hierarchy before the coefficients are set.
  */
 class INSStaggeredVelocityBcCoef : public StokesBcCoefStrategy
 {

@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSStaggeredVelocityBcCoef now computes the normal velocity in the TRACTION condition beyond a physical boundary corner from the adjacent boundary value, or by extrapolation along the boundary, instead of clamping its stencil to the patch. The tangential ghost values at the ends of the ghost box beside a TRACTION boundary are NaN.
+<br>
+(Boyce Griffith, 2026/10/01)

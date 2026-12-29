@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/PhysicalBoundaryUtilities.h>
+#include <ibtk/private/periodic_image_offsets.h>
 #include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/Array.h>
@@ -22,6 +23,11 @@
 
 #include <BoundaryBox.h>
 #include <Box.h>
+#include <BoxArray.h>
+#include <BoxList.h>
+#include <GridGeometry.h>
+#include <Index.h>
+#include <IntVector.h>
 #include <Patch.h>
 #include <PatchGeometry.h>
 
@@ -280,6 +286,41 @@ get_extrapolation_stencil_width(const std::string& extrap_type)
                << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC\n");
     return 0;
 } // get_extrapolation_stencil_width
+
+BoxArray<NDIM>
+get_periodic_physical_domain(const Pointer<GridGeometry<NDIM>>& grid_geom, const IntVector<NDIM>& ratio)
+{
+    BoxArray<NDIM> domain = grid_geom->getPhysicalDomain();
+    domain.refine(ratio);
+    BoxList<NDIM> domain_list(domain);
+    for (const IntVector<NDIM>& image_shift : periodic_image_offsets(grid_geom->getPeriodicShift(ratio)))
+    {
+        if (image_shift == IntVector<NDIM>(0))
+        {
+            continue;
+        }
+        BoxArray<NDIM> image_domain = domain;
+        for (int b = 0; b < image_domain.size(); ++b)
+        {
+            image_domain[b].shift(image_shift);
+        }
+        domain_list.unionBoxes(BoxList<NDIM>(image_domain));
+    }
+    return BoxArray<NDIM>(domain_list);
+} // get_periodic_physical_domain
+
+bool
+is_interior_side_cell_in_domain(hier::Index<NDIM> i_face,
+                                const unsigned int bdry_normal_axis,
+                                const bool bdry_is_lower,
+                                const BoxArray<NDIM>& domain)
+{
+    if (!bdry_is_lower)
+    {
+        i_face(bdry_normal_axis) -= 1;
+    }
+    return domain.contains(i_face);
+} // is_interior_side_cell_in_domain
 } // namespace detail
 
 } // namespace IBTK
