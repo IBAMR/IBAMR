@@ -41,6 +41,10 @@ IBTKInit::IBTKInit(int argc, char** argv, MPI_Comm communicator, char* petsc_fil
     NULL_USE(petsc_help);
 #else
     // We need to initialize PETSc.
+    // PETSC_COMM_WORLD may be set only once MPI runs. Otherwise, PETSc starts MPI and uses MPI_COMM_WORLD.
+    int mpi_initialized = 0;
+    MPI_Initialized(&mpi_initialized);
+    if (mpi_initialized) PETSC_COMM_WORLD = communicator;
     PetscInitialize(&argc, &argv, petsc_file, petsc_help);
 #endif
     SAMRAIManager::setMaxNumberPatchDataEntries(2048);
