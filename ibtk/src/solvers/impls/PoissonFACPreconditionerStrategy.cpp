@@ -453,7 +453,9 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
     d_restriction_coarsen_operator = geometry->lookupCoarsenOperator(sol_var, d_restriction_method);
 
     // Set up the coarse-fine ghost values of the error, whose fill ghost width is the width of the stencil of the
-    // operator. The prolongation sets every ghost value.
+    // operator. The prolongation sets every ghost value. The prolongation schedules refer to the set of the coarse-fine
+    // fill and the physical boundary operator by a raw pointer, so a partial reset keeps the set with the schedules of
+    // the levels that it does not reset.
     if (partial_reset)
     {
         d_cf_fill->resetLevels(d_finest_ln, coarsest_reset_ln, finest_reset_ln);
@@ -466,17 +468,16 @@ PoissonFACPreconditionerStrategy::initializeOperatorState(const SAMRAIVectorReal
             d_finest_ln,
             std::vector<detail::CoarseFineGhostFill::ComponentSettings>{
                 { d_scratch_idx, d_cf_scheme, d_op_stencil_fill_pattern, /*has_refine_op*/ true } });
+        std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
+        prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
+        prolongation_refine_patch_strategies.push_back(d_bc_op);
+        d_prolongation_refine_patch_strategy = new RefinePatchStrategySet(
+            prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
     }
 
     // Make space for saving communication schedules.  There is no need to
     // delete the old schedules first because we have deallocated the solver
     // state above.
-    std::vector<RefinePatchStrategy<NDIM>*> prolongation_refine_patch_strategies;
-    prolongation_refine_patch_strategies.push_back(d_cf_fill.get());
-    prolongation_refine_patch_strategies.push_back(d_bc_op);
-    d_prolongation_refine_patch_strategy = new RefinePatchStrategySet(
-        prolongation_refine_patch_strategies.begin(), prolongation_refine_patch_strategies.end(), false);
-
     d_prolongation_refine_schedules.resize(d_finest_ln + 1);
     d_prolongation_wide_refine_schedules.resize(d_finest_ln + 1);
     d_restriction_coarsen_schedules.resize(d_finest_ln);
@@ -598,6 +599,7 @@ PoissonFACPreconditionerStrategy::deallocateOperatorState()
         d_ghostfill_nocoarse_refine_algorithm.setNull();
         d_ghostfill_nocoarse_refine_schedules.resize(0);
         d_cf_fill.reset();
+        d_bc_op.setNull();
 
         d_synch_refine_algorithm.setNull();
         d_synch_refine_schedules.resize(0);
