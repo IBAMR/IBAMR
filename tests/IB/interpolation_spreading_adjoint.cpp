@@ -14,14 +14,18 @@
 // Check that IB force spreading S is the adjoint of IB velocity interpolation J on a level with several patches,
 // (F, J u) = (S F, u) for a force F and a velocity u, with side-centered data and the velocity boundary conditions or
 // with node-centered data. The IB points are first displaced by ib_point_displacement grid cells toward the center of
-// the domain.
+// the domain and then shifted by ib_point_shift grid cells along each axis (see shift_ib_points).
+//
+// The fluid solver is INSVCStaggeredNonConservativeHierarchyIntegrator if solver_type in Main is VC_STAGGERED.
 
 #include <ibamr/IBExplicitHierarchyIntegrator.h>
 #include <ibamr/IBMethod.h>
 #include <ibamr/IBRedundantInitializer.h>
 #include <ibamr/IBStandardForceGen.h>
 #include <ibamr/INSStaggeredHierarchyIntegrator.h>
+#include <ibamr/INSVCStaggeredNonConservativeHierarchyIntegrator.h>
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/AppInitializer.h>
 #include <ibtk/IBTKInit.h>
@@ -38,6 +42,7 @@
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
+#include <CellVariable.h>
 #include <LoadBalancer.h>
 #include <NodeData.h>
 #include <NodeGeometry.h>
@@ -55,6 +60,8 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "../tests.h"
 
 #include <ibamr/app_namespaces.h>
 
@@ -159,6 +166,34 @@ displace_ib_points(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
     return;
 } // displace_ib_points
 
+// Move each IB point by shift grid cells along each axis, without assigning the IB points to patches again.
+void
+shift_ib_points(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
+                Pointer<IBMethod> ib_method_ops,
+                const std::array<double, NDIM>& shift)
+{
+    const int ln = patch_hierarchy->getFinestLevelNumber();
+    Pointer<CartesianGridGeometry<NDIM>> grid_geom = patch_hierarchy->getGridGeometry();
+    const IntVector<NDIM>& ratio = patch_hierarchy->getPatchLevel(ln)->getRatio();
+    LDataManager* l_data_manager = ib_method_ops->getLDataManager();
+    Pointer<LData> X_data = l_data_manager->getLData("X", ln);
+    {
+        boost::multi_array_ref<double, 2>& X = *X_data->getLocalFormVecArray();
+        for (const auto& node : l_data_manager->getLMesh(ln)->getLocalNodes())
+        {
+            const int petsc_idx = node->getLocalPETScIndex();
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                X[petsc_idx][d] += shift[d] * grid_geom->getDx()[d] / ratio(d);
+            }
+        }
+        X_data->restoreArrays();
+    }
+    X_data->beginGhostUpdate();
+    X_data->endGhostUpdate();
+    return;
+} // shift_ib_points
+
 // Check (F, J u) = (S F, u). The Eulerian inner product is the sum over the degrees of freedom, each counted once,
 // weighted by the cell volume. The side-centered velocity of the fluid solver has homogeneous velocity boundary
 // conditions. The node-centered field is zero beyond the physical boundaries.
@@ -174,12 +209,18 @@ check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierar
     Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
     const double time = ib_integrator->getIntegratorTime();
     VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
-    const Pointer<Variable<NDIM>> u_var =
+    const Pointer<hier::Variable<NDIM>> u_var =
         use_node_data ?
-            Pointer<Variable<NDIM>>(new NodeVariable<NDIM, double>("interpolation_spreading_adjoint_u", NDIM)) :
+            Pointer<hier::Variable<NDIM>>(new NodeVariable<NDIM, double>("interpolation_spreading_adjoint_u", NDIM)) :
             ins_integrator->getVelocityVariable();
-    const int u_idx = var_db->registerVariableAndContext(
-        u_var, var_db->getContext("interpolation_spreading_adjoint"), ib_method_ops->getMinimumGhostCellWidth());
+    // The IB velocity data are one cell wider with a TRACTION condition with b != 0, as in IBHierarchyIntegrator.
+    const bool wide_u_ghosts =
+        !use_node_data &&
+        IBAMR::detail::has_traction_boundary(ins_integrator->getVelocityBoundaryConditions(),
+                                             *Pointer<CartesianGridGeometry<NDIM>>(patch_hierarchy->getGridGeometry()));
+    const IntVector<NDIM> u_ghosts = ib_method_ops->getMinimumGhostCellWidth() + IntVector<NDIM>(wide_u_ghosts ? 1 : 0);
+    const int u_idx =
+        var_db->registerVariableAndContext(u_var, var_db->getContext("interpolation_spreading_adjoint"), u_ghosts);
     const int f_idx = var_db->registerClonedPatchDataIndex(u_var, u_idx);
     level->allocatePatchData(u_idx, time);
     level->allocatePatchData(f_idx, time);
@@ -366,17 +407,44 @@ main(int argc, char* argv[])
         Pointer<AppInitializer> app_initializer = new AppInitializer(argc, argv, "IB.log");
         Pointer<Database> input_db = app_initializer->getInputDatabase();
 
-        Pointer<INSHierarchyIntegrator> ins_integrator = new INSStaggeredHierarchyIntegrator(
-            "INSStaggeredHierarchyIntegrator",
-            app_initializer->getComponentDatabase("INSStaggeredHierarchyIntegrator"));
+        Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
+            "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
+        Pointer<INSHierarchyIntegrator> ins_integrator;
+        const std::string solver_type =
+            app_initializer->getComponentDatabase("Main")->getStringWithDefault("solver_type", "STAGGERED");
+        if (solver_type != "STAGGERED" && solver_type != "VC_STAGGERED")
+        {
+            TBOX_ERROR("Unsupported solver type: " << solver_type << "\n"
+                                                   << "Valid options are: STAGGERED, VC_STAGGERED");
+        }
+        if (solver_type == "VC_STAGGERED")
+        {
+            Pointer<INSVCStaggeredHierarchyIntegrator> vc_integrator =
+                new INSVCStaggeredNonConservativeHierarchyIntegrator(
+                    "INSVCStaggeredNonConservativeHierarchyIntegrator",
+                    app_initializer->getComponentDatabase("INSVCStaggeredNonConservativeHierarchyIntegrator"));
+            // The integrator requires the density or the viscosity to be a field.
+            Pointer<CellVariable<NDIM, double>> rho_var = new CellVariable<NDIM, double>("rho");
+            Pointer<CartGridFunction> rho_fcn = new muParserCartGridFunction(
+                "rho_fcn", app_initializer->getComponentDatabase("DensityFunction"), grid_geometry);
+            vc_integrator->registerMassDensityVariable(rho_var);
+            vc_integrator->registerMassDensityInitialConditions(rho_fcn);
+            vc_integrator->registerResetFluidDensityFcn(&callSetFluidPropertyCallbackFunction,
+                                                        static_cast<void*>(rho_fcn.getPointer()));
+            ins_integrator = vc_integrator;
+        }
+        else
+        {
+            ins_integrator = new INSStaggeredHierarchyIntegrator(
+                "INSStaggeredHierarchyIntegrator",
+                app_initializer->getComponentDatabase("INSStaggeredHierarchyIntegrator"));
+        }
         Pointer<IBMethod> ib_method_ops = new IBMethod("IBMethod", app_initializer->getComponentDatabase("IBMethod"));
         Pointer<IBHierarchyIntegrator> ib_integrator =
             new IBExplicitHierarchyIntegrator("IBHierarchyIntegrator",
                                               app_initializer->getComponentDatabase("IBHierarchyIntegrator"),
                                               ib_method_ops,
                                               ins_integrator);
-        Pointer<CartesianGridGeometry<NDIM>> grid_geometry = new CartesianGridGeometry<NDIM>(
-            "CartesianGeometry", app_initializer->getComponentDatabase("CartesianGeometry"));
         Pointer<PatchHierarchy<NDIM>> patch_hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
         Pointer<StandardTagAndInitialize<NDIM>> error_detector =
             new StandardTagAndInitialize<NDIM>("StandardTagAndInitialize",
@@ -438,6 +506,12 @@ main(int argc, char* argv[])
                                                              << " must be less than one grid cell in magnitude\n");
         }
         displace_ib_points(patch_hierarchy, ib_method_ops, ib_point_displacement);
+        std::array<double, NDIM> ib_point_shift{};
+        if (test_db->keyExists("ib_point_shift"))
+        {
+            test_db->getDoubleArray("ib_point_shift", ib_point_shift.data(), NDIM);
+        }
+        shift_ib_points(patch_hierarchy, ib_method_ops, ib_point_shift);
         check_interpolation_spreading_adjoint(patch_hierarchy,
                                               ins_integrator,
                                               ib_integrator,

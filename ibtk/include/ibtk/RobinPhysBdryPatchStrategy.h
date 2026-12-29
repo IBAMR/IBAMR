@@ -46,6 +46,11 @@ class RobinBcCoefStrategy;
 
 namespace IBTK
 {
+namespace detail
+{
+class ScopedPhysBdryOpState;
+} // namespace detail
+
 /*!
  * \brief Class RobinPhysBdryPatchStrategy is an abstract strategy class that
  * extends the SAMRAI::xfer::RefinePatchStrategy interface to provide routines
@@ -187,7 +192,20 @@ public:
                                                     double fill_time,
                                                     const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill);
 
+    /*!
+     * \brief Return the patch data indices of the operator coefficients, such as the viscosity, that
+     * setPhysicalBoundaryConditions() reads besides the data it fills. A caller that runs the fill on another
+     * hierarchy must copy them there first. The default is empty.
+     */
+    virtual std::set<int> getOperatorCoefficientPatchDataIndices() const;
+
 protected:
+    /*
+     * Access for detail::ScopedPhysBdryOpState, which restores the patch data indices and the homogeneous flag of an
+     * operator that several callers share.
+     */
+    friend class detail::ScopedPhysBdryOpState;
+
     /*
      * The patch data indices corresponding to the "scratch" patch data that
      * requires extrapolation of ghost cell values at physical boundaries.

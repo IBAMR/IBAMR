@@ -18,10 +18,12 @@
 #include <ibamr/private/ins_staggered_traction_stencil.h>
 #include <ibamr/private/ins_velocity_bc.h>
 
+#include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/private/ScopedShiftedPatchGeometry.h>
 #include <ibtk/private/physical_boundary_geometry.h>
 
+#include <tbox/Array.h>
 #include <tbox/Pointer.h>
 #include <tbox/Utilities.h>
 
@@ -29,6 +31,7 @@
 #include <BoundaryBox.h>
 #include <Box.h>
 #include <BoxArray.h>
+#include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <ComponentSelector.h>
 #include <Index.h>
@@ -40,6 +43,7 @@
 #include <SideData.h>
 #include <SideIndex.h>
 #include <Variable.h>
+#include <VariableDatabase.h>
 
 #include <algorithm>
 #include <array>
@@ -402,6 +406,89 @@ has_normal_stress_term(const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs
     }
     return false;
 } // has_normal_stress_term
+
+bool
+has_nonzero_robin_b(RobinBcCoefStrategy<NDIM>* const comp_bc_coef,
+                    const unsigned int comp_idx,
+                    const Patch<NDIM>& patch,
+                    const BoundaryBox<NDIM>& bdry_box,
+                    const double fill_time)
+{
+    // Evaluate the coefficients at the faces where the fill sets the component, with the geometry shifted to the faces
+    // of the component. Only b is needed, so no target data are read.
+    Box<NDIM> bc_coef_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(bdry_box);
+    bc_coef_box.upper()(comp_idx) += 1;
+    Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+    Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(bc_coef_box, 1);
+    Pointer<ArrayData<NDIM, double>> gcoef_data;
+    std::array<double, NDIM> shift{};
+    Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+    shift[comp_idx] = -0.5 * pgeom->getDx()[comp_idx];
+    Pointer<Patch<NDIM>> shifted_patch = copy_patch(patch);
+    const IBTK::detail::ScopedShiftedPatchGeometry shifted_geometry(*shifted_patch, shift);
+    comp_bc_coef->setBcCoefs(
+        acoef_data, bcoef_data, gcoef_data, Pointer<Variable<NDIM>>(), *shifted_patch, bdry_box, fill_time);
+    for (Box<NDIM>::Iterator it(bc_coef_box); it; it++)
+    {
+        if ((*bcoef_data)(it(), 0) != 0.0)
+        {
+            return true;
+        }
+    }
+    return false;
+} // has_nonzero_robin_b
+
+bool
+has_traction_boundary(const std::vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs,
+                      const CartesianGridGeometry<NDIM>& grid_geom)
+{
+    // A patch that covers the coarsest-level domain, which is a single box, with the geometry of the grid. Its boundary
+    // boxes are the layers of ghost cells outside the domain, as for a patch of the hierarchy. The hierarchy has no
+    // patches yet when the integrators register their data, and CartSideDoubleDivPreservingRefine builds a temporary
+    // patch in the same way.
+    const IntVector<NDIM> ratio(1);
+    const Box<NDIM> domain_box = grid_geom.getPhysicalDomain()[0];
+    const IntVector<NDIM> periodic_shift = grid_geom.getPeriodicShift(ratio);
+    Array<Array<bool>> touches_regular_bdry(NDIM), touches_periodic_bdry(NDIM);
+    for (int axis = 0; axis < NDIM; ++axis)
+    {
+        touches_regular_bdry[axis].resizeArray(2);
+        touches_periodic_bdry[axis].resizeArray(2);
+        for (int upper_lower = 0; upper_lower < 2; ++upper_lower)
+        {
+            touches_regular_bdry[axis][upper_lower] = periodic_shift(axis) == 0;
+            touches_periodic_bdry[axis][upper_lower] = periodic_shift(axis) != 0;
+        }
+    }
+    Patch<NDIM> patch(domain_box, VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor());
+    patch.setPatchGeometry(new CartesianPatchGeometry<NDIM>(ratio,
+                                                            touches_regular_bdry,
+                                                            touches_periodic_bdry,
+                                                            grid_geom.getDx(),
+                                                            grid_geom.getXLower(),
+                                                            grid_geom.getXUpper()));
+    for (int axis = 0; axis < NDIM; ++axis)
+    {
+        if (periodic_shift(axis) != 0) continue;
+        for (int upper_lower = 0; upper_lower < 2; ++upper_lower)
+        {
+            Box<NDIM> ghost_box = domain_box;
+            const int ghost_index = upper_lower == 0 ? domain_box.lower(axis) - 1 : domain_box.upper(axis) + 1;
+            ghost_box.lower()(axis) = ghost_index;
+            ghost_box.upper()(axis) = ghost_index;
+            const BoundaryBox<NDIM> bdry_box(ghost_box, 1, 2 * axis + upper_lower);
+            for (const auto& u_bc_coef : u_bc_coefs)
+            {
+                const auto extended_coef = dynamic_cast<const IBTK::ExtendedRobinBcCoefStrategy*>(u_bc_coef);
+                if (extended_coef && extended_coef->requiresTwoGhostLayers(patch, bdry_box))
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+} // has_traction_boundary
 
 bool
 has_traction_face(const ArrayData<NDIM, double>& acoef_data, const ArrayData<NDIM, double>& bcoef_data)

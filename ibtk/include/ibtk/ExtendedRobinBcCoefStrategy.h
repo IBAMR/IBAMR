@@ -22,6 +22,8 @@
 
 #include <ibtk/ibtk_utilities.h>
 
+#include <BoundaryBox.h>
+#include <Patch.h>
 #include <RobinBcCoefStrategy.h>
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
@@ -68,6 +70,14 @@ public:
      * boundary conditions.
      */
     virtual void setHomogeneousBc(bool homogeneous_bc);
+
+    /*!
+     * \brief Return whether the boundary data of side-centered data on \a bdry_box of \a patch depend on the target
+     * patch data up to two cells beyond a patch face, as the normal stress term of a TRACTION condition does, at the
+     * current time of the object. The function reads no patch data. The default implementation returns false.
+     */
+    virtual bool requiresTwoGhostLayers(const SAMRAI::hier::Patch<NDIM>& patch,
+                                        const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box) const;
 
     //\}
 

@@ -931,6 +931,12 @@ protected:
     bool d_use_scratch_hierarchy = false;
 
     /*!
+     * The patch data, other than the velocity, that the velocity ghost fill reads. They are transferred to the scratch
+     * hierarchy before the fill.
+     */
+    std::set<int> d_u_phys_bdry_op_read_idxs;
+
+    /*!
      * Pointers to the patch hierarchy and gridding algorithm objects associated
      * with this object.
      */

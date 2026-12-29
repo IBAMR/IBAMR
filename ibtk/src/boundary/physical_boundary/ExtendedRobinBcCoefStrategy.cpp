@@ -49,6 +49,13 @@ ExtendedRobinBcCoefStrategy::setHomogeneousBc(bool homogeneous_bc)
     return;
 } // setHomogeneousBc
 
+bool
+ExtendedRobinBcCoefStrategy::requiresTwoGhostLayers(const Patch<NDIM>& /*patch*/,
+                                                    const BoundaryBox<NDIM>& /*bdry_box*/) const
+{
+    return false;
+} // requiresTwoGhostLayers
+
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
 /////////////////////////////// PRIVATE //////////////////////////////////////

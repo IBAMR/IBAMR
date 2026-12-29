@@ -98,6 +98,16 @@ CIBStrategy::setInterpolatedVelocityVector(Vec /*V*/, const double /*data_time*/
     return;
 } // setInterpolatedVelocityVector
 
+void
+CIBStrategy::fillVelocityPhysBdryGhostValues(const int /*u_data_idx*/,
+                                             const bool /*homogeneous_bc*/,
+                                             const double /*fill_time*/)
+{
+    TBOX_ERROR("CIBStrategy::fillVelocityPhysBdryGhostValues():\n"
+               << "  this strategy does not set the velocity ghost values outside the physical boundaries\n"
+               << "  override fillVelocityPhysBdryGhostValues(), or derive from CIBMethod\n");
+} // fillVelocityPhysBdryGhostValues
+
 unsigned int
 CIBStrategy::getNumberOfRigidStructures() const
 {

@@ -17,12 +17,12 @@
 #include <ibamr/IBStrategy.h>
 #include <ibamr/INSHierarchyIntegrator.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 
 #include <ibtk/CartCellRobinPhysBdryOp.h>
 #include <ibtk/CartExtrapPhysBdryOp.h>
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/CartGridFunctionSet.h>
-#include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/HierarchyIntegrator.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
@@ -297,9 +297,20 @@ IBHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarchy<NDIM
     const IntVector<NDIM> ib_ghosts(d_ib_method_ops->getMinimumGhostCellWidth());
     const IntVector<NDIM> ghosts(1);
 
-    d_u_idx = var_db->registerVariableAndContext(d_u_var, d_ib_context, ib_ghosts);
+    // With a staggered velocity and a TRACTION condition with b != 0 on some side of the domain, the divergence-free
+    // fill needs the normal velocity one cell beyond the faces that it sets (the outermost tangential face depends on
+    // the next normal face), so the velocity and force data are one cell wider than the kernel needs. The conditions
+    // are those that the user registered: the fluid solver has not switched its coefficients to homogeneous ones.
+    Pointer<SideVariable<NDIM, double>> u_sc_var_ghosts = d_u_var;
+    const bool wide_ib_ghosts =
+        u_sc_var_ghosts &&
+        detail::has_traction_boundary(d_ins_hier_integrator->getVelocityBoundaryConditions(),
+                                      *Pointer<CartesianGridGeometry<NDIM>>(hierarchy->getGridGeometry()));
+    const IntVector<NDIM> uf_ghosts = wide_ib_ghosts ? ib_ghosts + IntVector<NDIM>(1) : ib_ghosts;
+
+    d_u_idx = var_db->registerVariableAndContext(d_u_var, d_ib_context, uf_ghosts);
     d_ib_data.setFlag(d_u_idx);
-    d_f_idx = var_db->registerVariableAndContext(d_f_var, d_ib_context, ib_ghosts);
+    d_f_idx = var_db->registerVariableAndContext(d_f_var, d_ib_context, uf_ghosts);
     d_ib_data.setFlag(d_f_idx);
     if (d_time_stepping_type == FORWARD_EULER || d_time_stepping_type == TRAPEZOIDAL_RULE)
     {
@@ -342,17 +353,24 @@ IBHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarchy<NDIM
 
     Pointer<CellVariable<NDIM, double>> u_cc_var = d_u_var;
     Pointer<SideVariable<NDIM, double>> u_sc_var = d_u_var;
-    if (u_cc_var)
+    if (u_sc_var)
     {
-        d_u_phys_bdry_op = new CartCellRobinPhysBdryOp(u_scratch_idx,
-                                                       d_ins_hier_integrator->getVelocityBoundaryConditions(),
-                                                       /*homogeneous_bc*/ false);
+        // The fluid solver owns the divergence-free velocity boundary operator for a staggered velocity.
+        d_u_phys_bdry_op = d_ins_hier_integrator->getDivergenceFreeVelocityPhysBdryOp();
+        if (!d_u_phys_bdry_op)
+        {
+            TBOX_ERROR(d_object_name << "::initializeHierarchyIntegrator():\n"
+                                     << "  the fluid solver provides no divergence-free velocity boundary operator\n"
+                                     << "  use INSStaggeredHierarchyIntegrator or INSVCStaggeredHierarchyIntegrator\n");
+        }
+        d_u_phys_bdry_op->setPatchDataIndex(u_scratch_idx);
+        d_u_phys_bdry_op->setHomogeneousBc(false);
     }
-    else if (u_sc_var)
+    else if (u_cc_var)
     {
-        d_u_phys_bdry_op = new CartSideRobinPhysBdryOp(u_scratch_idx,
-                                                       d_ins_hier_integrator->getVelocityBoundaryConditions(),
-                                                       /*homogeneous_bc*/ false);
+        d_cc_u_phys_bdry_op = std::make_unique<CartCellRobinPhysBdryOp>(
+            u_scratch_idx, d_ins_hier_integrator->getVelocityBoundaryConditions(), /*homogeneous_bc*/ false);
+        d_u_phys_bdry_op = d_cc_u_phys_bdry_op.get();
     }
     else
     {
@@ -364,8 +382,7 @@ IBHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarchy<NDIM
     d_u_ghostfill_alg = new RefineAlgorithm<NDIM>();
     d_u_ghostfill_op = nullptr;
     d_u_ghostfill_alg->registerRefine(d_u_idx, d_u_idx, d_u_idx, d_u_ghostfill_op);
-    std::unique_ptr<RefinePatchStrategy<NDIM>> u_phys_bdry_op_unique(d_u_phys_bdry_op);
-    registerGhostfillRefineAlgorithm(d_object_name + "::u", d_u_ghostfill_alg, std::move(u_phys_bdry_op_unique));
+    registerGhostfillRefineAlgorithm(d_object_name + "::u", d_u_ghostfill_alg, d_u_phys_bdry_op);
 
     d_u_coarsen_alg = new CoarsenAlgorithm<NDIM>();
     d_u_coarsen_op = grid_geom->lookupCoarsenOperator(d_u_var, "CONSERVATIVE_COARSEN");
