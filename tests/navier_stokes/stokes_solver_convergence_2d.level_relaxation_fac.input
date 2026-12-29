@@ -1,0 +1,21 @@
+// The FAC preconditioner with level relaxation as a solver, on two levels.
+// Only the solver block differs between the inputs stokes_solver_convergence_2d.*.
+
+// ---- The solver block ----
+solver_type = "LEVEL_RELAXATION_FAC_PRECONDITIONER"
+solver_coarsest_ln = 0
+solver_db {
+   num_pre_sweeps = 3
+   num_post_sweeps = 3
+   level_solver_type = "PETSC_LEVEL_SOLVER"
+   level_solver_max_iterations = 3
+   level_solver_db {
+      ksp_type = "richardson"
+      pc_type = "asm"
+      subdomain_box_size = 8, 8
+      subdomain_overlap_size = 2, 2
+   }
+}
+// ---- End of the solver block ----
+
+#include "stokes_solver_convergence_2d.shared.opts"

@@ -1,0 +1,26 @@
+WARNING: CartSideDoubleCubicCoarsen::coarsen():
+  cubic coarsening requires a refinement ratio of 4 or larger.
+  reverting to weighted averaging.
+
+WARNING: CartCellDoubleCubicCoarsen::coarsen():
+  cubic coarsening requires a refinement ratio of 4 or larger.
+  reverting to weighted averaging.
+
+N = 16
+  converged: yes, iterations: 8, relative residual: 7.397639322e-10
+  velocity errors: max = 0.009666392614, L2 = 0.003231034872, L1 = 0.003060715256
+  pressure errors: max = 0.1362352254, L2 = 0.05885343651, L1 = 0.04644836354
+N = 32
+  converged: yes, iterations: 10, relative residual: 6.647256102e-10
+  velocity errors: max = 0.003114468056, L2 = 0.000860153819, L1 = 0.0008088401101
+  pressure errors: max = 0.05941742427, L2 = 0.01556675473, L1 = 0.01224578791
+N = 64
+  converged: yes, iterations: 10, relative residual: 2.50271015e-10
+  velocity errors: max = 0.0008664528325, L2 = 0.0002189503855, L1 = 0.0002055385585
+  pressure errors: max = 0.04240089628, L2 = 0.004059109713, L1 = 0.003129392006
+Observed order from N = 16 to 32
+  velocity: max = 1.634, L2 = 1.909, L1 = 1.92
+  pressure: max = 1.197, L2 = 1.919, L1 = 1.923
+Observed order from N = 32 to 64
+  velocity: max = 1.846, L2 = 1.974, L1 = 1.976
+  pressure: max = 0.4868, L2 = 1.939, L1 = 1.968

@@ -157,6 +157,16 @@ public:
                                       int finest_ln = IBTK::invalid_level_number) const;
 
     /*!
+     * \brief Add the viscous part of the TRACTION conditions to \a f_data on one patch. See the version for a patch
+     * hierarchy.
+     */
+    void addNormalTractionViscousTerm(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> f_data,
+                                      SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> u_data,
+                                      SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
+                                      double viscous_coef,
+                                      const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs) const;
+
+    /*!
      * \brief Stop with an error if \a bdry_interp_type is QUADRATIC, \a viscous_coef_nonzero is true, and the normal
      * velocity of a TRACTION condition in \a u_bc_coefs (or of a PSEUDO_TRACTION condition, if
      * \a include_pseudo_traction is true) is not prescribed at some boundary face of \a hierarchy. The terms of
@@ -202,16 +212,6 @@ public:
 
 protected:
 private:
-    /*!
-     * \brief Add the viscous part of the TRACTION conditions to \a f_data on one patch. See the version for a patch
-     * hierarchy.
-     */
-    void addNormalTractionViscousTerm(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> f_data,
-                                      SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> u_data,
-                                      SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
-                                      double viscous_coef,
-                                      const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& u_bc_coefs) const;
-
     /*!
      * \brief Copy constructor.
      *

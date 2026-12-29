@@ -1,0 +1,3 @@
+Fixed: IBAMR::StaggeredStokesPETScLevelSolver, IBAMR::StaggeredStokesBoxRelaxationFACOperator, and IBAMR::StaggeredStokesFACPreconditionerStrategy now include the viscous normal-stress term of TRACTION conditions at open boundaries, as IBAMR::StaggeredStokesOperator does.
+<br>
+(Boyce Griffith, 2026/10/09)
