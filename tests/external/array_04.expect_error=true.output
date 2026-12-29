@@ -1,0 +1,4 @@
+Program abort called with error message
+
+    tbox::Allocator: could not allocate 2251799812636672 bytes.
+
