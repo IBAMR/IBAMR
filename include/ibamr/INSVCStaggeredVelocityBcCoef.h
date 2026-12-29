@@ -176,6 +176,16 @@ public:
     void setHomogeneousBc(bool homogeneous_bc) override;
 
     /*!
+     * \brief Return whether the boundary data on the boundary box \a bdry_box of \a patch depend on the target patch
+     * data: true if the boundary condition object of the component depends on it, or if the type of the traction
+     * conditions is TRACTION, the component is tangential to the box, and a face of the box has TRACTION coefficients
+     * at \a fill_time.
+     */
+    bool dependsOnTargetPatchData(const SAMRAI::hier::Patch<NDIM>& patch,
+                                  const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box,
+                                  double fill_time) const override;
+
+    /*!
      * \brief Return whether the type of the traction conditions is TRACTION and the Robin coefficient b of the boundary
      * condition object of the component is nonzero at a face of \a bdry_box of \a patch, at the current time of the
      * fluid solver. The normal stress term of such conditions reads the normal velocity two cells beyond a patch face.

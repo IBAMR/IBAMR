@@ -1,0 +1,9 @@
+INSStaggeredHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+Program abort called with error message
+
+    CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData():
+  the boundary data of a boundary condition object depend on the patch data on the boundary box [(-1,0),(-1,15)] of the patch
+  for TRACTION conditions, use INSStaggeredDivergenceFreePhysBdryOp; otherwise use boundary data that do not depend on the patch data
+
