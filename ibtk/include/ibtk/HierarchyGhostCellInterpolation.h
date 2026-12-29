@@ -116,6 +116,7 @@ public:
               d_coarse_fine_interpolation_scheme(use_cf_bdry_interpolation ?
                                                      make_quadratic_coarse_fine_interpolation_scheme() :
                                                      make_refine_operator_only_coarse_fine_interpolation_scheme()),
+              d_bound_ghost_values_below_by_half_reference(false),
               d_coarsen_op_name(coarsen_op_name),
               d_phys_bdry_extrap_type(phys_bdry_extrap_type),
               d_consistent_type_2_bdry(consistent_type_2_bdry),
@@ -148,6 +149,7 @@ public:
               d_coarse_fine_interpolation_scheme(use_cf_bdry_interpolation ?
                                                      make_quadratic_coarse_fine_interpolation_scheme() :
                                                      make_refine_operator_only_coarse_fine_interpolation_scheme()),
+              d_bound_ghost_values_below_by_half_reference(false),
               d_coarsen_op_name(coarsen_op_name),
               d_phys_bdry_extrap_type(phys_bdry_extrap_type),
               d_consistent_type_2_bdry(consistent_type_2_bdry),
@@ -180,6 +182,7 @@ public:
               d_coarse_fine_interpolation_scheme(use_cf_bdry_interpolation ?
                                                      make_quadratic_coarse_fine_interpolation_scheme() :
                                                      make_refine_operator_only_coarse_fine_interpolation_scheme()),
+              d_bound_ghost_values_below_by_half_reference(false),
               d_coarsen_op_name(coarsen_op_name),
               d_phys_bdry_extrap_type(phys_bdry_extrap_type),
               d_consistent_type_2_bdry(consistent_type_2_bdry),
@@ -213,6 +216,7 @@ public:
               d_coarse_fine_interpolation_scheme(use_cf_bdry_interpolation ?
                                                      make_quadratic_coarse_fine_interpolation_scheme() :
                                                      make_refine_operator_only_coarse_fine_interpolation_scheme()),
+              d_bound_ghost_values_below_by_half_reference(false),
               d_coarsen_op_name(coarsen_op_name),
               d_phys_bdry_extrap_type(phys_bdry_extrap_type),
               d_consistent_type_2_bdry(consistent_type_2_bdry),
@@ -236,6 +240,7 @@ public:
               d_use_cf_bdry_interpolation(from.d_use_cf_bdry_interpolation),
               d_coarse_fine_interpolation_scheme(from.d_coarse_fine_interpolation_scheme),
               d_coarse_fine_ghost_layers_needed(from.d_coarse_fine_ghost_layers_needed),
+              d_bound_ghost_values_below_by_half_reference(from.d_bound_ghost_values_below_by_half_reference),
               d_coarsen_op_name(from.d_coarsen_op_name),
               d_phys_bdry_extrap_type(from.d_phys_bdry_extrap_type),
               d_consistent_type_2_bdry(from.d_consistent_type_2_bdry),
@@ -264,6 +269,7 @@ public:
                 d_use_cf_bdry_interpolation = that.d_use_cf_bdry_interpolation;
                 d_coarse_fine_interpolation_scheme = that.d_coarse_fine_interpolation_scheme;
                 d_coarse_fine_ghost_layers_needed = that.d_coarse_fine_ghost_layers_needed;
+                d_bound_ghost_values_below_by_half_reference = that.d_bound_ghost_values_below_by_half_reference;
                 d_coarsen_op_name = that.d_coarsen_op_name;
                 d_phys_bdry_extrap_type = that.d_phys_bdry_extrap_type;
                 d_consistent_type_2_bdry = that.d_consistent_type_2_bdry;
@@ -297,6 +303,15 @@ public:
          * coarse-fine fill sets no more layers than this. The default sets every layer of the ghost width to fill.
          */
         int d_coarse_fine_ghost_layers_needed = std::numeric_limits<int>::max();
+        /*!
+         * Whether to raise each ghost value of cell-centered data outside a physical boundary to at least half its
+         * reference value, after all fills, including the fills on the temporary coarse patches of refine schedules.
+         * The reference value is the Dirichlet boundary value g/a on a Dirichlet face of a Robin fill, and otherwise
+         * the value of the cell at the ghost index clamped into the patch box along the normal axes of the
+         * boundary box. The ghost values are positive if the reference values are. The default is false. Assign the
+         * field after construction. The bound does not apply to accumulating from the physical boundaries.
+         */
+        bool d_bound_ghost_values_below_by_half_reference;
         std::string d_coarsen_op_name;
         std::string d_phys_bdry_extrap_type;
         bool d_consistent_type_2_bdry;

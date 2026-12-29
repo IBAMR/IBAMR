@@ -413,6 +413,8 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
                 "HierarchyGhostCellInterpolation",
                 detail::make_extrapolation_physical_boundary_scheme(phys_bdry_extrap_type));
             d_extrap_fills[comp_idx]->setPatchDataIndex(dst_data_idx);
+            d_extrap_fills[comp_idx]->setBoundGhostValuesBelowByHalfReference(
+                d_transaction_comps[comp_idx].d_bound_ghost_values_below_by_half_reference);
             comp_strategies[comp_idx].push_back(d_extrap_fills[comp_idx].get());
         }
 
@@ -432,6 +434,8 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             d_robin_fills[comp_idx]->setPatchDataIndex(dst_data_idx);
             d_robin_fills[comp_idx]->setPhysicalBcCoefs(robin_bc_coefs);
             d_robin_fills[comp_idx]->setHomogeneousBc(d_homogeneous_bc);
+            d_robin_fills[comp_idx]->setBoundGhostValuesBelowByHalfReference(
+                d_transaction_comps[comp_idx].d_bound_ghost_values_below_by_half_reference);
         }
     }
 
@@ -656,6 +660,8 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
             d_extrap_fills[comp_idx]->setPatchDataIndex(dst_data_idx);
             d_extrap_fills[comp_idx]->setScheme(
                 detail::make_extrapolation_physical_boundary_scheme(phys_bdry_extrap_type));
+            d_extrap_fills[comp_idx]->setBoundGhostValuesBelowByHalfReference(
+                d_transaction_comps[comp_idx].d_bound_ghost_values_below_by_half_reference);
         }
 #if !defined(NDEBUG)
         else
@@ -681,6 +687,8 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
 #endif
             d_robin_fills[comp_idx]->setPhysicalBcCoefs(robin_bc_coefs);
             d_robin_fills[comp_idx]->setPatchDataIndex(dst_data_idx);
+            d_robin_fills[comp_idx]->setBoundGhostValuesBelowByHalfReference(
+                d_transaction_comps[comp_idx].d_bound_ghost_values_below_by_half_reference);
         }
     }
 

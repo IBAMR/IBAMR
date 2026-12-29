@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSVCStaggeredHierarchyIntegrator gives its linear operators positive viscosity ghost values outside physical boundaries if the viscosity in the domain and its Dirichlet boundary values are positive.
+<br>
+(Boyce Griffith, 2026/11/02)

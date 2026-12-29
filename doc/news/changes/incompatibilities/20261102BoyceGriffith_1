@@ -1,0 +1,3 @@
+Changed: IBAMR::INSVCStaggeredHierarchyIntegrator with a variable viscosity and either viscosity boundary conditions or a mu_bdry_extrap_type other than CONSTANT stops with an error on a physical domain whose boxes do not cover their bounding box.
+<br>
+(Boyce Griffith, 2026/11/02)

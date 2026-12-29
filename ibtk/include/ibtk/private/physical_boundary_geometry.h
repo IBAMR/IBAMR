@@ -24,6 +24,7 @@
 #include <tbox/Pointer.h>
 
 #include <BoundaryBox.h>
+#include <Box.h>
 #include <BoxArray.h>
 #include <GridGeometry.h>
 #include <Index.h>
@@ -77,6 +78,17 @@ bool is_interior_side_cell_in_domain(SAMRAI::hier::Index<NDIM> i_face,
                                      unsigned int bdry_normal_axis,
                                      bool bdry_is_lower,
                                      const SAMRAI::hier::BoxArray<NDIM>& domain);
+
+/*!
+ * \brief Return the index \a i, moved into the patch box \a patch_box along the normal axes of a boundary box
+ * bdry_box, which has location index \a location_index and co-dimension \a codim. On each normal axis of bdry_box,
+ * the axes along which it is one cell wide (k axes for codimension k), set the index to the bound of the patch box on
+ * that side; leave the other axes unchanged. The index must lie outside the patch box along those axes.
+ */
+SAMRAI::hier::Index<NDIM> clamp_to_patch_box_along_normal_axes(SAMRAI::hier::Index<NDIM> i,
+                                                               const SAMRAI::hier::Box<NDIM>& patch_box,
+                                                               int location_index,
+                                                               int codim);
 } // namespace detail
 } // namespace IBTK
 

@@ -321,6 +321,28 @@ is_interior_side_cell_in_domain(hier::Index<NDIM> i_face,
     }
     return domain.contains(i_face);
 } // is_interior_side_cell_in_domain
+
+hier::Index<NDIM>
+clamp_to_patch_box_along_normal_axes(hier::Index<NDIM> i,
+                                     const Box<NDIM>& patch_box,
+                                     const int location_index,
+                                     const int codim)
+{
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        if (PhysicalBoundaryUtilities::isLower(location_index, codim, d))
+        {
+            TBOX_ASSERT(i(d) < patch_box.lower(d));
+            i(d) = patch_box.lower(d);
+        }
+        else if (PhysicalBoundaryUtilities::isUpper(location_index, codim, d))
+        {
+            TBOX_ASSERT(i(d) > patch_box.upper(d));
+            i(d) = patch_box.upper(d);
+        }
+    }
+    return i;
+} // clamp_to_patch_box_along_normal_axes
 } // namespace detail
 
 } // namespace IBTK

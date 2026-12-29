@@ -1,0 +1,3 @@
+New: The option d_bound_ghost_values_below_by_half_reference of IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent raises each ghost value of cell-centered data outside a physical boundary to at least half its reference value, also on the temporary coarse patches of refine schedules.
+<br>
+(Boyce Griffith, 2026/11/02)

@@ -27,6 +27,7 @@
 #include <BoundaryBox.h>
 #include <CartesianPatchGeometry.h>
 #include <CellData.h>
+#include <CellIterator.h>
 #include <EdgeData.h>
 #include <FaceData.h>
 #include <NodeData.h>
@@ -40,6 +41,9 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <cmath>
+#include <limits>
+#include <map>
 #include <memory>
 #include <ostream>
 #include <set>
@@ -142,6 +146,14 @@ set_bc_coefs(RobinBcCoefStrategy<NDIM>* const bc_coef,
         extended_bc_coef->clearTargetPatchDataIndex();
     }
 } // set_bc_coefs
+
+// Return whether the patch data with index patch_data_idx is cell-centered double precision data.
+bool
+is_cell_data(const Patch<NDIM>& patch, const int patch_data_idx)
+{
+    Pointer<CellData<NDIM, double>> cell_data = patch.getPatchData(patch_data_idx);
+    return static_cast<bool>(cell_data);
+}
 
 PhysicalBoundaryFillBox
 make_boundary_fill_box(const Box<NDIM>& box, const BoundaryBox<NDIM>& bdry_box, const int codim, const double* const dx)
@@ -265,6 +277,14 @@ PhysicalBoundaryGhostFill::setHomogeneousBc(const bool homogeneous_bc)
     d_homogeneous_bc = homogeneous_bc;
     return;
 } // setHomogeneousBc
+
+void
+PhysicalBoundaryGhostFill::setBoundGhostValuesBelowByHalfReference(
+    const bool bound_ghost_values_below_by_half_reference)
+{
+    d_bound_ghost_values_below_by_half_reference = bound_ghost_values_below_by_half_reference;
+    return;
+} // setBoundGhostValuesBelowByHalfReference
 
 void
 PhysicalBoundaryGhostFill::setState(const std::set<int>& patch_data_indices,
@@ -417,9 +437,20 @@ PhysicalBoundaryGhostFill::fillUsingCoefficients(Patch<NDIM>& patch,
 #endif
     if (!transpose)
     {
+        // The Dirichlet boundary values that the bound uses as reference values, for each patch data index of
+        // cell-centered data.
+        std::map<int, std::vector<DirichletFaceValues>> dirichlet_face_values;
         for (const auto& patch_data_idx : d_patch_data_indices)
         {
-            fillCodim1Normal(patch_data_idx, physical_codim1_boxes, fill_time, ghost_width_to_fill, patch, transpose);
+            const bool bound_ghost_values =
+                d_bound_ghost_values_below_by_half_reference && is_cell_data(patch, patch_data_idx);
+            fillCodim1Normal(patch_data_idx,
+                             physical_codim1_boxes,
+                             fill_time,
+                             ghost_width_to_fill,
+                             patch,
+                             transpose,
+                             bound_ghost_values ? &dirichlet_face_values[patch_data_idx] : nullptr);
         }
         for (const auto& patch_data_idx : d_patch_data_indices)
         {
@@ -436,6 +467,33 @@ PhysicalBoundaryGhostFill::fillUsingCoefficients(Patch<NDIM>& patch,
             fillCodim2Or3(patch_data_idx, physical_codim3_boxes, 3, ghost_width_to_fill, patch, transpose);
         }
 #endif
+        // Bound the ghost values after all fills, because the fills of higher codimension use the values of the fills
+        // of lower codimension.
+        for (const auto& patch_data_idx_and_face_values : dirichlet_face_values)
+        {
+            const int patch_data_idx = patch_data_idx_and_face_values.first;
+            Pointer<CellData<NDIM, double>> cell_data = patch.getPatchData(patch_data_idx);
+            const IntVector<NDIM> gcw_to_fill =
+                IntVector<NDIM>::min(cell_data->getGhostCellWidth(), ghost_width_to_fill);
+            std::vector<PhysicalBoundaryFillBox> boundary_fill_boxes;
+            const auto add_boundary_fill_boxes = [&](const Array<BoundaryBox<NDIM>>& boxes, const int codim)
+            {
+                for (int n = 0; n < boxes.size(); ++n)
+                {
+                    boundary_fill_boxes.push_back(make_boundary_fill_box(
+                        patch.getPatchGeometry()->getBoundaryFillBox(boxes[n], patch.getBox(), gcw_to_fill),
+                        boxes[n],
+                        codim,
+                        nullptr));
+                }
+            };
+            add_boundary_fill_boxes(physical_codim2_boxes, 2);
+#if (NDIM > 2)
+            add_boundary_fill_boxes(physical_codim3_boxes, 3);
+#endif
+            boundGhostValuesBelowByHalfReference(
+                patch_data_idx, patch_data_idx_and_face_values.second, boundary_fill_boxes, patch);
+        }
     }
     else
     {
@@ -532,6 +590,12 @@ PhysicalBoundaryGhostFill::fillWithoutCoefficients(Patch<NDIM>& patch, const Int
         fill_data_without_coefficients<FaceData<NDIM, double>>(d_scheme, patch, patch_data_idx, boundary_fill_boxes);
         fill_data_without_coefficients<NodeData<NDIM, double>>(d_scheme, patch, patch_data_idx, boundary_fill_boxes);
         fill_data_without_coefficients<SideData<NDIM, double>>(d_scheme, patch, patch_data_idx, boundary_fill_boxes);
+        if (d_bound_ghost_values_below_by_half_reference && is_cell_data(patch, patch_data_idx))
+        {
+            // Bound the ghost values after all fills, because the fills of higher codimension use the values of the
+            // fills of lower codimension.
+            boundGhostValuesBelowByHalfReference(patch_data_idx, {}, boundary_fill_boxes, patch);
+        }
     }
     return;
 } // fillWithoutCoefficients
@@ -542,7 +606,8 @@ PhysicalBoundaryGhostFill::fillCodim1Normal(const int patch_data_idx,
                                             const double fill_time,
                                             const IntVector<NDIM>& ghost_width_to_fill,
                                             Patch<NDIM>& patch,
-                                            const bool transpose)
+                                            const bool transpose,
+                                            std::vector<DirichletFaceValues>* const dirichlet_face_values)
 {
     const int n_physical_codim1_boxes = physical_codim1_boxes.size();
     if (n_physical_codim1_boxes == 0)
@@ -655,6 +720,23 @@ PhysicalBoundaryGhostFill::fillCodim1Normal(const int patch_data_idx,
             evaluate_bc_coefs(trimmed_bdry_box, d, acoef_data, bcoef_data, gcoef_data);
             if (!is_side)
             {
+                if (dirichlet_face_values)
+                {
+                    DirichletFaceValues& face_values = dirichlet_face_values->emplace_back();
+                    face_values.depth = d;
+                    face_values.location_index = location_index;
+                    face_values.fill_box = bc_fill_box;
+                    face_values.face_box = bc_coef_box;
+                    face_values.values.resize(bc_coef_box.size());
+                    for (Box<NDIM>::Iterator b(bc_coef_box); b; b++)
+                    {
+                        const double a = (*acoef_data)(b(), 0);
+                        const double g = (*gcoef_data)(b(), 0);
+                        face_values.values[bc_coef_box.offset(b())] = ((*bcoef_data)(b(), 0) == 0.0 && a != 0.0) ?
+                                                                          g / a :
+                                                                          std::numeric_limits<double>::quiet_NaN();
+                    }
+                }
                 if (transpose)
                 {
                     d_scheme.completeTranspose(&coefficients, *cell_data, d, boundary_fill_box);
@@ -877,6 +959,62 @@ PhysicalBoundaryGhostFill::fillCodim2Or3(const int patch_data_idx,
     }
     return;
 } // fillCodim2Or3
+
+void
+PhysicalBoundaryGhostFill::boundGhostValuesBelowByHalfReference(
+    const int patch_data_idx,
+    const std::vector<DirichletFaceValues>& dirichlet_face_values,
+    const std::vector<PhysicalBoundaryFillBox>& boundary_fill_boxes,
+    Patch<NDIM>& patch) const
+{
+    const Box<NDIM>& patch_box = patch.getBox();
+    Pointer<CellData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
+    const Box<NDIM>& ghost_box = patch_data->getGhostBox();
+
+    // Ghost cells outside a codimension one boundary box with coefficients: the reference value is g/a on a Dirichlet
+    // face and otherwise the value of the cell at the index that clamp_to_patch_box_along_normal_axes() returns.
+    for (const DirichletFaceValues& face_values : dirichlet_face_values)
+    {
+        const unsigned int axis = face_values.location_index / 2;
+        for (CellIterator<NDIM> b(face_values.fill_box * ghost_box); b; b++)
+        {
+            const CellIndex<NDIM>& i = b();
+            hier::Index<NDIM> i_face = i;
+            i_face(axis) = face_values.face_box.lower(axis);
+            double reference = std::numeric_limits<double>::quiet_NaN();
+            if (face_values.face_box.contains(i_face))
+            {
+                reference = face_values.values[face_values.face_box.offset(i_face)];
+            }
+            if (std::isnan(reference))
+            {
+                const CellIndex<NDIM> i_ref(
+                    detail::clamp_to_patch_box_along_normal_axes(i, patch_box, face_values.location_index, 1));
+                reference = (*patch_data)(i_ref, face_values.depth);
+            }
+            double& value = (*patch_data)(i, face_values.depth);
+            value = std::max(value, 0.5 * reference);
+        }
+    }
+
+    // Ghost cells outside the other boundary boxes: the reference value is the value of the cell at the index
+    // that clamp_to_patch_box_along_normal_axes() returns.
+    for (const PhysicalBoundaryFillBox& boundary_fill_box : boundary_fill_boxes)
+    {
+        for (int depth = 0; depth < patch_data->getDepth(); ++depth)
+        {
+            for (CellIterator<NDIM> b(boundary_fill_box.box * ghost_box); b; b++)
+            {
+                const CellIndex<NDIM>& i = b();
+                const CellIndex<NDIM> i_ref(detail::clamp_to_patch_box_along_normal_axes(
+                    i, patch_box, boundary_fill_box.location_index, boundary_fill_box.codim));
+                double& value = (*patch_data)(i, depth);
+                value = std::max(value, 0.5 * (*patch_data)(i_ref, depth));
+            }
+        }
+    }
+    return;
+} // boundGhostValuesBelowByHalfReference
 
 std::unique_ptr<PhysicalBoundaryGhostFill>
 make_robin_ghost_fill(std::string object_name, const std::string& type, const CoefficientDataCentering centering)

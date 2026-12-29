@@ -656,6 +656,38 @@ INSVCStaggeredHierarchyIntegrator::getStokesSolver()
 } // getStokesSolver
 
 void
+INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const double time)
+{
+    d_hier_cc_data_ops->copyData(d_mu_scratch_idx, mu_idx, /*interior_only*/ true);
+    d_mu_bdry_bc_fill_op->fillData(time);
+
+    // Interpolate onto node or edge centers
+    if (d_mu_vc_interp_type == VC_AVERAGE_INTERP)
+    {
+        d_hier_math_ops->interp_ghosted(
+            d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, time);
+    }
+    else if (d_mu_vc_interp_type == VC_HARMONIC_INTERP)
+    {
+        d_hier_math_ops->harmonic_interp_ghosted(
+            d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, time);
+    }
+    else
+    {
+        TBOX_ERROR("this statement should not be reached");
+    }
+
+    // Store the viscosities for later use
+    d_hier_cc_data_ops->copyData(d_mu_linear_op_idx, d_mu_scratch_idx, /*interior_only*/ false);
+#if (NDIM == 2)
+    d_hier_nc_data_ops->copyData(d_mu_interp_linear_op_idx, d_mu_interp_idx, /*interior_only*/ false);
+#elif (NDIM == 3)
+    d_hier_ec_data_ops->copyData(d_mu_interp_linear_op_idx, d_mu_interp_idx, /*interior_only*/ false);
+#endif
+    return;
+} // setLinearOperatorMu
+
+void
 INSVCStaggeredHierarchyIntegrator::setStokesSolverNeedsInit()
 {
     d_stokes_solver_needs_init = true;
@@ -893,6 +925,18 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
                 << "  mu_is_const == false but no viscosity variable has been "
                    "registered.\n");
         }
+    }
+
+    // The bound on the viscosity ghost values is patch independent only on a domain of one box.
+    if (!d_mu_is_const && (d_mu_bc_coef || d_mu_bdry_extrap_type != "CONSTANT") && !grid_geom->getDomainIsSingleBox())
+    {
+        const bool has_bc = d_mu_bc_coef != nullptr;
+        TBOX_ERROR("INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator():\n"
+                   << "  the viscosity ghost values with "
+                   << (has_bc ? "viscosity boundary conditions" : "mu_bdry_extrap_type = " + d_mu_bdry_extrap_type)
+                   << " require a physical domain whose boxes cover their bounding box\n"
+                   << "  use a rectangular physical domain, or use "
+                   << (has_bc ? "no viscosity boundary conditions and " : "") << "mu_bdry_extrap_type = CONSTANT\n");
     }
 
     if (d_mu_var)
@@ -1764,6 +1808,7 @@ INSVCStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
         // conservatively from the coarse cells only
         InterpolationTransactionComponent mu_bc_component(
             d_mu_scratch_idx, d_mu_refine_type, false, d_mu_coarsen_type, d_mu_bdry_extrap_type, false, d_mu_bc_coef);
+        mu_bc_component.d_bound_ghost_values_below_by_half_reference = true;
         d_mu_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
         d_mu_bdry_bc_fill_op->initializeOperatorState(mu_bc_component, d_hierarchy);
     }
