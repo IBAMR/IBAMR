@@ -1,0 +1,3 @@
+Changed: IBTK::MarkerPatchHierarchy assigns markers to patches only in reinit(), so a marker must not move more than one cell between calls to reinit(), for example between regrids. Positions from collectAllMarkers() are not wrapped at periodic boundaries between regrids. The protected function IBTK::MarkerPatchHierarchy::pruneAndRedistribute() and the function IBTK::MarkerPatch::prune() are removed; collectAllMarkers() followed by reinit() at a regrid replaces them.
+<br>
+(Boyce Griffith, 2026/12/17)

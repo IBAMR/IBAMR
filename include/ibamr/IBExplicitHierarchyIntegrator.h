@@ -134,12 +134,19 @@ public:
     /*!
      * Set the marker points stored by this class. This call is collective and
      * @p markers should be the same set of marker points on all processors.
+     *
+     * Markers are assigned to patches only when the hierarchy is regridded, so
+     * a marker must not move more than one cell of its level between regrids.
+     * This requires regrid_fluid_cfl_interval of at most 1, or regrid_interval
+     * times the CFL number of at most 1. regrid_structure_cfl_interval does not
+     * account for markers. See IBTK::MarkerPatchHierarchy.
      */
     virtual void setMarkers(const std::vector<IBTK::Point>& markers);
 
     /*!
      * Collect all marker point positions and velocities. This call is
-     * collective.
+     * collective. Between regrids, positions are not wrapped at periodic
+     * boundaries.
      */
     virtual std::pair<std::vector<IBTK::Point>, std::vector<IBTK::Vector>> collectAllMarkers() const;
 

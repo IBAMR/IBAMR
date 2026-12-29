@@ -193,6 +193,9 @@ main(int argc, char** argv)
 
         const std::string kernel = test_db->getStringWithDefault("kernel", "PIECEWISE_LINEAR");
         const int num_timesteps = test_db->getIntegerWithDefault("num_timesteps", 10);
+        // The markers move at most one cell per step, so by default they are reassigned to patches after every step.
+        const int reinit_interval = test_db->getIntegerWithDefault("reinit_interval", 1);
+        TBOX_ASSERT(reinit_interval > 0);
         const int starting_step = from_restart ? app_initializer->getRestartRestoreNumber() + 1 : 0;
         const std::string time_stepping_type = test_db->getStringWithDefault("time_stepping_type", "MIDPOINT_RULE");
         for (int i = starting_step; i < num_timesteps; ++i)
@@ -220,6 +223,12 @@ main(int argc, char** argv)
             else
             {
                 TBOX_ERROR("Unknown time stepping type " << time_stepping_type << '\n');
+            }
+
+            if ((i + 1) % reinit_interval == 0)
+            {
+                const auto all_markers = marker_points.collectAllMarkers();
+                marker_points.reinit(all_markers.first, all_markers.second);
             }
 
             if (app_initializer->dumpRestartData() && (i % app_initializer->getRestartDumpInterval() == 0))
