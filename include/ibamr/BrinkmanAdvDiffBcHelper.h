@@ -132,10 +132,11 @@ public:
 
     /*!
      * \brief Function specifying the optional forcing function for inhomogeneous
-     * boundary conditions \f$ \zeta q + \kappa n \dot \nabla q = \g \f$
+     * boundary conditions \f$ \zeta q + \kappa \vect{n} \cdot \nabla q = g \f$
      *
-     * The user must set the patch data B_idx such that \f$ n \dot B = g \f$.
-     * The applied forcing term is then computed internally as \f$ \nabla \dot (\chi B) - \chi \nabla \dot B \f$.
+     * The user must set the patch data B_idx such that \f$ \vect{n} \cdot \vect{B} = g \f$.
+     * The applied forcing term is then computed internally as
+     * \f$ \nabla \cdot (\chi \vect{B}) - \chi \nabla \cdot \vect{B} \f$.
      * Note that B_idx contains side-centered patch data.
      */
     using BrinkmanInhomogeneousBCsFcnPtr =
@@ -184,7 +185,10 @@ public:
      * \note It is assumed that the physical damping coefficient \f$\lambda\f$ is zero.
      *
      * The functional form of the Brinkman damping coefficient is
-     * \f$ C = \sum_{Dirichlet} \chi_i/\eta  + \sum_{Robin} \nabla \dot (\chi_i n_i) - \chi_i \nabla \dot n_i\f$
+     * \f[
+     *   C = \sum_{\mathrm{Dirichlet}} \chi_i/\eta
+     *       + \sum_{\mathrm{Robin}} \left(\nabla \cdot (\chi_i \vect{n}_i) - \chi_i \nabla \cdot \vect{n}_i\right),
+     * \f]
      * where the sum is taken over all level sets with Dirichlet and Robin BCs. Here \f$\chi_i = 1-H_i\f$. Note that
      * Neumann BCs do not contribute anything to this term.
      *
@@ -199,7 +203,10 @@ public:
      * \note This function is able to handle both constant and variable kappa.
      *
      * The functional form of the Brinkman diffusion coefficient is
-     * \f$ D = \kappa + \sum_{Neumann} (-\chi_i + \eta \chi_i) + \sum_{Robin} (-\chi_i + \eta \chi_i)\f$
+     * \f[
+     *   D = \kappa + \sum_{\mathrm{Neumann}} (-\kappa \chi_i + \eta \chi_i)
+     *       + \sum_{\mathrm{Robin}} (-\kappa \chi_i + \eta \chi_i),
+     * \f]
      * where \f$\chi_i = 1-H_i\f$ and the sum is taken over
      * all level sets with Neumann and Robin BCs . Note that Dirichlet BCs do not contribute anything to this term.
      */
@@ -213,18 +220,19 @@ public:
      * for a specified transported quantity Q_var.
      *
      * For Inhomogeneous Dirichlet BCs, \f$ F_i = \chi_i/\eta Q_{bc}\f$ where \f$\chi_i = 1-H_i\f$.
-     * For inhomogeneous Neumann and Robin BCs, \f$ F_i = \nabla \dot (\chi_i B) - \chi_i \nabla \dot B_i \f$,
-     * with a user defined \f$B_i\f$.
+     * For inhomogeneous Neumann and Robin BCs,
+     * \f$ F_i = \nabla \cdot (\chi_i \vect{B}_i) - \chi_i \nabla \cdot \vect{B}_i \f$,
+     * with a user defined \f$\vect{B}_i\f$.
      * The overall functional form of the Brinkman body force is \f$F = \sum_{i} F_i\f$.
      */
     void computeForcing(int F_idx, SAMRAI::tbox::Pointer<SAMRAI::pdat::CellVariable<NDIM, double>> Q_var);
 
     /*!
      * \brief Function to mask the additional forcing terms on the RHS of the advection-diffusion solver
-     * e.g. \f$ u \dot \grad Q\f$ and body forces.
+     * e.g. \f$ \vect{u} \cdot \nabla Q \f$ and body forces.
      *
      * The functional form of the Brinkman masking term is
-     * \f$ N = (1-\sum_{Neumann and Robin} \chi_i) N\f$ where \f$\chi_i = 1-H_i\f$ and the sum
+     * \f$ N = (1-\sum_{\mathrm{Neumann,\,Robin}} \chi_i) N \f$ where \f$\chi_i = 1-H_i\f$ and the sum
      * is taken over all level sets with Neumann and Robin BCs. Note that Dirichlet BCs do
      * not mask this term presently.
      */
