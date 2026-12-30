@@ -831,13 +831,18 @@ IMPMethod::spreadForce(const int f_data_idx,
                 const hier::Index<NDIM>& i = *it;
                 LNodeSet* const node_set = idx_data->getItem(i);
                 if (!node_set) continue;
+
+                // Points in ghost cells are stored at their wrapped positions.
+                const IntVector<NDIM> offset =
+                    patch_box.contains(i) ? IntVector<NDIM>(0) : node_set->getPeriodicOffset();
                 for (const auto& node_idx : *node_set)
                 {
                     auto mp_spec = node_idx->getNodeDataItem<MaterialPointSpec>();
                     if (!mp_spec) continue;
                     const double wgt = mp_spec->getWeight();
                     const int local_idx = node_idx->getLocalPETScIndex();
-                    const double* const X = &X_array[local_idx][0];
+                    std::array<double, NDIM> X;
+                    for (unsigned int d = 0; d < NDIM; ++d) X[d] = X_array[local_idx][d] + offset(d) * dx[d];
                     TensorValue<double> tau;
                     for (int i = 0; i < NDIM; ++i)
                     {
