@@ -1,10 +1,12 @@
 // additional test parameters
 mesh_file = "explicit_ex4_2d.grid-2.xdr"
 
-// The output file was generated with this option set to FALSE - i.e., adding a
-// structure and inactivating it works correctly - the only differences are in
-// some quadrature point logging information and a message about element order.
-use_inactive_mesh = TRUE
+test {
+   // The output file was generated with this option set to FALSE - i.e., adding a
+   // structure and inactivating it works correctly - the only differences are in
+   // some quadrature point logging information and a message about element order.
+   use_inactive_mesh = TRUE
+}
 
 // physical parameters
 MU  = 0.01

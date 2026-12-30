@@ -1,7 +1,9 @@
-// additional test logging parameters
-log_postprocessor = TRUE
-postprocessor_sampling_rate = 25
-use_separate_fe_data_manager = FALSE
+test {
+   // additional test logging parameters
+   log_postprocessor = TRUE
+   postprocessor_sampling_rate = 25
+   use_separate_fe_data_manager = FALSE
+}
 
 // additional test parameters
 mesh_file = "explicit_ex4_2d.grid-1.xdr"
