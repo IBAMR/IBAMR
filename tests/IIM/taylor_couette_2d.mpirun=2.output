@@ -53,6 +53,8 @@ Lagrangian P_L2_norm = 4.14763
 
 Lagrangian P_max_norm = 2.34079
 
+Lagrangian P_mean_error = 2.34079
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 1
@@ -92,6 +94,8 @@ Lagrangian P_L2_norm = 4.14885
 
 Lagrangian P_max_norm = 2.34812
 
+Lagrangian P_mean_error = 2.34148
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 2
@@ -130,6 +134,8 @@ Simulation time is 0.00497016
 Lagrangian P_L2_norm = 4.14862
 
 Lagrangian P_max_norm = 2.3443
+
+Lagrangian P_mean_error = 2.34135
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -174,6 +180,8 @@ Lagrangian P_L2_norm = 4.14866
 
 Lagrangian P_max_norm = 2.34584
 
+Lagrangian P_mean_error = 2.34137
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 4
@@ -213,6 +221,8 @@ Lagrangian P_L2_norm = 4.14867
 
 Lagrangian P_max_norm = 2.3474
 
+Lagrangian P_mean_error = 2.34138
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 5
@@ -251,6 +261,8 @@ Simulation time is 0.00994031
 Lagrangian P_L2_norm = 4.14868
 
 Lagrangian P_max_norm = 2.34842
+
+Lagrangian P_mean_error = 2.34138
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -295,6 +307,8 @@ Lagrangian P_L2_norm = 4.14869
 
 Lagrangian P_max_norm = 2.34905
 
+Lagrangian P_mean_error = 2.34139
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 7
@@ -334,6 +348,8 @@ Lagrangian P_L2_norm = 4.14871
 
 Lagrangian P_max_norm = 2.34941
 
+Lagrangian P_mean_error = 2.34139
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 8
@@ -372,6 +388,8 @@ Simulation time is 0.0149105
 Lagrangian P_L2_norm = 4.14872
 
 Lagrangian P_max_norm = 2.34994
+
+Lagrangian P_mean_error = 2.3414
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -416,6 +434,8 @@ Lagrangian P_L2_norm = 4.14873
 
 Lagrangian P_max_norm = 2.35045
 
+Lagrangian P_mean_error = 2.34141
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 10
@@ -455,6 +475,8 @@ Lagrangian P_L2_norm = 4.14874
 
 Lagrangian P_max_norm = 2.35098
 
+Lagrangian P_mean_error = 2.34142
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 11
@@ -493,6 +515,8 @@ Simulation time is 0.0198806
 Lagrangian P_L2_norm = 4.14876
 
 Lagrangian P_max_norm = 2.35158
+
+Lagrangian P_mean_error = 2.34142
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -537,6 +561,8 @@ Lagrangian P_L2_norm = 4.14876
 
 Lagrangian P_max_norm = 2.35266
 
+Lagrangian P_mean_error = 2.34142
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 13
@@ -576,6 +602,8 @@ Lagrangian P_L2_norm = 4.14878
 
 Lagrangian P_max_norm = 2.35458
 
+Lagrangian P_mean_error = 2.34143
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 14
@@ -614,6 +642,8 @@ Simulation time is 0.0248508
 Lagrangian P_L2_norm = 4.1488
 
 Lagrangian P_max_norm = 2.35669
+
+Lagrangian P_mean_error = 2.34144
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -658,6 +688,8 @@ Lagrangian P_L2_norm = 4.14881
 
 Lagrangian P_max_norm = 2.35893
 
+Lagrangian P_mean_error = 2.34145
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 16
@@ -697,6 +729,8 @@ Lagrangian P_L2_norm = 4.14883
 
 Lagrangian P_max_norm = 2.36126
 
+Lagrangian P_mean_error = 2.34146
+
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
 At beginning of timestep # 17
@@ -735,6 +769,8 @@ Simulation time is 0.0298209
 Lagrangian P_L2_norm = 4.14886
 
 Lagrangian P_max_norm = 2.36357
+
+Lagrangian P_mean_error = 2.34147
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -780,6 +816,8 @@ Simulation time is 0.03125
 Lagrangian P_L2_norm = 4.14881
 
 Lagrangian P_max_norm = 2.36565
+
+Lagrangian P_mean_error = 2.34144
 
 
 +++++++++++++++++++++++++++++++++++++++++++++++++++
