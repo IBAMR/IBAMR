@@ -210,6 +210,15 @@ main(int argc, char** argv)
         const int num_patches = finest_level->getNumberOfPatches();
         plog << std::setprecision(10);
         plog << "Number of patches on the finest level = " << num_patches << "\n";
+        if (app_initializer->getComponentDatabase("IBFEMethod")->getBoolWithDefault("use_scratch_hierarchy", false))
+        {
+            Pointer<PatchHierarchy<NDIM>> scratch_hierarchy = ib_method_ops->getScratchHierarchy();
+            TBOX_ASSERT(scratch_hierarchy);
+            Pointer<PatchLevel<NDIM>> scratch_finest_level =
+                scratch_hierarchy->getPatchLevel(scratch_hierarchy->getFinestLevelNumber());
+            plog << "Number of patches on the finest scratch level = " << scratch_finest_level->getNumberOfPatches()
+                 << "\n";
+        }
         plog << "Lagrangian source integral = " << lagrangian_integral << "\n";
         plog << "Eulerian source integral = " << eulerian_integral << "\n";
 
