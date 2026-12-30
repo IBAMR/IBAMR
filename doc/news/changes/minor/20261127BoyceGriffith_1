@@ -1,0 +1,3 @@
+Fixed: IBAMR::FESurfaceDistanceEvaluator now visits elements in order of element id, so it does not depend on memory addresses.
+<br>
+(Boyce Griffith, 2026/11/27)
