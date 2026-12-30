@@ -644,8 +644,8 @@ FEDataManager::reinitElementMappings()
                         bool inside_hier = true;
                         for (unsigned int d = 0; d < NDIM; ++d)
                         {
-                            // Like above - permit points very close to the boundary
-                            // to pass the check and treat them as being outside
+                            // Like above, allow for round-off: a node this close to
+                            // the boundary need not be inside a patch.
                             const double x_lower = hier_x_lower[d] + std::max(1.0, std::abs(hier_x_lower[d])) * 1e-14;
                             const double x_upper = hier_x_upper[d] - std::max(1.0, std::abs(hier_x_upper[d])) * 1e-14;
                             inside_hier = inside_hier && (x_lower <= X[d] && X[d] <= x_upper);
@@ -1190,10 +1190,8 @@ FEDataManager::spread(const int f_data_idx,
                     qp_offset += n_qp;
                 }
 
-                zeroExteriorValues(*patch_geom, X_qp, F_JxW_qp, n_vars);
-
-                // Spread values from the quadrature points to the Cartesian grid
-                // patch.
+                // Spread values from the quadrature points that belong to this
+                // patch to the Cartesian grid patch.
                 const Box<NDIM> spread_box = patch->getBox();
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
                 if (cc_data)
@@ -2518,7 +2516,7 @@ FEDataManager::addWorkloadEstimate(Pointer<PatchHierarchy<NDIM>> hierarchy,
                     {
                         Point node;
                         for (unsigned int d = 0; d < NDIM; ++d) node(d) = X_node[node_n][d];
-                        const hier::Index<NDIM> i = IndexUtilities::getCellIndex(node, grid_geom, ratio);
+                        const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(node, grid_geom, ratio);
                         if (patch_box.contains(i))
                         {
                             (*workload_data)(i) += d_default_workload_spec.duplicated_node_weight;
@@ -2635,7 +2633,7 @@ FEDataManager::applyGradientDetector(const Pointer<BasePatchHierarchy<NDIM>> hie
                 {
                     interpolate(&X_qp[0], qp, X_node, X_phi);
 
-                    const hier::Index<NDIM> i = IndexUtilities::getCellIndex(X_qp, grid_geom, ratio);
+                    const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(X_qp, grid_geom, ratio);
                     tag_data->fill(1, Box<NDIM>(i - hier::Index<NDIM>(1), i + hier::Index<NDIM>(1)));
                 }
             }
@@ -2726,39 +2724,19 @@ FEDataManager::zeroExteriorValues(const CartesianPatchGeometry<NDIM>& patch_geom
     std::size_t n_qp = X_qp.size() / NDIM;
     TBOX_ASSERT(n_qp * NDIM == X_qp.size());
     TBOX_ASSERT(F_qp.size() == n_vars * n_qp);
-    libMesh::BoundingBox patch_box;
-
+    // Only the size of the patch box matters here.
+    hier::Index<NDIM> upper;
     for (unsigned int d = 0; d < NDIM; ++d)
     {
-        double min = patch_geom.getXLower()[d];
-        double max = patch_geom.getXUpper()[d];
-        patch_box.min()(d) = min;
-        patch_box.max()(d) = max;
+        upper(d) = static_cast<int>(
+                       std::lround((patch_geom.getXUpper()[d] - patch_geom.getXLower()[d]) / patch_geom.getDx()[d])) -
+                   1;
     }
-    // fill extra dimension with 0.0, which is libMesh's convention
-    for (unsigned int d = NDIM; d < LIBMESH_DIM; ++d)
-    {
-        patch_box.min()(d) = 0.0;
-        patch_box.max()(d) = 0.0;
-    }
+    const Box<NDIM> patch_box(hier::Index<NDIM>(0), upper);
 
     for (unsigned int i = 0; i < n_qp; ++i)
     {
-        libMesh::Point qp;
-        for (unsigned int d = 0; d < NDIM; ++d) qp(d) = X_qp[i * NDIM + d];
-
-        bool contains_point = true;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            // note that this is a half-open interval
-            if (qp(d) < patch_box.min()(d) || qp(d) >= patch_box.max()(d))
-            {
-                contains_point = false;
-                break;
-            }
-        }
-
-        if (!contains_point)
+        if (!patch_box.contains(IndexUtilities::getAssignedCellIndex(&X_qp[i * NDIM], patch_geom, patch_box)))
         {
             std::fill(F_qp.begin() + i * n_vars, F_qp.begin() + (i + 1) * n_vars, 0.0);
         }
@@ -2987,7 +2965,7 @@ FEDataManager::updateQuadPointCountData(const int coarsest_ln, const int finest_
                         X_dof_map.dof_indices(n, X_idxs, d);
                         X_qp[d] = X_local_soln[X_petsc_vec->map_global_to_local_index(X_idxs[0])];
                     }
-                    const hier::Index<NDIM> i = IndexUtilities::getCellIndex(X_qp, grid_geom, ratio);
+                    const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(X_qp, grid_geom, ratio);
                     if (patch_box.contains(i))
                     {
                         (*qp_count_data)(i) += 1.0;
@@ -3024,7 +3002,7 @@ FEDataManager::updateQuadPointCountData(const int coarsest_ln, const int finest_
                     for (unsigned int qp = 0; qp < qrule.n_points(); ++qp)
                     {
                         interpolate(&X_qp[0], qp, X_node, X_phi);
-                        const hier::Index<NDIM> i = IndexUtilities::getCellIndex(X_qp, grid_geom, ratio);
+                        const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(X_qp, grid_geom, ratio);
                         if (patch_box.contains(i))
                         {
                             (*qp_count_data)(i) += 1.0;

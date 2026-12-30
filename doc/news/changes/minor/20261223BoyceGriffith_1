@@ -1,0 +1,3 @@
+Fixed: IBTK::FEDataManager, IBAMR::IBFEMethod, IBAMR::IBFESurfaceMethod, and IBAMR::IIMethod now use quadrature points that lie exactly on an upper boundary of the domain when spreading, interpolating, tagging cells for refinement, and estimating workloads. Before, the force at such points was lost, no velocity was interpolated to them, and a regrid could remove the fine cells around them.
+<br>
+(Boyce Griffith, 2026/12/23)

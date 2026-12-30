@@ -413,6 +413,13 @@ private:
  * construction through the FEDataManager::WorkloadSpec object, which contains
  * reasonable defaults.
  *
+ * <h2>Points on the boundaries of the domain</h2>
+ * Points on a boundary of the domain, lower or upper, physical or periodic, or
+ * outside it only by round-off, are part of the domain. FEDataManager::spread()
+ * spreads their forces, and FEDataManager::interpWeighted() interpolates to them.
+ * IndexUtilities::getAssignedCellIndex() determines the patch to which a point
+ * belongs.
+ *
  * \note Multiple FEDataManager objects may be instantiated simultaneously.
  */
 class FEDataManager : public SAMRAI::tbox::Serializable
@@ -1126,25 +1133,15 @@ public:
     void putToDatabase(SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> db) override;
 
     /*!
-     * \brief Zero the values corresponding to points on the given patch
-     * (described by @p patch_geometry) that might be duplicated on another
-     * patch.
+     * \brief Zero the values \p F_qp of the points \p X_qp that do not belong
+     * to the patch with geometry \p patch_geom.
      *
-     * In the process of computing either forces on the Lagrangian mesh to
-     * spread to the Eulerian grid or interpolating values from the Eulerian
-     * grid to use in the Lagrangian structure we may, under extraordinary
-     * circumstances, double-count a point that lies on the boundary between
-     * two patches. Note that due to the CFL condition assumed by this class
-     * and the width of the tag buffer used by IBAMR::IBFEMethod we can assume
-     * that no IB point will ever lie on the boundary of the finest grid
-     * level: hence, if a point lies on the boundary of a patch, it must also
-     * lie on the boundary of a neighboring patch.
+     * \deprecated IBTK::LEInteractor uses only the points that belong to the
+     * patch, so there is no need to call this function before spreading.
      *
-     * Hence, to establish uniqueness, we zero data that lies on the 'upper'
-     * face (corresponding to the unit normal vector pointing towards
-     * infinity) since we are guaranteed, by the previous assumptions, that
-     * that data must also lie on the lower face of a neighboring patch.
+     * \see IndexUtilities::getAssignedCellIndex()
      */
+    IBTK_DEPRECATED("Use IndexUtilities::getAssignedCellIndex() to find the patch to which a point belongs.")
     static void zeroExteriorValues(const SAMRAI::geom::CartesianPatchGeometry<NDIM>& patch_geom,
                                    const std::vector<double>& X_qp,
                                    std::vector<double>& F_qp,

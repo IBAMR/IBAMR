@@ -137,6 +137,28 @@ coordinate_mapping_function(libMesh::Point& X, const libMesh::Point& s, void* /*
     return;
 } // coordinate_mapping_function
 
+// Print whether the finest level contains all cells next to the edges of the surface on the lower and upper boundaries.
+// The surface spans the middle half of the domain in x.
+void
+print_boundary_coverage(const Pointer<PatchHierarchy<NDIM>>& patch_hierarchy)
+{
+    const int ln = patch_hierarchy->getFinestLevelNumber();
+    Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+    const Box<NDIM>& domain_box = level->getPhysicalDomain()[0];
+    Box<NDIM> lower_edge = domain_box;
+    lower_edge.lower(0) += domain_box.numberCells(0) / 4;
+    lower_edge.upper(0) -= domain_box.numberCells(0) / 4;
+    Box<NDIM> upper_edge = lower_edge;
+    lower_edge.upper(1) = domain_box.lower(1);
+    upper_edge.lower(1) = domain_box.upper(1);
+    BoxList<NDIM> lower_uncovered(lower_edge);
+    BoxList<NDIM> upper_uncovered(upper_edge);
+    lower_uncovered.removeIntersections(BoxList<NDIM>(level->getBoxes()));
+    upper_uncovered.removeIntersections(BoxList<NDIM>(level->getBoxes()));
+    plog << "level " << ln << " covers the lower edge: " << lower_uncovered.isEmpty()
+         << ", upper edge: " << upper_uncovered.isEmpty() << std::endl;
+}
+
 int
 main(int argc, char** argv)
 {
@@ -162,10 +184,13 @@ main(int argc, char** argv)
         Pointer<Database> input_db = app_initializer->getInputDatabase();
 
         // Optional: the method that interpolates. The surface methods use a
-        // surface mesh.
+        // surface mesh, which may have edges on the lower and upper physical
+        // boundaries.
         Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
         const std::string method = test_db ? test_db->getStringWithDefault("method", "IBFEMethod") : "IBFEMethod";
         const bool surface_mesh = method != "IBFEMethod";
+        const bool surface_on_boundary = test_db && test_db->getBoolWithDefault("surface_on_boundary", false);
+        TBOX_ASSERT(!surface_on_boundary || surface_mesh);
 
         // Create a simple FE mesh.
         ReplicatedMesh mesh(init.comm(), surface_mesh ? NDIM - 1 : NDIM);
@@ -177,7 +202,8 @@ main(int argc, char** argv)
         const int n_refinements = int(std::log2(R / dx));
         if (surface_mesh)
         {
-            // The boundary of a rectangle in the middle of the domain.
+            // The boundary of a rectangle in the middle of the domain, or one
+            // that spans the domain in y.
             TBOX_ASSERT(NDIM == 2);
             Pointer<Database> geom_db = app_initializer->getComponentDatabase("CartesianGeometry");
             std::array<double, NDIM> x_lo, x_up;
@@ -185,14 +211,15 @@ main(int argc, char** argv)
             geom_db->getDoubleArray("x_up", x_up.data(), NDIM);
             const double width = x_up[0] - x_lo[0];
             const double height = x_up[1] - x_lo[1];
+            const double y_margin = surface_on_boundary ? 0.0 : 0.25 * height;
             ReplicatedMesh solid_mesh(init.comm(), NDIM);
             MeshTools::Generation::build_square(solid_mesh,
                                                 4,
-                                                4,
+                                                surface_on_boundary ? 8 : 4,
                                                 x_lo[0] + 0.25 * width,
                                                 x_lo[0] + 0.75 * width,
-                                                x_lo[1] + 0.25 * height,
-                                                x_lo[1] + 0.75 * height,
+                                                x_lo[1] + y_margin,
+                                                x_up[1] - y_margin,
                                                 Utility::string_to_enum<ElemType>(elem_type));
             solid_mesh.get_boundary_info().sync(mesh);
         }
@@ -342,6 +369,16 @@ main(int argc, char** argv)
         }
         time_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
 
+        if (test_db && test_db->getBoolWithDefault("check_regrid", false))
+        {
+            // The cells tagged at a regrid come from the numbers of quadrature
+            // points, so the fine level must still cover the whole surface.
+            print_boundary_coverage(patch_hierarchy);
+            time_integrator->regridHierarchy();
+            print_boundary_coverage(patch_hierarchy);
+            return 0;
+        }
+
         Pointer<CartGridFunction> u_init = new muParserCartGridFunction(
             "u_init", app_initializer->getComponentDatabase("VelocityInitialConditions"), grid_geometry);
 
@@ -488,7 +525,7 @@ main(int argc, char** argv)
             if (test_db && test_db->getBoolWithDefault("check_nodal_constant", false))
             {
                 // A constant velocity must be interpolated to that constant at
-                // every node.
+                // every node, including the nodes on the upper physical boundary.
                 std::vector<dof_id_type> v_node_dofs;
                 for (unsigned int var_n = 0; var_n < n_vars; ++var_n)
                 {
