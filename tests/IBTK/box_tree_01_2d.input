@@ -1,0 +1,5 @@
+// Query a BoxTree of boxes at both ends of the int index range.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}

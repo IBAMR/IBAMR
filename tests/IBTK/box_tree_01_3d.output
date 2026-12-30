@@ -1,0 +1,12 @@
+low end: [(-2000000000,-2000000000,-2000000000),(-1999995000,-1999995000,-1999995000)]
+  found: 0 1 2 3 4 5
+  same as a search of every box: yes
+high end: [(1999995000,1999995000,1999995000),(2000000003,2000000003,2000000003)]
+  found: 27 28 29 30 31 32
+  same as a search of every box: yes
+between the groups: [(1000000,1000000,1000000),(2000000,2000000,2000000)]
+  found:
+  same as a search of every box: yes
+near the origin: [(-10,-10,-10),(1000,1000,1000)]
+  found: 20 21
+  same as a search of every box: yes
