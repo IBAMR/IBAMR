@@ -1,0 +1,3 @@
+Fixed: Attach the null space of IBAMR::PETScKrylovStaggeredStokesSolver as its transpose null space if every null vector is a constant pressure with zero velocity, and attach the left null space of the matrix of IBAMR::StaggeredStokesPETScLevelSolver as its transpose null space, so that right-preconditioned singular Stokes solves converge.
+<br>
+(Boyce Griffith, 2026/12/01)

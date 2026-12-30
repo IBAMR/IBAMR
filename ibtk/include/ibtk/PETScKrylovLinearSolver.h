@@ -322,6 +322,13 @@ public:
 
     //\}
 
+protected:
+    /*!
+     * \brief Return whether the null space is also a left null space of the operator in the control-volume-weighted
+     * inner product, in which case it is also attached as the transpose null space.  The default returns false.
+     */
+    virtual bool nullSpaceIsLeftNullSpace() const;
+
 private:
     /*!
      * \brief Default constructor.
