@@ -144,8 +144,13 @@ public:
      * \brief Computes dst = rot src.
      *
      * Uses centered differences.
+     *
+     * If \p bc_op is not nullptr, it accumulates the values at ghost locations
+     * outside the domain into \p dst, whose patch data index is
+     * \p dst_data_idx.
      */
     void rot(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> dst,
+             int dst_data_idx,
              SAMRAI::tbox::Pointer<SAMRAI::pdat::NodeData<NDIM, double>> src,
              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
              CartSideRobinPhysBdryOp* bc_op = nullptr,
@@ -155,8 +160,13 @@ public:
      * \brief Computes dst = rot src.
      *
      * Uses centered differences.
+     *
+     * If \p bc_op is not nullptr, it accumulates the values at ghost locations
+     * outside the domain into \p dst, whose patch data index is
+     * \p dst_data_idx.
      */
     void rot(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> dst,
+             int dst_data_idx,
              SAMRAI::tbox::Pointer<SAMRAI::pdat::CellData<NDIM, double>> src,
              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
              CartSideRobinPhysBdryOp* bc_op = nullptr,
@@ -166,8 +176,13 @@ public:
      * \brief Computes dst = rot src.
      *
      * Uses centered differences.
+     *
+     * If \p bc_op is not nullptr, it accumulates the values at ghost locations
+     * outside the domain into \p dst, whose patch data index is
+     * \p dst_data_idx.
      */
     void rot(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> dst,
+             int dst_data_idx,
              SAMRAI::tbox::Pointer<SAMRAI::pdat::EdgeData<NDIM, double>> src,
              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
              CartSideRobinPhysBdryOp* bc_op = nullptr,
@@ -177,8 +192,13 @@ public:
      * \brief Computes dst = rot src.
      *
      * Uses centered differences.
+     *
+     * If \p bc_op is not nullptr, it accumulates the values at ghost locations
+     * outside the domain into \p dst, whose patch data index is
+     * \p dst_data_idx.
      */
     void rot(SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> dst,
+             int dst_data_idx,
              SAMRAI::tbox::Pointer<SAMRAI::pdat::SideData<NDIM, double>> src,
              SAMRAI::tbox::Pointer<SAMRAI::hier::Patch<NDIM>> patch,
              CartSideRobinPhysBdryOp* bc_op = nullptr,

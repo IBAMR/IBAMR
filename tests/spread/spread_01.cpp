@@ -21,6 +21,8 @@
 #include <BergerRigoutsos.h>
 #include <CartesianGridGeometry.h>
 #include <LoadBalancer.h>
+#include <SideGeometry.h>
+#include <SideIndex.h>
 #include <StandardTagAndInitialize.h>
 
 // other samrai stuff
@@ -386,6 +388,9 @@ main(int argc, char** argv)
         // boundary (i.e., the cube and composite cube geometries)
         const double data_time = time_integrator->getIntegratorTime() + dt / 2;
         RobinPhysBdryPatchStrategy* bdry_op = geometry == "sphere" ? nullptr : time_integrator->getVelocityPhysBdryOp();
+        const bool reuse_bdry_op =
+            input_db->isDatabase("test") && input_db->getDatabase("test")->getBoolWithDefault("reuse_bdry_op", false);
+        if (reuse_bdry_op) bdry_op->setPatchDataIndex(f_ghost_idx);
         if (input_db->getBoolWithDefault("spread_with_ibfemethod", true))
             ib_method_ops->spreadForce(f_ghost_idx, bdry_op, {}, data_time);
         else
@@ -403,14 +408,14 @@ main(int argc, char** argv)
             // here's the real test for the bug in this case: FEDataManager::spread()
             // previously did not copy values spread into ghost regions, so the values
             // computed by these two combined calls would be wrong.
-            bdry_op->setPatchDataIndex(f_ghost_idx);
             const int ln = patch_hierarchy->getFinestLevelNumber();
             Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_ghost_idx);
-                bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
+                bdry_op->accumulateFromPhysicalBoundaryData(
+                    *patch, f_ghost_idx, data_time, f_data->getGhostCellWidth());
             }
         }
         const double cutoff = input_db->getDoubleWithDefault("output_cutoff_value", 0.0);
@@ -458,6 +463,33 @@ main(int argc, char** argv)
                 if (printed_value) out << patch_out.str();
             }
         }
+
+        if (reuse_bdry_op)
+        {
+            // The patch data index of the operator was set before the forces were spread. Fill the ghost values of
+            // f_ghost_idx at the physical boundaries, which are still zero.
+            double max_ghost_value = 0.0;
+            Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_ghost_idx);
+                bdry_op->setPhysicalBoundaryConditions(*patch, data_time, f_data->getGhostCellWidth());
+                for (int axis = 0; axis < NDIM; ++axis)
+                {
+                    const Box<NDIM> interior_box = SideGeometry<NDIM>::toSideBox(patch->getBox(), axis);
+                    const Box<NDIM> ghost_box = SideGeometry<NDIM>::toSideBox(f_data->getGhostBox(), axis);
+                    for (Box<NDIM>::Iterator b(ghost_box); b; b++)
+                    {
+                        if (interior_box.contains(b())) continue;
+                        const SideIndex<NDIM> i(b(), axis, SideIndex<NDIM>::Lower);
+                        max_ghost_value = std::max(max_ghost_value, std::abs((*f_data)(i)));
+                    }
+                }
+            }
+            out << "max ghost value after boundary fill: " << max_ghost_value << '\n';
+        }
+
         IBTK_MPI::barrier();
 
         print_strings_on_plog_0(out.str());

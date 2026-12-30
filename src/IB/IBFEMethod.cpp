@@ -1072,13 +1072,13 @@ IBFEMethod::spreadForce(const int f_data_idx,
     {
         for (int ln = getCoarsestPatchLevelNumber(); ln <= getFinestPatchLevelNumber(); ++ln)
         {
-            f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_scratch_data_idx);
-                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
+                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(
+                    *patch, f_scratch_data_idx, data_time, f_data->getGhostCellWidth());
             }
         }
     }
@@ -1322,7 +1322,6 @@ IBFEMethod::spreadFluidSource(const int q_data_idx,
     // ignores ghost cells that do not correspond to degrees of freedom.
     if (q_phys_bdry_op)
     {
-        q_phys_bdry_op->setPatchDataIndex(q_scratch_data_idx);
         for (int ln = getCoarsestPatchLevelNumber(); ln <= getFinestPatchLevelNumber(); ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
@@ -1330,10 +1329,10 @@ IBFEMethod::spreadFluidSource(const int q_data_idx,
             {
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<PatchData<NDIM>> q_data = patch->getPatchData(q_scratch_data_idx);
-                q_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, q_data->getGhostCellWidth());
+                q_phys_bdry_op->accumulateFromPhysicalBoundaryData(
+                    *patch, q_scratch_data_idx, data_time, q_data->getGhostCellWidth());
             }
         }
-        q_phys_bdry_op->setPatchDataIndex(q_data_idx);
     }
 
     // Sum the sources spread into patch ghost regions into the owning patches.

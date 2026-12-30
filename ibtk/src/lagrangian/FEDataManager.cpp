@@ -1285,7 +1285,6 @@ FEDataManager::spread(const int f_data_idx,
     // sum values outside the physical domain into the physical domain.
     if (f_phys_bdry_op)
     {
-        f_phys_bdry_op->setPatchDataIndex(f_data_idx);
         for (int ln = 0; ln <= d_hierarchy->getFinestLevelNumber(); ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
@@ -1296,7 +1295,8 @@ FEDataManager::spread(const int f_data_idx,
                 if (d_active_patch_elem_map[ln][local_patch_num].size() == 0) continue;
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
-                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, fill_data_time, f_data->getGhostCellWidth());
+                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(
+                    *patch, f_data_idx, fill_data_time, f_data->getGhostCellWidth());
             }
         }
     }

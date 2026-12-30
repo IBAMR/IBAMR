@@ -138,7 +138,6 @@ IBExplicitHierarchyIntegrator::preprocessIntegrateHierarchy(const double current
                  << "::preprocessIntegrateHierarchy(): spreading Lagrangian force "
                     "to the Eulerian grid\n";
         d_hier_velocity_data_ops->setToScalar(d_f_idx, 0.0);
-        d_u_phys_bdry_op->setPatchDataIndex(d_f_idx);
         d_u_phys_bdry_op->setHomogeneousBc(true);
         d_ib_method_ops->spreadForce(
             d_f_idx, d_u_phys_bdry_op, getProlongRefineSchedules(d_object_name + "::f"), current_time);
@@ -218,7 +217,6 @@ IBExplicitHierarchyIntegrator::integrateHierarchySpecialized(const double curren
         if (d_enable_logging)
             plog << d_object_name << "::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid\n";
         d_hier_velocity_data_ops->setToScalar(d_f_idx, 0.0);
-        d_u_phys_bdry_op->setPatchDataIndex(d_f_idx);
         d_u_phys_bdry_op->setHomogeneousBc(true);
         d_ib_method_ops->spreadForce(
             d_f_idx, d_u_phys_bdry_op, getProlongRefineSchedules(d_object_name + "::f"), data_time);
@@ -234,7 +232,6 @@ IBExplicitHierarchyIntegrator::integrateHierarchySpecialized(const double curren
             if (d_enable_logging)
                 plog << d_object_name << "::integrateHierarchy(): spreading Lagrangian force to the Eulerian grid\n";
             d_hier_velocity_data_ops->setToScalar(d_f_idx, 0.0);
-            d_u_phys_bdry_op->setPatchDataIndex(d_f_idx);
             d_u_phys_bdry_op->setHomogeneousBc(true);
             d_ib_method_ops->spreadForce(
                 d_f_idx, d_u_phys_bdry_op, getProlongRefineSchedules(d_object_name + "::f"), new_time);

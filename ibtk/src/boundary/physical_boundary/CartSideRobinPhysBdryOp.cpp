@@ -551,6 +551,7 @@ CartSideRobinPhysBdryOp::getRefineOpStencilWidth() const
 
 void
 CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<NDIM>& patch,
+                                                            const int patch_data_idx,
                                                             const double fill_time,
                                                             const IntVector<NDIM>& ghost_width_to_fill)
 {
@@ -562,25 +563,21 @@ CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<NDIM>& patch,
 
     // Ensure the target patch data corresponds to a side centered variable and
     // that the proper number of boundary condition objects have been provided.
-    for (const auto& patch_data_idx : d_patch_data_indices)
+    Pointer<SideData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
+    if (!patch_data)
     {
-        Pointer<SideData<NDIM, double>> patch_data = patch.getPatchData(patch_data_idx);
-        if (!patch_data)
-        {
-            TBOX_ERROR("CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData():\n"
-                       << "  patch data index " << patch_data_idx
-                       << " does not correspond to a side-centered double precision variable." << std::endl);
-        }
-        if (NDIM * patch_data->getDepth() != static_cast<int>(d_bc_coefs.size()))
-        {
-            TBOX_ERROR("CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData():\n"
-                       << "  data depth for patch data index " << patch_data_idx << " is " << patch_data->getDepth()
-                       << "\n"
-                       << "  but " << d_bc_coefs.size()
-                       << " boundary condition coefficient objects were provided to the class "
-                          "constructor."
-                       << std::endl);
-        }
+        TBOX_ERROR("CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData():\n"
+                   << "  patch data index " << patch_data_idx
+                   << " does not correspond to a side-centered double precision variable." << std::endl);
+    }
+    if (NDIM * patch_data->getDepth() != static_cast<int>(d_bc_coefs.size()))
+    {
+        TBOX_ERROR("CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData():\n"
+                   << "  data depth for patch data index " << patch_data_idx << " is " << patch_data->getDepth() << "\n"
+                   << "  but " << d_bc_coefs.size()
+                   << " boundary condition coefficient objects were provided to the class "
+                      "constructor."
+                   << std::endl);
     }
 
     // Set the boundary conditions along the co-dimension one boundary boxes,
@@ -590,29 +587,17 @@ CartSideRobinPhysBdryOp::accumulateFromPhysicalBoundaryData(Patch<NDIM>& patch,
 #if (NDIM > 2)
     const Array<BoundaryBox<NDIM>>& physical_codim3_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim3Boxes(patch);
-    for (const auto& patch_data_idx : d_patch_data_indices)
-    {
-        fillGhostCellValuesCodim3(patch_data_idx, physical_codim3_boxes, ghost_width_to_fill, patch, adjoint_op);
-    }
+    fillGhostCellValuesCodim3(patch_data_idx, physical_codim3_boxes, ghost_width_to_fill, patch, adjoint_op);
 #endif
     const Array<BoundaryBox<NDIM>>& physical_codim2_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim2Boxes(patch);
-    for (const auto& patch_data_idx : d_patch_data_indices)
-    {
-        fillGhostCellValuesCodim2(patch_data_idx, physical_codim2_boxes, ghost_width_to_fill, patch, adjoint_op);
-    }
+    fillGhostCellValuesCodim2(patch_data_idx, physical_codim2_boxes, ghost_width_to_fill, patch, adjoint_op);
     const Array<BoundaryBox<NDIM>>& physical_codim1_boxes =
         PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
-    for (const auto& patch_data_idx : d_patch_data_indices)
-    {
-        fillGhostCellValuesCodim1Transverse(
-            patch_data_idx, physical_codim1_boxes, fill_time, ghost_width_to_fill, patch, adjoint_op);
-    }
-    for (const auto& patch_data_idx : d_patch_data_indices)
-    {
-        fillGhostCellValuesCodim1Normal(
-            patch_data_idx, physical_codim1_boxes, fill_time, ghost_width_to_fill, patch, adjoint_op);
-    }
+    fillGhostCellValuesCodim1Transverse(
+        patch_data_idx, physical_codim1_boxes, fill_time, ghost_width_to_fill, patch, adjoint_op);
+    fillGhostCellValuesCodim1Normal(
+        patch_data_idx, physical_codim1_boxes, fill_time, ghost_width_to_fill, patch, adjoint_op);
     return;
 } // accumulateFromPhysicalBoundaryData
 

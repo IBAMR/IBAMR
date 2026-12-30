@@ -3095,7 +3095,6 @@ IIMethod::spreadForce(const int f_data_idx,
     // ignores ghost cells that do not correspond to degrees of freedom.
     if (f_phys_bdry_op)
     {
-        f_phys_bdry_op->setPatchDataIndex(f_scratch_data_idx);
         for (int ln = 0; ln <= finest_ln; ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
@@ -3103,10 +3102,10 @@ IIMethod::spreadForce(const int f_data_idx,
             {
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_scratch_data_idx);
-                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(*patch, data_time, f_data->getGhostCellWidth());
+                f_phys_bdry_op->accumulateFromPhysicalBoundaryData(
+                    *patch, f_scratch_data_idx, data_time, f_data->getGhostCellWidth());
             }
         }
-        f_phys_bdry_op->setPatchDataIndex(f_data_idx);
     }
 
     // Sum the forces spread into patch ghost regions into the owning patches.

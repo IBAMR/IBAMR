@@ -337,6 +337,7 @@ main(int argc, char** argv)
         ghost_fill_op.fillData(/*time*/ 0.0);
 
         // Now put it back on the structure:
+        bdry_op->setPatchDataIndex(f_ghost_idx);
         ib_method_ops->interpolateVelocity(f_ghost_idx, {}, {}, data_time);
 
         // The rest is just bookkeeping and some visualization.
