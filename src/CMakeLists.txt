@@ -228,6 +228,7 @@ SET(CXX_SRC
   utilities/ins_utilities.cpp
   utilities/solver_input_utilities.cpp
   utilities/vc_ins_utilities.cpp
+  utilities/VelocityCartGridFunction.cpp
   )
 
 IF(${IBAMR_HAVE_LIBMESH})
