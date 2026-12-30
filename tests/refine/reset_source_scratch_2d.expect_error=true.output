@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    RefineSchedule<DIM>::reset():  source and scratch data that were the same must
+stay the same when a schedule fills a level from itself: q##v, q##u.
+Create a new schedule instead.
+
