@@ -1,0 +1,12 @@
+// A 4 by 5 by 6 level with a single patch.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0,0), (3,4,5)]
+   x_lo               = 0, 0, 0
+   x_up               = 1, 1.25, 1.5
+   periodic_dimension = 0, 0, 0
+}

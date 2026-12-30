@@ -1,0 +1,3 @@
+Fixed: The L1 and L2 norms of IBTK::NormOps, and so VecNorm() of a PETSc vector that wraps a SAMRAI vector, no longer ignore node, face, and edge data.
+<br>
+(Boyce Griffith, 2026/12/12)

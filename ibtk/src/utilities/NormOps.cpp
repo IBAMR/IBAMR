@@ -17,15 +17,25 @@
 #include <ibtk/NormOps.h>
 
 #include <tbox/Pointer.h>
+#include <tbox/Utilities.h>
 
 #include <CellData.h>
 #include <CellVariable.h>
+#include <EdgeData.h>
+#include <EdgeVariable.h>
+#include <FaceData.h>
+#include <FaceVariable.h>
 #include <IntVector.h>
+#include <NodeData.h>
+#include <NodeVariable.h>
 #include <Patch.h>
 #include <PatchCellDataNormOpsReal.h>
 #include <PatchData.h>
+#include <PatchEdgeDataNormOpsReal.h>
+#include <PatchFaceDataNormOpsReal.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
+#include <PatchNodeDataNormOpsReal.h>
 #include <PatchSideDataNormOpsReal.h>
 #include <SAMRAIVectorReal.h>
 #include <SideData.h>
@@ -44,8 +54,6 @@ namespace SAMRAI
 {
 namespace hier
 {
-template <int DIM>
-class Variable;
 template <int DIM>
 class Box;
 } // namespace hier
@@ -76,6 +84,67 @@ accurate_sum_of_squares(std::vector<double>& vec)
     std::sort(vec.begin(), vec.end(), std::less<double>());
     return std::inner_product(vec.begin(), vec.end(), vec.begin(), 0.0);
 } // accurate_sum_of_squares
+
+// If component comp has the variable type VariableType, call function(patch_ops, data, patch_box, cvol) on each of its
+// patches, with cvol null if the component has no control volume, and return true. Otherwise return false.
+template <class VariableType, class DataType, class PatchOps, class Function>
+bool
+for_each_patch(const SAMRAIVectorReal<NDIM, double>* const samrai_vector, const int comp, Function& function)
+{
+    Pointer<VariableType> comp_var = samrai_vector->getComponentVariable(comp);
+    if (!comp_var)
+    {
+        return false;
+    }
+    PatchOps patch_ops;
+    Pointer<PatchHierarchy<NDIM>> hierarchy = samrai_vector->getPatchHierarchy();
+    const int comp_idx = samrai_vector->getComponentDescriptorIndex(comp);
+    const int cvol_idx = samrai_vector->getControlVolumeIndex(comp);
+    const bool has_cvol = cvol_idx >= 0;
+    for (int ln = samrai_vector->getCoarsestLevelNumber(); ln <= samrai_vector->getFinestLevelNumber(); ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            Pointer<DataType> comp_data = patch->getPatchData(comp_idx);
+            Pointer<DataType> cvol_data = has_cvol ? patch->getPatchData(cvol_idx) : Pointer<PatchData<NDIM>>(nullptr);
+            function(patch_ops, comp_data, patch->getBox(), cvol_data);
+        }
+    }
+    return true;
+} // for_each_patch
+
+// Call function(patch_ops, data, patch_box, cvol), as for for_each_patch(), on every patch of every component. Stop
+// with an error that begins with caller if a component is not cell, node, side, face, or edge data.
+template <class Function>
+void
+for_each_component_patch(const SAMRAIVectorReal<NDIM, double>* const samrai_vector,
+                         const std::string& caller,
+                         Function function)
+{
+    for (int comp = 0; comp < samrai_vector->getNumberOfComponents(); ++comp)
+    {
+        // SAMRAIVectorReal provides default operations only for these five data types.
+        const bool found =
+            for_each_patch<CellVariable<NDIM, double>, CellData<NDIM, double>, PatchCellDataNormOpsReal<NDIM, double>>(
+                samrai_vector, comp, function) ||
+            for_each_patch<NodeVariable<NDIM, double>, NodeData<NDIM, double>, PatchNodeDataNormOpsReal<NDIM, double>>(
+                samrai_vector, comp, function) ||
+            for_each_patch<SideVariable<NDIM, double>, SideData<NDIM, double>, PatchSideDataNormOpsReal<NDIM, double>>(
+                samrai_vector, comp, function) ||
+            for_each_patch<FaceVariable<NDIM, double>, FaceData<NDIM, double>, PatchFaceDataNormOpsReal<NDIM, double>>(
+                samrai_vector, comp, function) ||
+            for_each_patch<EdgeVariable<NDIM, double>, EdgeData<NDIM, double>, PatchEdgeDataNormOpsReal<NDIM, double>>(
+                samrai_vector, comp, function);
+        if (!found)
+        {
+            TBOX_ERROR(caller << ":\n  component " << comp << " (variable "
+                              << samrai_vector->getComponentVariable(comp)->getName()
+                              << ") is not cell, node, side, face, or edge data.\n");
+        }
+    }
+} // for_each_component_patch
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -120,55 +189,10 @@ double
 NormOps::L1Norm_local(const SAMRAIVectorReal<NDIM, double>* const samrai_vector)
 {
     std::vector<double> L1_norm_local_patch;
-    Pointer<PatchHierarchy<NDIM>> hierarchy = samrai_vector->getPatchHierarchy();
-    const int coarsest_ln = samrai_vector->getCoarsestLevelNumber();
-    const int finest_ln = samrai_vector->getFinestLevelNumber();
-    const int ncomp = samrai_vector->getNumberOfComponents();
-    for (int comp = 0; comp < ncomp; ++comp)
-    {
-        const Pointer<Variable<NDIM>>& comp_var = samrai_vector->getComponentVariable(comp);
-        const int comp_idx = samrai_vector->getComponentDescriptorIndex(comp);
-        const int cvol_idx = samrai_vector->getControlVolumeIndex(comp);
-        const bool has_cvol = cvol_idx >= 0;
-
-        Pointer<CellVariable<NDIM, double>> comp_cc_var = comp_var;
-        if (comp_cc_var)
-        {
-            PatchCellDataNormOpsReal<NDIM, double> patch_ops;
-            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-            {
-                Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-                {
-                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                    const Box<NDIM>& patch_box = patch->getBox();
-                    Pointer<CellData<NDIM, double>> comp_data = patch->getPatchData(comp_idx);
-                    Pointer<CellData<NDIM, double>> cvol_data =
-                        (has_cvol ? patch->getPatchData(cvol_idx) : Pointer<PatchData<NDIM>>(nullptr));
-                    L1_norm_local_patch.push_back(patch_ops.L1Norm(comp_data, patch_box, cvol_data));
-                }
-            }
-        }
-
-        Pointer<SideVariable<NDIM, double>> comp_sc_var = comp_var;
-        if (comp_sc_var)
-        {
-            PatchSideDataNormOpsReal<NDIM, double> patch_ops;
-            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-            {
-                Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-                {
-                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                    const Box<NDIM>& patch_box = patch->getBox();
-                    Pointer<SideData<NDIM, double>> comp_data = patch->getPatchData(comp_idx);
-                    Pointer<SideData<NDIM, double>> cvol_data =
-                        (has_cvol ? patch->getPatchData(cvol_idx) : Pointer<PatchData<NDIM>>(nullptr));
-                    L1_norm_local_patch.push_back(patch_ops.L1Norm(comp_data, patch_box, cvol_data));
-                }
-            }
-        }
-    }
+    for_each_component_patch(samrai_vector,
+                             "IBTK::NormOps::L1Norm_local()",
+                             [&](const auto& patch_ops, const auto& data, const Box<NDIM>& patch_box, const auto& cvol)
+                             { L1_norm_local_patch.push_back(patch_ops.L1Norm(data, patch_box, cvol)); });
     return accurate_sum(L1_norm_local_patch);
 } // L1Norm_local
 
@@ -176,55 +200,10 @@ double
 NormOps::L2Norm_local(const SAMRAIVectorReal<NDIM, double>* const samrai_vector)
 {
     std::vector<double> L2_norm_local_patch;
-    Pointer<PatchHierarchy<NDIM>> hierarchy = samrai_vector->getPatchHierarchy();
-    const int coarsest_ln = samrai_vector->getCoarsestLevelNumber();
-    const int finest_ln = samrai_vector->getFinestLevelNumber();
-    const int ncomp = samrai_vector->getNumberOfComponents();
-    for (int comp = 0; comp < ncomp; ++comp)
-    {
-        const Pointer<Variable<NDIM>>& comp_var = samrai_vector->getComponentVariable(comp);
-        const int comp_idx = samrai_vector->getComponentDescriptorIndex(comp);
-        const int cvol_idx = samrai_vector->getControlVolumeIndex(comp);
-        const bool has_cvol = cvol_idx >= 0;
-
-        Pointer<CellVariable<NDIM, double>> comp_cc_var = comp_var;
-        if (comp_cc_var)
-        {
-            PatchCellDataNormOpsReal<NDIM, double> patch_ops;
-            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-            {
-                Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-                {
-                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                    const Box<NDIM>& patch_box = patch->getBox();
-                    Pointer<CellData<NDIM, double>> comp_data = patch->getPatchData(comp_idx);
-                    Pointer<CellData<NDIM, double>> cvol_data =
-                        (has_cvol ? patch->getPatchData(cvol_idx) : Pointer<PatchData<NDIM>>(nullptr));
-                    L2_norm_local_patch.push_back(patch_ops.L2Norm(comp_data, patch_box, cvol_data));
-                }
-            }
-        }
-
-        Pointer<SideVariable<NDIM, double>> comp_sc_var = comp_var;
-        if (comp_sc_var)
-        {
-            PatchSideDataNormOpsReal<NDIM, double> patch_ops;
-            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-            {
-                Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-                {
-                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                    const Box<NDIM>& patch_box = patch->getBox();
-                    Pointer<SideData<NDIM, double>> comp_data = patch->getPatchData(comp_idx);
-                    Pointer<SideData<NDIM, double>> cvol_data =
-                        (has_cvol ? patch->getPatchData(cvol_idx) : Pointer<PatchData<NDIM>>(nullptr));
-                    L2_norm_local_patch.push_back(patch_ops.L2Norm(comp_data, patch_box, cvol_data));
-                }
-            }
-        }
-    }
+    for_each_component_patch(samrai_vector,
+                             "IBTK::NormOps::L2Norm_local()",
+                             [&](const auto& patch_ops, const auto& data, const Box<NDIM>& patch_box, const auto& cvol)
+                             { L2_norm_local_patch.push_back(patch_ops.L2Norm(data, patch_box, cvol)); });
     return std::sqrt(accurate_sum_of_squares(L2_norm_local_patch));
 } // L2Norm_local
 

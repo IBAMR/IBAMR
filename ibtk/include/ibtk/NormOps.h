@@ -37,6 +37,12 @@ namespace IBTK
 /*!
  * \brief Class NormOps provides functionality for computing discrete vector
  * norms.
+ *
+ * The L1 and L2 norms require the components of the vector to be cell, node,
+ * side, face, or edge data. They weight each value by its control volume, if
+ * the component has one. Without a control volume, a value contributes once
+ * for each copy that the patches store, and a value covered by a finer level
+ * also contributes.
  */
 class NormOps
 {
