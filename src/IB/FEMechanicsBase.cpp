@@ -298,6 +298,36 @@ void
 FEMechanicsBase::registerPK1StressFunction(const PK1StressFcnData& data, const unsigned int part)
 {
     TBOX_ASSERT(part < d_meshes.size());
+    const bool has_qp_fields = (data.n_qp_values > 0 || data.qp_data_fcn != nullptr ||
+                                data.qp_data_update_fcn != nullptr || data.qp_data_init_fcn != nullptr);
+    if (has_qp_fields)
+    {
+        if (d_fe_equation_systems_initialized)
+        {
+            TBOX_ERROR(d_object_name << "::registerPK1StressFunction():\n"
+                                     << "  stateful PK1 stress functions cannot be registered after FE\n"
+                                     << "  EquationSystems have been initialized.\n");
+        }
+        if (data.fcn != nullptr)
+        {
+            TBOX_ERROR(d_object_name << "::registerPK1StressFunction():\n"
+                                     << "  stateless fcn and quadrature-point stateful callbacks are mutually\n"
+                                     << "  exclusive.\n");
+        }
+        if (data.n_qp_values == 0 || data.qp_data_fcn == nullptr || data.qp_data_update_fcn == nullptr)
+        {
+            TBOX_ERROR(d_object_name << "::registerPK1StressFunction():\n"
+                                     << "  stateful PK1 stress registration requires n_qp_values > 0,\n"
+                                     << "  qp_data_fcn != nullptr, and qp_data_update_fcn != nullptr.\n");
+        }
+        if (data.quad_type == INVALID_Q_RULE || data.quad_order == INVALID_ORDER)
+        {
+            TBOX_ERROR(d_object_name << "::registerPK1StressFunction():\n"
+                                     << "  stateful PK1 stress registration requires an explicit fixed\n"
+                                     << "  quad_type != INVALID_Q_RULE and quad_order != INVALID_ORDER.\n");
+        }
+    }
+
     d_PK1_stress_fcn_data[part].push_back(data);
     if (data.quad_type == INVALID_Q_RULE)
     {
@@ -545,6 +575,64 @@ FEMechanicsBase::doInitializeFEEquationSystems()
                 F_system.add_variable("F_" + std::to_string(d), d_fe_order_force[part], d_fe_family_force[part]);
             }
         }
+
+        const unsigned int dim = d_meshes[part]->mesh_dimension();
+        const unsigned int num_pk1 = static_cast<unsigned int>(d_PK1_stress_fcn_data[part].size());
+        d_PK1_qp_max_n_qp[part].assign(num_pk1, 0U);
+        for (unsigned int k = 0; k < num_pk1; ++k)
+        {
+            const PK1StressFcnData& pk1 = d_PK1_stress_fcn_data[part][k];
+            if (pk1.n_qp_values == 0) continue;
+
+            std::unique_ptr<QBase> qrule = QBase::build(pk1.quad_type, dim, pk1.quad_order);
+            qrule->allow_rules_with_negative_weights = d_allow_rules_with_negative_weights;
+            unsigned int max_elem_n_qp = 0U;
+            for (const auto* elem : d_meshes[part]->active_local_element_ptr_range())
+            {
+                qrule->init(elem->type(), elem->p_level());
+                max_elem_n_qp = std::max(max_elem_n_qp, qrule->n_points());
+            }
+            int max_elem_n_qp_int = static_cast<int>(max_elem_n_qp);
+            IBTK_MPI::maxReduction(max_elem_n_qp_int);
+            max_elem_n_qp = static_cast<unsigned int>(max_elem_n_qp_int);
+            if (max_elem_n_qp == 0U)
+            {
+                TBOX_ERROR(d_object_name << "::doInitializeFEEquationSystems():\n"
+                                         << "  stateful PK1 stress function " << k << " on part " << part
+                                         << " yielded max_elem_n_qp == 0.\n");
+            }
+            d_PK1_qp_max_n_qp[part][k] = max_elem_n_qp;
+            const unsigned int n_vars = max_elem_n_qp * pk1.n_qp_values;
+            const std::string sys_name = getPK1QPStateSystemName(k);
+            if (from_restart)
+            {
+                if (!equation_systems.has_system(sys_name))
+                {
+                    TBOX_ERROR(d_object_name << "::doInitializeFEEquationSystems():\n"
+                                             << "  restart file is missing stateful PK1 QP state system '" << sys_name
+                                             << "' for part " << part << ".\n");
+                }
+                const auto& qp_sys = equation_systems.get_system<ExplicitSystem>(sys_name);
+                if (qp_sys.n_vars() != n_vars)
+                {
+                    TBOX_ERROR(d_object_name << "::doInitializeFEEquationSystems():\n"
+                                             << "  restarted PK1 QP state system '" << sys_name << "' has "
+                                             << qp_sys.n_vars() << " variables; expected " << n_vars << ".\n");
+                }
+            }
+            else
+            {
+                auto& qp_sys = equation_systems.add_system<ExplicitSystem>(sys_name);
+                for (unsigned int q = 0; q < max_elem_n_qp; ++q)
+                {
+                    for (unsigned int v = 0; v < pk1.n_qp_values; ++v)
+                    {
+                        qp_sys.add_variable(
+                            "qp_" + std::to_string(q) + "_val_" + std::to_string(v), CONSTANT, MONOMIAL);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -566,6 +654,8 @@ FEMechanicsBase::doInitializeFEData(const bool use_present_data)
         if (use_present_data)
         {
             equation_systems.reinit();
+            d_fe_data[part]->clearPatchHierarchyDependentData();
+            d_fe_projectors[part]->clear();
         }
         else
         {
@@ -598,6 +688,8 @@ FEMechanicsBase::doInitializeFEData(const bool use_present_data)
 
         F_system.assemble_before_solve = false;
         F_system.assemble();
+
+        initializePK1StressQPData(part, use_present_data);
 
         // Set up boundary conditions.  Specifically, add appropriate boundary
         // IDs to the BoundaryInfo object associated with the mesh, and add DOF
@@ -908,25 +1000,36 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
 
     // For efficiency, combine loops over PK1 functions corresponding to the
     // same quadrature rules and systems.
-    const std::vector<PK1StressFcnData> all_pk1 = getPK1StressFunction(part);
-    std::vector<PK1StressFcnData> remaining_pk1;
-    std::copy_if(all_pk1.begin(),
-                 all_pk1.end(),
-                 std::back_inserter(remaining_pk1),
-                 [](const PK1StressFcnData& data) { return data.fcn != nullptr; });
-    while (remaining_pk1.size() > 0)
+    struct IndexedPK1StressFcnData
     {
-        const PK1StressFcnData exemplar_pk1 = remaining_pk1.front();
+        unsigned int index = 0;
+        PK1StressFcnData data;
+    };
+    const std::vector<PK1StressFcnData> all_pk1 = getPK1StressFunction(part);
+    std::vector<IndexedPK1StressFcnData> remaining_pk1;
+    for (unsigned int k = 0; k < all_pk1.size(); ++k)
+    {
+        if (all_pk1[k].fcn != nullptr || all_pk1[k].qp_data_fcn != nullptr)
+        {
+            remaining_pk1.push_back({ k, all_pk1[k] });
+        }
+    }
+    while (!remaining_pk1.empty())
+    {
+        const IndexedPK1StressFcnData exemplar_pk1 = remaining_pk1.front();
+        const bool exemplar_is_stateful = (exemplar_pk1.data.n_qp_values > 0);
         // Collect all PK1 functions that are sufficiently similar:
-        const auto next_group_start = std::partition(remaining_pk1.begin(),
-                                                     remaining_pk1.end(),
-                                                     [&](const PK1StressFcnData& pk1)
-                                                     {
-                                                         return pk1.system_data == exemplar_pk1.system_data &&
-                                                                pk1.quad_type == exemplar_pk1.quad_type &&
-                                                                pk1.quad_order == exemplar_pk1.quad_order;
-                                                     });
-        std::vector<PK1StressFcnData> current_pk1(remaining_pk1.begin(), next_group_start);
+        const auto next_group_start =
+            std::partition(remaining_pk1.begin(),
+                           remaining_pk1.end(),
+                           [&](const IndexedPK1StressFcnData& item)
+                           {
+                               return (item.data.n_qp_values > 0) == exemplar_is_stateful &&
+                                      item.data.system_data == exemplar_pk1.data.system_data &&
+                                      item.data.quad_type == exemplar_pk1.data.quad_type &&
+                                      item.data.quad_order == exemplar_pk1.data.quad_order;
+                           });
+        std::vector<IndexedPK1StressFcnData> current_pk1(remaining_pk1.begin(), next_group_start);
         remaining_pk1.erase(remaining_pk1.begin(), next_group_start);
 
         // Extract the FE systems and DOF maps, and setup the FE object.
@@ -942,9 +1045,10 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
         for (unsigned int d = 0; d < NDIM; ++d) vars[d] = d;
 
         FEDataInterpolation fe(dim, d_fe_data[part]);
-        std::unique_ptr<QBase> qrule = QBase::build(exemplar_pk1.quad_type, dim, exemplar_pk1.quad_order);
+        std::unique_ptr<QBase> qrule = QBase::build(exemplar_pk1.data.quad_type, dim, exemplar_pk1.data.quad_order);
         qrule->allow_rules_with_negative_weights = d_allow_rules_with_negative_weights;
-        std::unique_ptr<QBase> qrule_face = QBase::build(exemplar_pk1.quad_type, dim - 1, exemplar_pk1.quad_order);
+        std::unique_ptr<QBase> qrule_face =
+            QBase::build(exemplar_pk1.data.quad_type, dim - 1, exemplar_pk1.data.quad_order);
         qrule_face->allow_rules_with_negative_weights = d_allow_rules_with_negative_weights;
         fe.attachQuadratureRule(qrule.get());
         fe.attachQuadratureRuleFace(qrule_face.get());
@@ -955,8 +1059,11 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
         fe.evalQuadratureWeightsFace();
         fe.registerSystem(F_system, std::vector<int>(), vars); // compute dphi for the force system
         const size_t X_sys_idx = fe.registerInterpolatedSystem(X_system, vars, vars, &X_vec);
+        PetscVector<double>* const X_start_vec = d_X_vecs ? &d_X_vecs->get("current", part) : &X_vec;
+        const size_t X_start_sys_idx =
+            exemplar_is_stateful ? fe.registerInterpolatedSystem(X_system, vars, vars, X_start_vec) : X_sys_idx;
         std::vector<size_t> PK1_fcn_system_idxs;
-        fe.setupInterpolatedSystemDataIndexes(PK1_fcn_system_idxs, exemplar_pk1.system_data, &equation_systems);
+        fe.setupInterpolatedSystemDataIndexes(PK1_fcn_system_idxs, exemplar_pk1.data.system_data, &equation_systems);
         fe.init();
 
         const std::vector<libMesh::Point>& q_point = fe.getQuadraturePoints();
@@ -975,6 +1082,22 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
         std::vector<const std::vector<double>*> PK1_var_data;
         std::vector<const std::vector<VectorValue<double>>*> PK1_grad_var_data;
 
+        std::vector<const ExplicitSystem*> qp_systems(current_pk1.size(), nullptr);
+        unsigned int max_n_qp_values = 0;
+        if (exemplar_is_stateful)
+        {
+            for (size_t g = 0; g < current_pk1.size(); ++g)
+            {
+                const std::string sys_name = getPK1QPStateSystemName(current_pk1[g].index);
+                qp_systems[g] = &equation_systems.get_system<ExplicitSystem>(sys_name);
+                max_n_qp_values = std::max(max_n_qp_values, current_pk1[g].data.n_qp_values);
+            }
+        }
+        std::vector<double> qp_state_buf(max_n_qp_values, 0.0);
+        std::vector<libMesh::dof_id_type> qp_dof_indices;
+        const double eval_current_time = std::isnan(d_current_time) ? data_time : d_current_time;
+        const double eval_new_time = std::isnan(d_new_time) ? data_time : d_new_time;
+
         // Loop over the elements to compute the right-hand side vector.  This
         // is computed via
         //
@@ -983,8 +1106,8 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
         //
         // This right-hand side vector is used to solve for the nodal values of
         // the interior elastic force density.
-        TensorValue<double> PP, FF, FF_inv_trans;
-        VectorValue<double> F, F_qp, n, x;
+        TensorValue<double> PP, FF, FF_start, FF_inv_trans;
+        VectorValue<double> F, F_qp, n, x, x_start;
         const auto el_begin = mesh.active_local_elements_begin();
         const auto el_end = mesh.active_local_elements_end();
         for (auto el_it = el_begin; el_it != el_end; ++el_it)
@@ -1006,14 +1129,50 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
                 const std::vector<double>& x_data = fe_interp_var_data[qp][X_sys_idx];
                 const std::vector<VectorValue<double>>& grad_x_data = fe_interp_grad_var_data[qp][X_sys_idx];
                 get_x_and_FF(x, FF, x_data, grad_x_data);
+                if (exemplar_is_stateful)
+                {
+                    const std::vector<double>& x_start_data = fe_interp_var_data[qp][X_start_sys_idx];
+                    const std::vector<VectorValue<double>>& grad_x_start_data =
+                        fe_interp_grad_var_data[qp][X_start_sys_idx];
+                    get_x_and_FF(x_start, FF_start, x_start_data, grad_x_start_data);
+                }
 
                 // Compute the value of the first Piola-Kirchhoff stress tensor
                 // at the quadrature point and add the corresponding forces to
                 // the right-hand-side vector.
                 fe.setInterpolatedDataPointers(PK1_var_data, PK1_grad_var_data, PK1_fcn_system_idxs, elem, qp);
-                for (const PK1StressFcnData& pk1 : current_pk1)
+                for (size_t g = 0; g < current_pk1.size(); ++g)
                 {
-                    pk1.fcn(PP, FF, x, X, elem, PK1_var_data, PK1_grad_var_data, data_time, pk1.ctx);
+                    const PK1StressFcnData& pk1 = current_pk1[g].data;
+                    if (pk1.n_qp_values > 0)
+                    {
+                        const ExplicitSystem& qp_sys = *qp_systems[g];
+                        const DofMap& qp_dof_map = qp_sys.get_dof_map();
+                        for (unsigned int v = 0; v < pk1.n_qp_values; ++v)
+                        {
+                            qp_dof_map.dof_indices(elem, qp_dof_indices, qp * pk1.n_qp_values + v);
+                            TBOX_ASSERT(qp_dof_indices.size() == 1);
+                            qp_state_buf[v] = (*qp_sys.current_local_solution)(qp_dof_indices[0]);
+                        }
+                        pk1.qp_data_fcn(PP,
+                                        FF,
+                                        FF_start,
+                                        x,
+                                        X,
+                                        elem,
+                                        qp,
+                                        qp_state_buf.data(),
+                                        PK1_var_data,
+                                        PK1_grad_var_data,
+                                        data_time,
+                                        eval_current_time,
+                                        eval_new_time,
+                                        pk1.ctx);
+                    }
+                    else
+                    {
+                        pk1.fcn(PP, FF, x, X, elem, PK1_var_data, PK1_grad_var_data, data_time, pk1.ctx);
+                    }
                     for (unsigned int basis_n = 0; basis_n < n_basis; ++basis_n)
                     {
                         F_qp = -PP * dphi[basis_n][qp] * JxW[qp];
@@ -1041,6 +1200,14 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
                     (!d_include_tangential_stress_in_weak_form && at_dirichlet_bdry);
                 if (!integrate_normal_stress && !integrate_tangential_stress) continue;
 
+                if (exemplar_is_stateful)
+                {
+                    TBOX_ERROR(d_object_name
+                               << "::assembleInteriorForceDensityRHS():\n"
+                               << "  boundary-face PK1 stress integration is not supported with\n"
+                               << "  quadrature-point stateful PK1 stress functions (n_qp_values > 0).\n");
+                }
+
                 fe.reinit(elem, side);
                 fe.interpolate(elem, side);
                 const unsigned int n_qp_face = qrule_face->n_points();
@@ -1059,9 +1226,9 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
                     // tensor at the quadrature point and add the corresponding
                     // traction force to the right-hand-side vector.
                     fe.setInterpolatedDataPointers(PK1_var_data, PK1_grad_var_data, PK1_fcn_system_idxs, elem, qp);
-                    for (const PK1StressFcnData& pk1 : current_pk1)
+                    for (const IndexedPK1StressFcnData& item : current_pk1)
                     {
-                        pk1.fcn(PP, FF, x, X, elem, PK1_var_data, PK1_grad_var_data, data_time, pk1.ctx);
+                        item.data.fcn(PP, FF, x, X, elem, PK1_var_data, PK1_grad_var_data, data_time, item.data.ctx);
                         F += PP * normal_face[qp];
                     }
 
@@ -1357,6 +1524,196 @@ FEMechanicsBase::assembleInteriorForceDensityRHS(PetscVector<double>& F_rhs_vec,
     IBAMR_TIMER_STOP(t_assemble_interior_force_density_rhs);
 }
 
+bool
+FEMechanicsBase::partHasStatefulPK1Stress(const unsigned int part) const
+{
+    TBOX_ASSERT(part < d_meshes.size());
+    return std::any_of(d_PK1_stress_fcn_data[part].begin(),
+                       d_PK1_stress_fcn_data[part].end(),
+                       [](const PK1StressFcnData& data)
+                       { return data.n_qp_values > 0 || data.qp_data_fcn != nullptr; });
+}
+
+void
+FEMechanicsBase::initializePK1StressQPData(const unsigned int part, const bool use_present_data)
+{
+    EquationSystems& equation_systems = *d_equation_systems[part];
+    MeshBase& mesh = equation_systems.get_mesh();
+    const unsigned int dim = mesh.mesh_dimension();
+    auto& X_system = equation_systems.get_system<ExplicitSystem>(getCurrentCoordinatesSystemName());
+    std::vector<int> vars(NDIM);
+    for (unsigned int d = 0; d < NDIM; ++d) vars[d] = d;
+
+    for (unsigned int k = 0; k < d_PK1_stress_fcn_data[part].size(); ++k)
+    {
+        const PK1StressFcnData& pk1 = d_PK1_stress_fcn_data[part][k];
+        if (pk1.n_qp_values == 0) continue;
+
+        auto& qp_sys = equation_systems.get_system<ExplicitSystem>(getPK1QPStateSystemName(k));
+        qp_sys.assemble_before_solve = false;
+        qp_sys.assemble();
+
+        if (use_present_data)
+        {
+            qp_sys.update();
+            continue;
+        }
+
+        qp_sys.solution->zero();
+        if (pk1.qp_data_init_fcn != nullptr)
+        {
+            FEDataInterpolation fe(dim, d_fe_data[part]);
+            std::unique_ptr<QBase> qrule = QBase::build(pk1.quad_type, dim, pk1.quad_order);
+            qrule->allow_rules_with_negative_weights = d_allow_rules_with_negative_weights;
+            fe.attachQuadratureRule(qrule.get());
+            fe.evalQuadraturePoints();
+            fe.registerSystem(X_system, std::vector<int>(), vars);
+            const size_t X_sys_idx = fe.registerInterpolatedSystem(X_system, vars, vars);
+            std::vector<size_t> PK1_fcn_system_idxs;
+            fe.setupInterpolatedSystemDataIndexes(PK1_fcn_system_idxs, pk1.system_data, &equation_systems);
+            fe.init();
+
+            const std::vector<libMesh::Point>& q_point = fe.getQuadraturePoints();
+            const auto& fe_interp_var_data = fe.getVarInterpolation();
+            const auto& fe_interp_grad_var_data = fe.getGradVarInterpolation();
+            std::vector<const std::vector<double>*> PK1_var_data;
+            std::vector<const std::vector<VectorValue<double>>*> PK1_grad_var_data;
+            const DofMap& qp_dof_map = qp_sys.get_dof_map();
+            std::vector<libMesh::dof_id_type> qp_dof_indices;
+            std::vector<double> qp_init(pk1.n_qp_values, 0.0);
+            TensorValue<double> FF;
+            VectorValue<double> x;
+
+            for (auto* elem : mesh.active_local_element_ptr_range())
+            {
+                fe.reinit(elem);
+                fe.collectDataForInterpolation(elem);
+                fe.interpolate(elem);
+                const unsigned int n_qp = qrule->n_points();
+                for (unsigned int qp = 0; qp < n_qp; ++qp)
+                {
+                    const libMesh::Point& X = q_point[qp];
+                    const std::vector<double>& x_data = fe_interp_var_data[qp][X_sys_idx];
+                    const std::vector<VectorValue<double>>& grad_x_data = fe_interp_grad_var_data[qp][X_sys_idx];
+                    get_x_and_FF(x, FF, x_data, grad_x_data);
+                    fe.setInterpolatedDataPointers(PK1_var_data, PK1_grad_var_data, PK1_fcn_system_idxs, elem, qp);
+                    std::fill(qp_init.begin(), qp_init.end(), 0.0);
+                    pk1.qp_data_init_fcn(
+                        qp_init.data(), FF, x, X, elem, qp, PK1_var_data, PK1_grad_var_data, 0.0, pk1.ctx);
+                    for (unsigned int v = 0; v < pk1.n_qp_values; ++v)
+                    {
+                        qp_dof_map.dof_indices(elem, qp_dof_indices, qp * pk1.n_qp_values + v);
+                        TBOX_ASSERT(qp_dof_indices.size() == 1);
+                        qp_sys.solution->set(qp_dof_indices[0], qp_init[v]);
+                    }
+                }
+            }
+        }
+        qp_sys.solution->close();
+        qp_sys.update();
+    }
+}
+
+void
+FEMechanicsBase::updatePK1StressQPData(const double current_time, const double new_time)
+{
+    for (unsigned int part = 0; part < d_meshes.size(); ++part)
+    {
+        if (!partHasStatefulPK1Stress(part)) continue;
+
+        TBOX_ASSERT(d_X_vecs);
+        EquationSystems& equation_systems = *d_equation_systems[part];
+        MeshBase& mesh = equation_systems.get_mesh();
+        const unsigned int dim = mesh.mesh_dimension();
+        auto& X_system = equation_systems.get_system<ExplicitSystem>(getCurrentCoordinatesSystemName());
+        PetscVector<double>& X_new_vec = d_X_vecs->get("new", part);
+        PetscVector<double>& X_start_vec = d_X_vecs->get("current", part);
+        std::vector<int> vars(NDIM);
+        for (unsigned int d = 0; d < NDIM; ++d) vars[d] = d;
+
+        for (unsigned int k = 0; k < d_PK1_stress_fcn_data[part].size(); ++k)
+        {
+            const PK1StressFcnData& pk1 = d_PK1_stress_fcn_data[part][k];
+            if (pk1.n_qp_values == 0) continue;
+
+            auto& qp_sys = equation_systems.get_system<ExplicitSystem>(getPK1QPStateSystemName(k));
+            FEDataInterpolation fe(dim, d_fe_data[part]);
+            std::unique_ptr<QBase> qrule = QBase::build(pk1.quad_type, dim, pk1.quad_order);
+            qrule->allow_rules_with_negative_weights = d_allow_rules_with_negative_weights;
+            fe.attachQuadratureRule(qrule.get());
+            fe.evalQuadraturePoints();
+            fe.registerSystem(X_system, std::vector<int>(), vars);
+            const size_t X_new_sys_idx = fe.registerInterpolatedSystem(X_system, vars, vars, &X_new_vec);
+            const size_t X_start_sys_idx = fe.registerInterpolatedSystem(X_system, vars, vars, &X_start_vec);
+            std::vector<size_t> PK1_fcn_system_idxs;
+            fe.setupInterpolatedSystemDataIndexes(PK1_fcn_system_idxs, pk1.system_data, &equation_systems);
+            fe.init();
+
+            const std::vector<libMesh::Point>& q_point = fe.getQuadraturePoints();
+            const auto& fe_interp_var_data = fe.getVarInterpolation();
+            const auto& fe_interp_grad_var_data = fe.getGradVarInterpolation();
+            std::vector<const std::vector<double>*> PK1_var_data;
+            std::vector<const std::vector<VectorValue<double>>*> PK1_grad_var_data;
+            const DofMap& qp_dof_map = qp_sys.get_dof_map();
+            std::vector<libMesh::dof_id_type> qp_dof_indices;
+            std::vector<double> qp_old(pk1.n_qp_values, 0.0);
+            std::vector<double> qp_new(pk1.n_qp_values, 0.0);
+            TensorValue<double> FF_new, FF_start;
+            VectorValue<double> x_new, x_start;
+
+            for (auto* elem : mesh.active_local_element_ptr_range())
+            {
+                fe.reinit(elem);
+                fe.collectDataForInterpolation(elem);
+                fe.interpolate(elem);
+                const unsigned int n_qp = qrule->n_points();
+                for (unsigned int qp = 0; qp < n_qp; ++qp)
+                {
+                    const libMesh::Point& X = q_point[qp];
+                    const std::vector<double>& x_new_data = fe_interp_var_data[qp][X_new_sys_idx];
+                    const std::vector<VectorValue<double>>& grad_x_new_data =
+                        fe_interp_grad_var_data[qp][X_new_sys_idx];
+                    get_x_and_FF(x_new, FF_new, x_new_data, grad_x_new_data);
+
+                    const std::vector<double>& x_start_data = fe_interp_var_data[qp][X_start_sys_idx];
+                    const std::vector<VectorValue<double>>& grad_x_start_data =
+                        fe_interp_grad_var_data[qp][X_start_sys_idx];
+                    get_x_and_FF(x_start, FF_start, x_start_data, grad_x_start_data);
+
+                    fe.setInterpolatedDataPointers(PK1_var_data, PK1_grad_var_data, PK1_fcn_system_idxs, elem, qp);
+                    for (unsigned int v = 0; v < pk1.n_qp_values; ++v)
+                    {
+                        qp_dof_map.dof_indices(elem, qp_dof_indices, qp * pk1.n_qp_values + v);
+                        TBOX_ASSERT(qp_dof_indices.size() == 1);
+                        qp_old[v] = (*qp_sys.current_local_solution)(qp_dof_indices[0]);
+                        qp_new[v] = qp_old[v];
+                    }
+                    pk1.qp_data_update_fcn(qp_new.data(),
+                                           qp_old.data(),
+                                           FF_new,
+                                           FF_start,
+                                           x_new,
+                                           X,
+                                           elem,
+                                           qp,
+                                           PK1_var_data,
+                                           PK1_grad_var_data,
+                                           current_time,
+                                           new_time,
+                                           pk1.ctx);
+                    for (unsigned int v = 0; v < pk1.n_qp_values; ++v)
+                    {
+                        qp_dof_map.dof_indices(elem, qp_dof_indices, qp * pk1.n_qp_values + v);
+                        qp_sys.solution->set(qp_dof_indices[0], qp_new[v]);
+                    }
+                }
+            }
+            qp_sys.solution->close();
+            qp_sys.update();
+        }
+    }
+}
+
 void
 FEMechanicsBase::initializeCoordinates(const unsigned int part)
 {
@@ -1584,6 +1941,7 @@ FEMechanicsBase::commonConstructor(const std::string& object_name,
     d_coordinate_mapping_fcn_data.resize(n_parts);
     d_initial_velocity_fcn_data.resize(n_parts);
     d_PK1_stress_fcn_data.resize(n_parts);
+    d_PK1_qp_max_n_qp.resize(n_parts);
     d_lag_body_force_fcn_data.resize(n_parts);
     d_lag_surface_pressure_fcn_data.resize(n_parts);
     d_lag_surface_force_fcn_data.resize(n_parts);

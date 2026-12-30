@@ -158,6 +158,15 @@ public:
     }
 
     /*!
+     * Return the quadrature-point state system name for the specified PK1
+     * stress function registration index.
+     */
+    static std::string getPK1QPStateSystemName(unsigned int fcn_idx)
+    {
+        return "IB PK1 QP state " + std::to_string(fcn_idx);
+    }
+
+    /*!
      * Return a pointer to the FEData object for the specified part.
      */
     std::shared_ptr<IBTK::FEData> getFEData(unsigned int part = 0) const;
@@ -234,6 +243,61 @@ public:
     using PK1StressFcnPtr = IBTK::TensorMeshFcnPtr;
 
     /*!
+     * Typedef specifying interface for stateful PK1 stress tensor function with
+     * read-only committed quadrature-point internal state.
+     */
+    using TensorMeshQPDataFcnPtr =
+        void (*)(libMesh::TensorValue<double>& PP,
+                 const libMesh::TensorValue<double>& FF,
+                 const libMesh::TensorValue<double>& FF_start,
+                 const libMesh::Point& x,
+                 const libMesh::Point& X,
+                 libMesh::Elem* elem,
+                 unsigned int qp,
+                 const double* qp_data,
+                 const std::vector<const std::vector<double>*>& system_var_data,
+                 const std::vector<const std::vector<libMesh::VectorValue<double>>*>& system_grad_var_data,
+                 double data_time,
+                 double current_time,
+                 double new_time,
+                 void* ctx);
+
+    /*!
+     * Typedef specifying interface for accepted-step quadrature-point internal
+     * state update callback.
+     */
+    using QPDataUpdateFcnPtr =
+        void (*)(double* qp_data_new,
+                 const double* qp_data,
+                 const libMesh::TensorValue<double>& FF,
+                 const libMesh::TensorValue<double>& FF_start,
+                 const libMesh::Point& x,
+                 const libMesh::Point& X,
+                 libMesh::Elem* elem,
+                 unsigned int qp,
+                 const std::vector<const std::vector<double>*>& system_var_data,
+                 const std::vector<const std::vector<libMesh::VectorValue<double>>*>& system_grad_var_data,
+                 double current_time,
+                 double new_time,
+                 void* ctx);
+
+    /*!
+     * Typedef specifying interface for initial quadrature-point internal state
+     * initialization callback at START_TIME.
+     */
+    using QPDataInitFcnPtr =
+        void (*)(double* qp_data_init,
+                 const libMesh::TensorValue<double>& FF,
+                 const libMesh::Point& x,
+                 const libMesh::Point& X,
+                 libMesh::Elem* elem,
+                 unsigned int qp,
+                 const std::vector<const std::vector<double>*>& system_var_data,
+                 const std::vector<const std::vector<libMesh::VectorValue<double>>*>& system_grad_var_data,
+                 double data_time,
+                 void* ctx);
+
+    /*!
      * Struct encapsulating PK1 stress tensor function data.
      */
     struct PK1StressFcnData
@@ -247,11 +311,34 @@ public:
         {
         }
 
-        PK1StressFcnPtr fcn;
+        PK1StressFcnData(unsigned int n_qp_values,
+                         TensorMeshQPDataFcnPtr qp_data_fcn,
+                         QPDataUpdateFcnPtr qp_data_update_fcn,
+                         const libMesh::QuadratureType& quad_type,
+                         const libMesh::Order& quad_order,
+                         QPDataInitFcnPtr qp_data_init_fcn = nullptr,
+                         std::vector<IBTK::SystemData> system_data = {},
+                         void* const ctx = nullptr)
+            : system_data(std::move(system_data)),
+              ctx(ctx),
+              quad_type(quad_type),
+              quad_order(quad_order),
+              n_qp_values(n_qp_values),
+              qp_data_fcn(qp_data_fcn),
+              qp_data_update_fcn(qp_data_update_fcn),
+              qp_data_init_fcn(qp_data_init_fcn)
+        {
+        }
+
+        PK1StressFcnPtr fcn = nullptr;
         std::vector<IBTK::SystemData> system_data;
-        void* ctx;
-        libMesh::QuadratureType quad_type;
-        libMesh::Order quad_order;
+        void* ctx = nullptr;
+        libMesh::QuadratureType quad_type = libMesh::INVALID_Q_RULE;
+        libMesh::Order quad_order = libMesh::INVALID_ORDER;
+        unsigned int n_qp_values = 0;
+        TensorMeshQPDataFcnPtr qp_data_fcn = nullptr;
+        QPDataUpdateFcnPtr qp_data_update_fcn = nullptr;
+        QPDataInitFcnPtr qp_data_init_fcn = nullptr;
     };
 
     /*!
@@ -548,6 +635,22 @@ protected:
                                                  unsigned int part);
 
     /*!
+     * Initialize or refresh quadrature-point internal state systems for a part.
+     */
+    void initializePK1StressQPData(unsigned int part, bool use_present_data);
+
+    /*!
+     * Advance committed quadrature-point internal state once per accepted step.
+     */
+    void updatePK1StressQPData(double current_time, double new_time);
+
+    /*!
+     * Return whether any registered PK1 stress function on \p part carries
+     * quadrature-point internal state.
+     */
+    bool partHasStatefulPK1Stress(unsigned int part) const;
+
+    /*!
      * Initialize the physical coordinates using the supplied coordinate mapping
      * function.  If no function is provided, the initial coordinates are taken
      * to be the Lagrangian coordinates.
@@ -723,6 +826,7 @@ protected:
      * Functions used to compute the first Piola-Kirchhoff stress tensor.
      */
     std::vector<std::vector<PK1StressFcnData>> d_PK1_stress_fcn_data;
+    std::vector<std::vector<unsigned int>> d_PK1_qp_max_n_qp;
 
     /*!
      * Functions used to compute additional body and surface forces on the

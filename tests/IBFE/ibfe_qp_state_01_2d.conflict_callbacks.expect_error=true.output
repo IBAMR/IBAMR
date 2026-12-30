@@ -1,0 +1,9 @@
+
+IBFEMethod: mesh part 0 is using SECOND order LAGRANGE finite elements.
+
+Program abort called with error message
+
+    IBFEMethod::registerPK1StressFunction():
+  stateless fcn and quadrature-point stateful callbacks are mutually
+  exclusive.
+

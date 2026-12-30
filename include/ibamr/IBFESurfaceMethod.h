@@ -127,6 +127,15 @@ public:
     static const std::array<std::string, NDIM> VELOCITY_JUMP_SYSTEM_NAME;
 
     /*!
+     * Return the quadrature-point state system name used for stateful surface
+     * force evaluation.
+     */
+    static std::string getLagSurfaceForceQPStateSystemName()
+    {
+        return "IB surface force QP state";
+    }
+
+    /*!
      * \brief Constructor.
      */
     IBFESurfaceMethod(const std::string& object_name,
@@ -253,6 +262,73 @@ public:
     using LagSurfaceForceFcnPtr = IBTK::VectorSurfaceFcnPtr;
 
     /*!
+     * Typedef specifying interface for stateful Lagrangian surface force
+     * function with read-only committed quadrature-point internal state.
+     *
+     * Note that \p FF and \p FF_start are 3x3 surface deformation gradients
+     * mapping [dX_dxi0, dX_dxi1, N] to [dx_dxi0, dx_dxi1, n].
+     */
+    using VectorSurfaceQPDataFcnPtr =
+        void (*)(libMesh::VectorValue<double>& F,
+                 const libMesh::VectorValue<double>& n,
+                 const libMesh::VectorValue<double>& N,
+                 const libMesh::TensorValue<double>& FF,
+                 const libMesh::TensorValue<double>& FF_start,
+                 const libMesh::Point& x,
+                 const libMesh::Point& X,
+                 libMesh::Elem* elem,
+                 unsigned short int side,
+                 unsigned int qp,
+                 const double* qp_data,
+                 const std::vector<const std::vector<double>*>& system_var_data,
+                 const std::vector<const std::vector<libMesh::VectorValue<double>>*>& system_grad_var_data,
+                 double data_time,
+                 double current_time,
+                 double new_time,
+                 void* ctx);
+
+    /*!
+     * Typedef specifying interface for accepted-step surface quadrature-point
+     * internal state update callback.
+     */
+    using SurfaceQPDataUpdateFcnPtr =
+        void (*)(double* qp_data_new,
+                 const double* qp_data,
+                 const libMesh::VectorValue<double>& n,
+                 const libMesh::VectorValue<double>& N,
+                 const libMesh::TensorValue<double>& FF,
+                 const libMesh::TensorValue<double>& FF_start,
+                 const libMesh::Point& x,
+                 const libMesh::Point& X,
+                 libMesh::Elem* elem,
+                 unsigned short int side,
+                 unsigned int qp,
+                 const std::vector<const std::vector<double>*>& system_var_data,
+                 const std::vector<const std::vector<libMesh::VectorValue<double>>*>& system_grad_var_data,
+                 double current_time,
+                 double new_time,
+                 void* ctx);
+
+    /*!
+     * Typedef specifying interface for initial surface quadrature-point internal
+     * state initialization callback at START_TIME.
+     */
+    using SurfaceQPDataInitFcnPtr =
+        void (*)(double* qp_data_init,
+                 const libMesh::VectorValue<double>& n,
+                 const libMesh::VectorValue<double>& N,
+                 const libMesh::TensorValue<double>& FF,
+                 const libMesh::Point& x,
+                 const libMesh::Point& X,
+                 libMesh::Elem* elem,
+                 unsigned short int side,
+                 unsigned int qp,
+                 const std::vector<const std::vector<double>*>& system_var_data,
+                 const std::vector<const std::vector<libMesh::VectorValue<double>>*>& system_grad_var_data,
+                 double data_time,
+                 void* ctx);
+
+    /*!
      * Struct encapsulating Lagrangian surface force distribution data.
      */
     struct LagSurfaceForceFcnData
@@ -264,9 +340,34 @@ public:
         {
         }
 
-        LagSurfaceForceFcnPtr fcn;
+        LagSurfaceForceFcnData(unsigned int n_qp_values,
+                               VectorSurfaceQPDataFcnPtr qp_data_fcn,
+                               SurfaceQPDataUpdateFcnPtr qp_data_update_fcn,
+                               const libMesh::QuadratureType& quad_type,
+                               const libMesh::Order& quad_order,
+                               SurfaceQPDataInitFcnPtr qp_data_init_fcn = nullptr,
+                               std::vector<IBTK::SystemData> system_data = {},
+                               void* const ctx = nullptr)
+            : system_data(std::move(system_data)),
+              ctx(ctx),
+              n_qp_values(n_qp_values),
+              qp_data_fcn(qp_data_fcn),
+              qp_data_update_fcn(qp_data_update_fcn),
+              qp_data_init_fcn(qp_data_init_fcn),
+              quad_type(quad_type),
+              quad_order(quad_order)
+        {
+        }
+
+        LagSurfaceForceFcnPtr fcn = nullptr;
         std::vector<IBTK::SystemData> system_data;
-        void* ctx;
+        void* ctx = nullptr;
+        unsigned int n_qp_values = 0;
+        VectorSurfaceQPDataFcnPtr qp_data_fcn = nullptr;
+        SurfaceQPDataUpdateFcnPtr qp_data_update_fcn = nullptr;
+        SurfaceQPDataInitFcnPtr qp_data_init_fcn = nullptr;
+        libMesh::QuadratureType quad_type = libMesh::INVALID_Q_RULE;
+        libMesh::Order quad_order = libMesh::INVALID_ORDER;
     };
 
     /*!
@@ -523,10 +624,22 @@ protected:
 
     /*!
      * \brief Initialize the velocity field using the supplied initial velocity
-     * specification function.  If no function is provided, the initial
-     * velocity is taken to be zero.
+     * specification function.  If no function is provided, the initial velocity
+     * is taken to be zero.
      */
     void initializeVelocity(unsigned int part);
+
+    /*!
+     * \brief Initialize or refresh quadrature-point internal state for stateful
+     * surface force evaluation.
+     */
+    void initializeLagSurfaceForceQPData(unsigned int part, bool use_present_data);
+
+    /*!
+     * \brief Advance committed surface quadrature-point internal state once per
+     * accepted step.
+     */
+    void updateLagSurfaceForceQPData(double current_time, double new_time);
 
     /*
      * Indicates whether the integrator should output logging messages.
@@ -678,6 +791,7 @@ protected:
      */
     std::vector<LagSurfacePressureFcnData> d_lag_surface_pressure_fcn_data;
     std::vector<LagSurfaceForceFcnData> d_lag_surface_force_fcn_data;
+    std::vector<unsigned int> d_surface_force_qp_max_n_qp;
     std::vector<libMesh::VectorValue<double>> d_lag_surface_force_integral;
 
     /*
