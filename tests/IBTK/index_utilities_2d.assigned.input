@@ -1,0 +1,10 @@
+// Check that each point belongs to exactly one patch, and that both versions of
+// IndexUtilities::getAssignedCellIndex() find the same patch.
+test {
+   assigned_cells = TRUE
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}

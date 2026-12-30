@@ -6099,12 +6099,7 @@ LEInteractor::buildLocalIndices(Eigen::Map<VectorXi>& local_indices,
     for (int k = 0; k < upper_bound; ++k)
     {
         const double* const X = &X_data[NDIM * k];
-        const hier::Index<NDIM> i = IndexUtilities::getCellIndex(X,
-                                                                 patch_geom.getXLower(),
-                                                                 patch_geom.getXUpper(),
-                                                                 patch_geom.getDx(),
-                                                                 patch_box.lower(),
-                                                                 patch_box.upper());
+        const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(X, patch_geom, patch_box);
         if (box.contains(i))
         {
             local_indices[n_indices] = k;

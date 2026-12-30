@@ -1033,11 +1033,7 @@ FEDataManager::spread(const int f_data_idx,
 
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
-                const double* const patch_x_lower = patch_geom->getXLower();
-                const double* const patch_x_upper = patch_geom->getXUpper();
-                std::array<bool, NDIM> touches_upper_regular_bdry;
-                for (unsigned int d = 0; d < NDIM; ++d)
-                    touches_upper_regular_bdry[d] = patch_geom->getTouchesRegularBoundary(d, 1);
+                const Box<NDIM>& patch_box = patch->getBox();
 
                 // Store the values of F_JxW and X at the nodes inside the patch.
                 std::vector<double> F_x_dX_node, X_node;
@@ -1048,16 +1044,12 @@ FEDataManager::spread(const int f_data_idx,
                 for (unsigned int k = 0; k < num_active_patch_nodes; ++k)
                 {
                     const Node* const n = patch_nodes[k];
-                    bool inside_patch = true;
                     for (unsigned int d = 0; d < NDIM; ++d)
                     {
                         X_dof_map.dof_indices(n, X_idxs, d);
                         X[d] = X_local_soln[X_petsc_vec->map_global_to_local_index(X_idxs[0])];
-                        inside_patch =
-                            inside_patch && (X[d] >= patch_x_lower[d]) &&
-                            ((X[d] < patch_x_upper[d]) || (touches_upper_regular_bdry[d] && X[d] <= patch_x_upper[d]));
                     }
-                    if (inside_patch)
+                    if (patch_box.contains(IndexUtilities::getAssignedCellIndex(X, *patch_geom, patch_box)))
                     {
                         for (unsigned int i = 0; i < n_vars; ++i)
                         {
@@ -1076,23 +1068,20 @@ FEDataManager::spread(const int f_data_idx,
 
                 // Spread values from the nodes to the Cartesian grid patch.
                 //
-                // \todo Fix this for FE structures with periodic boundaries.  Nodes
-                // on periodic boundaries will be "double counted".
-                //
-                // \todo Add warnings for FE structures with periodic boundaries.
-                const Box<NDIM> spread_box = patch->getBox();
+                // \todo Shift the nodes of FE structures with periodic boundaries that
+                // move out of the domain. These nodes are not used here.
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
                 if (cc_data)
                 {
                     Pointer<CellData<NDIM, double>> f_cc_data = f_data;
                     LEInteractor::spread(
-                        f_cc_data, F_x_dX_node, n_vars, X_node, NDIM, patch, spread_box, spread_spec.kernel_fcn);
+                        f_cc_data, F_x_dX_node, n_vars, X_node, NDIM, patch, patch_box, spread_spec.kernel_fcn);
                 }
                 if (sc_data)
                 {
                     Pointer<SideData<NDIM, double>> f_sc_data = f_data;
                     LEInteractor::spread(
-                        f_sc_data, F_x_dX_node, n_vars, X_node, NDIM, patch, spread_box, spread_spec.kernel_fcn);
+                        f_sc_data, F_x_dX_node, n_vars, X_node, NDIM, patch, patch_box, spread_spec.kernel_fcn);
                 }
             }
         }
@@ -1815,11 +1804,7 @@ FEDataManager::interpWeighted(const int f_data_idx,
 
                 const Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 const Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
-                const double* const patch_x_lower = patch_geom->getXLower();
-                const double* const patch_x_upper = patch_geom->getXUpper();
-                std::array<bool, NDIM> touches_upper_regular_bdry;
-                for (unsigned int d = 0; d < NDIM; ++d)
-                    touches_upper_regular_bdry[d] = patch_geom->getTouchesRegularBoundary(d, 1);
+                const Box<NDIM>& patch_box = patch->getBox();
 
                 // Store the value of X at the nodes that are inside the current
                 // patch.
@@ -1833,16 +1818,12 @@ FEDataManager::interpWeighted(const int f_data_idx,
                 for (unsigned int k = 0; k < num_active_patch_nodes; ++k)
                 {
                     const Node* const n = patch_nodes[k];
-                    bool inside_patch = true;
                     for (unsigned int d = 0; d < NDIM; ++d)
                     {
                         X_dof_map.dof_indices(n, X_idxs, d);
                         X[d] = X_local_soln[X_petsc_vec->map_global_to_local_index(X_idxs[0])];
-                        inside_patch =
-                            inside_patch && (X[d] >= patch_x_lower[d]) &&
-                            ((X[d] < patch_x_upper[d]) || (touches_upper_regular_bdry[d] && X[d] <= patch_x_upper[d]));
                     }
-                    if (inside_patch)
+                    if (patch_box.contains(IndexUtilities::getAssignedCellIndex(X, *patch_geom, patch_box)))
                     {
                         F_node.resize(F_node.size() + n_vars, 0.0);
                         X_node.insert(X_node.end(), &X[0], &X[0] + NDIM);
@@ -1860,24 +1841,18 @@ FEDataManager::interpWeighted(const int f_data_idx,
                 if (F_node.empty()) continue;
 
                 // Interpolate values from the Cartesian grid patch to the nodes.
-                //
-                // NOTE: The only nodes that are treated here are the nodes that are
-                // inside of the patch.  The interpolation box is grown by a ghost
-                // cell width of 1 to ensure that roundoff errors do not
-                // inadvertently exclude the selected points.
-                const Box<NDIM>& interp_box = Box<NDIM>::grow(patch->getBox(), IntVector<NDIM>(1));
                 Pointer<PatchData<NDIM>> f_data = patch->getPatchData(f_data_idx);
                 if (cc_data)
                 {
                     Pointer<CellData<NDIM, double>> f_cc_data = f_data;
                     LEInteractor::interpolate(
-                        F_node, n_vars, X_node, NDIM, f_cc_data, patch, interp_box, interp_spec.kernel_fcn);
+                        F_node, n_vars, X_node, NDIM, f_cc_data, patch, patch_box, interp_spec.kernel_fcn);
                 }
                 if (sc_data)
                 {
                     Pointer<SideData<NDIM, double>> f_sc_data = f_data;
                     LEInteractor::interpolate(
-                        F_node, n_vars, X_node, NDIM, f_sc_data, patch, interp_box, interp_spec.kernel_fcn);
+                        F_node, n_vars, X_node, NDIM, f_sc_data, patch, patch_box, interp_spec.kernel_fcn);
                 }
 
                 // Scale by the diagonal mass matrix.

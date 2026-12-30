@@ -30,6 +30,19 @@
 
 namespace IBTK
 {
+namespace detail
+{
+// Whether x is on x_bdry, a bound of the domain, up to round-off: the square root of the machine epsilon times the
+// cell width dx. In cell widths, the round-off in the bounds of the domain grows with the number of cells, so a small
+// multiple of epsilon would be too small on fine grids.
+inline bool
+is_on_boundary(const double x, const double x_bdry, const double dx)
+{
+    const double tol = std::sqrt(std::numeric_limits<double>::epsilon());
+    return std::abs(x - x_bdry) <= tol * dx;
+}
+} // namespace detail
+
 /////////////////////////////// STATIC ///////////////////////////////////////
 
 inline SAMRAI::hier::Index<NDIM>
@@ -259,18 +272,71 @@ IndexUtilities::getAssignedCellIndex(const DoubleArray& X,
                                      const SAMRAI::tbox::Pointer<SAMRAI::geom::CartesianGridGeometry<NDIM>>& grid_geom,
                                      const SAMRAI::hier::IntVector<NDIM>& ratio)
 {
-    auto idx = getCellIndex(X, grid_geom, ratio);
-    const auto periodic_shift = grid_geom->getPeriodicShift();
-    for (int d = 0; d < NDIM; ++d)
+#if !defined(NDEBUG)
+    TBOX_ASSERT(grid_geom);
+#endif
+    const SAMRAI::hier::Index<NDIM> domain_lower =
+        SAMRAI::hier::Box<NDIM>::refine(grid_geom->getPhysicalDomain()[0], ratio).lower();
+    const double* const x_lower = grid_geom->getXLower();
+    const double* const x_upper = grid_geom->getXUpper();
+    const double* const dx0 = grid_geom->getDx();
+    SAMRAI::hier::Index<NDIM> idx;
+    for (unsigned int d = 0; d < NDIM; ++d)
     {
-        // We don't shift things on periodic boundaries - the caller should have already shifted them
-        if (!periodic_shift(d) && X[d] == grid_geom->getXUpper()[d])
+        // Use the same expression as SAMRAI::geom::CartesianGridGeometry::setGeometryDataOnPatch(), so that the faces
+        // have exactly the same coordinates as the bounds of the patches.
+        auto face = [&](const int i) { return x_lower[d] + (i * dx0[d]) / ratio(d); };
+        const double dx = dx0[d] / ratio(d);
+        const int n_cells = static_cast<int>(std::lround((x_upper[d] - x_lower[d]) / dx));
+        int i = static_cast<int>(std::floor((X[d] - x_lower[d]) / dx));
+        // Round-off can move i to the other side of the nearest face.
+        if (X[d] < face(i))
         {
-            idx(d) -= 1;
+            --i;
+        }
+        else if (X[d] >= face(i + 1))
+        {
+            ++i;
+        }
+        if (i < 0 && detail::is_on_boundary(X[d], face(0), dx))
+        {
+            i = 0;
+        }
+        else if (i >= n_cells && detail::is_on_boundary(X[d], face(n_cells), dx))
+        {
+            i = n_cells - 1;
+        }
+        idx(d) = domain_lower(d) + i;
+    }
+    return idx;
+} // getAssignedCellIndex
+
+template <class DoubleArray>
+inline SAMRAI::hier::Index<NDIM>
+IndexUtilities::getAssignedCellIndex(const DoubleArray& X,
+                                     const SAMRAI::geom::CartesianPatchGeometry<NDIM>& patch_geom,
+                                     const SAMRAI::hier::Box<NDIM>& patch_box)
+{
+    const double* const x_lower = patch_geom.getXLower();
+    const double* const x_upper = patch_geom.getXUpper();
+    const double* const dx = patch_geom.getDx();
+    SAMRAI::hier::Index<NDIM> idx = getCellIndex(X, x_lower, x_upper, dx, patch_box.lower(), patch_box.upper());
+    auto touches_boundary = [&](const int d, const int side)
+    { return patch_geom.getTouchesRegularBoundary(d, side) || patch_geom.getTouchesPeriodicBoundary(d, side); };
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        if (idx(d) < patch_box.lower(d) && touches_boundary(d, 0) && detail::is_on_boundary(X[d], x_lower[d], dx[d]))
+        {
+            idx(d) = patch_box.lower(d);
+        }
+        else if (idx(d) > patch_box.upper(d) && touches_boundary(d, 1) &&
+                 detail::is_on_boundary(X[d], x_upper[d], dx[d]))
+        {
+            idx(d) = patch_box.upper(d);
         }
     }
     return idx;
-}
+} // getAssignedCellIndex
 
 inline int
 IndexUtilities::mapIndexToInteger(const SAMRAI::hier::Index<NDIM>& i,
