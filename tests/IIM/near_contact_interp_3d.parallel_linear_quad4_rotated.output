@@ -1,0 +1,10 @@
+
+IIMethod: mesh part 0 is using FIRST order LAGRANGE finite elements.
+
+
+IIMethod: mesh part 1 is using FIRST order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+case = PARALLEL_LINEAR N = 16 U_interp_L2 = 2.50000000e-01 U_mean_x = 2.26576947e-01 U_mean_y = 3.61359896e-02 U_mean_z = -9.92828155e-02

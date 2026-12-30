@@ -1,0 +1,3 @@
+New: Add opt-in two-correction near-contact velocity interpolation in two spatial dimensions to IBAMR::IIMethod via use_near_contact_u_interp_correction.
+<br>
+(Hoseyn A. Amiri, 2026/11/28)
