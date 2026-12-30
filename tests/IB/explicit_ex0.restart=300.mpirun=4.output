@@ -11,9 +11,9 @@ Error in u at time 0.07525:
   L2-norm:  0.003657343422
   max-norm: 0.02023482787
 Error in p at time 0.075125:
-  L1-norm:  0.0610013279
-  L2-norm:  0.2526545029
-  max-norm: 1.920946591
+  L1-norm:  0.05609722141
+  L2-norm:  0.2527679007
+  max-norm: 1.928517177
 
 At beginning of timestep # 301
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.74363e-14
@@ -22,9 +22,9 @@ Error in u at time 0.0755:
   L2-norm:  0.003662768623
   max-norm: 0.02023972513
 Error in p at time 0.075375:
-  L1-norm:  0.06100023581
-  L2-norm:  0.2526550213
-  max-norm: 1.920899026
+  L1-norm:  0.05609348165
+  L2-norm:  0.2527684188
+  max-norm: 1.928469613
 
 At beginning of timestep # 302
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.75133e-14
@@ -33,9 +33,9 @@ Error in u at time 0.07575:
   L2-norm:  0.003668164757
   max-norm: 0.02024436639
 Error in p at time 0.075625:
-  L1-norm:  0.06099914086
-  L2-norm:  0.2526555318
-  max-norm: 1.9208524
+  L1-norm:  0.05608973803
+  L2-norm:  0.2527689291
+  max-norm: 1.928422986
 
 At beginning of timestep # 303
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.7583e-14
@@ -44,9 +44,9 @@ Error in u at time 0.076:
   L2-norm:  0.003673532465
   max-norm: 0.02024876825
 Error in p at time 0.075875:
-  L1-norm:  0.06099804262
-  L2-norm:  0.2526560345
-  max-norm: 1.920806724
+  L1-norm:  0.05608600362
+  L2-norm:  0.2527694316
+  max-norm: 1.928377311
 
 At beginning of timestep # 304
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.7649e-14
@@ -55,9 +55,9 @@ Error in u at time 0.07625:
   L2-norm:  0.003678872332
   max-norm: 0.0202529182
 Error in p at time 0.076125:
-  L1-norm:  0.06099694169
-  L2-norm:  0.2526565285
-  max-norm: 1.920761999
+  L1-norm:  0.0560822441
+  L2-norm:  0.2527699254
+  max-norm: 1.928332586
 
 At beginning of timestep # 305
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.77127e-14
@@ -66,9 +66,9 @@ Error in u at time 0.0765:
   L2-norm:  0.003684184925
   max-norm: 0.02025682543
 Error in p at time 0.076375:
-  L1-norm:  0.06099583806
-  L2-norm:  0.2526570156
-  max-norm: 1.920718347
+  L1-norm:  0.05607843319
+  L2-norm:  0.2527704123
+  max-norm: 1.928288934
 
 At beginning of timestep # 306
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.77709e-14
@@ -77,9 +77,9 @@ Error in u at time 0.07675:
   L2-norm:  0.003689470829
   max-norm: 0.02026049411
 Error in p at time 0.076625:
-  L1-norm:  0.0609947331
-  L2-norm:  0.2526574947
-  max-norm: 1.920675589
+  L1-norm:  0.05607458462
+  L2-norm:  0.2527708912
+  max-norm: 1.928246176
 
 At beginning of timestep # 307
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.78249e-14
@@ -88,9 +88,9 @@ Error in u at time 0.077:
   L2-norm:  0.003694730633
   max-norm: 0.0202639286
 Error in p at time 0.076875:
-  L1-norm:  0.06099362571
-  L2-norm:  0.2526579659
-  max-norm: 1.920633843
+  L1-norm:  0.056070799
+  L2-norm:  0.2527713621
+  max-norm: 1.928204429
 
 At beginning of timestep # 308
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.78757e-14
@@ -99,9 +99,9 @@ Error in u at time 0.07725:
   L2-norm:  0.003699964913
   max-norm: 0.02026713336
 Error in p at time 0.077125:
-  L1-norm:  0.06099251673
-  L2-norm:  0.252658429
-  max-norm: 1.920593134
+  L1-norm:  0.0560669713
+  L2-norm:  0.252771825
+  max-norm: 1.928163721
 
 At beginning of timestep # 309
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.79234e-14
@@ -113,9 +113,9 @@ Error in u at time 0.0775:
   L2-norm:  0.003705174242
   max-norm: 0.02027011276
 Error in p at time 0.077375:
-  L1-norm:  0.06099140613
-  L2-norm:  0.2526588842
-  max-norm: 1.920553448
+  L1-norm:  0.05606312582
+  L2-norm:  0.25277228
+  max-norm: 1.928124034
 
 At beginning of timestep # 310
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.79681e-14
@@ -124,9 +124,9 @@ Error in u at time 0.07775:
   L2-norm:  0.003710358651
   max-norm: 0.02027286928
 Error in p at time 0.077625:
-  L1-norm:  0.06099026666
-  L2-norm:  0.2526592946
-  max-norm: 1.9205145
+  L1-norm:  0.05605921097
+  L2-norm:  0.2527726903
+  max-norm: 1.928085086
 
 At beginning of timestep # 311
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.80103e-14
@@ -135,9 +135,9 @@ Error in u at time 0.078:
   L2-norm:  0.003715519411
   max-norm: 0.02027540995
 Error in p at time 0.077875:
-  L1-norm:  0.06098916333
-  L2-norm:  0.2526597464
-  max-norm: 1.920477017
+  L1-norm:  0.05605532208
+  L2-norm:  0.2527731419
+  max-norm: 1.928047604
 
 At beginning of timestep # 312
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.805e-14
@@ -146,9 +146,9 @@ Error in u at time 0.07825:
   L2-norm:  0.003720656894
   max-norm: 0.02027773866
 Error in p at time 0.078125:
-  L1-norm:  0.06098804962
-  L2-norm:  0.2526601781
-  max-norm: 1.920440488
+  L1-norm:  0.0560513695
+  L2-norm:  0.2527735734
+  max-norm: 1.928011075
 
 At beginning of timestep # 313
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.80878e-14
@@ -157,9 +157,9 @@ Error in u at time 0.0785:
   L2-norm:  0.00372577164
   max-norm: 0.02027985988
 Error in p at time 0.078375:
-  L1-norm:  0.06098693561
-  L2-norm:  0.2526606025
-  max-norm: 1.92040503
+  L1-norm:  0.05604737907
+  L2-norm:  0.2527739975
+  max-norm: 1.927975617
 
 At beginning of timestep # 314
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.81232e-14
@@ -168,9 +168,9 @@ Error in u at time 0.07875:
   L2-norm:  0.003730864186
   max-norm: 0.02028177815
 Error in p at time 0.078625:
-  L1-norm:  0.0609858204
-  L2-norm:  0.252661018
-  max-norm: 1.92037065
+  L1-norm:  0.0560433445
+  L2-norm:  0.2527744129
+  max-norm: 1.927941236
 
 At beginning of timestep # 315
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.81568e-14
@@ -179,9 +179,9 @@ Error in u at time 0.079:
   L2-norm:  0.003735935048
   max-norm: 0.02028349804
 Error in p at time 0.078875:
-  L1-norm:  0.06098470522
-  L2-norm:  0.2526614257
-  max-norm: 1.920337343
+  L1-norm:  0.05603927065
+  L2-norm:  0.2527748204
+  max-norm: 1.92790793
 
 At beginning of timestep # 316
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.81885e-14
@@ -190,9 +190,9 @@ Error in u at time 0.07925:
   L2-norm:  0.003740984747
   max-norm: 0.02028502398
 Error in p at time 0.079125:
-  L1-norm:  0.06098358975
-  L2-norm:  0.2526618256
-  max-norm: 1.920305157
+  L1-norm:  0.05603515299
+  L2-norm:  0.2527752201
+  max-norm: 1.927875743
 
 At beginning of timestep # 317
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.82182e-14
@@ -201,9 +201,9 @@ Error in u at time 0.0795:
   L2-norm:  0.003746013793
   max-norm: 0.02028636053
 Error in p at time 0.079375:
-  L1-norm:  0.06098247423
-  L2-norm:  0.2526622168
-  max-norm: 1.920274072
+  L1-norm:  0.05603099537
+  L2-norm:  0.2527756111
+  max-norm: 1.927844658
 
 At beginning of timestep # 318
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.82454e-14
@@ -212,9 +212,9 @@ Error in u at time 0.07975:
   L2-norm:  0.003751022683
   max-norm: 0.02028751231
 Error in p at time 0.079625:
-  L1-norm:  0.06098135224
-  L2-norm:  0.2526626007
-  max-norm: 1.920244008
+  L1-norm:  0.05602679117
+  L2-norm:  0.2527759948
+  max-norm: 1.927814594
 
 At beginning of timestep # 319
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.82729e-14
@@ -226,9 +226,9 @@ Error in u at time 0.08:
   L2-norm:  0.003756011897
   max-norm: 0.02028848374
 Error in p at time 0.079875:
-  L1-norm:  0.06098023947
-  L2-norm:  0.2526629757
-  max-norm: 1.920215189
+  L1-norm:  0.05602255492
+  L2-norm:  0.2527763696
+  max-norm: 1.927785775
 
 At beginning of timestep # 320
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.82974e-14
@@ -237,9 +237,9 @@ Error in u at time 0.08025:
   L2-norm:  0.003760981943
   max-norm: 0.02028927959
 Error in p at time 0.080125:
-  L1-norm:  0.06097912443
-  L2-norm:  0.2526633419
-  max-norm: 1.920187467
+  L1-norm:  0.05601828161
+  L2-norm:  0.2527767358
+  max-norm: 1.927758054
 
 At beginning of timestep # 321
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83206e-14
@@ -248,9 +248,9 @@ Error in u at time 0.0805:
   L2-norm:  0.003765933191
   max-norm: 0.02028990401
 Error in p at time 0.080375:
-  L1-norm:  0.0609780059
-  L2-norm:  0.2526636894
-  max-norm: 1.920160132
+  L1-norm:  0.05601397407
+  L2-norm:  0.2527770831
+  max-norm: 1.927730718
 
 At beginning of timestep # 322
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83419e-14
@@ -259,9 +259,9 @@ Error in u at time 0.08075:
   L2-norm:  0.003770866166
   max-norm: 0.02029036175
 Error in p at time 0.080625:
-  L1-norm:  0.06097689418
-  L2-norm:  0.2526640439
-  max-norm: 1.920134909
+  L1-norm:  0.05600963245
+  L2-norm:  0.2527774374
+  max-norm: 1.927705496
 
 At beginning of timestep # 323
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83616e-14
@@ -270,9 +270,9 @@ Error in u at time 0.081:
   L2-norm:  0.003775781294
   max-norm: 0.02029065726
 Error in p at time 0.080875:
-  L1-norm:  0.06097578204
-  L2-norm:  0.2526643865
-  max-norm: 1.920110592
+  L1-norm:  0.05600525134
+  L2-norm:  0.2527777798
+  max-norm: 1.927681178
 
 At beginning of timestep # 324
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83796e-14
@@ -281,9 +281,9 @@ Error in u at time 0.08125:
   L2-norm:  0.003780679
   max-norm: 0.02029079502
 Error in p at time 0.081125:
-  L1-norm:  0.06097467103
-  L2-norm:  0.252664721
-  max-norm: 1.920087425
+  L1-norm:  0.05600083176
+  L2-norm:  0.2527781142
+  max-norm: 1.927658012
 
 At beginning of timestep # 325
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83958e-14
@@ -292,9 +292,9 @@ Error in u at time 0.0815:
   L2-norm:  0.003785559654
   max-norm: 0.02029077921
 Error in p at time 0.081375:
-  L1-norm:  0.06097356082
-  L2-norm:  0.2526650473
-  max-norm: 1.920065405
+  L1-norm:  0.05599637252
+  L2-norm:  0.2527784403
+  max-norm: 1.927635992
 
 At beginning of timestep # 326
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84103e-14
@@ -303,9 +303,9 @@ Error in u at time 0.08175:
   L2-norm:  0.003790423679
   max-norm: 0.0202906144
 Error in p at time 0.081625:
-  L1-norm:  0.06097245235
-  L2-norm:  0.2526653655
-  max-norm: 1.92004455
+  L1-norm:  0.05599187657
+  L2-norm:  0.2527787584
+  max-norm: 1.927615136
 
 At beginning of timestep # 327
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84229e-14
@@ -314,9 +314,9 @@ Error in u at time 0.082:
   L2-norm:  0.00379527147
   max-norm: 0.02029030505
 Error in p at time 0.081875:
-  L1-norm:  0.06097145811
-  L2-norm:  0.2526656755
-  max-norm: 1.92002486
+  L1-norm:  0.05598734367
+  L2-norm:  0.2527790683
+  max-norm: 1.927595447
 
 At beginning of timestep # 328
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84337e-14
@@ -325,9 +325,9 @@ Error in u at time 0.08225:
   L2-norm:  0.003800103408
   max-norm: 0.02028985559
 Error in p at time 0.082125:
-  L1-norm:  0.06097054162
-  L2-norm:  0.2526659761
-  max-norm: 1.920006339
+  L1-norm:  0.05598277381
+  L2-norm:  0.2527793687
+  max-norm: 1.927576926
 
 At beginning of timestep # 329
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84423e-14
@@ -339,9 +339,9 @@ Error in u at time 0.0825:
   L2-norm:  0.00380491986
   max-norm: 0.02028927046
 Error in p at time 0.082375:
-  L1-norm:  0.06096962225
-  L2-norm:  0.2526662707
-  max-norm: 1.919988992
+  L1-norm:  0.05597816955
+  L2-norm:  0.2527796632
+  max-norm: 1.927559579
 
 At beginning of timestep # 330
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84491e-14
@@ -350,9 +350,9 @@ Error in u at time 0.08275:
   L2-norm:  0.003809721183
   max-norm: 0.02028855406
 Error in p at time 0.082625:
-  L1-norm:  0.0609686991
-  L2-norm:  0.2526665566
-  max-norm: 1.919972821
+  L1-norm:  0.0559735395
+  L2-norm:  0.252779949
+  max-norm: 1.927543408
 
 At beginning of timestep # 331
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84538e-14
@@ -361,9 +361,9 @@ Error in u at time 0.083:
   L2-norm:  0.003814507713
   max-norm: 0.02028771082
 Error in p at time 0.082875:
-  L1-norm:  0.06096782273
-  L2-norm:  0.2526668334
-  max-norm: 1.919957831
+  L1-norm:  0.0559688741
+  L2-norm:  0.2527802256
+  max-norm: 1.927528417
 
 At beginning of timestep # 332
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84564e-14
@@ -372,9 +372,9 @@ Error in u at time 0.08325:
   L2-norm:  0.003819279786
   max-norm: 0.02028674508
 Error in p at time 0.083125:
-  L1-norm:  0.06096698371
-  L2-norm:  0.2526671035
-  max-norm: 1.919944016
+  L1-norm:  0.0559641732
+  L2-norm:  0.2527804957
+  max-norm: 1.927514603
 
 At beginning of timestep # 333
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84567e-14
@@ -383,9 +383,9 @@ Error in u at time 0.0835:
   L2-norm:  0.003824037717
   max-norm: 0.02028566119
 Error in p at time 0.083375:
-  L1-norm:  0.06096614133
-  L2-norm:  0.2526673652
-  max-norm: 1.919931385
+  L1-norm:  0.05595943761
+  L2-norm:  0.2527807572
+  max-norm: 1.927501971
 
 At beginning of timestep # 334
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84549e-14
@@ -394,9 +394,9 @@ Error in u at time 0.08375:
   L2-norm:  0.003828781809
   max-norm: 0.02028446348
 Error in p at time 0.083625:
-  L1-norm:  0.06096529581
-  L2-norm:  0.2526676188
-  max-norm: 1.919919936
+  L1-norm:  0.05595466766
+  L2-norm:  0.2527810107
+  max-norm: 1.927490523
 
 At beginning of timestep # 335
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84507e-14
@@ -405,9 +405,9 @@ Error in u at time 0.084:
   L2-norm:  0.003833512386
   max-norm: 0.02028315584
 Error in p at time 0.083875:
-  L1-norm:  0.06096444726
-  L2-norm:  0.2526678638
-  max-norm: 1.919909736
+  L1-norm:  0.05594985241
+  L2-norm:  0.2527812556
+  max-norm: 1.927480322
 
 At beginning of timestep # 336
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.8445e-14
@@ -416,9 +416,9 @@ Error in u at time 0.08425:
   L2-norm:  0.003838229691
   max-norm: 0.0202817432
 Error in p at time 0.084125:
-  L1-norm:  0.06096359524
-  L2-norm:  0.2526681007
-  max-norm: 1.919900637
+  L1-norm:  0.05594501813
+  L2-norm:  0.2527814923
+  max-norm: 1.927471224
 
 At beginning of timestep # 337
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84354e-14
@@ -427,9 +427,9 @@ Error in u at time 0.0845:
   L2-norm:  0.003842933983
   max-norm: 0.02028022954
 Error in p at time 0.084375:
-  L1-norm:  0.06096278787
-  L2-norm:  0.2526683303
-  max-norm: 1.919892743
+  L1-norm:  0.05594015198
+  L2-norm:  0.2527817219
+  max-norm: 1.927463329
 
 At beginning of timestep # 338
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84239e-14
@@ -438,9 +438,9 @@ Error in u at time 0.08475:
   L2-norm:  0.003847625557
   max-norm: 0.0202786191
 Error in p at time 0.084625:
-  L1-norm:  0.06096206172
-  L2-norm:  0.252668551
-  max-norm: 1.919886057
+  L1-norm:  0.05593525372
+  L2-norm:  0.2527819425
+  max-norm: 1.927456644
 
 At beginning of timestep # 339
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.84084e-14
@@ -452,9 +452,9 @@ Error in u at time 0.085:
   L2-norm:  0.003852304744
   max-norm: 0.02027691625
 Error in p at time 0.084875:
-  L1-norm:  0.06096134026
-  L2-norm:  0.2526687604
-  max-norm: 1.919880305
+  L1-norm:  0.05593033792
+  L2-norm:  0.2527821518
+  max-norm: 1.927450892
 
 At beginning of timestep # 340
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83934e-14
@@ -463,9 +463,9 @@ Error in u at time 0.08525:
   L2-norm:  0.003856971565
   max-norm: 0.02027512496
 Error in p at time 0.085125:
-  L1-norm:  0.06096061386
-  L2-norm:  0.2526689671
-  max-norm: 1.919876021
+  L1-norm:  0.05592537312
+  L2-norm:  0.2527823584
+  max-norm: 1.927446607
 
 At beginning of timestep # 341
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83736e-14
@@ -474,9 +474,9 @@ Error in u at time 0.0855:
   L2-norm:  0.003861626284
   max-norm: 0.02027324941
 Error in p at time 0.085375:
-  L1-norm:  0.06095988539
-  L2-norm:  0.2526691644
-  max-norm: 1.919872851
+  L1-norm:  0.05592038061
+  L2-norm:  0.2527825556
+  max-norm: 1.927443438
 
 At beginning of timestep # 342
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83516e-14
@@ -485,9 +485,9 @@ Error in u at time 0.08575:
   L2-norm:  0.003866269095
   max-norm: 0.02027129372
 Error in p at time 0.085625:
-  L1-norm:  0.06095915457
-  L2-norm:  0.2526693535
-  max-norm: 1.919870863
+  L1-norm:  0.05591535665
+  L2-norm:  0.2527827446
+  max-norm: 1.927441449
 
 At beginning of timestep # 343
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.83267e-14
@@ -496,9 +496,9 @@ Error in u at time 0.086:
   L2-norm:  0.003870900413
   max-norm: 0.02026924904
 Error in p at time 0.085875:
-  L1-norm:  0.06095842612
-  L2-norm:  0.2526695519
-  max-norm: 1.919870271
+  L1-norm:  0.05591034441
+  L2-norm:  0.2527829429
+  max-norm: 1.927440858
 
 At beginning of timestep # 344
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.82982e-14
@@ -507,9 +507,9 @@ Error in u at time 0.08625:
   L2-norm:  0.003875520094
   max-norm: 0.02026713769
 Error in p at time 0.086125:
-  L1-norm:  0.06095768951
-  L2-norm:  0.2526697191
-  max-norm: 1.919870561
+  L1-norm:  0.0559052439
+  L2-norm:  0.25278311
+  max-norm: 1.927441147
 
 At beginning of timestep # 345
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.82688e-14
@@ -518,9 +518,9 @@ Error in u at time 0.0865:
   L2-norm:  0.00388012841
   max-norm: 0.0202649591
 Error in p at time 0.086375:
-  L1-norm:  0.060956959
-  L2-norm:  0.2526698882
-  max-norm: 1.91987226
+  L1-norm:  0.0559001396
+  L2-norm:  0.252783279
+  max-norm: 1.927442847
 
 At beginning of timestep # 346
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.82341e-14
@@ -529,9 +529,9 @@ Error in u at time 0.08675:
   L2-norm:  0.003884725453
   max-norm: 0.02026271701
 Error in p at time 0.086625:
-  L1-norm:  0.06095632194
-  L2-norm:  0.2526700439
-  max-norm: 1.919874915
+  L1-norm:  0.05589498962
+  L2-norm:  0.2527834347
+  max-norm: 1.927445501
 
 At beginning of timestep # 347
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.81983e-14
@@ -540,9 +540,9 @@ Error in u at time 0.087:
   L2-norm:  0.003889311295
   max-norm: 0.02026041521
 Error in p at time 0.086875:
-  L1-norm:  0.06095571849
-  L2-norm:  0.25267019
-  max-norm: 1.919878777
+  L1-norm:  0.05588981036
+  L2-norm:  0.2527835807
+  max-norm: 1.927449363
 
 At beginning of timestep # 348
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.81586e-14
@@ -551,9 +551,9 @@ Error in u at time 0.08725:
   L2-norm:  0.003893886149
   max-norm: 0.02025805777
 Error in p at time 0.087125:
-  L1-norm:  0.06095511436
-  L2-norm:  0.2526703318
-  max-norm: 1.919883824
+  L1-norm:  0.05588460723
+  L2-norm:  0.2527837225
+  max-norm: 1.92745441
 
 At beginning of timestep # 349
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.8116e-14
@@ -565,9 +565,9 @@ Error in u at time 0.0875:
   L2-norm:  0.003898450092
   max-norm: 0.02025564853
 Error in p at time 0.087375:
-  L1-norm:  0.06095450757
-  L2-norm:  0.2526704656
-  max-norm: 1.919890012
+  L1-norm:  0.05587937401
+  L2-norm:  0.2527838562
+  max-norm: 1.927460599
 
 At beginning of timestep # 350
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.80724e-14
@@ -576,9 +576,9 @@ Error in u at time 0.08775:
   L2-norm:  0.003903003426
   max-norm: 0.02025318985
 Error in p at time 0.087625:
-  L1-norm:  0.06095391552
-  L2-norm:  0.2526705979
-  max-norm: 1.919897913
+  L1-norm:  0.05587412943
+  L2-norm:  0.2527839885
+  max-norm: 1.9274685
 
 At beginning of timestep # 351
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.80207e-14
@@ -587,9 +587,9 @@ Error in u at time 0.088:
   L2-norm:  0.003907545947
   max-norm: 0.02025068728
 Error in p at time 0.087875:
-  L1-norm:  0.06095330116
-  L2-norm:  0.2526707134
-  max-norm: 1.919906247
+  L1-norm:  0.0558688354
+  L2-norm:  0.2527841039
+  max-norm: 1.927476834
 
 At beginning of timestep # 352
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.79699e-14
@@ -598,9 +598,9 @@ Error in u at time 0.08825:
   L2-norm:  0.003912077795
   max-norm: 0.02024814409
 Error in p at time 0.088125:
-  L1-norm:  0.06095269025
-  L2-norm:  0.2526708232
-  max-norm: 1.919915908
+  L1-norm:  0.05586351933
+  L2-norm:  0.2527842137
+  max-norm: 1.927486495
 
 At beginning of timestep # 353
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.7915e-14
@@ -609,9 +609,9 @@ Error in u at time 0.0885:
   L2-norm:  0.00391659903
   max-norm: 0.02024556397
 Error in p at time 0.088375:
-  L1-norm:  0.06095207894
-  L2-norm:  0.2526709253
-  max-norm: 1.919926674
+  L1-norm:  0.0558581772
+  L2-norm:  0.2527843157
+  max-norm: 1.92749726
 
 At beginning of timestep # 354
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.78571e-14
@@ -620,9 +620,9 @@ Error in u at time 0.08875:
   L2-norm:  0.003921109687
   max-norm: 0.02024295053
 Error in p at time 0.088625:
-  L1-norm:  0.06095149767
-  L2-norm:  0.2526710196
-  max-norm: 1.919938629
+  L1-norm:  0.05585280712
+  L2-norm:  0.25278441
+  max-norm: 1.927509215
 
 At beginning of timestep # 355
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.77957e-14
@@ -631,9 +631,9 @@ Error in u at time 0.089:
   L2-norm:  0.003925609794
   max-norm: 0.02024030739
 Error in p at time 0.088875:
-  L1-norm:  0.0609509775
-  L2-norm:  0.2526711063
-  max-norm: 1.919951704
+  L1-norm:  0.05584740803
+  L2-norm:  0.2527844966
+  max-norm: 1.927522291
 
 At beginning of timestep # 356
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.77318e-14
@@ -642,9 +642,9 @@ Error in u at time 0.08925:
   L2-norm:  0.00393009929
   max-norm: 0.02023763772
 Error in p at time 0.089125:
-  L1-norm:  0.06095045527
-  L2-norm:  0.2526711862
-  max-norm: 1.919965873
+  L1-norm:  0.05584198638
+  L2-norm:  0.2527845765
+  max-norm: 1.92753646
 
 At beginning of timestep # 357
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.7664e-14
@@ -653,9 +653,9 @@ Error in u at time 0.0895:
   L2-norm:  0.003934578298
   max-norm: 0.02023494551
 Error in p at time 0.089375:
-  L1-norm:  0.06094993214
-  L2-norm:  0.2526712569
-  max-norm: 1.919981206
+  L1-norm:  0.05583653935
+  L2-norm:  0.2527846472
+  max-norm: 1.927551793
 
 At beginning of timestep # 358
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.75932e-14
@@ -664,9 +664,9 @@ Error in u at time 0.08975:
   L2-norm:  0.003939046764
   max-norm: 0.02023223411
 Error in p at time 0.089625:
-  L1-norm:  0.06094940677
-  L2-norm:  0.2526713199
-  max-norm: 1.919997643
+  L1-norm:  0.05583106635
+  L2-norm:  0.2527847101
+  max-norm: 1.927568229
 
 At beginning of timestep # 359
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.7519e-14
@@ -678,9 +678,9 @@ Error in u at time 0.09:
   L2-norm:  0.003943504702
   max-norm: 0.02022950696
 Error in p at time 0.089875:
-  L1-norm:  0.06094888016
-  L2-norm:  0.2526713758
-  max-norm: 1.92001519
+  L1-norm:  0.05582556921
+  L2-norm:  0.2527847661
+  max-norm: 1.927585776
 
 At beginning of timestep # 360
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.74417e-14
@@ -689,9 +689,9 @@ Error in u at time 0.09025:
   L2-norm:  0.003947952081
   max-norm: 0.02022676744
 Error in p at time 0.090125:
-  L1-norm:  0.06094835179
-  L2-norm:  0.252671424
-  max-norm: 1.920033839
+  L1-norm:  0.05582004757
+  L2-norm:  0.2527848142
+  max-norm: 1.927604425
 
 At beginning of timestep # 361
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.73607e-14
@@ -700,9 +700,9 @@ Error in u at time 0.0905:
   L2-norm:  0.003952388961
   max-norm: 0.02022401912
 Error in p at time 0.090375:
-  L1-norm:  0.06094781911
-  L2-norm:  0.2526714655
-  max-norm: 1.920053656
+  L1-norm:  0.05581450699
+  L2-norm:  0.2527848556
+  max-norm: 1.927624242
 
 At beginning of timestep # 362
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.72771e-14
@@ -711,9 +711,9 @@ Error in u at time 0.09075:
   L2-norm:  0.003956815157
   max-norm: 0.02022126497
 Error in p at time 0.090625:
-  L1-norm:  0.06094731278
-  L2-norm:  0.2526714983
-  max-norm: 1.920074465
+  L1-norm:  0.055808936
+  L2-norm:  0.2527848885
+  max-norm: 1.927645052
 
 At beginning of timestep # 363
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.719e-14
@@ -722,9 +722,9 @@ Error in u at time 0.091:
   L2-norm:  0.003961230648
   max-norm: 0.02021850831
 Error in p at time 0.090875:
-  L1-norm:  0.06094687915
-  L2-norm:  0.2526715241
-  max-norm: 1.92009638
+  L1-norm:  0.05580334344
+  L2-norm:  0.2527849142
+  max-norm: 1.927666966
 
 At beginning of timestep # 364
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.70995e-14
@@ -733,9 +733,9 @@ Error in u at time 0.09125:
   L2-norm:  0.003965635371
   max-norm: 0.02021575237
 Error in p at time 0.091125:
-  L1-norm:  0.06094644375
-  L2-norm:  0.2526715424
-  max-norm: 1.920119367
+  L1-norm:  0.0557977279
+  L2-norm:  0.2527849325
+  max-norm: 1.927689953
 
 At beginning of timestep # 365
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.69976e-14
@@ -744,9 +744,9 @@ Error in u at time 0.0915:
   L2-norm:  0.003970029433
   max-norm: 0.02021300176
 Error in p at time 0.091375:
-  L1-norm:  0.06094600551
-  L2-norm:  0.2526715485
-  max-norm: 1.920143316
+  L1-norm:  0.05579208551
+  L2-norm:  0.2527849386
+  max-norm: 1.927713902
 
 At beginning of timestep # 366
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.69072e-14
@@ -755,9 +755,9 @@ Error in u at time 0.09175:
   L2-norm:  0.003974412558
   max-norm: 0.02021025793
 Error in p at time 0.091625:
-  L1-norm:  0.06094564832
-  L2-norm:  0.2526715351
-  max-norm: 1.920167504
+  L1-norm:  0.0557864306
+  L2-norm:  0.2527849253
+  max-norm: 1.92773809
 
 At beginning of timestep # 367
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.68102e-14
@@ -766,9 +766,9 @@ Error in u at time 0.092:
   L2-norm:  0.003978784634
   max-norm: 0.02020752409
 Error in p at time 0.091875:
-  L1-norm:  0.06094530623
-  L2-norm:  0.2526715371
-  max-norm: 1.920193969
+  L1-norm:  0.05578074673
+  L2-norm:  0.2527849273
+  max-norm: 1.927764556
 
 At beginning of timestep # 368
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.67054e-14
@@ -777,9 +777,9 @@ Error in u at time 0.09225:
   L2-norm:  0.00398314558
   max-norm: 0.02020480335
 Error in p at time 0.092125:
-  L1-norm:  0.06094496146
-  L2-norm:  0.2526715259
-  max-norm: 1.920221165
+  L1-norm:  0.05577504311
+  L2-norm:  0.252784916
+  max-norm: 1.927791751
 
 At beginning of timestep # 369
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.65984e-14
@@ -791,9 +791,9 @@ Error in u at time 0.0925:
   L2-norm:  0.003987495286
   max-norm: 0.02020209875
 Error in p at time 0.092375:
-  L1-norm:  0.06094461468
-  L2-norm:  0.2526715074
-  max-norm: 1.920249395
+  L1-norm:  0.05576931964
+  L2-norm:  0.2527848975
+  max-norm: 1.927819982
 
 At beginning of timestep # 370
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.64891e-14
@@ -802,9 +802,9 @@ Error in u at time 0.09275:
   L2-norm:  0.003991833666
   max-norm: 0.02019941343
 Error in p at time 0.092625:
-  L1-norm:  0.06094426607
-  L2-norm:  0.2526714817
-  max-norm: 1.920278661
+  L1-norm:  0.05576357683
+  L2-norm:  0.2527848718
+  max-norm: 1.927849247
 
 At beginning of timestep # 371
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.63799e-14
@@ -813,9 +813,9 @@ Error in u at time 0.093:
   L2-norm:  0.003996160358
   max-norm: 0.02019674943
 Error in p at time 0.092875:
-  L1-norm:  0.06094391437
-  L2-norm:  0.2526714638
-  max-norm: 1.920308944
+  L1-norm:  0.05575781327
+  L2-norm:  0.252784854
+  max-norm: 1.927879531
 
 At beginning of timestep # 372
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.62588e-14
@@ -824,9 +824,9 @@ Error in u at time 0.09325:
   L2-norm:  0.004000475527
   max-norm: 0.02019411064
 Error in p at time 0.093125:
-  L1-norm:  0.06094356191
-  L2-norm:  0.2526714191
-  max-norm: 1.920340234
+  L1-norm:  0.05575202943
+  L2-norm:  0.2527848093
+  max-norm: 1.927910821
 
 At beginning of timestep # 373
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.6141e-14
@@ -835,9 +835,9 @@ Error in u at time 0.0935:
   L2-norm:  0.004004778956
   max-norm: 0.02019149963
 Error in p at time 0.093375:
-  L1-norm:  0.06094320707
-  L2-norm:  0.2526713723
-  max-norm: 1.920372526
+  L1-norm:  0.05574622589
+  L2-norm:  0.2527847625
+  max-norm: 1.927943112
 
 At beginning of timestep # 374
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.60186e-14
@@ -846,9 +846,9 @@ Error in u at time 0.09375:
   L2-norm:  0.004009070494
   max-norm: 0.02018891914
 Error in p at time 0.093625:
-  L1-norm:  0.06094285022
-  L2-norm:  0.2526713185
-  max-norm: 1.920405811
+  L1-norm:  0.05574040326
+  L2-norm:  0.2527847088
+  max-norm: 1.927976398
 
 At beginning of timestep # 375
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.58932e-14
@@ -857,9 +857,9 @@ Error in u at time 0.094:
   L2-norm:  0.004013349985
   max-norm: 0.02018637192
 Error in p at time 0.093875:
-  L1-norm:  0.06094249126
-  L2-norm:  0.2526712578
-  max-norm: 1.920440078
+  L1-norm:  0.05573456118
+  L2-norm:  0.2527846481
+  max-norm: 1.928010665
 
 At beginning of timestep # 376
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.5765e-14
@@ -868,9 +868,9 @@ Error in u at time 0.09425:
   L2-norm:  0.00401761727
   max-norm: 0.0201838606
 Error in p at time 0.094125:
-  L1-norm:  0.06094213038
-  L2-norm:  0.2526711904
-  max-norm: 1.920475326
+  L1-norm:  0.05572870066
+  L2-norm:  0.2527845807
+  max-norm: 1.928045912
 
 At beginning of timestep # 377
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.56336e-14
@@ -879,9 +879,9 @@ Error in u at time 0.0945:
   L2-norm:  0.004021872184
   max-norm: 0.02018138784
 Error in p at time 0.094375:
-  L1-norm:  0.06094176739
-  L2-norm:  0.2526711161
-  max-norm: 1.920511538
+  L1-norm:  0.05572282173
+  L2-norm:  0.2527845064
+  max-norm: 1.928082124
 
 At beginning of timestep # 378
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.54991e-14
@@ -890,9 +890,9 @@ Error in u at time 0.09475:
   L2-norm:  0.004026114549
   max-norm: 0.02017895622
 Error in p at time 0.094625:
-  L1-norm:  0.06094140234
-  L2-norm:  0.2526710351
-  max-norm: 1.920548705
+  L1-norm:  0.05571692481
+  L2-norm:  0.2527844254
+  max-norm: 1.928119291
 
 At beginning of timestep # 379
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.53617e-14
@@ -904,9 +904,9 @@ Error in u at time 0.095:
   L2-norm:  0.004030344184
   max-norm: 0.02017656827
 Error in p at time 0.094875:
-  L1-norm:  0.06094103523
-  L2-norm:  0.2526709474
-  max-norm: 1.920586818
+  L1-norm:  0.0557110101
+  L2-norm:  0.2527843378
+  max-norm: 1.928157405
 
 At beginning of timestep # 380
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.52213e-14
@@ -915,9 +915,9 @@ Error in u at time 0.09525:
   L2-norm:  0.004034560903
   max-norm: 0.02017422649
 Error in p at time 0.095125:
-  L1-norm:  0.06094066606
-  L2-norm:  0.2526708531
-  max-norm: 1.920625868
+  L1-norm:  0.05570507803
+  L2-norm:  0.2527842435
+  max-norm: 1.928196455
 
 At beginning of timestep # 381
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.50781e-14
@@ -926,9 +926,9 @@ Error in u at time 0.0955:
   L2-norm:  0.004038764514
   max-norm: 0.02017193334
 Error in p at time 0.095375:
-  L1-norm:  0.06094029485
-  L2-norm:  0.2526707522
-  max-norm: 1.920665846
+  L1-norm:  0.05569912875
+  L2-norm:  0.2527841427
+  max-norm: 1.928236433
 
 At beginning of timestep # 382
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.4932e-14
@@ -937,9 +937,9 @@ Error in u at time 0.09575:
   L2-norm:  0.00404295482
   max-norm: 0.02016969121
 Error in p at time 0.095625:
-  L1-norm:  0.0609399216
-  L2-norm:  0.2526706449
-  max-norm: 1.920706743
+  L1-norm:  0.05569316247
+  L2-norm:  0.2527840355
+  max-norm: 1.92827733
 
 At beginning of timestep # 383
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.47831e-14
@@ -948,9 +948,9 @@ Error in u at time 0.096:
   L2-norm:  0.004047131622
   max-norm: 0.02016750248
 Error in p at time 0.095875:
-  L1-norm:  0.0609395463
-  L2-norm:  0.2526705312
-  max-norm: 1.920748547
+  L1-norm:  0.05568717988
+  L2-norm:  0.2527839218
+  max-norm: 1.928319134
 
 At beginning of timestep # 384
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.46316e-14
@@ -959,9 +959,9 @@ Error in u at time 0.09625:
   L2-norm:  0.004051294716
   max-norm: 0.02016536946
 Error in p at time 0.096125:
-  L1-norm:  0.06093916899
-  L2-norm:  0.2526704113
-  max-norm: 1.920791252
+  L1-norm:  0.05568118131
+  L2-norm:  0.2527838019
+  max-norm: 1.928361838
 
 At beginning of timestep # 385
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.44772e-14
@@ -970,9 +970,9 @@ Error in u at time 0.0965:
   L2-norm:  0.004055443895
   max-norm: 0.02016329445
 Error in p at time 0.096375:
-  L1-norm:  0.06093878964
-  L2-norm:  0.2526702851
-  max-norm: 1.920834844
+  L1-norm:  0.05567516693
+  L2-norm:  0.2527836758
+  max-norm: 1.928405431
 
 At beginning of timestep # 386
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.43202e-14
@@ -981,9 +981,9 @@ Error in u at time 0.09675:
   L2-norm:  0.004059578948
   max-norm: 0.02016127974
 Error in p at time 0.096625:
-  L1-norm:  0.06093849961
-  L2-norm:  0.2526701527
-  max-norm: 1.920879315
+  L1-norm:  0.05566913716
+  L2-norm:  0.2527835434
+  max-norm: 1.928449902
 
 At beginning of timestep # 387
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.41605e-14
@@ -992,9 +992,9 @@ Error in u at time 0.097:
   L2-norm:  0.004063699664
   max-norm: 0.02015932768
 Error in p at time 0.096875:
-  L1-norm:  0.06093821563
-  L2-norm:  0.2526700142
-  max-norm: 1.920924654
+  L1-norm:  0.05566309195
+  L2-norm:  0.252783405
+  max-norm: 1.928495241
 
 At beginning of timestep # 388
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.39985e-14
@@ -1003,9 +1003,9 @@ Error in u at time 0.09725:
   L2-norm:  0.004067805825
   max-norm: 0.02015744036
 Error in p at time 0.097125:
-  L1-norm:  0.06093792956
-  L2-norm:  0.2526698696
-  max-norm: 1.920970852
+  L1-norm:  0.05565703218
+  L2-norm:  0.2527832605
+  max-norm: 1.928541439
 
 At beginning of timestep # 389
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.38338e-14
@@ -1017,9 +1017,9 @@ Error in u at time 0.0975:
   L2-norm:  0.004071897211
   max-norm: 0.02015561991
 Error in p at time 0.097375:
-  L1-norm:  0.06093764126
-  L2-norm:  0.252669719
-  max-norm: 1.921017898
+  L1-norm:  0.05565095779
+  L2-norm:  0.25278311
+  max-norm: 1.928588485
 
 At beginning of timestep # 390
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.36667e-14
@@ -1028,9 +1028,9 @@ Error in u at time 0.09775:
   L2-norm:  0.004075973599
   max-norm: 0.02015386838
 Error in p at time 0.097625:
-  L1-norm:  0.06093735081
-  L2-norm:  0.2526695626
-  max-norm: 1.921065781
+  L1-norm:  0.05564486918
+  L2-norm:  0.2527829536
+  max-norm: 1.928636368
 
 At beginning of timestep # 391
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.34973e-14
@@ -1039,9 +1039,9 @@ Error in u at time 0.098:
   L2-norm:  0.004080034765
   max-norm: 0.02015218781
 Error in p at time 0.097875:
-  L1-norm:  0.06093705822
-  L2-norm:  0.2526694004
-  max-norm: 1.921114492
+  L1-norm:  0.05563876661
+  L2-norm:  0.2527827916
+  max-norm: 1.928685078
 
 At beginning of timestep # 392
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.33255e-14
@@ -1050,9 +1050,9 @@ Error in u at time 0.09825:
   L2-norm:  0.004084080484
   max-norm: 0.02015058018
 Error in p at time 0.098125:
-  L1-norm:  0.06093676352
-  L2-norm:  0.2526692326
-  max-norm: 1.921164019
+  L1-norm:  0.05563265042
+  L2-norm:  0.2527826238
+  max-norm: 1.928734606
 
 At beginning of timestep # 393
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.31516e-14
@@ -1061,9 +1061,9 @@ Error in u at time 0.0985:
   L2-norm:  0.004088110528
   max-norm: 0.02014904744
 Error in p at time 0.098375:
-  L1-norm:  0.06093646671
-  L2-norm:  0.2526690592
-  max-norm: 1.921214353
+  L1-norm:  0.05562652088
+  L2-norm:  0.2527824504
+  max-norm: 1.92878494
 
 At beginning of timestep # 394
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.29754e-14
@@ -1072,9 +1072,9 @@ Error in u at time 0.09875:
   L2-norm:  0.004092124668
   max-norm: 0.02014759153
 Error in p at time 0.098625:
-  L1-norm:  0.06093628168
-  L2-norm:  0.2526688803
-  max-norm: 1.921265483
+  L1-norm:  0.05562037825
+  L2-norm:  0.2527822716
+  max-norm: 1.928836069
 
 At beginning of timestep # 395
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.27973e-14
@@ -1083,9 +1083,9 @@ Error in u at time 0.099:
   L2-norm:  0.004096122668
   max-norm: 0.02014621437
 Error in p at time 0.098875:
-  L1-norm:  0.06093616993
-  L2-norm:  0.2526686923
-  max-norm: 1.921317433
+  L1-norm:  0.05561422977
+  L2-norm:  0.2527820837
+  max-norm: 1.928888019
 
 At beginning of timestep # 396
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.26166e-14
@@ -1094,9 +1094,9 @@ Error in u at time 0.09925:
   L2-norm:  0.00410010431
   max-norm: 0.02014491773
 Error in p at time 0.099125:
-  L1-norm:  0.06093606273
-  L2-norm:  0.2526685038
-  max-norm: 1.921370113
+  L1-norm:  0.05560805983
+  L2-norm:  0.2527818953
+  max-norm: 1.9289407
 
 At beginning of timestep # 397
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.24345e-14
@@ -1105,9 +1105,9 @@ Error in u at time 0.0995:
   L2-norm:  0.004104069362
   max-norm: 0.02014370344
 Error in p at time 0.099375:
-  L1-norm:  0.06093595768
-  L2-norm:  0.2526683088
-  max-norm: 1.921423568
+  L1-norm:  0.05560187887
+  L2-norm:  0.2527817004
+  max-norm: 1.928994154
 
 At beginning of timestep # 398
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.22505e-14
@@ -1116,9 +1116,9 @@ Error in u at time 0.09975:
   L2-norm:  0.004108017597
   max-norm: 0.02014257326
 Error in p at time 0.099625:
-  L1-norm:  0.06093585524
-  L2-norm:  0.2526681087
-  max-norm: 1.921477778
+  L1-norm:  0.05559568734
+  L2-norm:  0.2527815004
+  max-norm: 1.929048365
 
 At beginning of timestep # 399
 INSStaggeredHierarchyIntegrator::integrateHierarchy(): stokes solve residual norm        = 2.20644e-14
@@ -1130,7 +1130,7 @@ Error in u at time 0.1:
   L2-norm:  0.004111948788
   max-norm: 0.02014152892
 Error in p at time 0.099875:
-  L1-norm:  0.06093575539
-  L2-norm:  0.2526679036
-  max-norm: 1.92153273
+  L1-norm:  0.05558948419
+  L2-norm:  0.2527812954
+  max-norm: 1.929103317
 
