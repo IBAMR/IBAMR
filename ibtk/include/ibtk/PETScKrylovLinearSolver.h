@@ -208,8 +208,9 @@ public:
     /*!
      * \brief Set the nullspace of the linear system.
      *
-     * Basis vectors must be orthogonal but are not required to be orthonormal.
-     * Basis vectors will be normalized automatically.
+     * Basis vectors must be orthogonal but are not required to be orthonormal.  The solver normalizes them in place,
+     * and skips the normalization if the same vector objects are passed again, so pass new vectors if their values or
+     * control volumes change.
      *
      * \note The nullspace takes effect at the next initializeSolverState() or solveSystem().
      */
@@ -445,6 +446,7 @@ private:
     SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>> d_nullspace_constant_vec;
     Vec d_petsc_nullspace_constant_vec = nullptr;
     std::vector<Vec> d_petsc_nullspace_basis_vecs;
+    std::vector<SAMRAI::tbox::Pointer<SAMRAI::solv::SAMRAIVectorReal<NDIM, double>>> d_normalized_null_space_basis_vecs;
     bool d_solver_has_attached_nullspace = false;
     bool d_nullspace_out_of_date = false;
 };
