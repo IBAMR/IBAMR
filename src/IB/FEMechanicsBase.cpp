@@ -566,6 +566,8 @@ FEMechanicsBase::doInitializeFEData(const bool use_present_data)
         if (use_present_data)
         {
             equation_systems.reinit();
+            d_fe_data[part]->clearPatchHierarchyDependentData();
+            d_fe_projectors[part]->clear();
         }
         else
         {
