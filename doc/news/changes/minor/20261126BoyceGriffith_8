@@ -1,0 +1,3 @@
+Fixed: IBAMR::FastSweepingLSMethod and IBAMR::RelaxationLSMethod now use linear extrapolation at physical boundaries if no level set boundary condition is registered.
+<br>
+(Boyce Griffith, 2026/11/26)
