@@ -1,0 +1,88 @@
+// Standard (unlubricated) immersed boundary control for the parallel shear benchmark.
+
+L = 2.0
+MU = 0.02
+RHO = 1.0
+SHEAR_RATE = 0.15
+GAP_HEIGHT = 1.0 / 24.0
+ENABLE_LUBRICATION = FALSE // Control case with lubrication correction disabled.
+
+N = 16
+DX = L / N
+DT = 0.01 * DX
+START_TIME = 0.0
+END_TIME = 10.0
+
+VelocityInitialConditions {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+IBHierarchyIntegrator {
+   start_time                = START_TIME
+   end_time                  = END_TIME
+   grow_dt                   = 2.0
+   num_cycles                = 1
+   time_stepping_type        = "TRAPEZOIDAL_RULE"
+   regrid_fluid_cfl_interval = 0.5
+   dt_max                    = DT
+   error_on_dt_change        = TRUE
+   enable_logging            = FALSE
+}
+
+IBMethod {
+   delta_fcn          = "IB_4"
+   enable_logging     = FALSE
+   enable_lubrication = ENABLE_LUBRICATION
+}
+
+IBRedundantInitializer {
+   max_levels            = 1
+   structure_levels      = 0
+   num_structures_levels = 2
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu                 = MU
+   rho                = RHO
+   start_time         = START_TIME
+   end_time           = END_TIME
+   grow_dt            = 2.0
+   creeping_flow      = TRUE
+   normalize_pressure = TRUE
+   cfl                = 0.5
+   dt_max             = DT
+   enable_logging     = FALSE
+}
+
+Main {
+   solver_type   = "STAGGERED"
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0, 0), (N - 1, N - 1) ]
+   x_lo               = -0.5 * L, -0.5 * L
+   x_up               =  0.5 * L,  0.5 * L
+   periodic_dimension = 1, 1
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 8, 8
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}

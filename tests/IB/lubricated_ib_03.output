@@ -1,0 +1,5 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+max_moment_err=3.475952e-16 max_dphi_err=8.497542e-11 cutoff_err=0.000000e+00 max_grad_p_err=1.554312e-15 line_h_err=0.000000e+00 circ_h_err=1.020183e-07 couette_err=0.000000e+00 max_reynolds_resid=4.653076e-09

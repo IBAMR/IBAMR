@@ -1,0 +1,92 @@
+// Parallel shear flow across an underresolved gap using the lubricated immersed boundary
+// method with the collocated Navier-Stokes solver.
+
+L = 2.0
+MU = 0.02
+RHO = 1.0
+SHEAR_RATE = 0.15
+GAP_HEIGHT = 1.0 / 24.0
+ENABLE_LUBRICATION = TRUE
+
+N = 16
+DX = L / N
+DT = 0.01 * DX
+START_TIME = 0.0
+END_TIME = 10.0
+
+VelocityInitialConditions {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+IBHierarchyIntegrator {
+   start_time                = START_TIME
+   end_time                  = END_TIME
+   grow_dt                   = 2.0
+   num_cycles                = 1
+   time_stepping_type        = "TRAPEZOIDAL_RULE"
+   regrid_fluid_cfl_interval = 0.5
+   dt_max                    = DT
+   error_on_dt_change        = TRUE
+   enable_logging            = FALSE
+}
+
+IBMethod {
+   delta_fcn                  = "IB_4"
+   enable_logging             = FALSE
+   enable_lubrication         = ENABLE_LUBRICATION
+   outer_probe_distance_cells = 2.0
+}
+
+IBRedundantInitializer {
+   max_levels            = 1
+   structure_levels      = 0
+   num_structures_levels = 2
+}
+
+INSCollocatedHierarchyIntegrator { // Collocated fluid solver variant.
+   mu                            = MU
+   rho                           = RHO
+   start_time                    = START_TIME
+   end_time                      = END_TIME
+   grow_dt                       = 2.0
+   creeping_flow                 = TRUE
+   normalize_pressure            = TRUE
+   cfl                           = 0.5
+   dt_max                        = DT
+   enable_logging                = FALSE
+   projection_method_type        = "PRESSURE_UPDATE"
+   use_2nd_order_pressure_update = TRUE
+}
+
+Main {
+   solver_type   = "COLLOCATED" // Selects the collocated fluid solver.
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0, 0), (N - 1, N - 1) ]
+   x_lo               = -0.5 * L, -0.5 * L
+   x_up               =  0.5 * L,  0.5 * L
+   periodic_dimension = 1, 1
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 8, 8
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}

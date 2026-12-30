@@ -1,0 +1,5 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+BENCHMARK=ECCENTRIC_CYLINDERS enabled=1 num_pairs=1 N=32 step=2400 F_lift_y=2.194937e-02 F_lift_exact=1.200600e-01 F_lift_rel_err=8.171799e-01 dp_dtheta_min=-1.274112e-02 u_theta_gap_min=-3.944276e-08
