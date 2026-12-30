@@ -76,7 +76,7 @@ public:
     /*!
      * \brief Constructor.
      */
-    IMPInitializer(std::string object_name,
+    IMPInitializer(const std::string& object_name,
                    SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> input_db,
                    SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
                    SAMRAI::tbox::Pointer<SAMRAI::mesh::GriddingAlgorithm<NDIM>> gridding_alg);
@@ -189,7 +189,7 @@ public:
      * \param level_number Level on which the mesh resides. -1 indicates finest
      * grid level.
      */
-    void writeVertexFile(std::string filename, int mesh_no, int level_number = IBTK::invalid_level_number);
+    void writeVertexFile(const std::string& filename, int mesh_no, int level_number = IBTK::invalid_level_number);
 
 protected:
 private:

@@ -207,7 +207,7 @@ public:
     /*!
      * Constructor.
      */
-    IBFEPostProcessor(std::string name, IBTK::FEDataManager* fe_data_manager);
+    IBFEPostProcessor(const std::string& name, IBTK::FEDataManager* fe_data_manager);
 
     /*!
      * Virtual destructor.

@@ -35,15 +35,15 @@ namespace IBTK
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 
 LibMeshSystemVectors::LibMeshSystemVectors(const std::vector<libMesh::EquationSystems*>& equation_systems,
-                                           std::string system_name)
+                                           const std::string& system_name)
     : LibMeshSystemVectors(equation_systems, std::vector<bool>(equation_systems.size(), true), system_name)
 {
 }
 
 LibMeshSystemVectors::LibMeshSystemVectors(const std::vector<libMesh::EquationSystems*>& equation_systems,
                                            const std::vector<bool>& part_mask,
-                                           std::string system_name)
-    : d_part_mask(part_mask), d_system_name(std::move(system_name))
+                                           const std::string& system_name)
+    : d_part_mask(part_mask), d_system_name(system_name)
 {
     TBOX_ASSERT(part_mask.size() == equation_systems.size());
     for (unsigned int part = 0; part < equation_systems.size(); ++part)

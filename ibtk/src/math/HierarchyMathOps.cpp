@@ -259,12 +259,12 @@ flux_laplace(const Pointer<CellData<NDIM, double>> dst_data,
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
-HierarchyMathOps::HierarchyMathOps(std::string name,
+HierarchyMathOps::HierarchyMathOps(const std::string& name,
                                    Pointer<PatchHierarchy<NDIM>> hierarchy,
                                    const int coarsest_ln,
                                    const int finest_ln,
-                                   std::string coarsen_op_name)
-    : d_object_name(std::move(name)),
+                                   const std::string& coarsen_op_name)
+    : d_object_name(name),
       d_coarsest_ln(coarsest_ln),
       d_finest_ln(finest_ln),
       d_fc_var(new FaceVariable<NDIM, double>(d_object_name + "::scratch_fc")),

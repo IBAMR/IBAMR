@@ -55,7 +55,7 @@ public:
      *
      * @param[in] system_name Name of the libMesh::System whose vectors we are accessing.
      */
-    LibMeshSystemIBVectors(const std::vector<IBTK::FEDataManager*>& fe_data_managers, std::string system_name);
+    LibMeshSystemIBVectors(const std::vector<IBTK::FEDataManager*>& fe_data_managers, const std::string& system_name);
 
     /*!
      * Constructor, taking a mask argument indicating which systems actually exist.
@@ -72,7 +72,7 @@ public:
      */
     LibMeshSystemIBVectors(const std::vector<IBTK::FEDataManager*>& fe_data_managers,
                            const std::vector<bool>& part_mask,
-                           std::string system_name);
+                           const std::string& system_name);
 
     /*!
      * Get an IB-ghosted vector for a specific part.

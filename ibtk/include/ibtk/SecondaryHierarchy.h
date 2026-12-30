@@ -55,7 +55,7 @@ public:
      * present time this object still requires manual setup of the various
      * gridding classes.
      */
-    SecondaryHierarchy(std::string name,
+    SecondaryHierarchy(const std::string& name,
                        SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> gridding_algorithm_db,
                        SAMRAI::tbox::Pointer<SAMRAI::tbox::Database> load_balancer_db);
 
