@@ -78,6 +78,8 @@ extern "C"
 {
     void RELAXATION_LS_1ST_ORDER_FC(double* U,
                                     const int& U_gcw,
+                                    const double* R,
+                                    const int& R_gcw,
                                     const double* V,
                                     const int& V_gcw,
                                     const double* dt,
@@ -91,10 +93,13 @@ extern "C"
                                     const int& iupper2,
 #endif
                                     const double* dx,
-                                    const int& dir);
+                                    const int& dir,
+                                    const int& in_place);
 
     void RELAXATION_LS_3RD_ORDER_ENO_FC(double* U,
                                         const int& U_gcw,
+                                        const double* R,
+                                        const int& R_gcw,
                                         const double* V,
                                         const int& V_gcw,
                                         const double* dt,
@@ -109,6 +114,7 @@ extern "C"
 #endif
                                         const double* dx,
                                         const int& dir,
+                                        const int& in_place,
                                         const int& use_subcell,
                                         const int& use_sign_fix);
 
@@ -129,6 +135,8 @@ extern "C"
 
     void RELAXATION_LS_3RD_ORDER_WENO_FC(double* U,
                                          const int& U_gcw,
+                                         const double* R,
+                                         const int& R_gcw,
                                          const double* V,
                                          const int& V_gcw,
                                          const double* dt,
@@ -143,6 +151,7 @@ extern "C"
 #endif
                                          const double* dx,
                                          const int& dir,
+                                         const int& in_place,
                                          const int& use_subcell,
                                          const int& use_sign_fix);
 
@@ -163,6 +172,8 @@ extern "C"
 
     void RELAXATION_LS_5TH_ORDER_WENO_FC(double* U,
                                          const int& U_gcw,
+                                         const double* R,
+                                         const int& R_gcw,
                                          const double* V,
                                          const int& V_gcw,
                                          const double* dt,
@@ -177,6 +188,7 @@ extern "C"
 #endif
                                          const double* dx,
                                          const int& dir,
+                                         const int& in_place,
                                          const int& use_sign_fix);
 
     void GODUNOV_HAMILTONIAN_5TH_ORDER_WENO_FC(double* U,
@@ -358,7 +370,7 @@ RelaxationLSMethod::initializeLSData(int D_idx,
     {
         // Save a copy of previous iterate before modifying the level set function.
         hier_cc_data_ops.copyData(D_iter_idx, D_scratch_idx);
-        relax(D_fill_op, hier_math_ops, D_scratch_idx, D_init_idx, D_copy_idx, dt_idx, outer_iter, time);
+        relax(D_fill_op, hier_math_ops, D_scratch_idx, D_init_idx, D_copy_idx, D_iter_idx, dt_idx, outer_iter, time);
         hier_cc_data_ops.linearSum(D_scratch_idx, d_alpha, D_scratch_idx, 1.0 - d_alpha, D_iter_idx);
 
         if (constrain_ls_mass)
@@ -490,18 +502,29 @@ RelaxationLSMethod::relax(Pointer<HierarchyGhostCellInterpolation> D_fill_op,
                           int dist_idx,
                           int dist_init_idx,
                           int dist_copy_idx,
+                          int dist_prev_idx,
                           int dt_idx,
                           const int iter,
                           const double time) const
 {
+    if (d_ls_ts != GAUSS_SEIDEL_PSEUDO_TS && d_ls_ts != RK1_TS && d_ls_ts != TVD_RK2_TS)
+    {
+        TBOX_ERROR("Unknown time stepping scheme for the RelaxationLSMethod: " << enum_to_string(d_ls_ts) << std::endl);
+    }
+
     Pointer<PatchHierarchy<NDIM>> hierarchy = hier_math_ops->getPatchHierarchy();
     const int coarsest_ln = 0;
     const int finest_ln = hierarchy->getFinestLevelNumber();
+    HierarchyCellDataOpsReal<NDIM, double> hier_cc_data_ops(hierarchy, coarsest_ln, finest_ln);
 
-    if (d_ls_ts == GAUSS_SEIDEL_PSEUDO_TS || d_ls_ts == RK1_TS)
+    // Gauss-Seidel updates dist_idx in place. Each stage of RK1 and TVD_RK2 reads a copy of dist_idx, ghost cells
+    // included, made before the sweep, so that the result does not depend on the order of the updates.
+    const bool in_place = d_ls_ts == GAUSS_SEIDEL_PSEUDO_TS;
+    const int num_stages = d_ls_ts == TVD_RK2_TS ? 2 : 1;
+    for (int stage = 0; stage < num_stages; ++stage)
     {
-        // Fill the ghost cells of dist_idx
         D_fill_op->fillData(time);
+        if (!in_place) hier_cc_data_ops.copyData(dist_copy_idx, dist_idx, /*interior_only*/ false);
         for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
@@ -509,51 +532,34 @@ RelaxationLSMethod::relax(Pointer<HierarchyGhostCellInterpolation> D_fill_op,
             {
                 Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<CellData<NDIM, double>> dist_data = patch->getPatchData(dist_idx);
+                const Pointer<CellData<NDIM, double>> dist_read_data =
+                    in_place ? nullptr : patch->getPatchData(dist_copy_idx);
                 const Pointer<CellData<NDIM, double>> dist_init_data = patch->getPatchData(dist_init_idx);
                 Pointer<CellData<NDIM, double>> dt_data = patch->getPatchData(dt_idx);
-                relax(dist_data, dist_init_data, dt_data, patch, iter);
+                relax(dist_data, dist_read_data, dist_init_data, dt_data, patch, iter);
             }
         }
     }
-    else if (d_ls_ts == TVD_RK2_TS)
-    {
-        HierarchyCellDataOpsReal<NDIM, double> hier_cc_data_ops(hierarchy, coarsest_ln, finest_ln);
 
-        for (int stage = 0; stage < 2; ++stage)
-        {
-            D_fill_op->fillData(time);
-            for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-            {
-                Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
-                {
-                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
-                    Pointer<CellData<NDIM, double>> dist_data = patch->getPatchData(dist_idx);
-                    const Pointer<CellData<NDIM, double>> dist_init_data = patch->getPatchData(dist_init_idx);
-                    Pointer<CellData<NDIM, double>> dt_data = patch->getPatchData(dt_idx);
-                    relax(dist_data, dist_init_data, dt_data, patch, iter);
-                }
-            }
-            if (stage == 0) hier_cc_data_ops.copyData(dist_copy_idx, dist_idx);
-        }
-        hier_cc_data_ops.linearSum(dist_idx, 0.5, dist_idx, 0.5, dist_copy_idx);
-    }
-    else
-    {
-        TBOX_ERROR("Unknown time stepping scheme for the RelaxationLSMethod: " << enum_to_string(d_ls_ts) << std::endl);
-    }
+    // TVD_RK2 averages the result of its two stages with dist_prev_idx, the level set before this iteration.
+    if (d_ls_ts == TVD_RK2_TS) hier_cc_data_ops.linearSum(dist_idx, 0.5, dist_idx, 0.5, dist_prev_idx);
     return;
 
 } // relax
 
 void
 RelaxationLSMethod::relax(Pointer<CellData<NDIM, double>> dist_data,
+                          const Pointer<CellData<NDIM, double>> dist_read_data,
                           const Pointer<CellData<NDIM, double>> dist_init_data,
                           Pointer<CellData<NDIM, double>> dt_data,
                           const Pointer<Patch<NDIM>> patch,
                           const int iter) const
 {
     double* const D = dist_data->getPointer(0);
+    const bool in_place = !dist_read_data;
+    // R is not referenced if the update is in place.
+    const double* const R = in_place ? D : dist_read_data->getPointer(0);
+    const int R_ghosts = in_place ? 0 : (dist_read_data->getGhostCellWidth()).max();
     const double* const P = dist_init_data->getPointer(0);
     double* const dt = dt_data->getPointer(0);
     const int D_ghosts = (dist_data->getGhostCellWidth()).max();
@@ -613,6 +619,8 @@ RelaxationLSMethod::relax(Pointer<CellData<NDIM, double>> dist_data,
     {
         RELAXATION_LS_1ST_ORDER_FC(D,
                                    D_ghosts,
+                                   R,
+                                   R_ghosts,
                                    P,
                                    P_ghosts,
                                    dt,
@@ -626,12 +634,15 @@ RelaxationLSMethod::relax(Pointer<CellData<NDIM, double>> dist_data,
                                    patch_box.upper(2),
 #endif
                                    dx,
-                                   dir);
+                                   dir,
+                                   static_cast<int>(in_place));
     }
     else if (d_ls_order == THIRD_ORDER_ENO_LS)
     {
         RELAXATION_LS_3RD_ORDER_ENO_FC(D,
                                        D_ghosts,
+                                       R,
+                                       R_ghosts,
                                        P,
                                        P_ghosts,
                                        dt,
@@ -646,6 +657,7 @@ RelaxationLSMethod::relax(Pointer<CellData<NDIM, double>> dist_data,
 #endif
                                        dx,
                                        dir,
+                                       static_cast<int>(in_place),
                                        static_cast<int>(d_apply_subcell_fix),
                                        static_cast<int>(d_apply_sign_fix));
     }
@@ -653,6 +665,8 @@ RelaxationLSMethod::relax(Pointer<CellData<NDIM, double>> dist_data,
     {
         RELAXATION_LS_3RD_ORDER_WENO_FC(D,
                                         D_ghosts,
+                                        R,
+                                        R_ghosts,
                                         P,
                                         P_ghosts,
                                         dt,
@@ -667,6 +681,7 @@ RelaxationLSMethod::relax(Pointer<CellData<NDIM, double>> dist_data,
 #endif
                                         dx,
                                         dir,
+                                        static_cast<int>(in_place),
                                         static_cast<int>(d_apply_subcell_fix),
                                         static_cast<int>(d_apply_sign_fix));
     }
@@ -674,6 +689,8 @@ RelaxationLSMethod::relax(Pointer<CellData<NDIM, double>> dist_data,
     {
         RELAXATION_LS_5TH_ORDER_WENO_FC(D,
                                         D_ghosts,
+                                        R,
+                                        R_ghosts,
                                         P,
                                         P_ghosts,
                                         dt,
@@ -688,6 +705,7 @@ RelaxationLSMethod::relax(Pointer<CellData<NDIM, double>> dist_data,
 #endif
                                         dx,
                                         dir,
+                                        static_cast<int>(in_place),
                                         static_cast<int>(d_apply_sign_fix));
     }
     else
