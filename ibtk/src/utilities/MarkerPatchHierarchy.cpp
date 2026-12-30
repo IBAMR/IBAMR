@@ -191,13 +191,16 @@ do_interpolation(const int data_idx,
     std::fill(velocities.begin(), velocities.end(), std::numeric_limits<double>::signaling_NaN());
 #endif
 
+    // Positions lie inside the domain, and the ghost data wraps periodic boundaries.
     if (is_cc_data)
     {
-        LEInteractor::interpolate(velocities, NDIM, positions, NDIM, cc_data, patch, interp_box, kernel);
+        LEInteractor::interpolate(
+            velocities, NDIM, positions, NDIM, LEInteractor::no_periodic_offsets(), cc_data, patch, interp_box, kernel);
     }
     else if (is_sc_data)
     {
-        LEInteractor::interpolate(velocities, NDIM, positions, NDIM, sc_data, patch, interp_box, kernel);
+        LEInteractor::interpolate(
+            velocities, NDIM, positions, NDIM, LEInteractor::no_periodic_offsets(), sc_data, patch, interp_box, kernel);
     }
     else
     {

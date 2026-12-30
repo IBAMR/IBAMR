@@ -354,17 +354,32 @@ IBFEInstrumentPanel::readInstrumentData(const int U_data_idx,
                 }
             }
 
+            // Points are assigned to this patch by position, so they need no periodic offsets.
             Pointer<CellData<NDIM, double>> u_cc_data = patch->getPatchData(U_data_idx);
             Pointer<SideData<NDIM, double>> u_sc_data = patch->getPatchData(U_data_idx);
             if (u_cc_data)
             {
-                LEInteractor::interpolate(
-                    u_qp, NDIM, x_qp, NDIM, u_cc_data, patch, u_cc_data->getGhostBox(), d_u_interp_fcn);
+                LEInteractor::interpolate(u_qp,
+                                          NDIM,
+                                          x_qp,
+                                          NDIM,
+                                          LEInteractor::no_periodic_offsets(),
+                                          u_cc_data,
+                                          patch,
+                                          u_cc_data->getGhostBox(),
+                                          d_u_interp_fcn);
             }
             else if (u_sc_data)
             {
-                LEInteractor::interpolate(
-                    u_qp, NDIM, x_qp, NDIM, u_sc_data, patch, u_sc_data->getGhostBox(), d_u_interp_fcn);
+                LEInteractor::interpolate(u_qp,
+                                          NDIM,
+                                          x_qp,
+                                          NDIM,
+                                          LEInteractor::no_periodic_offsets(),
+                                          u_sc_data,
+                                          patch,
+                                          u_sc_data->getGhostBox(),
+                                          d_u_interp_fcn);
             }
             else
             {
@@ -373,8 +388,15 @@ IBFEInstrumentPanel::readInstrumentData(const int U_data_idx,
             Pointer<CellData<NDIM, double>> p_cc_data = patch->getPatchData(P_data_idx);
             if (p_cc_data)
             {
-                LEInteractor::interpolate(
-                    p_qp, 1, x_qp, NDIM, p_cc_data, patch, p_cc_data->getGhostBox(), d_p_interp_fcn);
+                LEInteractor::interpolate(p_qp,
+                                          1,
+                                          x_qp,
+                                          NDIM,
+                                          LEInteractor::no_periodic_offsets(),
+                                          p_cc_data,
+                                          patch,
+                                          p_cc_data->getGhostBox(),
+                                          d_p_interp_fcn);
             }
             else
             {
@@ -452,6 +474,7 @@ IBFEInstrumentPanel::readInstrumentData(const int U_data_idx,
             {
                 Pointer<Patch<NDIM>> patch = level->getPatch(x_centroid_local_patch_idx);
                 Pointer<CellData<NDIM, double>> p_cc_data = patch->getPatchData(P_data_idx);
+                // The centroid is on this patch by position, so it needs no periodic offset.
                 if (p_cc_data)
                 {
                     LEInteractor::interpolate(&d_centroid_pressure_values[meter_idx],
@@ -460,6 +483,7 @@ IBFEInstrumentPanel::readInstrumentData(const int U_data_idx,
                                               &x_centroid(0),
                                               NDIM,
                                               NDIM,
+                                              LEInteractor::no_periodic_offsets(),
                                               p_cc_data,
                                               patch,
                                               p_cc_data->getGhostBox(),

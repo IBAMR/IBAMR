@@ -1,0 +1,3 @@
+Deprecated: The overloads of IBTK::LIndexSetData::cacheLocalIndices() and of the IBTK::LEInteractor functions with an IBTK::LIndexSetData parameter that take a periodic_shift argument, which they do not use, are deprecated. Use the new overloads without periodic_shift.
+<br>
+(Boyce Griffith, 2026/12/17)

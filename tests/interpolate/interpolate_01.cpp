@@ -178,7 +178,15 @@ main(int argc, char** argv)
 
             // interpolate:
             const std::string interp_fcn = input_db->getString("IB_DELTA_FUNCTION");
-            LEInteractor::interpolate(Q_data, Q_depth, X_data, X_depth, q_data, patch, interp_box, interp_fcn);
+            LEInteractor::interpolate(Q_data,
+                                      Q_depth,
+                                      X_data,
+                                      X_depth,
+                                      LEInteractor::no_periodic_offsets(),
+                                      q_data,
+                                      patch,
+                                      interp_box,
+                                      interp_fcn);
 
             // output:
             std::ofstream out("output");

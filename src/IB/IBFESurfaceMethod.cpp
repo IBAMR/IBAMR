@@ -500,17 +500,32 @@ IBFESurfaceMethod::interpolateVelocity(const int u_data_idx,
             // that are within the patch interior.
             const Box<NDIM>& interp_box = patch->getBox();
             Pointer<PatchData<NDIM>> u_data = patch->getPatchData(u_data_idx);
+            // Points lie in the patch interior, so they need no periodic offsets.
             Pointer<CellData<NDIM, double>> u_cc_data = u_data;
             if (u_cc_data)
             {
-                LEInteractor::interpolate(
-                    U_qp, NDIM, x_qp, NDIM, u_cc_data, patch, interp_box, d_default_interp_spec.kernel_fcn);
+                LEInteractor::interpolate(U_qp,
+                                          NDIM,
+                                          x_qp,
+                                          NDIM,
+                                          LEInteractor::no_periodic_offsets(),
+                                          u_cc_data,
+                                          patch,
+                                          interp_box,
+                                          d_default_interp_spec.kernel_fcn);
             }
             Pointer<SideData<NDIM, double>> u_sc_data = u_data;
             if (u_sc_data)
             {
-                LEInteractor::interpolate(
-                    U_qp, NDIM, x_qp, NDIM, u_sc_data, patch, interp_box, d_default_interp_spec.kernel_fcn);
+                LEInteractor::interpolate(U_qp,
+                                          NDIM,
+                                          x_qp,
+                                          NDIM,
+                                          LEInteractor::no_periodic_offsets(),
+                                          u_sc_data,
+                                          patch,
+                                          interp_box,
+                                          d_default_interp_spec.kernel_fcn);
             }
 
             // Loop over the elements and accumulate the right-hand-side values.
