@@ -121,7 +121,7 @@ IndexUtilities::getCellCenter(const SAMRAI::tbox::Pointer<SAMRAI::geom::Cartesia
         patch_dx[d] = dx0[d] / static_cast<double>(ratio(d));
     }
     const SAMRAI::hier::Box<NDIM> domain_box =
-        SAMRAI::hier::Box<NDIM>::refine(grid_geom->getPhysicalDomain()[0], ratio);
+        SAMRAI::hier::Box<NDIM>::refine(grid_geom->getPhysicalDomain().getBoundingBox(), ratio);
     const double* const grid_x_lower = grid_geom->getXLower();
     const SAMRAI::hier::Index<NDIM>& grid_lower_idx = domain_box.lower();
 
@@ -188,7 +188,7 @@ IndexUtilities::getSideCenter(const SAMRAI::tbox::Pointer<SAMRAI::geom::Cartesia
         patch_dx[d] = dx0[d] / static_cast<double>(ratio(d));
     }
     const SAMRAI::hier::Box<NDIM> domain_box =
-        SAMRAI::hier::Box<NDIM>::refine(grid_geom->getPhysicalDomain()[0], ratio);
+        SAMRAI::hier::Box<NDIM>::refine(grid_geom->getPhysicalDomain().getBoundingBox(), ratio);
     const double* const grid_x_lower = grid_geom->getXLower();
     const SAMRAI::hier::Index<NDIM>& grid_lower_idx = domain_box.lower();
 
@@ -249,7 +249,7 @@ IndexUtilities::getCellIndex(const DoubleArray& X,
         dx[d] = dx0[d] / static_cast<double>(ratio(d));
     }
     const SAMRAI::hier::Box<NDIM> domain_box =
-        SAMRAI::hier::Box<NDIM>::refine(grid_geom->getPhysicalDomain()[0], ratio);
+        SAMRAI::hier::Box<NDIM>::refine(grid_geom->getPhysicalDomain().getBoundingBox(), ratio);
     return getCellIndex(X, grid_geom->getXLower(), grid_geom->getXUpper(), dx, domain_box.lower(), domain_box.upper());
 } // getCellIndex
 
@@ -268,6 +268,26 @@ IndexUtilities::getAssignedCellIndex(const DoubleArray& X,
         {
             idx(d) -= 1;
         }
+    }
+    if (grid_geom->getDomainIsSingleBox()) return idx;
+
+    // A point on an upper face of the physical domain inside its bounding box goes to the cell below the face.
+    SAMRAI::hier::BoxArray<NDIM> domain(grid_geom->getPhysicalDomain());
+    domain.refine(ratio);
+    const double* const x_lower = grid_geom->getXLower();
+    const double* const x_upper = grid_geom->getXUpper();
+    const double* const dx0 = grid_geom->getDx();
+    for (int d = 0; d < NDIM; ++d)
+    {
+        if (periodic_shift(d) || domain.contains(idx)) continue;
+        SAMRAI::hier::Index<NDIM> below = idx;
+        below(d) -= 1;
+        if (!domain.contains(below)) continue;
+        // X is on the lower face of idx exactly when getCellIndex() divides without a remainder.
+        const double dx = dx0[d] / static_cast<double>(ratio(d));
+        const double dX_lower = X[d] - x_lower[d], dX_upper = X[d] - x_upper[d];
+        const double q = std::abs(dX_lower) <= std::abs(dX_upper) ? dX_lower / dx : dX_upper / dx;
+        if (q == std::floor(q)) idx = below;
     }
     return idx;
 }
