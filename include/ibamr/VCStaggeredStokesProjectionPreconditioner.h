@@ -106,6 +106,10 @@ public:
      * - vectors \a x and \a b must have same patch hierarchy
      * - vectors \a x and \a b must have same structure, depth, etc.
      *
+     * \note If the coarsest level of the vectors is above level 0, their data
+     * must also be allocated on the next coarser level, which the ghost fills
+     * read and write.
+     *
      * \note It is safe to call initializeSolverState() when the solver state is
      * already initialized.
      *

@@ -174,6 +174,10 @@ public:
      * - number, type and alignment of vector component data
      * - ghost cell widths of data in the input and output vectors
      *
+     * \note If the coarsest level of the vectors is above level 0, their data
+     * must also be allocated on the next coarser level, which the ghost fills
+     * read and write.
+     *
      * \note It is generally necessary to reinitialize the operator state when
      * the hierarchy configuration changes.
      *
