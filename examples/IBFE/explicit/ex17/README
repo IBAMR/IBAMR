@@ -1,0 +1,21 @@
+This example models a drained poroelastic solid immersed in a viscous
+incompressible fluid using IBFEMethod without modifying core library headers.
+At negligible solid volume fraction (phi_s -> 0), the fluid-solid momentum
+coupling spreads the total Lagrangian force density once to the Eulerian grid
+and sets the Lagrangian skeleton velocity inside PoroelasticIBFEMethod::interpolateVelocity()
+to V(X, t) = u(X, t) + F_ref(X, t) / (J(X, t) * xi), where F_ref = J * f_el
+denotes the bulk elastic force per reference volume and xi = M_oed / D_p is the
+Darcy drag coefficient per unit deformed volume. External body and surface
+forces remain in the fluid-solid mixture momentum spread and are excluded from
+the relative porous slip V_slip. Explicit porous diffusion imposes the
+parabolic time-step constraint dt <= lc^2 / (2 * dim * D_p) for linear elements
+and approximately lc^2 / (45 * dim * D_p) for quadratic elements.
+
+The default configuration solves axisymmetric radial drainage of a pre-strained
+disk (Strychalski et al. 2015, J. Comput. Phys. 282:77-97, Section 3,
+DOI 10.1016/j.jcp.2014.10.004) and compares the normalized area relaxation
+against the exact Bessel eigenmode series. Setting BENCHMARK = "TERZAGHI_1D"
+in input2d runs double-drained one-dimensional Terzaghi consolidation.
+
+To run after building target IBFE-ex17:
+  ./main2d input2d

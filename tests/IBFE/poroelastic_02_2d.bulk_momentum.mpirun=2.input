@@ -1,0 +1,76 @@
+// 2D TRI6 momentum balance and bulk-only force isolation under non-unit J.
+POROELASTIC_ENABLED            = TRUE
+XI_DRAG                        = 43.75
+REMOVE_NORMAL_SLIP_ON_CONTACT  = FALSE
+CLAMP_BOTTOM                   = FALSE
+LAMBDA_STRETCH                 = 0.85
+BODY_FORCE_Y                   = 2.5
+SURFACE_PRESSURE               = 12.0
+U_EUL_0                        = 0.0
+U_EUL_1                        = 0.0
+
+N = 24
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0,0),(N - 1,N - 1) ]
+   x_lo               = 0.0,0.0
+   x_up               = 12.0,12.0
+   periodic_dimension = 1,1
+}
+
+IBHierarchyIntegrator {
+   start_time          = 0.0
+   end_time            = 0.01
+   grow_dt             = 2.0
+   num_cycles          = 1
+   regrid_cfl_interval = 0.5
+   dt_max              = 0.01
+   enable_logging      = FALSE
+}
+
+IBFEMethod {
+   IB_delta_fcn               = "IB_4"
+   split_forces               = FALSE
+   split_normal_force         = FALSE
+   split_tangential_force     = FALSE
+   use_jump_conditions        = FALSE
+   use_consistent_mass_matrix = TRUE
+   IB_point_density           = 1.0
+   enable_logging             = FALSE
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu                 = 1.0
+   rho                = 1.0
+   start_time         = 0.0
+   end_time           = 0.01
+   grow_dt            = 2.0
+   cfl                = 0.3
+   dt_max             = 0.01
+   normalize_pressure = FALSE
+   enable_logging     = FALSE
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 64,64
+   }
+   smallest_patch_size {
+      level_0 = 4,4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}

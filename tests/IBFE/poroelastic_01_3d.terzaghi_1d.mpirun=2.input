@@ -1,0 +1,84 @@
+// Double-drained 1D Terzaghi consolidation slab on 3D TET10 elements (2 ranks).
+GEOMETRY            = "SLAB"
+POROELASTIC_ENABLED = TRUE
+G_SHEAR             = 0.25
+NU_D                = 0.30
+D_P                 = 0.02
+EPS0                = 0.004
+R0                  = 2.0
+L_BOX               = 8.0
+SLAB_HEIGHT         = 2.0
+MESH_N              = 2
+SAMPLE_INTERVAL     = 20
+MAX_ERR_TOL         = 0.03
+
+NX         = 16
+NY         = 4
+NZ         = 4
+DT         = 0.1
+END_TIME   = 20.0
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [ (0,0,0),(NX - 1,NY - 1,NZ - 1) ]
+   x_lo               = 0.0,0.0,0.0
+   x_up               = L_BOX,SLAB_HEIGHT,SLAB_HEIGHT
+   periodic_dimension = 1,1,1
+}
+
+IBHierarchyIntegrator {
+   start_time          = 0.0
+   end_time            = END_TIME
+   grow_dt             = 2.0
+   num_cycles          = 1
+   regrid_cfl_interval = 0.5
+   dt_max              = DT
+   enable_logging      = FALSE
+}
+
+IBFEMethod {
+   IB_delta_fcn               = "IB_4"
+   split_forces               = FALSE
+   split_normal_force         = FALSE
+   split_tangential_force     = FALSE
+   use_jump_conditions        = FALSE
+   use_consistent_mass_matrix = TRUE
+   IB_point_density           = 1.0
+   enable_logging             = FALSE
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu                 = 1.0
+   rho                = 1.0
+   start_time         = 0.0
+   end_time           = END_TIME
+   grow_dt            = 2.0
+   num_cycles         = 1
+   cfl                = 0.3
+   dt_max             = DT
+   normalize_pressure = FALSE
+   enable_logging     = FALSE
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 64,64,64
+   }
+   smallest_patch_size {
+      level_0 = 4,4,4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}
