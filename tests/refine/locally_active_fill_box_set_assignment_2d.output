@@ -1,0 +1,8 @@
+boxes in source: 3
+boxes in assigned set: 3
+source boxes that refer to the source's own boxes: 3
+assigned boxes that refer to the assigned set's own boxes: 3
+after the source is reset:
+   assigned box: [(20,20),(23,23)]
+   assigned box: [(10,10),(13,13)]
+   assigned box: [(0,0),(3,3)]
