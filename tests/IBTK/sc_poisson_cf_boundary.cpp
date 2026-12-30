@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------
 
 #include <ibtk/AppInitializer.h>
+#include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/PoissonUtilities.h>
@@ -20,6 +21,7 @@
 #include <tbox/Database.h>
 
 #include <CoarseFineBoundary.h>
+#include <HierarchySideDataOpsReal.h>
 #include <LocationIndexRobinBcCoefs.h>
 #include <PoissonSpecifications.h>
 #include <SAMRAIVectorReal.h>
@@ -113,29 +115,31 @@ main(int argc, char* argv[])
     }
 
     // The correction of the right-hand side at the coarse-fine boundary, for a right-hand side without ghost cells.
+    Pointer<SideVariable<NDIM, double>> correction_var = new SideVariable<NDIM, double>("correction");
+    const int correction_idx = var_db->registerVariableAndContext(correction_var, context, IntVector<NDIM>(0));
+    level->allocatePatchData(correction_idx);
+
     CoarseFineBoundary<NDIM> cf_boundary(*hierarchy, ln, IntVector<NDIM>(1));
-    double correction_l1 = 0.0;
     for (PatchLevel<NDIM>::Iterator p(level); p; p++)
     {
         Pointer<Patch<NDIM>> patch = level->getPatch(p());
         Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
+        Pointer<SideData<NDIM, double>> correction_data = patch->getPatchData(correction_idx);
         const SAMRAI::tbox::Array<BoundaryBox<NDIM>>& type_1_cf_bdry =
             cf_boundary.getBoundaries(patch->getPatchNumber(), 1);
         const SAMRAI::tbox::Array<BoundaryBox<NDIM>>& type_2_cf_bdry =
             cf_boundary.getBoundaries(patch->getPatchNumber(), 2);
-        SideData<NDIM, double> correction(patch->getBox(), 1, IntVector<NDIM>(0));
-        correction.fillAll(0.0);
+        correction_data->fillAll(0.0);
         PoissonUtilities::adjustRHSAtCoarseFineBoundary(
-            correction, *u_data, patch, poisson_spec, type_1_cf_bdry, type_2_cf_bdry, bc_coefs, 0.0, false);
-        for (int axis = 0; axis < NDIM; ++axis)
-        {
-            for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch->getBox(), axis)); b; b++)
-            {
-                correction_l1 += std::abs(correction(SideIndex<NDIM>(b(), axis, SideIndex<NDIM>::Lower)));
-            }
-        }
+            *correction_data, *u_data, patch, poisson_spec, type_1_cf_bdry, type_2_cf_bdry, bc_coefs, 0.0, false);
     }
-    correction_l1 = IBTK_MPI::sumReduction(correction_l1);
+
+    // Side-weight L1 norm of the correction so shared patch faces count once.
+    HierarchyMathOps hier_math_ops("hier_math_ops", hierarchy, ln, ln);
+    const int wgt_sc_idx = hier_math_ops.getSideWeightPatchDescriptorIndex();
+    HierarchySideDataOpsReal<NDIM, double> hier_sc_data_ops(hierarchy, ln, ln);
+    const double correction_l1 = hier_sc_data_ops.L1Norm(correction_idx, wgt_sc_idx);
+    level->deallocatePatchData(correction_idx);
 
     SCPoissonPETScLevelSolver solver("solver", input_db->getDatabase("solver_db"), "solver_");
     solver.setPoissonSpecifications(poisson_spec);
