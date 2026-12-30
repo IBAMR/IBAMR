@@ -1,0 +1,42 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 3
+INSCollocatedHierarchyIntegrator::regridProjection(): projection solve residual norm        = 9.76405e-10
+CheckedAdvDiff [initializeCompositeHierarchyData(initial)]: u_adv_max=1.50036, max_diff=0, adv_diff_dt=0.00624852
+CheckedAdvDiff [post-initializePatchHierarchy]: u_adv_max=1.50036, max_diff=0, adv_diff_dt=0.00624852
+INSCollocatedHierarchyIntegrator::regridProjection(): projection solve residual norm        = 2.38936e-10
+CheckedAdvDiff [initializeCompositeHierarchyData(regrid)]: u_adv_max=1.5007, max_diff=0, adv_diff_dt=0.0062471
+CheckedAdvDiff [post-regrid]: u_adv_max=1.5007, max_diff=0, adv_diff_dt=0.0062471
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+At beginning of timestep # 0
+Simulation time is 0
+INSCollocatedHierarchyIntegrator::regridProjection(): projection solve residual norm        = 1.74633e-10
+CheckedAdvDiff [initializeCompositeHierarchyData(regrid)]: u_adv_max=1.50072, max_diff=0, adv_diff_dt=0.006247
+INSCollocatedHierarchyIntegrator::preprocessIntegrateHierarchy(): initializing convective operator
+INSCollocatedHierarchyIntegrator::preprocessIntegrateHierarchy(): initializing velocity subdomain solver
+INSCollocatedHierarchyIntegrator::preprocessIntegrateHierarchy(): initializing pressure subdomain solver
+INSCollocatedHierarchyIntegrator::integrateHierarchy(): velocity solve residual norm        = 1.63167e-08
+INSCollocatedHierarchyIntegrator::integrateHierarchy(): pressure solve residual norm        = 3.56182e-07
+INSCollocatedHierarchyIntegrator::integrateHierarchy(): velocity solve residual norm        = 1.67408e-06
+INSCollocatedHierarchyIntegrator::integrateHierarchy(): pressure solve residual norm        = 2.72317e-07
+CheckedAdvDiff::postprocessIntegrateHierarchy(): CFL number = 0.0239934
+
+At end       of timestep # 0
+Simulation time is 0.0005
++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
++++++++++++++++++++++++++++++++++++++++++++++++++++
+At beginning of timestep # 1
+Simulation time is 0.0005
+INSCollocatedHierarchyIntegrator::integrateHierarchy(): velocity solve residual norm        = 1.63149e-08
+INSCollocatedHierarchyIntegrator::integrateHierarchy(): pressure solve residual norm        = 3.27138e-07
+INSCollocatedHierarchyIntegrator::integrateHierarchy(): velocity solve residual norm        = 1.56662e-06
+INSCollocatedHierarchyIntegrator::integrateHierarchy(): pressure solve residual norm        = 2.30026e-07
+CheckedAdvDiff::postprocessIntegrateHierarchy(): CFL number = 0.0239896
+
+At end       of timestep # 1
+Simulation time is 0.001
++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+CheckedAdvDiff [post-advance]: u_adv_max=1.49935, max_diff=0, adv_diff_dt=0.001
+IBRedundantInitializer:  Deallocating initialization data.
