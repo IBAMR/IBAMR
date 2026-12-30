@@ -122,6 +122,17 @@ it as pending, not passed. Local success does not establish hosted CI success.
   them or adding unnecessary dependencies. Share definitions of the same
   mathematical object across consumers rather than maintaining parallel enums;
   different numerical implementations may still be appropriate.
+- Make each decision in one place, and avoid conflicting rules for the same
+  question. If several parts of the code depend on the answer, one function or
+  class normally determines it for all of them. If that answer is wrong, correct
+  it there rather than in one caller. Add a second rule that can give a different
+  answer for a special case only after discussion and with careful explanation
+  and documentation. This applies to definitions and policies, not to the choice
+  of numerical method. For example, code that finds the cell or patch to which a
+  point belongs from the position of the point uses
+  `IndexUtilities::getAssignedCellIndex()`. With `getCellIndex()` or a comparison
+  with patch bounds, a point on an upper boundary of the domain may belong to no
+  patch.
 - Before adding a class, registry, cache, or second interface, look for the class
   that already does or owns the job, and change that class. If it does not fit,
   say why in one sentence in the PR description. If every derived class can make
