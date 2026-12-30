@@ -1,0 +1,3 @@
+Fixed: IBAMR::IBInstrumentPanel now includes the points of flow meters that lie exactly on an upper boundary of the domain. Before, a meter in the plane of such a boundary reported a flow rate of zero and a mean pressure of NaN.
+<br>
+(Boyce Griffith, 2026/12/29)

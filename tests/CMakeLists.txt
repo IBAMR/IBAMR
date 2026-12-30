@@ -223,6 +223,7 @@ SETUP(IB explicit_ex0.cpp IBAMR2d)
 SETUP(IB explicit_ex1.cpp IBAMR2d)
 SETUP(IB ib_body_force.cpp IBAMR2d)
 SETUP(IB ib_body_force_kirchhoff.cpp IBAMR3d)
+SETUP_3D(IB instrument_panel_01.cpp)
 
 # IBFE:
 IF(${IBAMR_HAVE_LIBMESH})

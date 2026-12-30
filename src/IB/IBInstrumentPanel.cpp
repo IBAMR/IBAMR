@@ -16,10 +16,10 @@
 #include <ibamr/IBInstrumentPanel.h>
 #include <ibamr/IBInstrumentationSpec.h>
 #include <ibamr/ibamr_utilities.h>
+#include <ibamr/private/find_finest_patch.h>
 
 #include <ibtk/IBTK_CHKERRQ.h>
 #include <ibtk/IBTK_MPI.h>
-#include <ibtk/IndexUtilities.h>
 #include <ibtk/LData.h>
 #include <ibtk/LDataManager.h>
 #include <ibtk/LMesh.h>
@@ -39,7 +39,6 @@
 
 #include <BasePatchLevel.h>
 #include <Box.h>
-#include <BoxArray.h>
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <CellData.h>
@@ -794,11 +793,8 @@ IBInstrumentPanel::initializeHierarchyDependentData(const Pointer<PatchHierarchy
 
     // Determine the finest grid spacing in the Cartesian grid hierarchy.
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = hierarchy->getGridGeometry();
-    const double* const domainXLower = grid_geom->getXLower();
-    const double* const domainXUpper = grid_geom->getXUpper();
     const double* const dx_coarsest = grid_geom->getDx();
     TBOX_ASSERT(grid_geom->getDomainIsSingleBox());
-    const Box<NDIM> domain_box = grid_geom->getPhysicalDomain()[0];
 
     const IntVector<NDIM>& ratio_to_level_zero = hierarchy->getPatchLevel(finest_ln)->getRatio();
     std::array<double, NDIM> dx_finest;
@@ -835,76 +831,34 @@ IBInstrumentPanel::initializeHierarchyDependentData(const Pointer<PatchHierarchy
     d_web_patch_map.resize(finest_ln + 1);
     d_web_centroid_map.clear();
     d_web_centroid_map.resize(finest_ln + 1);
-    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+
+    for (unsigned int l = 0; l < d_num_meters; ++l)
     {
-        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-        const IntVector<NDIM>& ratio = level->getRatio();
-        const Box<NDIM> domain_box_level = Box<NDIM>::refine(domain_box, ratio);
-        const hier::Index<NDIM>& domain_box_level_lower = domain_box_level.lower();
-        const hier::Index<NDIM>& domain_box_level_upper = domain_box_level.upper();
-        std::array<double, NDIM> dx;
-        for (unsigned int d = 0; d < NDIM; ++d)
+        // Setup the web patch mapping.
+        for (unsigned int m = 0; m < d_X_web[l].shape()[0]; ++m)
         {
-            dx[d] = dx_coarsest[d] / static_cast<double>(ratio(d));
-        }
-
-        Pointer<PatchLevel<NDIM>> finer_level =
-            (ln < finest_ln ? hierarchy->getPatchLevel(ln + 1) : Pointer<BasePatchLevel<NDIM>>(nullptr));
-        const IntVector<NDIM>& finer_ratio = (ln < finest_ln ? finer_level->getRatio() : IntVector<NDIM>(1));
-        const Box<NDIM> finer_domain_box_level = Box<NDIM>::refine(domain_box, finer_ratio);
-        const hier::Index<NDIM>& finer_domain_box_level_lower = finer_domain_box_level.lower();
-        const hier::Index<NDIM>& finer_domain_box_level_upper = finer_domain_box_level.upper();
-        std::array<double, NDIM> finer_dx;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            finer_dx[d] = dx_coarsest[d] / static_cast<double>(finer_ratio(d));
-        }
-
-        for (unsigned int l = 0; l < d_num_meters; ++l)
-        {
-            // Setup the web patch mapping.
-            for (unsigned int m = 0; m < d_X_web[l].shape()[0]; ++m)
+            for (unsigned int n = 0; n < d_X_web[l].shape()[1]; ++n)
             {
-                for (unsigned int n = 0; n < d_X_web[l].shape()[1]; ++n)
+                const auto patch_and_cell = detail::find_finest_patch(d_X_web[l][m][n].data(), hierarchy);
+                if (patch_and_cell)
                 {
-                    const Point& X = d_X_web[l][m][n];
-                    const hier::Index<NDIM> i = IndexUtilities::getCellIndex(
-                        X, domainXLower, domainXUpper, dx.data(), domain_box_level_lower, domain_box_level_upper);
-                    const hier::Index<NDIM> finer_i = IndexUtilities::getCellIndex(X,
-                                                                                   domainXLower,
-                                                                                   domainXUpper,
-                                                                                   finer_dx.data(),
-                                                                                   finer_domain_box_level_lower,
-                                                                                   finer_domain_box_level_upper);
-                    if (level->getBoxes().contains(i) &&
-                        (ln == finest_ln || !finer_level->getBoxes().contains(finer_i)))
-                    {
-                        WebPatch p;
-                        p.meter_num = l;
-                        p.X = &d_X_web[l][m][n];
-                        p.dA = &d_dA_web[l][m][n];
-                        d_web_patch_map[ln].insert(std::make_pair(i, p));
-                    }
+                    WebPatch p;
+                    p.meter_num = l;
+                    p.X = &d_X_web[l][m][n];
+                    p.dA = &d_dA_web[l][m][n];
+                    d_web_patch_map[patch_and_cell->level_number].insert(std::make_pair(patch_and_cell->cell_index, p));
                 }
             }
+        }
 
-            // Setup the web centroid mapping.
-            const Point& X = d_X_centroid[l];
-            const hier::Index<NDIM> i = IndexUtilities::getCellIndex(
-                X, domainXLower, domainXUpper, dx.data(), domain_box_level_lower, domain_box_level_upper);
-            const hier::Index<NDIM> finer_i = IndexUtilities::getCellIndex(X,
-                                                                           domainXLower,
-                                                                           domainXUpper,
-                                                                           finer_dx.data(),
-                                                                           finer_domain_box_level_lower,
-                                                                           finer_domain_box_level_upper);
-            if (level->getBoxes().contains(i) && (ln == finest_ln || !finer_level->getBoxes().contains(finer_i)))
-            {
-                WebCentroid c;
-                c.meter_num = l;
-                c.X = &d_X_centroid[l];
-                d_web_centroid_map[ln].insert(std::make_pair(i, c));
-            }
+        // Setup the web centroid mapping.
+        const auto patch_and_cell = detail::find_finest_patch(d_X_centroid[l].data(), hierarchy);
+        if (patch_and_cell)
+        {
+            WebCentroid c;
+            c.meter_num = l;
+            c.X = &d_X_centroid[l];
+            d_web_centroid_map[patch_and_cell->level_number].insert(std::make_pair(patch_and_cell->cell_index, c));
         }
     }
 
