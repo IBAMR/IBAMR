@@ -1,0 +1,57 @@
+This example implements a three-dimensional extension of the Lubricated Immersed
+Boundary (LIB) method of Fai & Rycroft (2018, J. Comput. Phys. 356:319-339,
+DOI 10.1016/j.jcp.2017.11.029) as a standalone IBAMR::IBMethod subclass
+(IBLubrication3d.h) without modifying core library headers.
+
+LubricatedIBMethod3d preserves the standard average velocity U_h + U_0 from IB
+interpolation and replaces the relative velocity U_h - U_0 of two nearly
+touching surfaces with thin-film values. The physical model is the direct
+extension of Eqs. (5)-(7), (27), and (33) of the paper to a two-dimensional
+gap: the tangential difference uses the exact three-dimensional traction jump
+P_T0[(N0 . Nh) P_Nh F_h / J_h - P_N0 F_0 / J_0] plus outer shear terms, and the
+normal difference follows from mass conservation with the surface divergence
+of the gap flux. Outer derivatives use exact derivatives of the 4-point Peskin
+kernel (Eqs. 63-64).
+
+The discretization of the surfaces is a new three-dimensional numerical choice
+that is not part of the 2018 paper. Each surface is a logically structured
+(i, j) grid of IB points. Heights use bicubic Hermite patches (tensor products
+of the cubic Hermite curves of Sec. 3.3) with Newton's method in (s, t, h) from
+the lower surface and the analog of Appendix A from the upper surface. Surface
+gradients and divergences use a curvilinear surface stencil on the logical
+grid. For geometry that is uniform in one logical direction, all formulas
+reduce to the two-dimensional method.
+
+Available benchmarks (set BENCHMARK in input3d):
+  PARALLEL_PLATES_3D      - Two periodic plates at gap h = 1/24 pulled in
+                            opposite directions at angle SHEAR_ANGLE in the
+                            x-z plane by moving tether points (Sec. 4.1
+                            extruded along z).
+  ECCENTRIC_CYLINDERS_3D  - The eccentric rotating cylinders of Sec. 4.2
+                            extruded along a periodic z direction; set
+                            ANGULAR_VELOCITY, INNER_RADIUS, OUTER_RADIUS, and
+                            ECCENTRICITY_SHIFT. The lift is reported per unit
+                            length.
+  SPHERE_PLATE_SQUEEZE    - A sphere of radius SPHERE_RADIUS loaded by
+                            SPHERE_FORCE approaching a tethered flat plate
+                            (PLATE_Y) from the gap GAP_HEIGHT. Springs to the
+                            sphere centroid keep the sphere rigid. The
+                            resistance F / U, with U the closing speed, is
+                            compared with the Reynolds value 6 pi mu a^2 / h
+                            every DIAGNOSTIC_INTERVAL steps. The sphere grid
+                            has its polar axis along x so that the equator
+                            faces the plate; use use_cutoff = TRUE and
+                            h_search_max_cells > 0 in the IBMethod database.
+
+Limitations: the thin-film correction is explicit in time, as in the 2018
+method. The normal correction acts as a surface diffusion of the spring
+displacements with coefficient k h^3 / (24 mu), where k is the spring
+stiffness per area. Time steps must satisfy dt < ds^2 / (4 k A_max) with
+A_max = h_max^3 / (24 mu) at the largest corrected gap, and in three spatial
+dimensions the bound also involves the node spacing along an extruded direction.
+The film pressure builds over the time R^2 / (5.8 k A_0) for a contact radius R
+h_0. The number of time steps for this build-up, about
+0.7 (R / ds)^2 (h_max / h_0)^3, does not depend on k.
+
+To run after building target IB-ex9:
+  ./main3d input3d

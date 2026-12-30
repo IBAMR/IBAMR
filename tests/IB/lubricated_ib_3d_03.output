@@ -1,0 +1,8 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+tilt_dU_slope=2.200696e-02 tilt_dU_z=-1.231390e-02 cyl_h_err=1.020183e-07 sphere_h_rel_err=6.438713e-05
+max_reynolds_resid=5.630296e-09 sphere_lap_rel_err=1.225071e-04 sphere_div_rel_err=2.398933e-03
+squeeze_rel_err=5.209465e-02 1.310772e-02 3.287847e-03 squeeze_order=1.990718e+00 1.995202e+00
+skew_squeeze_order=1.968157e+00 1.978672e+00 skew_div_order=1.999310e+00 1.999827e+00
