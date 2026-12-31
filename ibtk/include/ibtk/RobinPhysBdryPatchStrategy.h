@@ -177,13 +177,14 @@ public:
      *
      * \note A default implementation is provided that emits an error message.
      *
-     * \param patch                Patch on which to fill boundary data.
+     * \param patch                Patch on which to accumulate boundary data.
+     * \param patch_data_idx       Patch data index of the data to accumulate. The indices set with
+     * setPatchDataIndex() or setPatchDataIndices() are not used.
      * \param fill_time            Double simulation time for boundary filling.
-     * \param ghost_width_to_fill  Integer vector describing maximum ghost width to fill over
-     *all
-     *registered scratch components.
+     * \param ghost_width_to_fill  Integer vector describing maximum ghost width to fill.
      */
     virtual void accumulateFromPhysicalBoundaryData(SAMRAI::hier::Patch<NDIM>& patch,
+                                                    int patch_data_idx,
                                                     double fill_time,
                                                     const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill);
 

@@ -2208,6 +2208,7 @@ PatchMathOps::curl(Pointer<EdgeData<NDIM, double>> dst,
 
 void
 PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
+                  const int dst_data_idx,
                   const Pointer<NodeData<NDIM, double>> src,
                   const Pointer<Patch<NDIM>> patch,
                   CartSideRobinPhysBdryOp* bc_op,
@@ -2217,6 +2218,7 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
     TBOX_ERROR("PatchMathOps::rot():\n"
                << "  not implemented for NDIM != 2" << std::endl);
     NULL_USE(dst);
+    NULL_USE(dst_data_idx);
     NULL_USE(src);
     NULL_USE(patch);
     NULL_USE(bc_op);
@@ -2312,7 +2314,10 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
 
         dst->copyOnBox(w_data, op_box);
 
-        bc_op->accumulateFromPhysicalBoundaryData(*patch, fill_time, op_gcw);
+#if !defined(NDEBUG)
+        TBOX_ASSERT(dst.getPointer() == patch->getPatchData(dst_data_idx).getPointer());
+#endif
+        bc_op->accumulateFromPhysicalBoundaryData(*patch, dst_data_idx, fill_time, op_gcw);
     }
 #endif
     return;
@@ -2320,6 +2325,7 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
 
 void
 PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
+                  const int dst_data_idx,
                   const Pointer<CellData<NDIM, double>> src,
                   const Pointer<Patch<NDIM>> patch,
                   CartSideRobinPhysBdryOp* bc_op,
@@ -2329,6 +2335,7 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
     TBOX_ERROR("PatchMathOps::rot():\n"
                << "  not implemented for NDIM != 2" << std::endl);
     NULL_USE(dst);
+    NULL_USE(dst_data_idx);
     NULL_USE(src);
     NULL_USE(patch);
     NULL_USE(bc_op);
@@ -2433,7 +2440,10 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
 
         dst->copyOnBox(w_data, op_box);
 
-        bc_op->accumulateFromPhysicalBoundaryData(*patch, fill_time, op_gcw);
+#if !defined(NDEBUG)
+        TBOX_ASSERT(dst.getPointer() == patch->getPatchData(dst_data_idx).getPointer());
+#endif
+        bc_op->accumulateFromPhysicalBoundaryData(*patch, dst_data_idx, fill_time, op_gcw);
     }
 #endif
     return;
@@ -2441,6 +2451,7 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
 
 void
 PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
+                  const int dst_data_idx,
                   const Pointer<EdgeData<NDIM, double>> src,
                   const Pointer<Patch<NDIM>> patch,
                   CartSideRobinPhysBdryOp* bc_op,
@@ -2450,6 +2461,7 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
     TBOX_ERROR("PatchMathOps::rot():\n"
                << "  not implemented for NDIM != 3" << std::endl);
     NULL_USE(dst);
+    NULL_USE(dst_data_idx);
     NULL_USE(src);
     NULL_USE(patch);
     NULL_USE(bc_op);
@@ -2569,7 +2581,10 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
 
         dst->copyOnBox(w_data, op_box);
 
-        bc_op->accumulateFromPhysicalBoundaryData(*patch, fill_time, op_gcw);
+#if !defined(NDEBUG)
+        TBOX_ASSERT(dst.getPointer() == patch->getPatchData(dst_data_idx).getPointer());
+#endif
+        bc_op->accumulateFromPhysicalBoundaryData(*patch, dst_data_idx, fill_time, op_gcw);
     }
 #endif
     return;
@@ -2577,6 +2592,7 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
 
 void
 PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
+                  const int dst_data_idx,
                   const Pointer<SideData<NDIM, double>> src,
                   const Pointer<Patch<NDIM>> patch,
                   CartSideRobinPhysBdryOp* bc_op,
@@ -2592,6 +2608,7 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
         TBOX_ERROR("PatchMathOps::rot():\n"
                    << "  not implemented for NDIM != 3" << std::endl);
         NULL_USE(dst);
+        NULL_USE(dst_data_idx);
         NULL_USE(src);
         NULL_USE(patch);
         NULL_USE(bc_op);
@@ -2679,7 +2696,10 @@ PatchMathOps::rot(Pointer<SideData<NDIM, double>> dst,
 
         dst->copyOnBox(w_data, op_box);
 
-        bc_op->accumulateFromPhysicalBoundaryData(*patch, fill_time, op_gcw);
+#if !defined(NDEBUG)
+        TBOX_ASSERT(dst.getPointer() == patch->getPatchData(dst_data_idx).getPointer());
+#endif
+        bc_op->accumulateFromPhysicalBoundaryData(*patch, dst_data_idx, fill_time, op_gcw);
 #endif
     }
     return;

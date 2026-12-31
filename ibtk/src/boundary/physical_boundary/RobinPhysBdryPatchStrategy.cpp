@@ -144,6 +144,7 @@ RobinPhysBdryPatchStrategy::postprocessRefine(Patch<NDIM>& /*fine*/,
 
 void
 RobinPhysBdryPatchStrategy::accumulateFromPhysicalBoundaryData(Patch<NDIM>& /*patch*/,
+                                                               int /*patch_data_idx*/,
                                                                double /*fill_time*/,
                                                                const IntVector<NDIM>& /*ghost_width_to_fill*/)
 {

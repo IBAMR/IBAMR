@@ -1,0 +1,3 @@
+Changed: IBTK::RobinPhysBdryPatchStrategy::accumulateFromPhysicalBoundaryData() now takes the patch data index of the data to accumulate as its second argument, and IBTK::PatchMathOps::rot() now takes the patch data index of its destination as its second argument. Application codes must pass the index in calls to these functions and add the argument to classes that override accumulateFromPhysicalBoundaryData(). Spreading functions no longer set the index of the operator passed to them, so application codes that fill ghost values with the operator after spreading must call setPatchDataIndex() first.
+<br>
+(Boyce Griffith, 2026/12/29)

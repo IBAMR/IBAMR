@@ -999,7 +999,6 @@ HierarchyMathOps::rot(int dst_idx,
     const bool has_bc_coefs = !bc_coefs.empty();
     if (has_bc_coefs)
     {
-        robin_bc_op.setPatchDataIndex(dst_idx);
         robin_bc_op.setPhysicalBcCoefs(bc_coefs);
         robin_bc_op.setHomogeneousBc(true);
     }
@@ -1018,7 +1017,8 @@ HierarchyMathOps::rot(int dst_idx,
             Pointer<SideData<NDIM, double>> dst_data = patch->getPatchData(dst_idx);
             Pointer<NodeData<NDIM, double>> src_data = patch->getPatchData(src_idx);
 
-            d_patch_math_ops.rot(dst_data, src_data, patch, has_bc_coefs ? &robin_bc_op : nullptr, src_ghost_fill_time);
+            d_patch_math_ops.rot(
+                dst_data, dst_idx, src_data, patch, has_bc_coefs ? &robin_bc_op : nullptr, src_ghost_fill_time);
         }
     }
     return;
@@ -1041,7 +1041,6 @@ HierarchyMathOps::rot(int dst_idx,
     const bool has_bc_coefs = !bc_coefs.empty();
     if (has_bc_coefs)
     {
-        robin_bc_op.setPatchDataIndex(dst_idx);
         robin_bc_op.setPhysicalBcCoefs(bc_coefs);
         robin_bc_op.setHomogeneousBc(true);
     }
@@ -1060,7 +1059,8 @@ HierarchyMathOps::rot(int dst_idx,
             Pointer<SideData<NDIM, double>> dst_data = patch->getPatchData(dst_idx);
             Pointer<CellData<NDIM, double>> src_data = patch->getPatchData(src_idx);
 
-            d_patch_math_ops.rot(dst_data, src_data, patch, has_bc_coefs ? &robin_bc_op : nullptr, src_ghost_fill_time);
+            d_patch_math_ops.rot(
+                dst_data, dst_idx, src_data, patch, has_bc_coefs ? &robin_bc_op : nullptr, src_ghost_fill_time);
         }
     }
     return;
@@ -1083,7 +1083,6 @@ HierarchyMathOps::rot(int dst_idx,
     const bool has_bc_coefs = !bc_coefs.empty();
     if (has_bc_coefs)
     {
-        robin_bc_op.setPatchDataIndex(dst_idx);
         robin_bc_op.setPhysicalBcCoefs(bc_coefs);
         robin_bc_op.setHomogeneousBc(true);
     }
@@ -1102,7 +1101,8 @@ HierarchyMathOps::rot(int dst_idx,
             Pointer<SideData<NDIM, double>> dst_data = patch->getPatchData(dst_idx);
             Pointer<EdgeData<NDIM, double>> src_data = patch->getPatchData(src_idx);
 
-            d_patch_math_ops.rot(dst_data, src_data, patch, has_bc_coefs ? &robin_bc_op : nullptr, src_ghost_fill_time);
+            d_patch_math_ops.rot(
+                dst_data, dst_idx, src_data, patch, has_bc_coefs ? &robin_bc_op : nullptr, src_ghost_fill_time);
         }
     }
     return;
@@ -1121,7 +1121,6 @@ HierarchyMathOps::rot(int dst_idx,
     const bool has_bc_coefs = !bc_coefs.empty();
     if (has_bc_coefs)
     {
-        robin_bc_op.setPatchDataIndex(dst_idx);
         robin_bc_op.setPhysicalBcCoefs(bc_coefs);
         robin_bc_op.setHomogeneousBc(true);
     }
@@ -1140,7 +1139,8 @@ HierarchyMathOps::rot(int dst_idx,
             Pointer<SideData<NDIM, double>> dst_data = patch->getPatchData(dst_idx);
             Pointer<SideData<NDIM, double>> src_data = patch->getPatchData(src_idx);
 
-            d_patch_math_ops.rot(dst_data, src_data, patch, has_bc_coefs ? &robin_bc_op : nullptr, src_ghost_fill_time);
+            d_patch_math_ops.rot(
+                dst_data, dst_idx, src_data, patch, has_bc_coefs ? &robin_bc_op : nullptr, src_ghost_fill_time);
         }
     }
     return;

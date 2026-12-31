@@ -1,0 +1,3 @@
+Fixed: The spreadForce() functions of IBAMR::IBFEMethod and IBAMR::IBFESurfaceMethod now leave the patch data index of the physical boundary operator unchanged. Before, they set the index to internal scratch data, so a caller that used the operator again without resetting the index did not fill its own data.
+<br>
+(Boyce Griffith, 2026/12/29)
