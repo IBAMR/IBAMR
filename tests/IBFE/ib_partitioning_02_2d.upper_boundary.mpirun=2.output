@@ -1,0 +1,13 @@
+Number of elements: 16
+
+IBFEMethod: mesh part 0 is using FIRST order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+node coordinates:
+  process 0: elements = 4, nodes = 10
+  process 1: elements = 12, nodes = 15
+position system:
+  process 0: elements = 4, nodes = 10
+  process 1: elements = 12, nodes = 15

@@ -30,6 +30,10 @@ IBTK_DISABLE_EXTRA_WARNINGS
 #include <libmesh/system.h>
 IBTK_ENABLE_EXTRA_WARNINGS
 
+#include <tbox/Pointer.h>
+
+#include <PatchLevel.h>
+
 #include <memory>
 #include <string>
 
@@ -38,34 +42,61 @@ namespace libMesh
 class MeshBase;
 class System;
 } // namespace libMesh
+namespace SAMRAI
+{
+namespace hier
+{
+template <int DIM>
+class PatchHierarchy;
+} // namespace hier
+} // namespace SAMRAI
 
 /////////////////////////////// CLASS DEFINITION /////////////////////////////
 namespace IBTK
 {
 /*!
  * @brief A libMesh partitioner that partitions a mesh based on
- * PartitioningBox objects owned by each processor.
+ * the patches of the finest level, or on PartitioningBox objects, owned by each
+ * processor.
  *
- * IBAMR assumes that all Lagrangian structures exist on the finest level of
- * the fluid mesh. This partitioner uses the data stored by the SAMRAI
- * PatchHierarchy object (which is used, under most circumstances, to create
- * the PartitioningBoxes object) to compute partitioning boxes corresponding
- * to the locally owned fluid patches on the finest level: since these
- * partition the part of the domain over which the structure exists, they can
- * be used to partition the libMesh Mesh object across the MPI network. Put
- * another way: this Partitioner uses Eulerian grid data to partition the
- * structural meshes.
+ * This partitioner assumes that the whole structure is on the finest level of
+ * the fluid mesh. The patches of that level partition the part of the domain
+ * that contains the structure, so they also partition the libMesh Mesh object
+ * across the MPI network. Put another way: this Partitioner uses Eulerian grid
+ * data to partition the structural meshes.
+ *
+ * Each Elem (via its centroid) and Node must be in one of the patches or boxes.
+ * Otherwise, the program stops with an error.
  */
 class BoxPartitioner : public libMesh::Partitioner
 {
 public:
-    /// Constructor from a PartitioningBoxes instance.
+    /*!
+     * Constructor. Uses the patches on the finest level of the hierarchy, and
+     * IndexUtilities::getAssignedCellIndex() to find the patch of each point.
+     * Points on a boundary of the domain, lower or upper, belong to the patch
+     * inside the domain.
+     */
+    BoxPartitioner(const SAMRAI::hier::PatchHierarchy<NDIM>& hierarchy);
+
+    /*!
+     * Constructor. This is like the other constructor that takes a
+     * PatchHierarchy object, but the positions of the nodes are the current
+     * solution of @p position_system.
+     */
+    BoxPartitioner(const SAMRAI::hier::PatchHierarchy<NDIM>& hierarchy, const libMesh::System& position_system);
+
+    /*!
+     * Constructor from a PartitioningBoxes instance. A point on the upper bound
+     * of a box is not in that box, even on the boundary of the domain.
+     */
     BoxPartitioner(const PartitioningBoxes& partitioning_boxes);
 
     /*!
      * Constructor. This is like the other constructor that takes a
      * PartitioningBoxes object, but it permits the use of a background mesh
-     * that is displaced by a vector finite element field.
+     * that is displaced by a vector finite element field. A point on the upper
+     * bound of a box is not in that box, even on the boundary of the domain.
      *
      * @param partitioning_boxes the boxes comprising the partition.
      *
@@ -106,8 +137,13 @@ protected:
     bool d_enable_logging = false;
 
     /// The PartitioningBoxes object used to establish whether or not an Elem
-    /// (via its centroid) or Node is owned by the current processor.
+    /// (via its centroid) or Node is owned by the current processor, unless
+    /// d_patch_level is set.
     PartitioningBoxes d_partitioning_boxes;
+
+    /// The patch level used for the same purpose, or null if this object was
+    /// created from a PartitioningBoxes object.
+    SAMRAI::tbox::Pointer<SAMRAI::hier::PatchLevel<NDIM>> d_patch_level;
 
     /// Pointer, if relevant, to the libMesh mesh position system.
     const libMesh::System* const d_position_system = nullptr;

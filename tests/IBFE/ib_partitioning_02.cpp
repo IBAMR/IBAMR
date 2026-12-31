@@ -18,6 +18,7 @@
 #include <ibamr/INSStaggeredHierarchyIntegrator.h>
 
 #include <ibtk/AppInitializer.h>
+#include <ibtk/BoxPartitioner.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/StableCentroidPartitioner.h>
@@ -47,9 +48,14 @@
 #include <StandardTagAndInitialize.h>
 #include <mpi.h>
 
+#include <array>
+#include <iterator>
+#include <memory>
 #include <numeric>
 #include <string>
 #include <vector>
+
+#include "../tests.h"
 
 #include <ibamr/app_namespaces.h>
 
@@ -64,6 +70,11 @@ main(int argc, char** argv)
 
     // prevent a warning about timer initializations
     TimerManager::createManager(nullptr);
+
+    // Do not print file names or line numbers of errors to the output file.
+    Pointer<Logger::Appender> abort_appender(new TestAppender());
+    Logger::getInstance()->setAbortAppender(abort_appender);
+
     {
         // Parse command line options, set some standard options from the input
         // file, initialize the restart database (if this is a restarted run),
@@ -241,6 +252,36 @@ main(int argc, char** argv)
             fe_data_manager = ibfe_ops->getFEDataManager();
             coords_system_name = ibfe_ops->getCurrentCoordinatesSystemName();
         }
+
+        if (input_db->keyExists("test"))
+        {
+            // Partition the mesh with BoxPartitioner, using the coordinates of the nodes and then the position system.
+            Pointer<Database> test_db = input_db->getDatabase("test");
+            std::array<double, NDIM> displacement;
+            test_db->getDoubleArray("displacement", displacement.data(), NDIM);
+            for (Node* const node : mesh.node_ptr_range())
+            {
+                for (unsigned int d = 0; d < NDIM; ++d) (*node)(d) += displacement[d];
+            }
+            const libMesh::System& X_system = fe_data_manager->getEquationSystems()->get_system(coords_system_name);
+            for (const bool use_position_system : { false, true })
+            {
+                std::unique_ptr<BoxPartitioner> box_partitioner =
+                    use_position_system ? std::make_unique<BoxPartitioner>(*patch_hierarchy, X_system) :
+                                          std::make_unique<BoxPartitioner>(*patch_hierarchy);
+                // A copy must give the same result.
+                box_partitioner->clone()->partition(mesh);
+                plog << (use_position_system ? "position system:" : "node coordinates:") << '\n';
+                for (int r = 0; r < IBTK_MPI::getNodes(); ++r)
+                {
+                    plog << "  process " << r
+                         << ": elements = " << std::distance(mesh.pid_elements_begin(r), mesh.pid_elements_end(r))
+                         << ", nodes = " << std::distance(mesh.pid_nodes_begin(r), mesh.pid_nodes_end(r)) << '\n';
+                }
+            }
+            return 0;
+        }
+
         std::unique_ptr<libMesh::PetscVector<double>> ib_vector =
             fe_data_manager->buildIBGhostedVector(coords_system_name);
         Vec petsc_vec = ib_vector->vec();
