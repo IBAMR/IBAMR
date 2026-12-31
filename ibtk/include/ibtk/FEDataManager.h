@@ -122,8 +122,7 @@ public:
         inline void
         dof_indices(const libMesh::Elem* const elem, std::vector<unsigned int>& dof_indices, const unsigned int var = 0)
         {
-            const boost::multi_array<libMesh::dof_id_type, 2>& elem_dof_indices = d_dof_cache[elem->id()];
-            copy_dof_ids_to_vector(var, elem_dof_indices, dof_indices);
+            copy_dof_ids_to_vector(var, this->dof_indices(elem), dof_indices);
             return;
         }
 

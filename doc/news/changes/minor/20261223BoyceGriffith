@@ -1,0 +1,3 @@
+Fixed: IBTK::FEData::SystemDofMapCache::dof_indices(elem, dof_indices, var) now computes and caches the indices of an element not yet in the cache. Before, it read an empty array, so IBAMR::IIMethod::interpolateVelocity() failed when called before any force had been computed.
+<br>
+(Boyce Griffith, 2026/12/23)
