@@ -41,6 +41,7 @@
 #include <PatchLevel.h>
 #include <RefineAlgorithm.h>
 #include <RefineOperator.h>
+#include <RefinePatchStrategy.h>
 #include <RefineSchedule.h>
 #include <StandardTagAndInitStrategy.h>
 #include <StandardTagAndInitialize.h>
@@ -58,6 +59,43 @@
 
 namespace
 {
+// Reports a refine stencil width, so that fills read as far into coarser levels as an operator of that width.
+class StencilWidthStrategy : public RefinePatchStrategy<NDIM>
+{
+public:
+    explicit StencilWidthStrategy(const IntVector<NDIM>& width) : d_width(width)
+    {
+    }
+
+    IntVector<NDIM> getRefineOpStencilWidth() const override
+    {
+        return d_width;
+    }
+
+    void setPhysicalBoundaryConditions(Patch<NDIM>& /*patch*/,
+                                       double /*fill_time*/,
+                                       const IntVector<NDIM>& /*ghost_width_to_fill*/) override
+    {
+    }
+
+    void preprocessRefine(Patch<NDIM>& /*fine*/,
+                          const Patch<NDIM>& /*coarse*/,
+                          const Box<NDIM>& /*fine_box*/,
+                          const IntVector<NDIM>& /*ratio*/) override
+    {
+    }
+
+    void postprocessRefine(Patch<NDIM>& /*fine*/,
+                           const Patch<NDIM>& /*coarse*/,
+                           const Box<NDIM>& /*fine_box*/,
+                           const IntVector<NDIM>& /*ratio*/) override
+    {
+    }
+
+private:
+    IntVector<NDIM> d_width;
+};
+
 // Count the cells of the union of the boxes.
 int
 union_size(const BoxList<NDIM>& boxes)
@@ -139,7 +177,9 @@ main(int argc, char** argv)
     Pointer<PatchHierarchy<NDIM>> hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
 
     auto* var_db = VariableDatabase<NDIM>::getDatabase();
-    const IntVector<NDIM> ghosts(input_db->getDatabase("test")->getInteger("ghost_width"));
+    Pointer<Database> test_db = input_db->getDatabase("test");
+    const IntVector<NDIM> ghosts(test_db->getInteger("ghost_width"));
+    StencilWidthStrategy refine_strategy(IntVector<NDIM>(test_db->getIntegerWithDefault("refine_stencil_width", 0)));
     Pointer<CellVariable<NDIM, double>> var = new CellVariable<NDIM, double>("q");
     const int src_idx = var_db->registerVariableAndContext(var, var_db->getContext("src"), IntVector<NDIM>(0));
     const int dst_idx = var_db->registerVariableAndContext(var, var_db->getContext("dst"), ghosts);
@@ -308,7 +348,7 @@ main(int argc, char** argv)
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
             RefineAlgorithm<NDIM> refine_alg;
             refine_alg.registerRefine(dst_idx, src_idx, dst_idx, ln > 0 ? refine_op : Pointer<RefineOperator<NDIM>>());
-            refine_alg.createSchedule(level, level, ln - 1, hierarchy)->fillData(0.0);
+            refine_alg.createSchedule(level, level, ln - 1, hierarchy, &refine_strategy)->fillData(0.0);
 
             // Ghost cells beyond a periodic boundary are filled from periodic images.
             const BoxList<NDIM> image_domain = with_periodic_images(BoxList<NDIM>(level->getPhysicalDomain()),
