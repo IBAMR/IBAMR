@@ -1,0 +1,32 @@
+regrid before step 1: 1
+
+
+Net rigid force and torque on plate is : 
+      84.6934641088
+-1.133793579855e-14
+                  0
+
+regrid before step 2: 0
+
+
+Net rigid force and torque on plate is : 
+     3.19664895332
+-2.54685161849e-13
+1.432187701766e-14
+
+regrid before step 3: 0
+
+
+Net rigid force and torque on plate is : 
+    2.951058198151
+5.928590951498e-14
+6.838973831691e-14
+
+regrid before step 4: 0
+
+
+Net rigid force and torque on plate is : 
+    2.779317338826
+5.329070518201e-15
+ 7.76045894213e-14
+

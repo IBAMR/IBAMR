@@ -65,6 +65,7 @@ IBTK_DISABLE_EXTRA_WARNINGS
 IBTK_ENABLE_EXTRA_WARNINGS
 
 #include <algorithm>
+#include <cmath>
 #include <istream>
 #include <memory>
 
@@ -90,6 +91,16 @@ class RefineSchedule;
 
 namespace IBAMR
 {
+namespace
+{
+// Return the periodic image of x that is nearest to x_ref.
+inline double
+nearest_periodic_image(const double x, const double x_ref, const double domain_length)
+{
+    return x - domain_length * std::round((x - x_ref) / domain_length);
+}
+} // namespace
+
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
 CIBMethod::CIBMethod(std::string object_name,
@@ -704,6 +715,7 @@ CIBMethod::forwardEulerStep(double current_time, double new_time)
         if (!d_l_data_manager->levelContainsLagrangianData(ln)) continue;
 
         boost::multi_array_ref<double, 2>& X_half_array = *((*X_half_data)[ln]->getLocalFormVecArray());
+        const boost::multi_array_ref<double, 2>& X_current_array = *d_X_current_data[ln]->getLocalFormVecArray();
         const boost::multi_array_ref<double, 2>& X0_array =
             *(d_l_data_manager->getLData("X0_unshifted", ln)->getLocalFormVecArray());
         const Pointer<LMesh> mesh = d_l_data_manager->getLMesh(ln);
@@ -720,6 +732,7 @@ CIBMethod::forwardEulerStep(double current_time, double new_time)
             const int lag_idx = node_idx->getLagrangianIndex();
             const int local_idx = node_idx->getLocalPETScIndex();
             double* const X_half = &X_half_array[local_idx][0];
+            const double* const X_current = &X_current_array[local_idx][0];
             const double* const X0 = &X0_array[local_idx][0];
             Eigen::Vector3d dr = Eigen::Vector3d::Zero();
 
@@ -739,20 +752,13 @@ CIBMethod::forwardEulerStep(double current_time, double new_time)
                 X_half[d] = d_center_of_mass_current[struct_handle][d] + R_dr[d] +
                             0.5 * dt * d_trans_vel_current[struct_handle][d];
 
-                if (periodic_shift[d])
-                {
-                    while (X_half[d] < domain_x_lower[d])
-                    {
-                        X_half[d] += domain_length[d];
-                    }
-                    while (X_half[d] >= domain_x_upper[d])
-                    {
-                        X_half[d] -= domain_length[d];
-                    }
-                }
+                // LDataManager wraps positions only when it redistributes the
+                // nodes. Until then, a node must stay near its assigned cell.
+                if (periodic_shift[d]) X_half[d] = nearest_periodic_image(X_half[d], X_current[d], domain_length[d]);
             }
         }
         (*X_half_data)[ln]->restoreArrays();
+        d_X_current_data[ln]->restoreArrays();
         d_l_data_manager->getLData("X0_unshifted", ln)->restoreArrays();
     }
     *X_half_needs_ghost_fill = true;
@@ -796,7 +802,6 @@ void
 CIBMethod::midpointStep(double current_time, double new_time)
 {
     const double dt = new_time - current_time;
-    int flag_regrid = 0;
 
     // Fill the rotation matrix of structures with rotation angle (W^n+1)*dt.
     std::vector<Eigen::Matrix3d> rotation_mat(d_num_rigid_parts, Eigen::Matrix3d::Identity(3, 3));
@@ -823,6 +828,7 @@ CIBMethod::midpointStep(double current_time, double new_time)
         if (!d_l_data_manager->levelContainsLagrangianData(ln)) continue;
 
         boost::multi_array_ref<double, 2>& X_new_array = *d_X_new_data[ln]->getLocalFormVecArray();
+        const boost::multi_array_ref<double, 2>& X_current_array = *d_X_current_data[ln]->getLocalFormVecArray();
         const boost::multi_array_ref<double, 2>& X0_array =
             *(d_l_data_manager->getLData("X0_unshifted", ln)->getLocalFormVecArray());
         const Pointer<LMesh> mesh = d_l_data_manager->getLMesh(ln);
@@ -840,6 +846,7 @@ CIBMethod::midpointStep(double current_time, double new_time)
             const int lag_idx = node_idx->getLagrangianIndex();
             const int local_idx = node_idx->getLocalPETScIndex();
             double* const X_new = &X_new_array[local_idx][0];
+            const double* const X_current = &X_current_array[local_idx][0];
             const double* const X0 = &X0_array[local_idx][0];
             Eigen::Vector3d dr = Eigen::Vector3d::Zero();
 
@@ -860,22 +867,13 @@ CIBMethod::midpointStep(double current_time, double new_time)
                     d_center_of_mass_current[struct_handle][d] + R_dr[d] +
                     dt * (d_use_steady_stokes ? d_trans_vel_new[struct_handle][d] : d_trans_vel_half[struct_handle][d]);
 
-                if (periodic_shift[d])
-                {
-                    while (X_new[d] < domain_x_lower[d])
-                    {
-                        X_new[d] += domain_length[d];
-                        flag_regrid = 1;
-                    }
-                    while (X_new[d] >= domain_x_upper[d])
-                    {
-                        X_new[d] -= domain_length[d];
-                        flag_regrid = 1;
-                    }
-                }
+                // LDataManager wraps positions only when it redistributes the
+                // nodes. Until then, a node must stay near its assigned cell.
+                if (periodic_shift[d]) X_new[d] = nearest_periodic_image(X_new[d], X_current[d], domain_length[d]);
             }
         }
         d_X_new_data[ln]->restoreArrays();
+        d_X_current_data[ln]->restoreArrays();
         d_l_data_manager->getLData("X0_unshifted", ln)->restoreArrays();
         VecCopy(d_X_new_data[ln]->getVec(), d_X_half_data[ln]->getVec());
     }
@@ -905,12 +903,6 @@ CIBMethod::midpointStep(double current_time, double new_time)
     }
     d_center_of_mass_half = d_center_of_mass_new;
     d_quaternion_half = d_quaternion_new;
-
-    flag_regrid = IBTK_MPI::sumReduction(flag_regrid);
-    if (flag_regrid)
-    {
-        d_time_integrator_needs_regrid = true;
-    }
 
     return;
 } // midpointStep
@@ -1700,7 +1692,7 @@ CIBMethod::setVelocityPhysBdryOp(IBTK::RobinPhysBdryPatchStrategy* u_phys_bdry_o
 bool
 CIBMethod::flagRegrid() const
 {
-    return d_time_integrator_needs_regrid;
+    return false;
 }
 
 /////////////////////////////// PRIVATE //////////////////////////////////////

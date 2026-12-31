@@ -55,11 +55,11 @@
 
 // Center of mass velocity
 void
-ConstrainedCOMVel(double /*data_time*/, Eigen::Vector3d& U_com, Eigen::Vector3d& W_com, void* /*ctx*/)
+ConstrainedCOMVel(double /*data_time*/, Eigen::Vector3d& U_com, Eigen::Vector3d& W_com, void* ctx)
 {
     U_com.setZero();
     W_com.setZero();
-    U_com[0] = 1.0;
+    U_com[0] = *static_cast<const double*>(ctx);
 
     return;
 } // ConstrainedCOMOuterVel
@@ -207,7 +207,15 @@ main(int argc, char* argv[])
         ib_method_ops->setSolveRigidBodyVelocity(0, plate_free_dofs);
 
         ib_method_ops->registerExternalForceTorqueFunction(&NetExternalForceTorque, nullptr, 0);
-        ib_method_ops->registerConstrainedVelocityFunction(nullptr, &ConstrainedCOMVel, nullptr, 0);
+        // The prescribed velocity of the plate in x.
+        double U_plate = 1.0;
+        bool print_regrids = false;
+        if (input_db->keyExists("test"))
+        {
+            U_plate = input_db->getDatabase("test")->getDoubleWithDefault("U_plate", U_plate);
+            print_regrids = input_db->getDatabase("test")->getBoolWithDefault("print_regrids", print_regrids);
+        }
+        ib_method_ops->registerConstrainedVelocityFunction(nullptr, &ConstrainedCOMVel, &U_plate, 0);
 
         // Create initial condition specification objects.
         Pointer<CartGridFunction> u_init = new muParserCartGridFunction(
@@ -340,12 +348,12 @@ main(int argc, char* argv[])
                               navier_stokes_integrator->setStokesSolverNeedsInit(););
             }
 
-            if (time_integrator->atRegridPoint()) navier_stokes_integrator->setStokesSolverNeedsInit();
-            if (ib_method_ops->flagRegrid())
+            const bool regrid = time_integrator->atRegridPoint();
+            if (print_regrids && !IBTK_MPI::getRank())
             {
-                time_integrator->regridHierarchy();
-                navier_stokes_integrator->setStokesSolverNeedsInit();
+                output_file << "regrid before step " << iteration_num + 1 << ": " << regrid << "\n";
             }
+            if (regrid) navier_stokes_integrator->setStokesSolverNeedsInit();
             time_integrator->advanceHierarchy(dt);
             loop_time += dt;
 
