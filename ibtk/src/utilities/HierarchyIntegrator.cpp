@@ -188,6 +188,13 @@ HierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarchy<NDIM>> hier
     for (int i = 0; i < d_tag_buffer.size(); ++i) plog << " " << d_tag_buffer[i];
     plog << "\n";
 
+    // The gridding algorithm can buffer tags by more than one cell independently of the patch layout only if it
+    // is given the largest tag buffer before the first level of the hierarchy exists.
+    // setupTagBuffer() has given d_tag_buffer at least one entry.
+    const int* const tag_buffer = d_tag_buffer.getPointer();
+    const int max_tag_buffer = *std::max_element(tag_buffer, tag_buffer + d_tag_buffer.size());
+    d_gridding_alg->resetTagBufferingData(max_tag_buffer);
+
     // Initialize the patch hierarchy.
     const bool from_restart = RestartManager::getManager()->isFromRestart();
     if (from_restart)

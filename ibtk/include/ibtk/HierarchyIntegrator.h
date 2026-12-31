@@ -131,6 +131,12 @@ public:
      * database.  Otherwise, the patch hierarchy and patch data are initialized
      * by the gridding algorithm associated with the integrator object.
      *
+     * This function also raises SAMRAI's largest ghost width to the largest tag
+     * buffer. If there are several hierarchies, initialize the one with the
+     * largest tag buffer first. Otherwise, if no variable has a ghost width that
+     * large, SAMRAI stops with an error the next time that a level is made for a
+     * grid geometry that already has levels.
+     *
      * The implementation of this function assumes that the hierarchy exists
      * upon entry to the function, but that it contains no patch levels.  On
      * return from this function, the state of the integrator object will be

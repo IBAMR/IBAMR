@@ -1,0 +1,47 @@
+// Periodic in x, with coarse patches 2 cells wide. The tag at (29,8) lies in a patch that does not touch the periodic
+// boundary, and its tag buffer extends across that boundary into the patch of the cells x = 2 and 3, which does not
+// touch it either. Level 1 must cover the coarse cells x = 24 to 31 and 0 to 2, y = 3 to 13.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (31,15)]
+   x_lo               = 0, 0
+   x_up               = 2, 1
+   periodic_dimension = 1, 0
+}
+
+test {
+   tagged_cell = 29, 8
+}
+
+TagCellIntegrator {
+   tag_buffer = 5
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   ratio_to_coarser {
+      level_1 = 2, 2
+   }
+   largest_patch_size {
+      level_0 = 2, 16
+      level_1 = 1024, 1024
+   }
+   smallest_patch_size {
+      level_0 = 1, 1
+   }
+   efficiency_tolerance = 0.999
+   combine_efficiency   = 0.999
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
