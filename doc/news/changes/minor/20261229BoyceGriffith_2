@@ -1,0 +1,3 @@
+Changed: Deprecate FEDataManager::zeroExteriorValues(). Remove calls to this function before LEInteractor::spread(), which uses only the points that belong to the patch.
+<br>
+(Boyce Griffith, 2026/12/29)

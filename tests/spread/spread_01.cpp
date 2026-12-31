@@ -400,13 +400,16 @@ main(int argc, char** argv)
             fe_data_manager.spread(
                 f_ghost_idx, F_vec, X_vec, ib_method_ops->getForceSystemName(), nullptr, data_time, false, false);
 
-            // With nodal quadrature, the force on the grid, ghost cells
-            // included, must sum to the nodal forces F*dX. Each patch holds
-            // only what it spread, so a lost or doubly counted node shows up.
+            // With nodal or trapezoidal quadrature, the force on the grid,
+            // ghost cells included, must sum to the nodal forces F*dX. Each
+            // patch holds only what it spread, so a lost or doubly counted
+            // point shows up.
             Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
             if (test_db && test_db->getBoolWithDefault("check_total_force", false))
             {
-                TBOX_ASSERT(fe_data_manager.getDefaultSpreadSpec().use_nodal_quadrature);
+                const FEDataManager::SpreadSpec& spread_spec = fe_data_manager.getDefaultSpreadSpec();
+                TBOX_ASSERT(spread_spec.use_nodal_quadrature ||
+                            (spread_spec.quad_type == QTRAP && !spread_spec.use_adaptive_quadrature));
                 const std::string& F_name = ib_method_ops->getForceSystemName();
                 PetscVector<double>& dX_vec = *fe_data_manager.buildIBGhostedDiagonalL2MassMatrix(F_name);
                 const DofMap& F_dof_map = force_system.get_dof_map();

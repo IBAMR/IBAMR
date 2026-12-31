@@ -1,0 +1,9 @@
+Number of elements: 24
+
+IBFESurfaceMethod: mesh part 0 is using FIRST order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 3
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+level 1 covers the lower edge: 1, upper edge: 1
+level 1 covers the lower edge: 1, upper edge: 1

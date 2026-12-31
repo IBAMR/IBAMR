@@ -1260,12 +1260,12 @@ IIMethod::interpolateVelocity(const int u_data_idx,
                 const int u_depth = u_sc_data->getDepth();
                 TBOX_ASSERT(u_depth == 1);
 
-                // Keep the quadrature points that are inside the interpolation box.
+                // Select the quadrature points that belong to this patch.
                 std::vector<int> local_indices;
                 for (unsigned int k = 0; k < n_qpoints_patch; ++k)
                 {
                     const double* const x = &x_qp[NDIM * k];
-                    const hier::Index<NDIM> i = IndexUtilities::getCellIndex(x, patch_geom, patch_box);
+                    const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(x, *patch_geom, patch_box);
                     if (interp_box.contains(i)) local_indices.push_back(k);
                 }
                 if (local_indices.empty()) continue;
@@ -1950,7 +1950,7 @@ IIMethod::computeFluidTraction(const double data_time, unsigned int part)
         for (unsigned int k = 0; k < n_qp_patch; ++k)
         {
             const double* const XX = &x_qp[NDIM * k];
-            const hier::Index<NDIM> i = IndexUtilities::getCellIndex(XX, patch_geom, interp_box);
+            const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(XX, *patch_geom, interp_box);
             if (interp_box.contains(i)) local_indices.push_back(k);
         }
 
@@ -2335,7 +2335,7 @@ IIMethod::extrapolatePressureForTraction(const int p_data_idx, const double data
         for (unsigned int k = 0; k < n_qp_patch; ++k)
         {
             const double* const xx = &x_qp[NDIM * k];
-            const hier::Index<NDIM> i = IndexUtilities::getCellIndex(xx, patch_geom, interp_box);
+            const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(xx, *patch_geom, interp_box);
             if (interp_box.contains(i)) local_indices.push_back(k);
         }
 
