@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 #include <ibtk/BoxPartitioner.h>
 #include <ibtk/IBTK_MPI.h>
+#include <ibtk/IndexUtilities.h>
 #include <ibtk/PartitioningBox.h>
 #include <ibtk/ibtk_utilities.h>
 
@@ -32,6 +33,9 @@
 #include <libmesh/type_vector.h>
 #include <libmesh/variant_filter_iterator.h>
 
+#include <CartesianGridGeometry.h>
+#include <PatchHierarchy.h>
+#include <PatchLevel.h>
 #include <mpi.h>
 
 #include <algorithm>
@@ -48,6 +52,18 @@ namespace IBTK
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
 
+BoxPartitioner::BoxPartitioner(const PatchHierarchy<NDIM>& hierarchy)
+    : d_partitioning_boxes(hierarchy), d_patch_level(hierarchy.getPatchLevel(hierarchy.getFinestLevelNumber()))
+{
+} // BoxPartitioner
+
+BoxPartitioner::BoxPartitioner(const PatchHierarchy<NDIM>& hierarchy, const System& position_system)
+    : d_partitioning_boxes(hierarchy),
+      d_patch_level(hierarchy.getPatchLevel(hierarchy.getFinestLevelNumber())),
+      d_position_system(&position_system)
+{
+} // BoxPartitioner
+
 BoxPartitioner::BoxPartitioner(const PartitioningBoxes& bounding_boxes) : d_partitioning_boxes(bounding_boxes)
 {
 } // BoxPartitioner
@@ -60,7 +76,7 @@ BoxPartitioner::BoxPartitioner(const PartitioningBoxes& bounding_boxes, const Sy
 std::unique_ptr<Partitioner>
 BoxPartitioner::clone() const
 {
-    return std::make_unique<BoxPartitioner>(d_partitioning_boxes, *d_position_system);
+    return std::make_unique<BoxPartitioner>(*this);
 } // clone
 
 void
@@ -171,6 +187,18 @@ BoxPartitioner::_do_partition(MeshBase& mesh, const unsigned int n)
         for (unsigned int d = 0; d < NDIM; ++d) point[d] = p(d);
         return point;
     };
+    auto is_local = [&](const libMesh::Point& p) -> bool
+    {
+        const IBTK::Point X = to_ibtk_point(p);
+        if (!d_patch_level) return d_partitioning_boxes.contains(X);
+        const Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_patch_level->getGridGeometry();
+        const hier::Index<NDIM> i = IndexUtilities::getAssignedCellIndex(X, grid_geom, d_patch_level->getRatio());
+        for (PatchLevel<NDIM>::Iterator patch_it(d_patch_level); patch_it; patch_it++)
+        {
+            if (d_patch_level->getPatch(patch_it())->getBox().contains(i)) return true;
+        }
+        return false;
+    };
 
     // TODO this partitioning algorithm is not scalable since every processor
     // looks at every cell. This will ultimately be replaced by an approach
@@ -222,6 +250,7 @@ BoxPartitioner::_do_partition(MeshBase& mesh, const unsigned int n)
     // We offset the processor ids by 1 so that we can check, by summation,
     // that each Elem and Node is given exactly one processor id.
     std::vector<processor_id_type> elem_ids(mesh.parallel_n_elem());
+    std::vector<libMesh::Point> centroids;
     std::vector<dof_id_type> local_elem_ids;
     std::size_t elem_n = 0;
     const auto end_elem = mesh.active_elements_end();
@@ -235,7 +264,8 @@ BoxPartitioner::_do_partition(MeshBase& mesh, const unsigned int n)
         }
         centroid *= 1.0 / n_nodes;
 
-        if (d_partitioning_boxes.contains(to_ibtk_point(centroid)))
+        centroids.push_back(centroid);
+        if (is_local(centroid))
         {
             local_elem_ids.push_back(elem_n);
             TBOX_ASSERT(elem_n < elem_ids.size());
@@ -251,7 +281,7 @@ BoxPartitioner::_do_partition(MeshBase& mesh, const unsigned int n)
     const auto end_node = mesh.active_nodes_end();
     for (auto node = mesh.active_nodes_begin(); node != end_node; ++node)
     {
-        if (d_partitioning_boxes.contains(to_ibtk_point(node_positions[node_n])))
+        if (is_local(node_positions[node_n]))
         {
             local_node_ids.push_back(node_n);
             TBOX_ASSERT(node_n < node_ids.size());
@@ -304,14 +334,25 @@ BoxPartitioner::_do_partition(MeshBase& mesh, const unsigned int n)
         TBOX_ASSERT(node_ids[id] == dof_id_type(current_rank + 1));
     }
 
-    TBOX_ASSERT(std::find(elem_ids.begin(), elem_ids.end(), 0) == elem_ids.end());
-    TBOX_ASSERT(std::find(node_ids.begin(), node_ids.end(), 0) == node_ids.end());
+    // All processors have the same ids now, so all of them stop here if a point has no processor.
+    auto unassigned_error = [&](const std::string& name, const dof_id_type id, const libMesh::Point& p)
+    {
+        std::ostringstream position;
+        for (unsigned int d = 0; d < NDIM; ++d) position << (d == 0 ? "" : ", ") << p(d);
+        TBOX_ERROR("BoxPartitioner::_do_partition():\n"
+                   << "  " << name << " " << id << " at (" << position.str() << ") is in no "
+                   << (d_patch_level ? "patch of the finest level" : "partitioning box") << ".\n"
+                   << "  The whole structure must be inside the domain and on the finest level.\n"
+                   << "  If parts of it are on coarser levels, set\n"
+                   << "  libmesh_partitioner_type = \"LIBMESH_DEFAULT\" in the input of IBFEMethod.\n");
+    };
 
     // Step 4: label all elements and nodes with the correct processor id.
     elem_n = 0;
     for (auto elem = mesh.active_elements_begin(); elem != end_elem; ++elem)
     {
         TBOX_ASSERT(elem_n < elem_ids.size());
+        if (elem_ids[elem_n] == 0) unassigned_error("element", (*elem)->id(), centroids[elem_n]);
         (*elem)->processor_id() = elem_ids[elem_n] - 1;
         ++elem_n;
     }
@@ -320,6 +361,7 @@ BoxPartitioner::_do_partition(MeshBase& mesh, const unsigned int n)
     for (auto node = mesh.active_nodes_begin(); node != end_node; ++node)
     {
         TBOX_ASSERT(node_n < node_ids.size());
+        if (node_ids[node_n] == 0) unassigned_error("node", (*node)->id(), node_positions[node_n]);
         (*node)->processor_id() = node_ids[node_n] - 1;
         ++node_n;
     }

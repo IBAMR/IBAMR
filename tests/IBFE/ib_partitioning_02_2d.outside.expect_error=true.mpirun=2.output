@@ -1,0 +1,15 @@
+Number of elements: 16
+
+IBFEMethod: mesh part 0 is using FIRST order LAGRANGE finite elements.
+
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+Program abort called with error message
+
+    BoxPartitioner::_do_partition():
+  element 12 at (0.375, 0.825) is in no patch of the finest level.
+  The whole structure must be inside the domain and on the finest level.
+  If parts of it are on coarser levels, set
+  libmesh_partitioner_type = "LIBMESH_DEFAULT" in the input of IBFEMethod.
+
