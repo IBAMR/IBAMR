@@ -225,6 +225,7 @@ SET(CXX_SRC
   utilities/CellConvectiveOperator.cpp
   utilities/ConvectiveOperator.cpp
   utilities/STSMassFluxIntegrator.cpp
+  utilities/find_finest_patch.cpp
   utilities/ins_utilities.cpp
   utilities/solver_input_utilities.cpp
   utilities/vc_ins_utilities.cpp

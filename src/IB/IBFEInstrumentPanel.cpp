@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibamr/IBFEInstrumentPanel.h>
+#include <ibamr/private/find_finest_patch.h>
 
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/IndexUtilities.h>
@@ -396,79 +397,38 @@ IBFEInstrumentPanel::readInstrumentData(const int U_data_idx,
     }
 
     // Interpolate the pressure at the centroid of each meter mesh.
-    //
-    // TODO: Factor out common code for finding assignments of points to patches.
     Pointer<CartesianGridGeometry<NDIM>> grid_geom = hierarchy->getGridGeometry();
     const double* const domain_x_lower = grid_geom->getXLower();
     const double* const domain_x_upper = grid_geom->getXUpper();
-    const double* const dx_coarsest = grid_geom->getDx();
-    TBOX_ASSERT(grid_geom->getDomainIsSingleBox());
-    const Box<NDIM> domain_box = grid_geom->getPhysicalDomain()[0];
     for (unsigned int meter_idx = 0; meter_idx < d_num_meters; ++meter_idx)
     {
         const libMesh::Point x_centroid = put_point_in_domain(
             *d_meter_meshes[meter_idx]->node_ptr(d_num_perim_nodes[meter_idx]), domain_x_lower, domain_x_upper);
 
-        // Find the level that contains the centroid.
-        int x_centroid_global_ln = IBTK::invalid_level_number, x_centroid_local_ln = IBTK::invalid_level_number,
-            x_centroid_local_patch_idx = IBTK::invalid_index;
-        for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+        const auto patch_and_cell = detail::find_finest_patch(&x_centroid(0), hierarchy);
+        TBOX_ASSERT(patch_and_cell);
+        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(patch_and_cell->level_number);
+        const int bcast_root = level->getMappingForPatch(patch_and_cell->patch_number);
+        if (bcast_root == IBTK_MPI::getRank())
         {
-            Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-            Pointer<BoxTree<NDIM>> box_tree = level->getBoxTree();
-            const IntVector<NDIM>& ratio = level->getRatio();
-            const Box<NDIM> domain_box_level = Box<NDIM>::refine(domain_box, ratio);
-            const hier::Index<NDIM>& domain_box_level_lower = domain_box_level.lower();
-            const hier::Index<NDIM>& domain_box_level_upper = domain_box_level.upper();
-            std::array<double, NDIM> dx;
-            for (unsigned int d = 0; d < NDIM; ++d)
+            Pointer<Patch<NDIM>> patch = level->getPatch(patch_and_cell->patch_number);
+            Pointer<CellData<NDIM, double>> p_cc_data = patch->getPatchData(P_data_idx);
+            if (p_cc_data)
             {
-                dx[d] = dx_coarsest[d] / static_cast<double>(ratio(d));
+                LEInteractor::interpolate(&d_centroid_pressure_values[meter_idx],
+                                          1,
+                                          1,
+                                          &x_centroid(0),
+                                          NDIM,
+                                          NDIM,
+                                          p_cc_data,
+                                          patch,
+                                          p_cc_data->getGhostBox(),
+                                          d_p_interp_fcn);
             }
-            const auto i = IndexUtilities::getCellIndex(&x_centroid(0),
-                                                        domain_x_lower,
-                                                        domain_x_upper,
-                                                        dx.data(),
-                                                        domain_box_level_lower,
-                                                        domain_box_level_upper);
-            Box<NDIM> cell_box(i, i);
-            tbox::Array<int> local_patch_idxs;
-            box_tree->findLocalOverlapIndices(local_patch_idxs, cell_box);
-            if (local_patch_idxs.size() != 0)
+            else
             {
-                TBOX_ASSERT(local_patch_idxs.size() == 1);
-                x_centroid_local_patch_idx = local_patch_idxs[0];
-                x_centroid_local_ln = ln;
-            }
-        }
-        int bcast_root = -1;
-        x_centroid_global_ln = IBTK_MPI::maxReduction(x_centroid_local_ln, &bcast_root);
-        if (x_centroid_global_ln == x_centroid_local_ln)
-        {
-            // The centroid should be on a patch owned by exactly one processor
-            TBOX_ASSERT(bcast_root == IBTK_MPI::getRank());
-            Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(x_centroid_local_ln);
-            if (x_centroid_local_patch_idx != IBTK::invalid_index)
-            {
-                Pointer<Patch<NDIM>> patch = level->getPatch(x_centroid_local_patch_idx);
-                Pointer<CellData<NDIM, double>> p_cc_data = patch->getPatchData(P_data_idx);
-                if (p_cc_data)
-                {
-                    LEInteractor::interpolate(&d_centroid_pressure_values[meter_idx],
-                                              1,
-                                              1,
-                                              &x_centroid(0),
-                                              NDIM,
-                                              NDIM,
-                                              p_cc_data,
-                                              patch,
-                                              p_cc_data->getGhostBox(),
-                                              d_p_interp_fcn);
-                }
-                else
-                {
-                    TBOX_ERROR("no pressure data!\n");
-                }
+                TBOX_ERROR("no pressure data!\n");
             }
         }
         d_centroid_pressure_values[meter_idx] = IBTK_MPI::bcast(d_centroid_pressure_values[meter_idx], bcast_root);
@@ -681,7 +641,6 @@ IBFEInstrumentPanel::computeMeterQuadratureData(std::vector<std::map<int, std::v
                                                 SAMRAI::tbox::Pointer<SAMRAI::hier::PatchHierarchy<NDIM>> hierarchy,
                                                 const IBFEMethod* const ib_method_ops)
 {
-    const int coarsest_ln = 0;
     const int finest_ln = hierarchy->getFinestLevelNumber();
 
     // Ensure all data structures are the correct size.
@@ -703,7 +662,6 @@ IBFEInstrumentPanel::computeMeterQuadratureData(std::vector<std::map<int, std::v
     const double* const domain_x_upper = grid_geom->getXUpper();
     const double* const dx_coarsest = grid_geom->getDx();
     TBOX_ASSERT(grid_geom->getDomainIsSingleBox());
-    const Box<NDIM> domain_box = grid_geom->getPhysicalDomain()[0];
 
     const IntVector<NDIM>& ratio_to_level_zero = hierarchy->getPatchLevel(finest_ln)->getRatio();
     std::array<double, NDIM> dx_finest;
@@ -733,84 +691,10 @@ IBFEInstrumentPanel::computeMeterQuadratureData(std::vector<std::map<int, std::v
         }
     }
 
-    // Loop over all levels and try to assign each quadrature point to a patch in each level.
-    std::vector<std::vector<int>> meter_qp_global_ln(d_num_meters), meter_qp_local_ln(d_num_meters),
-        meter_qp_local_patch_idx(d_num_meters);
-    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
-    {
-        Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
-        Pointer<BoxTree<NDIM>> box_tree = level->getBoxTree();
-        const IntVector<NDIM>& ratio = level->getRatio();
-        const Box<NDIM> domain_box_level = Box<NDIM>::refine(domain_box, ratio);
-        const hier::Index<NDIM>& domain_box_level_lower = domain_box_level.lower();
-        const hier::Index<NDIM>& domain_box_level_upper = domain_box_level.upper();
-        std::array<double, NDIM> dx;
-        for (unsigned int d = 0; d < NDIM; ++d)
-        {
-            dx[d] = dx_coarsest[d] / static_cast<double>(ratio(d));
-        }
-        for (unsigned int meter_idx = 0; meter_idx < d_num_meters; ++meter_idx)
-        {
-            // Setup FE objects.
-            auto& u_meter_system = d_meter_systems[meter_idx]->get_system(ib_method_ops->getVelocitySystemName());
-            FEType fe_type = u_meter_system.variable_type(0);
-            std::unique_ptr<FEBase> fe_elem(FEBase::build(NDIM - 1, fe_type));
-            std::unique_ptr<QBase> qrule(QBase::build(d_quad_type, NDIM - 1, d_quad_order[meter_idx]));
-            fe_elem->attach_quadrature_rule(qrule.get());
-            const std::vector<libMesh::Point>& q_point = fe_elem->get_xyz();
-
-            // Loop over ALL meter mesh elements.
-            unsigned int meter_qp_idx = 0;
-            MeshBase::const_element_iterator el = d_meter_meshes[meter_idx]->active_elements_begin();
-            const MeshBase::const_element_iterator end_el = d_meter_meshes[meter_idx]->active_elements_end();
-            for (; el != end_el; ++el)
-            {
-                const Elem* elem = *el;
-                fe_elem->reinit(elem);
-                const auto n_qp = q_point.size();
-
-                meter_qp_global_ln[meter_idx].resize(
-                    std::max(meter_qp_global_ln[meter_idx].size(), meter_qp_idx + n_qp), IBTK::invalid_level_number);
-                meter_qp_local_ln[meter_idx].resize(std::max(meter_qp_local_ln[meter_idx].size(), meter_qp_idx + n_qp),
-                                                    IBTK::invalid_level_number);
-                meter_qp_local_patch_idx[meter_idx].resize(
-                    std::max(meter_qp_local_patch_idx[meter_idx].size(), meter_qp_idx + n_qp), IBTK::invalid_index);
-
-                // Loop over all quadrature points to determine if they should be "assigned" to the current level.
-                for (unsigned int qp = 0; qp < n_qp; ++qp, ++meter_qp_idx)
-                {
-                    // Check to see if the quadrature point is in a local patch.
-                    const libMesh::Point x = put_point_in_domain(q_point[qp], domain_x_lower, domain_x_upper);
-                    const auto i = IndexUtilities::getCellIndex(&x(0),
-                                                                domain_x_lower,
-                                                                domain_x_upper,
-                                                                dx.data(),
-                                                                domain_box_level_lower,
-                                                                domain_box_level_upper);
-                    Box<NDIM> cell_box(i, i);
-                    tbox::Array<int> local_patch_idxs;
-                    box_tree->findLocalOverlapIndices(local_patch_idxs, cell_box);
-                    if (local_patch_idxs.size() != 0)
-                    {
-                        TBOX_ASSERT(local_patch_idxs.size() == 1);
-                        meter_qp_global_ln[meter_idx][meter_qp_idx] = ln;
-                        meter_qp_local_ln[meter_idx][meter_qp_idx] = ln;
-                        meter_qp_local_patch_idx[meter_idx][meter_qp_idx] = local_patch_idxs[0];
-                    }
-                }
-            }
-        }
-    }
-
-    // Determine level number assignments for all meter quadrature points and store data associated with each meter
-    // quadrature point to the appropriate data structures.
-    //
-    // We want to assign each point to the finest available patch level.
+    // Assign each quadrature point to the finest available patch, and store the data for the points in local patches.
     std::vector<std::vector<int>> meter_qp_assignment_count(d_num_meters);
     for (unsigned int meter_idx = 0; meter_idx < d_num_meters; ++meter_idx)
     {
-        IBTK_MPI::maxReduction(meter_qp_global_ln[meter_idx].data(), meter_qp_global_ln[meter_idx].size());
-
         // Setup FE objects.
         auto& u_meter_system = d_meter_systems[meter_idx]->get_system(ib_method_ops->getVelocitySystemName());
         NumericVector<double>& u_meter_serial_vec = u_meter_system.get_vector("serial solution");
@@ -857,20 +741,21 @@ IBFEInstrumentPanel::computeMeterQuadratureData(std::vector<std::map<int, std::v
             // Loop over all quadrature points and set up data for the points that are assigned to a local patch.
             for (unsigned int qp = 0; qp < n_qp; ++qp, ++meter_qp_idx)
             {
-                if ((meter_qp_local_ln[meter_idx][meter_qp_idx] == meter_qp_global_ln[meter_idx][meter_qp_idx]) &&
-                    (meter_qp_local_patch_idx[meter_idx][meter_qp_idx] != IBTK::invalid_index))
+                const libMesh::Point x = put_point_in_domain(q_point[qp], domain_x_lower, domain_x_upper);
+                const auto patch_and_cell = detail::find_finest_patch(&x(0), hierarchy);
+                if (!patch_and_cell) continue;
+                const int ln = patch_and_cell->level_number;
+                const int patch_num = patch_and_cell->patch_number;
+                Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
+                if (level->getMappingForPatch(patch_num) == IBTK_MPI::getRank())
                 {
-                    const int ln = meter_qp_local_ln[meter_idx][meter_qp_idx];
-                    const int local_patch_idx = meter_qp_local_patch_idx[meter_idx][meter_qp_idx];
-
-                    meter_idx_map[ln][local_patch_idx].push_back(meter_idx);
-                    const libMesh::Point x = put_point_in_domain(q_point[qp], domain_x_lower, domain_x_upper);
-                    meter_x_map[ln][local_patch_idx].push_back(Vector(&x(0)));
+                    meter_idx_map[ln][patch_num].push_back(meter_idx);
+                    meter_x_map[ln][patch_num].push_back(Vector(&x(0)));
                     Vector u_corr;
                     interpolate(u_corr.data(), qp, u_node, phi);
-                    meter_u_corr_map[ln][local_patch_idx].push_back(u_corr);
-                    meter_normal_map[ln][local_patch_idx].push_back(Vector(&normal(0)));
-                    meter_JxW_map[ln][local_patch_idx].push_back(JxW[qp]);
+                    meter_u_corr_map[ln][patch_num].push_back(u_corr);
+                    meter_normal_map[ln][patch_num].push_back(Vector(&normal(0)));
+                    meter_JxW_map[ln][patch_num].push_back(JxW[qp]);
                     meter_qp_assignment_count[meter_idx][meter_qp_idx] += 1;
                 }
             }

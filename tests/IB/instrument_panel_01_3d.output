@@ -1,0 +1,7 @@
+***************************************************************************************************
+IBInstrumentPanel::readInstrumentData():
+       time         x_centroid   y_centroid   z_centroid   flow rate     mean pres.    point pres. 
+lower  0.00000e+00  5.00000e-01  5.00000e-01  0.00000e+00  +2.50000e-01  +1.00000e+00  +1.00000e+00
+upper  0.00000e+00  5.00000e-01  5.00000e-01  1.00000e+00  +2.50000e-01  +1.00000e+00  +1.00000e+00
+***************************************************************************************************
+IBRedundantInitializer:  Deallocating initialization data.
