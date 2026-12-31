@@ -1,0 +1,3 @@
+New: Find the cell to which a point belongs from the geometry and the box of one patch with a new version of IndexUtilities::getAssignedCellIndex(). Both versions assign each point to the same patch. Points on a boundary of the domain, physical or periodic, or outside the domain only by round-off, belong to the cell inside the domain.
+<br>
+(Boyce Griffith, 2026/12/29)

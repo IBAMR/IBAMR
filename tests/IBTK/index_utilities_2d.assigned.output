@@ -1,0 +1,30 @@
+domain 0:
+  points = 1132
+  points that the two versions assign to different patches = 0
+  points outside the domain = 24
+  points with the wrong number of patches = 0
+domain 1:
+  points = 1244
+  points that the two versions assign to different patches = 0
+  points outside the domain = 24
+  points with the wrong number of patches = 0
+domain 2:
+  points = 1496
+  points that the two versions assign to different patches = 0
+  points outside the domain = 24
+  points with the wrong number of patches = 0
+domain 3:
+  points = 768
+  points that the two versions assign to different patches = 0
+  points outside the domain = 24
+  points with the wrong number of patches = 0
+domain 4:
+  points = 1300
+  points that the two versions assign to different patches = 0
+  points outside the domain = 24
+  points with the wrong number of patches = 0
+domain 5:
+  points = 1244
+  points that the two versions assign to different patches = 0
+  points outside the domain = 24
+  points with the wrong number of patches = 0

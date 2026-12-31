@@ -94,8 +94,8 @@ public:
      *
      * \note Because of round-off error in floating point, this routine
      * cannot guarantee that the same spatial location X is assigned the
-     * same cell index for different patches.  To obtain a unique index,
-     * use the globalized version.
+     * same cell index for different patches. To find the patch to which a
+     * point belongs, use getAssignedCellIndex().
      *
      * \see SAMRAI::geom::CartesianPatchGeometry
      * \see SAMRAI::geom::CartesianPatchGeometry
@@ -115,9 +115,8 @@ public:
      *
      * \note Because of round-off error in floating point, this routine cannot
      * guarantee that the same spatial location X is assigned the same cell
-     * index for different patches. To obtain a unique index, use the globalized
-     * version (i.e., the one that uses a SAMRAI::geom::CartesianGridGeometry)
-     * instead.
+     * index for different patches. To find the patch to which a point belongs,
+     * use getAssignedCellIndex().
      *
      * \see SAMRAI::geom::CartesianPatchGeometry
      */
@@ -141,11 +140,20 @@ public:
                  const SAMRAI::hier::IntVector<NDIM>& ratio);
 
     /*!
-     * \return The cell index corresponding to location \p X relative to the
-     * corner of the computational domain specified by the grid geometry object.
-     * Unlike getCellIndex(), this function assigns points on upper boundaries
-     * to the cells inside the domain (instead of in the ghost region) which
-     * makes it more suitable for partitioning purposes.
+     * \return The index of the cell to which the point \p X belongs, on the
+     * level with refinement ratio \p ratio to level zero.
+     *
+     * A point belongs to the patch whose box contains this index. Each point of
+     * the domain belongs to exactly one patch of a level that covers it:
+     * - A point on a face between two cells belongs to the cell above the face.
+     * - A point on a boundary of the domain, lower or upper, physical or
+     *   periodic, belongs to the cell inside the domain. Points that are
+     *   outside the domain only by round-off count as being on the boundary.
+     *
+     * The faces of the cells are computed as SAMRAI computes the bounds of
+     * patches, so both versions of this function assign a point to the same
+     * patch. Use this function, not getCellIndex() or a comparison with the
+     * bounds of a patch, to find the patch to which a point belongs.
      *
      * This function does not shift points on periodic domains. It is up to the
      * caller to correctly shift @p X with respect to periodicity before calling
@@ -160,9 +168,25 @@ public:
                          const SAMRAI::hier::IntVector<NDIM>& ratio);
 
     /*!
-     * \return The coordinate \p x, moved if necessary into the half-open
-     * interval [\p x_lower, \p x_upper) that the computational domain
-     * occupies in one coordinate direction.
+     * \return The index of the cell to which the point \p X belongs, computed
+     * from the geometry and the box of one patch. \p X belongs to this patch if
+     * and only if \p patch_box contains the index.
+     *
+     * \note For a point next to a face inside the patch, round-off can make this
+     * index differ by one from that of the other version.
+     *
+     * \see SAMRAI::geom::CartesianPatchGeometry
+     */
+    template <class DoubleArray>
+    static SAMRAI::hier::Index<NDIM> getAssignedCellIndex(const DoubleArray& X,
+                                                          const SAMRAI::geom::CartesianPatchGeometry<NDIM>& patch_geom,
+                                                          const SAMRAI::hier::Box<NDIM>& patch_box);
+
+    /*!
+     * \return The coordinate \p x, moved if necessary so that getCellIndex()
+     * gives a cell inside the domain, which extends from \p x_lower to
+     * \p x_upper in one coordinate direction. getAssignedCellIndex() does not
+     * need this change for points on a boundary.
      *
      * A coordinate below \p x_lower is moved to \p x_lower. Let d be the
      * square root of machine epsilon times the length of the domain. A

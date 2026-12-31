@@ -400,6 +400,52 @@ main(int argc, char** argv)
             fe_data_manager.spread(
                 f_ghost_idx, F_vec, X_vec, ib_method_ops->getForceSystemName(), nullptr, data_time, false, false);
 
+            // With nodal quadrature, the force on the grid, ghost cells
+            // included, must sum to the nodal forces F*dX. Each patch holds
+            // only what it spread, so a lost or doubly counted node shows up.
+            Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+            if (test_db && test_db->getBoolWithDefault("check_total_force", false))
+            {
+                TBOX_ASSERT(fe_data_manager.getDefaultSpreadSpec().use_nodal_quadrature);
+                const std::string& F_name = ib_method_ops->getForceSystemName();
+                PetscVector<double>& dX_vec = *fe_data_manager.buildIBGhostedDiagonalL2MassMatrix(F_name);
+                const DofMap& F_dof_map = force_system.get_dof_map();
+                std::array<double, NDIM> F_node_sum{}, F_grid_sum{};
+                std::vector<dof_id_type> F_idxs;
+                for (const Node* const node : meshes[0]->local_node_ptr_range())
+                {
+                    for (unsigned int d = 0; d < NDIM; ++d)
+                    {
+                        F_dof_map.dof_indices(node, F_idxs, d);
+                        for (const dof_id_type i : F_idxs) F_node_sum[d] += F_vec(i) * dX_vec(i);
+                    }
+                }
+                Pointer<PatchLevel<NDIM>> level =
+                    patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
+                for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+                {
+                    Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                    Pointer<CartesianPatchGeometry<NDIM>> patch_geom = patch->getPatchGeometry();
+                    const double* const dx = patch_geom->getDx();
+                    double cell_volume = 1.0;
+                    for (unsigned int d = 0; d < NDIM; ++d) cell_volume *= dx[d];
+                    Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_ghost_idx);
+                    for (unsigned int axis = 0; axis < NDIM; ++axis)
+                    {
+                        const ArrayData<NDIM, double>& data = f_data->getArrayData(axis);
+                        for (SideIterator<NDIM> i(f_data->getGhostBox(), axis); i; i++)
+                            F_grid_sum[axis] += data(i(), 0) * cell_volume;
+                    }
+                }
+                IBTK_MPI::sumReduction(F_node_sum.data(), NDIM);
+                IBTK_MPI::sumReduction(F_grid_sum.data(), NDIM);
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    plog << "total force, component " << d << ": grid " << F_grid_sum[d] << ", nodes " << F_node_sum[d]
+                         << '\n';
+                }
+            }
+
             // here's the real test for the bug in this case: FEDataManager::spread()
             // previously did not copy values spread into ghost regions, so the values
             // computed by these two combined calls would be wrong.
@@ -461,5 +507,32 @@ main(int argc, char** argv)
         IBTK_MPI::barrier();
 
         print_strings_on_plog_0(out.str());
+
+        // Interpolating a constant must give that constant at every node,
+        // including the nodes on the upper physical boundaries.
+        Pointer<Database> test_db = input_db->keyExists("test") ? input_db->getDatabase("test") : nullptr;
+        if (test_db && test_db->getBoolWithDefault("check_interp_constant", false))
+        {
+            TBOX_ASSERT(meshes.size() == 1);
+            const int ln = patch_hierarchy->getFinestLevelNumber();
+            Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<SideData<NDIM, double>> f_data = level->getPatch(p())->getPatchData(f_ghost_idx);
+                f_data->fillAll(1.0);
+            }
+            auto& fe_data_manager = *ib_method_ops->getFEDataManager(0);
+            auto& equation_systems = *fe_data_manager.getEquationSystems();
+            const std::string& F_name = ib_method_ops->getForceSystemName();
+            auto& force_system = equation_systems.get_system(F_name);
+            std::unique_ptr<NumericVector<double>> U_vec = force_system.get_vector("half").zero_clone();
+            auto& position_system = equation_systems.get_system(ib_method_ops->getCurrentCoordinatesSystemName());
+            auto& X_vec = *position_system.current_local_solution;
+            // A lumped mass matrix makes the projection a diagonal solve.
+            FEDataManager::InterpSpec interp_spec = fe_data_manager.getDefaultInterpSpec();
+            interp_spec.use_consistent_mass_matrix = false;
+            fe_data_manager.interp(f_ghost_idx, *U_vec, X_vec, F_name, interp_spec, {}, data_time);
+            plog << "interpolation of the constant 1: min " << U_vec->min() << ", max " << U_vec->max() << '\n';
+        }
     } // cleanup dynamically allocated objects prior to shutdown
 } // main
