@@ -85,6 +85,12 @@ namespace IBAMR
  * class which implements the motion of rigid bodies using the constraint
  * formulation. The immersed structure is discretized using standard IB
  * markers.
+ *
+ * Structures can cross periodic boundaries. As with IBMethod, the hierarchy must
+ * be regridded before a node moves one cell width. Set
+ * <code>regrid_fluid_cfl_interval</code> or a small enough
+ * <code>regrid_interval</code> in the input of IBHierarchyIntegrator. CIBMethod
+ * does not implement <code>regrid_structure_cfl_interval</code>.
  */
 
 class CIBMethod : public IBAMR::IBMethod, public IBAMR::CIBStrategy
@@ -464,9 +470,12 @@ public:
     //\}
 
     /*!
-     * Function to determine whether regridding should occur at the current time
-     * step.
+     * Return false.
+     *
+     * @deprecated Structures can cross periodic boundaries without an
+     * additional regrid.
      */
+    IBTK_DEPRECATED("Structures can cross periodic boundaries without an additional regrid.")
     bool flagRegrid() const;
 
     /*
@@ -500,11 +509,6 @@ protected:
      * to Lagrangian velocities.
      */
     bool d_constraint_force_is_initialized = false, d_lag_velvec_is_initialized = false;
-
-    /*!
-     * Boolean to flag if time integrator needs regriding
-     */
-    bool d_time_integrator_needs_regrid = false;
 
     /*!
      * Eulerian variables.

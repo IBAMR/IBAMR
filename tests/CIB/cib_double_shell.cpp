@@ -434,11 +434,6 @@ main(int argc, char* argv[])
             pout << "Advancing hierarchy by timestep size dt = " << dt << "\n";
 
             if (time_integrator->atRegridPoint()) navier_stokes_integrator->setStokesSolverNeedsInit();
-            if (ib_method_ops->flagRegrid())
-            {
-                time_integrator->regridHierarchy();
-                navier_stokes_integrator->setStokesSolverNeedsInit();
-            }
 
             // Update the location of the box for time n + 1
             hydro_force->updateStructureDomain(IBTK::Vector3d::Zero(), dt, patch_hierarchy, 0);

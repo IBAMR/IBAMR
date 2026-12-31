@@ -1,0 +1,3 @@
+Fixed: IBAMR::CIBMethod now computes correct velocities and forces for structures that cross periodic boundaries. Previously, the constraint solver used wrong node positions in the time step in which a node crossed. IBAMR::CIBMethod::flagRegrid() is deprecated and returns false, because a crossing does not require an additional regrid.
+<br>
+(Boyce Griffith, 2026/12/30)
