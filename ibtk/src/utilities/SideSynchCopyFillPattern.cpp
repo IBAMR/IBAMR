@@ -23,6 +23,7 @@
 #include <SideOverlap.h>
 
 #include <string>
+#include <typeinfo>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
 
@@ -99,6 +100,12 @@ SideSynchCopyFillPattern::getPatternName() const
 {
     return PATTERN_NAME;
 } // getPatternName
+
+bool
+SideSynchCopyFillPattern::isSamePatternAs(const VariableFillPattern<NDIM>& other) const
+{
+    return typeid(other) == typeid(*this);
+} // isSamePatternAs
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 

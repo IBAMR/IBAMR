@@ -152,6 +152,12 @@ public:
      */
     const std::string& getPatternName() const override;
 
+    /*!
+     * Return whether other has the same dynamic type as this pattern and the same
+     * stencil width and overwrite_interior flag.
+     */
+    bool isSamePatternAs(const SAMRAI::xfer::VariableFillPattern<NDIM>& other) const override;
+
 private:
     /*!
      * \brief Default constructor.

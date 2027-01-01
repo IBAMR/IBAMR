@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    RefineAlgorithm<DIM>::resetSchedule error...
+ Items in xfer::RefineClasses<DIM> object passed to reset
+ routine are inconsistent with those in existing schedule.
+
