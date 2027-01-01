@@ -1,0 +1,36 @@
+// Two boxes that touch only along an edge, the first 2 cells wider in x on each side. Ghost cells of the second box
+// beyond the first box's x faces lie outside the domain, and no boundary box of the second box covers them.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [(0,0,0), (15,15,7)], [(2,16,8), (13,31,15)]
+   x_lo         = 0, 0, 0
+   x_up         = 1, 2, 1
+   periodic_dimension = 0, 0, 0
+}
+
+test {
+   ghost_width = 4
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 512, 512, 512
+   }
+   smallest_patch_size {
+      level_0 = 4, 4, 4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1.0
+}
