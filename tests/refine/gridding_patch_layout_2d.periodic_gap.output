@@ -1,0 +1,6 @@
+initial gridding:
+level 0: [(0,0),(31,31)]
+level 1: [(52,24),(61,39)]
+after one regrid:
+level 0: [(0,0),(31,31)]
+level 1: [(50,22),(63,41)]
