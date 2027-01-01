@@ -1,0 +1,3 @@
+Fixed: IBAMR::GeneralizedIBMethod now sets the ghost values of the angular velocity and of the torque density beyond physical boundaries. Previously, IB points near a physical boundary read angular velocities that were never set, and the force of a torque near an open boundary had an error that grid refinement did not reduce.
+<br>
+(Boyce Griffith, 2026/12/23)

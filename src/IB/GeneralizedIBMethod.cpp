@@ -18,6 +18,9 @@
 #include <ibamr/IBKirchhoffRodForceGen.h>
 #include <ibamr/IBMethod.h>
 
+#include <ibtk/CartCellRobinPhysBdryOp.h>
+#include <ibtk/CartExtrapPhysBdryOp.h>
+#include <ibtk/CartSideRobinPhysBdryOp.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTK_CHKERRQ.h>
@@ -49,7 +52,9 @@
 #include <PatchLevel.h>
 #include <RefineAlgorithm.h>
 #include <RefineOperator.h>
+#include <RefinePatchStrategy.h>
 #include <RefineSchedule.h>
+#include <RobinBcCoefStrategy.h>
 #include <SideVariable.h>
 #include <Variable.h>
 #include <VariableContext.h>
@@ -62,6 +67,7 @@ IBTK_ENABLE_EXTRA_WARNINGS
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <ostream>
 #include <string>
 #include <utility>
@@ -152,15 +158,51 @@ GeneralizedIBMethod::registerEulerianCommunicationAlgorithms()
     Pointer<RefineAlgorithm<NDIM>> refine_alg;
     Pointer<RefineOperator<NDIM>> refine_op;
 
+    // The angular velocity is computed in the patch boxes only. Its ghost values beyond the physical boundaries, which
+    // interpolation reads near them, are extrapolated.
     refine_alg = new RefineAlgorithm<NDIM>();
     refine_op = nullptr;
     refine_alg->registerRefine(d_w_idx, d_w_idx, d_w_idx, refine_op);
-    registerGhostfillRefineAlgorithm(d_object_name + "::w", refine_alg);
+    registerGhostfillRefineAlgorithm(
+        d_object_name + "::w", refine_alg, std::make_unique<CartExtrapPhysBdryOp>(d_w_idx, "LINEAR"));
 
     refine_alg = new RefineAlgorithm<NDIM>();
     refine_op = nullptr;
     refine_alg->registerRefine(d_n_idx, d_n_idx, d_n_idx, refine_op);
-    registerGhostfillRefineAlgorithm(d_object_name + "::n", refine_alg);
+    // Spreading leaves the torque density zero in the ghost cells beyond physical boundaries. The force is half the
+    // curl of the torque density, which drops to zero across the boundary. Odd ghost values of the components
+    // tangential to the boundary give the centered differences the whole drop; zero values give half of it, which is
+    // wrong at open boundaries, where the velocity is not zero. The normal component is even, which keeps its values on
+    // the boundary faces.
+    d_n_bc_coefs.clear();
+    std::vector<RobinBcCoefStrategy<NDIM>*> n_bc_coefs;
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        d_n_bc_coefs.push_back(std::make_unique<LocationIndexRobinBcCoefs<NDIM>>(
+            d_object_name + "::n_bc_coef_" + std::to_string(d), nullptr));
+        for (unsigned int location_index = 0; location_index < 2 * NDIM; ++location_index)
+        {
+            if (location_index / 2 == d)
+            {
+                d_n_bc_coefs[d]->setBoundarySlope(location_index, 0.0);
+            }
+            else
+            {
+                d_n_bc_coefs[d]->setBoundaryValue(location_index, 0.0);
+            }
+        }
+        n_bc_coefs.push_back(d_n_bc_coefs[d].get());
+    }
+    std::unique_ptr<RefinePatchStrategy<NDIM>> n_bc_op;
+    if (Pointer<CellVariable<NDIM, double>>(d_n_var))
+    {
+        n_bc_op = std::make_unique<CartCellRobinPhysBdryOp>(d_n_idx, n_bc_coefs, /*homogeneous_bc*/ true);
+    }
+    else
+    {
+        n_bc_op = std::make_unique<CartSideRobinPhysBdryOp>(d_n_idx, n_bc_coefs, /*homogeneous_bc*/ true);
+    }
+    registerGhostfillRefineAlgorithm(d_object_name + "::n", refine_alg, std::move(n_bc_op));
     return;
 } // registerEulerianCommunicationAlgorithms
 
