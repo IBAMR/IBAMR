@@ -17,6 +17,7 @@
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
+#include <tbox/List.h>
 #include <tbox/Logger.h>
 #include <tbox/PIO.h>
 #include <tbox/Pointer.h>
@@ -40,6 +41,7 @@
 #include <PatchLevel.h>
 #include <RefineAlgorithm.h>
 #include <RefineOperator.h>
+#include <RefinePatchStrategy.h>
 #include <RefineSchedule.h>
 #include <StandardTagAndInitStrategy.h>
 #include <StandardTagAndInitialize.h>
@@ -57,6 +59,43 @@
 
 namespace
 {
+// Reports a refine stencil width, so that fills read as far into coarser levels as an operator of that width.
+class StencilWidthStrategy : public RefinePatchStrategy<NDIM>
+{
+public:
+    explicit StencilWidthStrategy(const IntVector<NDIM>& width) : d_width(width)
+    {
+    }
+
+    IntVector<NDIM> getRefineOpStencilWidth() const override
+    {
+        return d_width;
+    }
+
+    void setPhysicalBoundaryConditions(Patch<NDIM>& /*patch*/,
+                                       double /*fill_time*/,
+                                       const IntVector<NDIM>& /*ghost_width_to_fill*/) override
+    {
+    }
+
+    void preprocessRefine(Patch<NDIM>& /*fine*/,
+                          const Patch<NDIM>& /*coarse*/,
+                          const Box<NDIM>& /*fine_box*/,
+                          const IntVector<NDIM>& /*ratio*/) override
+    {
+    }
+
+    void postprocessRefine(Patch<NDIM>& /*fine*/,
+                           const Patch<NDIM>& /*coarse*/,
+                           const Box<NDIM>& /*fine_box*/,
+                           const IntVector<NDIM>& /*ratio*/) override
+    {
+    }
+
+private:
+    IntVector<NDIM> d_width;
+};
+
 // Count the cells of the union of the boxes.
 int
 union_size(const BoxList<NDIM>& boxes)
@@ -69,6 +108,27 @@ union_size(const BoxList<NDIM>& boxes)
         disjoint.catenateItems(new_cells);
     }
     return disjoint.getTotalSizeOfBoxes();
+}
+
+// Return the boxes and their periodic images by the given shift.
+BoxList<NDIM>
+with_periodic_images(const BoxList<NDIM>& boxes, const IntVector<NDIM>& periodic_shift)
+{
+    BoxList<NDIM> result(boxes);
+    for (int d = 0; d < NDIM; ++d)
+    {
+        if (periodic_shift(d) == 0) continue;
+        IntVector<NDIM> shift(0);
+        shift(d) = periodic_shift(d);
+        BoxList<NDIM> images;
+        for (BoxList<NDIM>::Iterator b(result); b; b++)
+        {
+            images.appendItem(Box<NDIM>::shift(b(), shift));
+            images.appendItem(Box<NDIM>::shift(b(), -shift));
+        }
+        result.catenateItems(images);
+    }
+    return result;
 }
 
 // Tag no cells. Inputs that list REFINE_BOXES also list GRADIENT_DETECTOR, so the gridding algorithm clusters the
@@ -117,7 +177,9 @@ main(int argc, char** argv)
     Pointer<PatchHierarchy<NDIM>> hierarchy = new PatchHierarchy<NDIM>("PatchHierarchy", grid_geometry);
 
     auto* var_db = VariableDatabase<NDIM>::getDatabase();
-    const IntVector<NDIM> ghosts(input_db->getDatabase("test")->getInteger("ghost_width"));
+    Pointer<Database> test_db = input_db->getDatabase("test");
+    const IntVector<NDIM> ghosts(test_db->getInteger("ghost_width"));
+    StencilWidthStrategy refine_strategy(IntVector<NDIM>(test_db->getIntegerWithDefault("refine_stencil_width", 0)));
     Pointer<CellVariable<NDIM, double>> var = new CellVariable<NDIM, double>("q");
     const int src_idx = var_db->registerVariableAndContext(var, var_db->getContext("src"), IntVector<NDIM>(0));
     const int dst_idx = var_db->registerVariableAndContext(var, var_db->getContext("dst"), ghosts);
@@ -148,7 +210,7 @@ main(int argc, char** argv)
     auto check_layout = [&](const char* stage)
     {
         plog << stage << ":\n";
-        int too_narrow = 0, outside = 0, uncovered = 0, overlapping_pairs = 0;
+        int too_narrow = 0, outside = 0, uncovered = 0, overlapping_pairs = 0, missing_shifts = 0;
         for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
@@ -178,12 +240,37 @@ main(int argc, char** argv)
             }
             plog << '\n';
 
+            // A patch within the ghost width of a periodic boundary requires the periodic shift across it, so that the
+            // ghost cells on the other side are filled from its image.
+            const IntVector<NDIM> periodic_shift = grid_geometry->getPeriodicShift(level->getRatio());
+            const Box<NDIM> domain_box = domain.getBoundingBox();
+            for (int k = 0; k < boxes.size(); ++k)
+            {
+                for (int d = 0; d < NDIM; ++d)
+                {
+                    if (periodic_shift(d) == 0) continue;
+                    const bool near_lower = boxes[k].lower(d) - ghosts(d) < domain_box.lower(d);
+                    const bool near_upper = boxes[k].upper(d) + ghosts(d) > domain_box.upper(d);
+                    bool has_lower_shift = false, has_upper_shift = false;
+                    for (tbox::List<IntVector<NDIM>>::Iterator shift(level->getShiftsForPatch(k)); shift; shift++)
+                    {
+                        if (shift()(d) > 0) has_lower_shift = true;
+                        if (shift()(d) < 0) has_upper_shift = true;
+                    }
+                    if (near_lower && !has_lower_shift) ++missing_shifts;
+                    if (near_upper && !has_upper_shift) ++missing_shifts;
+                }
+            }
+
+            // Ghost cells beyond a periodic boundary need no boundary fill box.
+            const BoxList<NDIM> image_domain = with_periodic_images(domain, periodic_shift);
+
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
                 Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<PatchGeometry<NDIM>> patch_geometry = patch->getPatchGeometry();
                 BoxList<NDIM> exterior(Box<NDIM>::grow(patch->getBox(), ghosts));
-                exterior.removeIntersections(domain);
+                exterior.removeIntersections(image_domain);
                 for (int codim = 1; codim <= NDIM; ++codim)
                 {
                     const tbox::Array<BoundaryBox<NDIM>>& bdry_boxes = patch_geometry->getCodimensionBoundaries(codim);
@@ -201,7 +288,8 @@ main(int argc, char** argv)
             plog << "patch directions narrower than the ghost width: " << too_narrow << '\n';
         }
 
-        // Each level must cover the next finer level, coarsened, and its proper nesting buffer inside the domain.
+        // Each level must cover the next finer level, coarsened, and its proper nesting buffer inside the domain,
+        // with periodic images across periodic boundaries.
         int not_covered = 0, buffer_not_covered = 0;
         for (int ln = 1; ln <= hierarchy->getFinestLevelNumber(); ++ln)
         {
@@ -212,6 +300,7 @@ main(int argc, char** argv)
             under.coarsen(level->getRatioToCoarserLevel());
             BoxList<NDIM> buffer(under);
             buffer.grow(IntVector<NDIM>(gridding->getProperNestingBuffer(ln - 1)));
+            buffer = with_periodic_images(buffer, grid_geometry->getPeriodicShift(coarser_level->getRatio()));
             buffer.intersectBoxes(BoxList<NDIM>(coarser_level->getPhysicalDomain()));
             under.removeIntersections(coarser_boxes);
             buffer.removeIntersections(coarser_boxes);
@@ -221,6 +310,7 @@ main(int argc, char** argv)
         const std::vector<std::pair<std::string, int>> counts = {
             { "patch cells outside the domain", outside },
             { "overlapping patch pairs", overlapping_pairs },
+            { "patch sides within the ghost width of a periodic boundary without a shift across it", missing_shifts },
             { "patch cells, coarsened, that the next coarser level does not cover", not_covered },
             { "proper nesting buffer cells that the next coarser level does not cover", buffer_not_covered },
             { "ghost cells outside the domain that no boundary fill box covers", IBTK_MPI::sumReduction(uncovered) }
@@ -258,15 +348,18 @@ main(int argc, char** argv)
             Pointer<PatchLevel<NDIM>> level = hierarchy->getPatchLevel(ln);
             RefineAlgorithm<NDIM> refine_alg;
             refine_alg.registerRefine(dst_idx, src_idx, dst_idx, ln > 0 ? refine_op : Pointer<RefineOperator<NDIM>>());
-            refine_alg.createSchedule(level, level, ln - 1, hierarchy)->fillData(0.0);
+            refine_alg.createSchedule(level, level, ln - 1, hierarchy, &refine_strategy)->fillData(0.0);
 
+            // Ghost cells beyond a periodic boundary are filled from periodic images.
+            const BoxList<NDIM> image_domain = with_periodic_images(BoxList<NDIM>(level->getPhysicalDomain()),
+                                                                    grid_geometry->getPeriodicShift(level->getRatio()));
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
                 Pointer<Patch<NDIM>> patch = level->getPatch(p());
                 Pointer<CellData<NDIM, double>> dst_data = patch->getPatchData(dst_idx);
                 for (CellIterator<NDIM> c(dst_data->getGhostBox()); c; c++)
                 {
-                    if (level->getPhysicalDomain().contains(c()) && (*dst_data)(c()) == not_set)
+                    if (image_domain.contains(c()) && (*dst_data)(c()) == not_set)
                     {
                         ++cells_not_set;
                     }
@@ -277,8 +370,8 @@ main(int argc, char** argv)
         if (cells_not_set != 0)
         {
             TBOX_ERROR("main():\n"
-                       << "  " << stage << ": cells in the domain that the fill did not set: " << cells_not_set
-                       << "\n");
+                       << "  " << stage << ": cells in the domain or its periodic images that the fill did not set: "
+                       << cells_not_set << "\n");
         }
         for (int ln = 0; ln <= hierarchy->getFinestLevelNumber(); ++ln)
         {
