@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    GriddingAlgorithm:  Cannot remove the overlap of new boxes [(17,16),(23,23)] and [(15,17),(17,23)] on level 2, in the index space of level 1. Trimming either box leaves a box narrower than (3,3), or one that is closer to the domain boundary than the ghost width but does not touch it. The merged box [(15,16),(23,23)] adds cells outside the proper nesting boxes.
+Tag more cells on level 0, so that level 1 covers a larger region around these boxes, or reduce proper_nesting_buffer.
+Setting allow_patches_smaller_than_minimum_size_to_prevent_overlaps = TRUE can remove the overlap.
+

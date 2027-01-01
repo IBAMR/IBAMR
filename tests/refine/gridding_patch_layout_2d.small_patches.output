@@ -1,0 +1,9 @@
+initial gridding:
+level 0: [(0,0),(15,15)]
+level 1: [(0,0),(15,7)] [(0,8),(3,23)]
+level 2: [(0,10),(1,15)] [(0,0),(25,9)]
+patch directions narrower than the ghost width: 1
+after one regrid:
+level 0: [(0,0),(15,15)]
+level 1: [(0,0),(17,11)] [(0,12),(5,25)]
+level 2: [(0,0),(7,17)] [(8,0),(27,15)]
