@@ -128,6 +128,10 @@ public:
      * outermost layer that it sets to NaN, are discarded: the extension never defines them and interpolation never
      * reads them. Contributions to ghost faces inside the domain stay in place. The caller either adds them to the
      * patches that store them, or discards them when each patch spreads every point of its ghost region.
+     *
+     * Then the normal velocity at each face on a boundary with a traction condition is doubled. The result is the
+     * adjoint of the homogeneous fill for the inner product in which such a face has half a cell volume, the control
+     * volume of its momentum equation.
      */
     void accumulateFromPhysicalBoundaryData(SAMRAI::hier::Patch<NDIM>& patch,
                                             double fill_time,

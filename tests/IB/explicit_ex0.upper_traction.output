@@ -43,13 +43,13 @@ At beginning of timestep # 37
 At beginning of timestep # 38
 At beginning of timestep # 39
 Error in u at time 0.01:
-  L1-norm:  0.05557203032
-  L2-norm:  0.1461637756
-  max-norm: 2.296711263
+  L1-norm:  0.05557274425
+  L2-norm:  0.1461636825
+  max-norm: 2.296709728
 Error in p at time 0.009875:
-  L1-norm:  1.199009982
-  L2-norm:  1.878454123
-  max-norm: 10.16598978
+  L1-norm:  1.199046233
+  L2-norm:  1.878341151
+  max-norm: 10.16550123
 
 At beginning of timestep # 40
 At beginning of timestep # 41
@@ -92,13 +92,13 @@ At beginning of timestep # 77
 At beginning of timestep # 78
 At beginning of timestep # 79
 Error in u at time 0.02:
-  L1-norm:  0.09789732925
-  L2-norm:  0.1806937189
-  max-norm: 1.448120621
+  L1-norm:  0.0978975734
+  L2-norm:  0.1806934402
+  max-norm: 1.448119348
 Error in p at time 0.019875:
-  L1-norm:  1.200484749
-  L2-norm:  1.898370782
-  max-norm: 8.764305875
+  L1-norm:  1.200449306
+  L2-norm:  1.898526052
+  max-norm: 8.764962093
 
 At beginning of timestep # 80
 At beginning of timestep # 81

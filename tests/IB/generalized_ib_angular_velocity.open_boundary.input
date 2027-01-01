@@ -2,9 +2,7 @@
 // traction free at the TRACTION boundary x = 1, and periodic in y and z. Its angular velocity at y = 0.5 is
 // W = (-(pi/2) sin(pi x/2), -(pi/4) cos(pi x/2), 0). The points lie on y = z = 0.5 at x = (k + 1/2)/32, k = 16, ..., 31,
 // the half of the domain next to the TRACTION boundary. With the torque N = (1, 1, 0) of each point, (N, W) and (f, u)
-// approximate the sum of N . W over the points, -27.3165. (f, u) is only first-order accurate here, because the
-// normal component of spread data is not doubled on the faces at the TRACTION boundary, which have half the control
-// volume.
+// approximate the sum of N . W over the points, -27.3165.
 N = 16
 MAX_LEVELS = 1
 

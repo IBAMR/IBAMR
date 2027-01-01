@@ -1,12 +1,15 @@
-// The composite total of the force spread from an IB point on level 0 under the patches of level 1, within half a cell
-// of the boundary x = 0 and away from the coarse-fine interface, next to its total on level 0. Level 1 receives the
-// force by prolongation. TRACTION conditions on the lower boundaries and zero velocity on the upper boundaries.
+// The composite total of the spread force with IB points on two levels: one on level 0 under the patches of level 1 and
+// one on level 1, both within half a cell of the boundary x = 0, away from the coarse-fine interface. Level 1 receives
+// the force of the level 0 point by prolongation. TRACTION conditions on the lower boundaries and zero velocity on the
+// upper boundaries.
 N = 16
 MAX_LEVELS = 2
 
 test {
    coarse_point = 0.3/N, 0.4
+   fine_point = 0.3/(2*N), 0.6
    coarse_point_force = 1.0, 0.25
+   fine_point_force = 0.75, -0.5
 }
 
 VelocityInitialConditions {

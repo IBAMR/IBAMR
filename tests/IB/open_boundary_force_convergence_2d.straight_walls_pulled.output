@@ -1,0 +1,30 @@
+IBHierarchyIntegrator_N32::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator_N32::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+N = 32
+  converged: yes
+  velocity errors: max = 0.000110484, L2 = 1.98241e-05, L1 = 1.47378e-05
+  pressure errors: max = 0.00638064, L2 = 0.000747106, L1 = 0.000241392
+IBRedundantInitializer_N32:  Deallocating initialization data.
+IBHierarchyIntegrator_N64::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator_N64::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+N = 64
+  converged: yes
+  velocity errors: max = 5.43878e-05, L2 = 5.53922e-06, L1 = 3.63998e-06
+  pressure errors: max = 0.00628006, L2 = 0.00037136, L1 = 7.38636e-05
+IBRedundantInitializer_N64:  Deallocating initialization data.
+IBHierarchyIntegrator_N128::initializePatchHierarchy(): tag_buffer = 0
+INSStaggeredHierarchyIntegrator_N128::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+N = 128
+  converged: yes
+  velocity errors: max = 2.69095e-05, L2 = 1.52011e-06, L1 = 9.03969e-07
+  pressure errors: max = 0.00625431, L2 = 0.000185371, L1 = 2.1824e-05
+IBRedundantInitializer_N128:  Deallocating initialization data.
+Observed order from N = 32 to 64
+  velocity: max = 1.022, L2 = 1.84, L1 = 2.018
+  pressure: max = 0.02292, L2 = 1.008, L1 = 1.708
+Observed order from N = 64 to 128
+  velocity: max = 1.015, L2 = 1.866, L1 = 2.01
+  pressure: max = 0.005927, L2 = 1.002, L1 = 1.759

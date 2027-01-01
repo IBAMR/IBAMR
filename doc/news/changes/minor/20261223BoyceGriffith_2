@@ -1,0 +1,3 @@
+Fixed: IBAMR::INSStaggeredPhysicalBoundaryOperatorDivergenceFree now doubles the spread normal force at boundary faces with TRACTION or PSEUDO_TRACTION conditions, where the momentum equation has half the control volume of a cell. Previously, IB points near open boundaries passed too little force to the fluid: with BSPLINE_3, 25% less for a point half a cell from the boundary.
+<br>
+(Boyce Griffith, 2026/12/23)

@@ -135,10 +135,11 @@ generate_ib_points(const unsigned int& /*strct_num*/,
     return;
 } // generate_ib_points
 
-// One IB point on the coarsest level, for check_composite_spread_total().
+// One IB point on the coarsest level and one on the finest level, for check_composite_spread_total().
 struct CompositePointParameters
 {
-    IBTK::Point coarse_point;
+    int finest_ln = 0;
+    IBTK::Point coarse_point, fine_point;
 };
 
 void
@@ -151,6 +152,7 @@ generate_composite_points(const unsigned int& /*strct_num*/,
     const CompositePointParameters& params = *static_cast<const CompositePointParameters*>(ctx);
     vertex_posn.clear();
     if (ln == 0) vertex_posn.push_back(params.coarse_point);
+    if (ln == params.finest_ln) vertex_posn.push_back(params.fine_point);
     num_vertices = static_cast<int>(vertex_posn.size());
     return;
 } // generate_composite_points
@@ -218,8 +220,9 @@ shift_ib_points(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
 } // shift_ib_points
 
 // Check (F, J u) = (S F, u). The Eulerian inner product is the sum over the degrees of freedom, each counted once,
-// weighted by the cell volume. The side-centered velocity of the fluid solver has homogeneous velocity boundary
-// conditions. The node-centered field is zero beyond the physical boundaries.
+// weighted by the cell volume, or by half of it at the side-centered faces on a physical boundary. The side-centered
+// velocity of the fluid solver has homogeneous velocity boundary conditions. The node-centered field is zero beyond the
+// physical boundaries.
 void
 check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                                       Pointer<INSHierarchyIntegrator> ins_integrator,
@@ -397,7 +400,11 @@ check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierar
                 const bool on_upper_face = b()(axis) == patch_box.upper(axis) + 1;
                 const bool shared = (on_lower_face && !pgeom->getTouchesRegularBoundary(axis, 0)) ||
                                     (on_upper_face && !pgeom->getTouchesRegularBoundary(axis, 1));
-                const double weight = shared ? 0.5 * cell_volume : cell_volume;
+                // The momentum equation of a face on a physical boundary has half the control volume of a cell. The
+                // velocity is zero at the faces where the normal velocity is prescribed.
+                const bool physical = (on_lower_face && pgeom->getTouchesRegularBoundary(axis, 0)) ||
+                                      (on_upper_face && pgeom->getTouchesRegularBoundary(axis, 1));
+                const double weight = (shared || physical) ? 0.5 * cell_volume : cell_volume;
                 SF_dot_u += weight * f_data->getArrayData(axis)(b(), 0) * u_data->getArrayData(axis)(b(), 0);
             }
         }
@@ -565,18 +572,24 @@ main(int argc, char* argv[])
         Pointer<IBRedundantInitializer> ib_initializer = new IBRedundantInitializer(
             "IBRedundantInitializer", app_initializer->getComponentDatabase("IBRedundantInitializer"));
         Pointer<IBStandardForceGen> ib_force_fcn = new IBStandardForceGen();
-        // With coarse_point, an IB point on the coarsest level carries a uniform force, and the test prints the
-        // composite total of the spread force instead of the adjoint check.
+        // With coarse_point, one IB point on the coarsest level and one on the finest level carry uniform forces, and
+        // the test prints the composite total of the spread force instead of the adjoint check.
         const bool check_composite_total = test_db->keyExists("coarse_point");
-        CompositePointParameters composite_point_params;
+        CompositePointParameters composite_point_params{ ib_point_params.finest_ln, {}, {} };
         IBTK::Vector applied_total = IBTK::Vector::Zero();
         if (check_composite_total)
         {
             test_db->getDoubleArray("coarse_point", composite_point_params.coarse_point.data(), NDIM);
-            test_db->getDoubleArray("coarse_point_force", applied_total.data(), NDIM);
+            test_db->getDoubleArray("fine_point", composite_point_params.fine_point.data(), NDIM);
+            IBTK::Vector coarse_force, fine_force;
+            test_db->getDoubleArray("coarse_point_force", coarse_force.data(), NDIM);
+            test_db->getDoubleArray("fine_point_force", fine_force.data(), NDIM);
+            applied_total = coarse_force + fine_force;
             ib_initializer->setStructureNamesOnLevel(0, { "coarse_point" });
+            ib_initializer->setStructureNamesOnLevel(composite_point_params.finest_ln, { "fine_point" });
             ib_initializer->registerInitStructureFunction(generate_composite_points, &composite_point_params);
-            ib_force_fcn->setUniformBodyForce(applied_total, 0, 0);
+            ib_force_fcn->setUniformBodyForce(coarse_force, 0, 0);
+            ib_force_fcn->setUniformBodyForce(fine_force, 0, composite_point_params.finest_ln);
         }
         else
         {
