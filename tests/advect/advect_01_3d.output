@@ -6,7 +6,7 @@ solving the advection equation in CONSERVATIVE form.
 Computing error norms.
 
 Error in Q at time 1:
-  L1-norm:  0.6461747487
-  L2-norm:  1.81434767
-  max-norm: 14.01399331
+  L1-norm:  0.04019047875
+  L2-norm:  0.08803173677
+  max-norm: 0.7884058417
 +++++++++++++++++++++++++++++++++++++++++++++++++++

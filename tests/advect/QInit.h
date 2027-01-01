@@ -96,7 +96,7 @@ public:
     void setDataOnPatch(const int data_idx,
                         SAMRAI::tbox::Pointer<Variable<NDIM>> /*var*/,
                         SAMRAI::tbox::Pointer<Patch<NDIM>> patch,
-                        const double data_time,
+                        const double /*data_time*/,
                         const bool /*initial_time*/,
                         SAMRAI::tbox::Pointer<PatchLevel<NDIM>> /*level*/)
     {
@@ -113,7 +113,6 @@ public:
 
         double r_squared;
         IBTK::VectorNd X;
-        const double t = data_time;
 
         Q_data->fillAll(0.0);
 
@@ -122,8 +121,9 @@ public:
             for (SAMRAI::pdat::CellIterator<NDIM> ic(patch_box); ic; ic++)
             {
                 const SAMRAI::hier::Index<NDIM>& i = ic();
-                // NOTE: This assumes the lattice of Gaussians are being advected
-                // and diffused in the unit square.
+                // NOTE: The Gaussians do not move with the flow, so they are the exact
+                // solution only when the flow has carried them through whole periods
+                // of the unit square.
                 std::array<int, NDIM> offset;
                 for (offset[0] = -2; offset[0] <= 2; ++(offset[0]))
                 {
@@ -139,9 +139,8 @@ public:
                                 X[d] = x_lower[d] + dx[d] * (static_cast<double>(i(d) - patch_lower(d)) + 0.5);
                                 r_squared += pow(X[d] - (d_X[d] + static_cast<double>(offset[d])), 2.0);
                             }
-                            (*Q_data)(i) +=
-                                exp(-r_squared / (4.0 * d_gaussian_kappa)) /
-                                pow(4.0 * M_PI * d_gaussian_kappa * (1.0 + t), 0.5 * static_cast<double>(NDIM));
+                            (*Q_data)(i) += exp(-r_squared / (4.0 * d_gaussian_kappa)) /
+                                            pow(4.0 * M_PI * d_gaussian_kappa, 0.5 * static_cast<double>(NDIM));
 #if (NDIM > 2)
                         }
 #endif

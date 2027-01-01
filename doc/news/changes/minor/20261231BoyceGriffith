@@ -1,0 +1,3 @@
+Fixed: The reference solution of examples/advect no longer decreases with time as if the advected quantity diffused, so the errors that the example prints are correct when the flow has returned the initial data to its starting point.
+<br>
+(Boyce Griffith, 2026/12/31)
