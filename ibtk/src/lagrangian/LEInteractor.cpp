@@ -2113,6 +2113,23 @@ LEInteractor::getMinimumGhostWidth(const std::string& kernel_fcn)
     return static_cast<int>(floor(0.5 * getStencilSize(kernel_fcn))) + 1;
 }
 
+int
+LEInteractor::getMinimumIndexGhostWidth(const std::string& kernel_fcn)
+{
+    const int min_ghosts = getMinimumGhostWidth(kernel_fcn);
+    switch (string_to_kernel(kernel_fcn))
+    {
+    case PIECEWISE_CONSTANT:
+    case COMPOSITE_BSPLINE_45:
+    case COMPOSITE_BSPLINE_54:
+        return min_ghosts + 1;
+    case USER_DEFINED:
+        return getStencilSize(kernel_fcn) % 2 == 1 ? min_ghosts + 1 : min_ghosts;
+    default:
+        return min_ghosts;
+    }
+}
+
 template <class T>
 void
 LEInteractor::interpolate(Pointer<LData> Q_data,
