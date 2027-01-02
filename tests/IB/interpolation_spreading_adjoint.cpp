@@ -27,6 +27,7 @@
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 
 #include <ibtk/AppInitializer.h>
+#include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/LData.h>
@@ -42,6 +43,7 @@
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
 #include <CellVariable.h>
+#include <HierarchySideDataOpsReal.h>
 #include <LoadBalancer.h>
 #include <NodeData.h>
 #include <NodeGeometry.h>
@@ -51,7 +53,9 @@
 #include <RefineSchedule.h>
 #include <SideData.h>
 #include <SideGeometry.h>
+#include <SideIndex.h>
 #include <StandardTagAndInitialize.h>
+#include <VariableDatabase.h>
 
 #include <array>
 #include <cmath>
@@ -130,6 +134,26 @@ generate_ib_points(const unsigned int& /*strct_num*/,
     num_vertices = static_cast<int>(vertex_posn.size());
     return;
 } // generate_ib_points
+
+// One IB point on the coarsest level, for check_composite_spread_total().
+struct CompositePointParameters
+{
+    IBTK::Point coarse_point;
+};
+
+void
+generate_composite_points(const unsigned int& /*strct_num*/,
+                          const int& ln,
+                          int& num_vertices,
+                          std::vector<IBTK::Point>& vertex_posn,
+                          void* ctx)
+{
+    const CompositePointParameters& params = *static_cast<const CompositePointParameters*>(ctx);
+    vertex_posn.clear();
+    if (ln == 0) vertex_posn.push_back(params.coarse_point);
+    num_vertices = static_cast<int>(vertex_posn.size());
+    return;
+} // generate_composite_points
 
 // Move each IB point by the given number of grid cells along each axis toward the center of the domain, without
 // assigning the IB points to patches again, as when IB points move between regrids. Update the ghost values.
@@ -391,6 +415,78 @@ check_interpolation_spreading_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierar
     pout << std::setprecision(12) << "(F, J u) = " << F_dot_Ju << '\n' << "(S F, u) = " << SF_dot_u << '\n';
     return;
 } // check_interpolation_spreading_adjoint
+
+// IBMethod with access to the prolongation schedules of the IB integrator.
+class IBMethodWithProlongSchedules : public IBMethod
+{
+public:
+    using IBMethod::IBMethod;
+    using IBStrategy::getProlongRefineSchedules;
+};
+
+// Spread the forces of the IB points on all levels with the prolongation of the IB integrator, and print the composite
+// total of the spread force next to its total on level 0 and the applied total. The side weights of HierarchyMathOps
+// count each face once, skip the faces covered by a finer level, and give a face on a physical boundary half a cell
+// volume, the control volume of its momentum equation. The IB points must lie away from the coarse-fine interfaces.
+void
+check_composite_spread_total(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
+                             Pointer<INSHierarchyIntegrator> ins_integrator,
+                             Pointer<IBHierarchyIntegrator> ib_integrator,
+                             Pointer<IBMethodWithProlongSchedules> ib_method_ops,
+                             const IBTK::Vector& applied_total)
+{
+    const double time = ib_integrator->getIntegratorTime();
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    const int f_idx = var_db->mapVariableAndContextToIndex(ins_integrator->getBodyForceVariable(),
+                                                           var_db->getContext(ib_integrator->getName() + "::IB"));
+    HierarchySideDataOpsReal<NDIM, double> f_ops(patch_hierarchy);
+    f_ops.setToScalar(f_idx, 0.0, /*interior_only*/ false);
+    ib_method_ops->computeLagrangianForce(time);
+    ib_method_ops->spreadForce(f_idx,
+                               ib_integrator->getVelocityPhysBdryOp(),
+                               ib_method_ops->getProlongRefineSchedules(ib_integrator->getName() + "::f"),
+                               time);
+
+    const auto total = [&](const std::string& name, const int finest_ln)
+    {
+        HierarchyMathOps hier_math_ops(name, patch_hierarchy, 0, finest_ln);
+        const int wgt_idx = hier_math_ops.getSideWeightPatchDescriptorIndex();
+        IBTK::Vector sum = IBTK::Vector::Zero();
+        for (int ln = 0; ln <= finest_ln; ++ln)
+        {
+            Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
+            for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+            {
+                Pointer<Patch<NDIM>> patch = level->getPatch(p());
+                Pointer<SideData<NDIM, double>> f_data = patch->getPatchData(f_idx);
+                Pointer<SideData<NDIM, double>> wgt_data = patch->getPatchData(wgt_idx);
+                for (unsigned int axis = 0; axis < NDIM; ++axis)
+                {
+                    for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch->getBox(), axis)); b; b++)
+                    {
+                        const SideIndex<NDIM> i(b(), axis, SideIndex<NDIM>::Lower);
+                        sum[axis] += (*wgt_data)(i) * (*f_data)(i);
+                    }
+                }
+            }
+        }
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            sum[d] = IBTK_MPI::sumReduction(sum[d]);
+        }
+        return sum;
+    };
+    const int finest_ln = patch_hierarchy->getFinestLevelNumber();
+    const IBTK::Vector composite_total = total("composite_spread_total", finest_ln);
+    const IBTK::Vector level_0_total = total("level_0_spread_total", 0);
+    pout << std::setprecision(12);
+    for (unsigned int d = 0; d < NDIM; ++d)
+    {
+        pout << "component " << d << ": composite total of the spread force = " << composite_total[d]
+             << ", total on level 0 = " << level_0_total[d] << ", applied total = " << applied_total[d] << '\n';
+    }
+    return;
+} // check_composite_spread_total
 } // namespace
 
 int
@@ -437,7 +533,8 @@ main(int argc, char* argv[])
                 "INSStaggeredHierarchyIntegrator",
                 app_initializer->getComponentDatabase("INSStaggeredHierarchyIntegrator"));
         }
-        Pointer<IBMethod> ib_method_ops = new IBMethod("IBMethod", app_initializer->getComponentDatabase("IBMethod"));
+        Pointer<IBMethodWithProlongSchedules> ib_method_ops =
+            new IBMethodWithProlongSchedules("IBMethod", app_initializer->getComponentDatabase("IBMethod"));
         Pointer<IBHierarchyIntegrator> ib_integrator =
             new IBExplicitHierarchyIntegrator("IBHierarchyIntegrator",
                                               app_initializer->getComponentDatabase("IBHierarchyIntegrator"),
@@ -467,10 +564,27 @@ main(int argc, char* argv[])
         }
         Pointer<IBRedundantInitializer> ib_initializer = new IBRedundantInitializer(
             "IBRedundantInitializer", app_initializer->getComponentDatabase("IBRedundantInitializer"));
-        ib_initializer->setStructureNamesOnLevel(ib_point_params.finest_ln, { "ib_points" });
-        ib_initializer->registerInitStructureFunction(generate_ib_points, &ib_point_params);
+        Pointer<IBStandardForceGen> ib_force_fcn = new IBStandardForceGen();
+        // With coarse_point, an IB point on the coarsest level carries a uniform force, and the test prints the
+        // composite total of the spread force instead of the adjoint check.
+        const bool check_composite_total = test_db->keyExists("coarse_point");
+        CompositePointParameters composite_point_params;
+        IBTK::Vector applied_total = IBTK::Vector::Zero();
+        if (check_composite_total)
+        {
+            test_db->getDoubleArray("coarse_point", composite_point_params.coarse_point.data(), NDIM);
+            test_db->getDoubleArray("coarse_point_force", applied_total.data(), NDIM);
+            ib_initializer->setStructureNamesOnLevel(0, { "coarse_point" });
+            ib_initializer->registerInitStructureFunction(generate_composite_points, &composite_point_params);
+            ib_force_fcn->setUniformBodyForce(applied_total, 0, 0);
+        }
+        else
+        {
+            ib_initializer->setStructureNamesOnLevel(ib_point_params.finest_ln, { "ib_points" });
+            ib_initializer->registerInitStructureFunction(generate_ib_points, &ib_point_params);
+        }
         ib_method_ops->registerLInitStrategy(ib_initializer);
-        ib_method_ops->registerIBLagrangianForceFunction(new IBStandardForceGen());
+        ib_method_ops->registerIBLagrangianForceFunction(ib_force_fcn);
 
         Pointer<CartGridFunction> u_init = new muParserCartGridFunction(
             "u_init", app_initializer->getComponentDatabase("VelocityInitialConditions"), grid_geometry);
@@ -497,24 +611,31 @@ main(int argc, char* argv[])
         const double current_time = ib_integrator->getIntegratorTime();
         ib_integrator->preprocessIntegrateHierarchy(
             current_time, current_time + ib_integrator->getMaximumTimeStepSize(), 1);
-        const double ib_point_displacement = test_db->getDouble("ib_point_displacement");
-        if (!(std::abs(ib_point_displacement) < 1.0))
+        if (check_composite_total)
         {
-            TBOX_ERROR("main():\n  ib_point_displacement = " << ib_point_displacement
-                                                             << " must be less than one grid cell in magnitude\n");
+            check_composite_spread_total(patch_hierarchy, ins_integrator, ib_integrator, ib_method_ops, applied_total);
         }
-        displace_ib_points(patch_hierarchy, ib_method_ops, ib_point_displacement);
-        std::array<double, NDIM> ib_point_shift{};
-        if (test_db->keyExists("ib_point_shift"))
+        else
         {
-            test_db->getDoubleArray("ib_point_shift", ib_point_shift.data(), NDIM);
+            const double ib_point_displacement = test_db->getDouble("ib_point_displacement");
+            if (!(std::abs(ib_point_displacement) < 1.0))
+            {
+                TBOX_ERROR("main():\n  ib_point_displacement = " << ib_point_displacement
+                                                                 << " must be less than one grid cell in magnitude\n");
+            }
+            displace_ib_points(patch_hierarchy, ib_method_ops, ib_point_displacement);
+            std::array<double, NDIM> ib_point_shift{};
+            if (test_db->keyExists("ib_point_shift"))
+            {
+                test_db->getDoubleArray("ib_point_shift", ib_point_shift.data(), NDIM);
+            }
+            shift_ib_points(patch_hierarchy, ib_method_ops, ib_point_shift);
+            check_interpolation_spreading_adjoint(patch_hierarchy,
+                                                  ins_integrator,
+                                                  ib_integrator,
+                                                  ib_method_ops,
+                                                  u_bc_coefs,
+                                                  test_db->getString("data_centering") == "NODE");
         }
-        shift_ib_points(patch_hierarchy, ib_method_ops, ib_point_shift);
-        check_interpolation_spreading_adjoint(patch_hierarchy,
-                                              ins_integrator,
-                                              ib_integrator,
-                                              ib_method_ops,
-                                              u_bc_coefs,
-                                              test_db->getString("data_centering") == "NODE");
     }
 } // main
