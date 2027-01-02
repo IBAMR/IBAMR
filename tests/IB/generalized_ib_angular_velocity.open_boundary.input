@@ -1,0 +1,137 @@
+// The velocity u = (0, 0, sin(pi x/2) (1 + sin(2 pi y)/2)) is divergence free, zero at the closed boundary x = 0,
+// traction free at the TRACTION boundary x = 1, and periodic in y and z. Its angular velocity at y = 0.5 is
+// W = (-(pi/2) sin(pi x/2), -(pi/4) cos(pi x/2), 0). The points lie on y = z = 0.5 at x = (k + 1/2)/32, k = 16, ..., 31,
+// the half of the domain next to the TRACTION boundary. With the torque N = (1, 1, 0) of each point, (N, W) and (f, u)
+// approximate the sum of N . W over the points, -27.3165. (f, u) is only first-order accurate here, because the
+// normal component of spread data is not doubled on the faces at the TRACTION boundary, which have half the control
+// volume.
+N = 16
+MAX_LEVELS = 1
+
+test {
+   positions = 0.515625,0.5,0.5, 0.546875,0.5,0.5, 0.578125,0.5,0.5, 0.609375,0.5,0.5, 0.640625,0.5,0.5, 0.671875,0.5,0.5, 0.703125,0.5,0.5, 0.734375,0.5,0.5, 0.765625,0.5,0.5, 0.796875,0.5,0.5, 0.828125,0.5,0.5, 0.859375,0.5,0.5, 0.890625,0.5,0.5, 0.921875,0.5,0.5, 0.953125,0.5,0.5, 0.984375,0.5,0.5
+   torque    = 1.0,1.0,0.0
+}
+
+VelocityInitialConditions {
+   function_0 = "0.0"
+   function_1 = "0.0"
+   function_2 = "sin(0.5*PI*X_0)*(1.0 + 0.5*sin(2.0*PI*X_1))"
+}
+
+VelocityBcCoefs_0 {
+   acoef_function_0 = "1.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+   acoef_function_4 = "1.0"
+   acoef_function_5 = "1.0"
+   bcoef_function_0 = "0.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+   bcoef_function_4 = "0.0"
+   bcoef_function_5 = "0.0"
+   gcoef_function_0 = "0.0"
+   gcoef_function_1 = "0.0"
+   gcoef_function_2 = "0.0"
+   gcoef_function_3 = "0.0"
+   gcoef_function_4 = "0.0"
+   gcoef_function_5 = "0.0"
+}
+
+VelocityBcCoefs_1 {
+   acoef_function_0 = "1.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+   acoef_function_4 = "1.0"
+   acoef_function_5 = "1.0"
+   bcoef_function_0 = "0.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+   bcoef_function_4 = "0.0"
+   bcoef_function_5 = "0.0"
+   gcoef_function_0 = "0.0"
+   gcoef_function_1 = "0.0"
+   gcoef_function_2 = "0.0"
+   gcoef_function_3 = "0.0"
+   gcoef_function_4 = "0.0"
+   gcoef_function_5 = "0.0"
+}
+
+VelocityBcCoefs_2 {
+   acoef_function_0 = "1.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+   acoef_function_4 = "1.0"
+   acoef_function_5 = "1.0"
+   bcoef_function_0 = "0.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+   bcoef_function_4 = "0.0"
+   bcoef_function_5 = "0.0"
+   gcoef_function_0 = "0.0"
+   gcoef_function_1 = "0.0"
+   gcoef_function_2 = "0.0"
+   gcoef_function_3 = "0.0"
+   gcoef_function_4 = "0.0"
+   gcoef_function_5 = "0.0"
+}
+
+IBHierarchyIntegrator {
+   start_time = 0.0
+   end_time   = 0.01
+   dt_max     = 0.01
+}
+
+GeneralizedIBMethod {
+   delta_fcn = "IB_4"
+}
+
+IBRedundantInitializer {
+   max_levels = MAX_LEVELS
+}
+
+INSStaggeredHierarchyIntegrator {
+   mu               = 1.0
+   rho              = 1.0
+   start_time       = 0.0
+   end_time         = 0.01
+   dt_max           = 0.01
+   traction_bc_type = "TRACTION"
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes = [ (0,0,0),(N - 1,N - 1,N - 1) ]
+   x_lo = 0,0,0
+   x_up = 1,1,1
+   periodic_dimension = 0,1,1
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   largest_patch_size {
+      level_0 = 32,32,32
+   }
+   smallest_patch_size {
+      level_0 = 8,8,8
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}

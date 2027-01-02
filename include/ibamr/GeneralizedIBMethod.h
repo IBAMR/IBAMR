@@ -27,8 +27,10 @@
 
 #include <tbox/Pointer.h>
 
+#include <LocationIndexRobinBcCoefs.h>
 #include <Variable.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -270,6 +272,12 @@ private:
      * members.
      */
     void getFromRestart();
+
+    /*!
+     * Homogeneous boundary conditions of the components of the torque density, for the ghost values that its curl reads
+     * at physical boundaries.
+     */
+    std::vector<std::unique_ptr<SAMRAI::solv::LocationIndexRobinBcCoefs<NDIM>>> d_n_bc_coefs;
 };
 } // namespace IBAMR
 
