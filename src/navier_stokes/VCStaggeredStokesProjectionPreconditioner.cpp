@@ -61,19 +61,6 @@ namespace
 // Number of ghosts cells used for each variable quantity.
 static const int CELLG = 1;
 
-// Types of refining and coarsening to perform prior to setting coarse-fine
-// boundary and physical boundary ghost cell values.
-static const std::string DATA_REFINE_TYPE = "NONE";
-static const bool USE_CF_INTERPOLATION = true;
-static const std::string DATA_COARSEN_TYPE = "CUBIC_COARSEN";
-
-// Type of extrapolation to use at physical boundaries.
-static const std::string BDRY_EXTRAP_TYPE = "LINEAR";
-
-// Whether to enforce consistent interpolated values at Type 2 coarse-fine
-// interface ghost cells.
-static const bool CONSISTENT_TYPE_2_BDRY = false;
-
 // Timers.
 static Timer* t_solve_system;
 static Timer* t_initialize_solver_state;
@@ -84,10 +71,13 @@ static Timer* t_deallocate_solver_state;
 
 VCStaggeredStokesProjectionPreconditioner::VCStaggeredStokesProjectionPreconditioner(
     const std::string& object_name,
-    Pointer<Database> /*input_db*/,
+    Pointer<Database> input_db,
     const std::string& /*default_options_prefix*/)
-    : StaggeredStokesBlockPreconditioner(/*needs_velocity_solver*/ true,
-                                         /*needs_pressure_solver*/ true),
+    : StaggeredStokesBlockPreconditioner(
+          /*needs_velocity_solver*/ input_db ?
+              (input_db->keyExists("skip_velocity_solve") ? !input_db->getBool("skip_velocity_solve") : true) :
+              true,
+          /*needs_pressure_solver*/ true),
       d_Phi_bdry_fill_op(nullptr),
       d_no_fill_op(nullptr),
       d_Phi_var(nullptr),
@@ -97,6 +87,33 @@ VCStaggeredStokesProjectionPreconditioner::VCStaggeredStokesProjectionPreconditi
       d_velocity_D_cc_idx(-1)
 {
     GeneralSolver::init(object_name, /*homogeneous_bc*/ true);
+
+    if (input_db)
+    {
+        if (input_db->isString("Phi_data_refine_type"))
+        {
+            d_Phi_data_refine_type = input_db->getString("Phi_data_refine_type");
+        }
+        if (input_db->isBool("Phi_use_cf_interpolation"))
+        {
+            d_Phi_use_cf_interpolation = input_db->getBool("Phi_use_cf_interpolation");
+        }
+        if (input_db->isString("Phi_data_coarsen_type"))
+        {
+            d_Phi_data_coarsen_type = input_db->getString("Phi_data_coarsen_type");
+        }
+        if (input_db->isString("Phi_bdry_extrap_type"))
+        {
+            d_Phi_bdry_extrap_type = input_db->getString("Phi_bdry_extrap_type");
+        }
+        if (input_db->getBoolWithDefault("Phi_use_consistent_type_2_bdry", false))
+        {
+            IBTK_DO_ONCE(TBOX_WARNING(d_object_name
+                                      << "::VCStaggeredStokesProjectionPreconditioner():\n"
+                                      << "  the input key Phi_use_consistent_type_2_bdry is TRUE, which has no effect\n"
+                                      << "  remove it\n"));
+        }
+    }
 
     // Present implementation requires zero initial guess and can perform only
     // one iteration.
@@ -222,10 +239,32 @@ VCStaggeredStokesProjectionPreconditioner::solveSystem(SAMRAIVectorReal<NDIM, do
     // U^* := inv(rho/dt - K*L_mu) F_U
     //
     // An approximate Helmholtz solver is used.
-    d_velocity_solver->setHomogeneousBc(true);
-    auto p_velocity_solver = dynamic_cast<LinearSolver*>(d_velocity_solver.getPointer());
-    if (p_velocity_solver) p_velocity_solver->setInitialGuessNonzero(false);
-    d_velocity_solver->solveSystem(*U_vec, *F_U_vec);
+    if (d_needs_velocity_solver)
+    {
+        d_velocity_solver->setHomogeneousBc(true);
+        auto p_velocity_solver = dynamic_cast<LinearSolver*>(d_velocity_solver.getPointer());
+        if (p_velocity_solver)
+        {
+            p_velocity_solver->setInitialGuessNonzero(false);
+        }
+        d_velocity_solver->solveSystem(*U_vec, *F_U_vec);
+    }
+    else
+    {
+        TBOX_ASSERT(!d_U_problem_coefs.cIsZero());
+        if (d_U_problem_coefs.cIsConstant())
+        {
+            d_velocity_data_ops->scale(U_vec->getComponentDescriptorIndex(0),
+                                       1.0 / d_U_problem_coefs.getCConstant(),
+                                       F_U_vec->getComponentDescriptorIndex(0));
+        }
+        else
+        {
+            d_velocity_data_ops->divide(U_vec->getComponentDescriptorIndex(0),
+                                        F_U_vec->getComponentDescriptorIndex(0),
+                                        d_U_problem_coefs.getCPatchDataId());
+        }
+    }
 
     // (2) Solve the pressure sub-problem.
     //
@@ -334,7 +373,7 @@ VCStaggeredStokesProjectionPreconditioner::solveSystem(SAMRAIVectorReal<NDIM, do
         }
         else
         {
-            const double coef_idx = d_P_problem_coefs.getDPatchDataId();
+            const int coef_idx = d_P_problem_coefs.getDPatchDataId();
             d_hier_math_ops->grad(U_idx,
                                   U_sc_var,
                                   /*cf_bdry_synch*/ true,
@@ -376,18 +415,42 @@ VCStaggeredStokesProjectionPreconditioner::initializeSolverState(const SAMRAIVec
 
     if (d_is_initialized) deallocateSolverState();
 
+    // Skipping the velocity solve divides by C, which is zero in a steady Stokes problem.
+    if (!d_needs_velocity_solver &&
+        (d_U_problem_coefs.cIsZero() || (d_U_problem_coefs.cIsConstant() && d_U_problem_coefs.getCConstant() == 0.0)))
+    {
+        TBOX_ERROR(d_object_name << "::initializeSolverState():\n"
+                                 << "  skip_velocity_solve = TRUE requires a nonzero C coefficient\n"
+                                 << "  the velocity equations are steady, so set skip_velocity_solve = FALSE\n");
+    }
+
     // Parent class initialization.
     StaggeredStokesBlockPreconditioner::initializeSolverState(x, b);
+
+    // Skipping the velocity solve divides by the patch data of a variable C, which must not be zero.
+    if (!d_needs_velocity_solver && d_U_problem_coefs.cIsVariable())
+    {
+        const int C_idx = d_U_problem_coefs.getCPatchDataId();
+        const double C_min = d_velocity_data_ops->min(C_idx);
+        const double C_max = d_velocity_data_ops->max(C_idx);
+        if (C_min <= 0.0 && C_max >= 0.0)
+        {
+            TBOX_ERROR(d_object_name << "::initializeSolverState():\n"
+                                     << "  skip_velocity_solve = TRUE requires a nonzero C coefficient\n"
+                                     << "  the C coefficient ranges from " << C_min << " to " << C_max
+                                     << ", so set skip_velocity_solve = FALSE\n");
+        }
+    }
 
     // Setup hierarchy operators.
     Pointer<VariableFillPattern<NDIM>> fill_pattern = new CellNoCornersFillPattern(CELLG, /*overwrite_interior*/ false);
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
     InterpolationTransactionComponent P_scratch_component(d_Phi_scratch_idx,
-                                                          DATA_REFINE_TYPE,
-                                                          USE_CF_INTERPOLATION,
-                                                          DATA_COARSEN_TYPE,
-                                                          BDRY_EXTRAP_TYPE,
-                                                          CONSISTENT_TYPE_2_BDRY,
+                                                          d_Phi_data_refine_type,
+                                                          d_Phi_use_cf_interpolation,
+                                                          d_Phi_data_coarsen_type,
+                                                          d_Phi_bdry_extrap_type,
+                                                          /*consistent_type_2_bdry*/ false,
                                                           d_P_bc_coef,
                                                           fill_pattern);
     d_Phi_bdry_fill_op = new HierarchyGhostCellInterpolation();
