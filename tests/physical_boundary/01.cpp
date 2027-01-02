@@ -23,6 +23,7 @@
 #include <CartesianGridGeometry.h>
 #include <GriddingAlgorithm.h>
 #include <LoadBalancer.h>
+#include <SideGeometry.h>
 #include <StandardTagAndInitialize.h>
 
 // Headers for application-specific algorithm/data structure objects
@@ -35,6 +36,12 @@
 #include <ibtk/muParserRobinBcCoefs.h>
 
 #include <tbox/Array.h>
+
+#include <cmath>
+#include <cstddef>
+#include <iomanip>
+#include <utility>
+#include <vector>
 
 #include "../tests.h"
 
@@ -77,6 +84,150 @@ quadratic_mixed_f(const double* const x)
     }
     return val;
 }
+
+// The arrays of the components of the data, each with the box of its values in the patch.
+std::vector<std::pair<ArrayData<NDIM, double>*, Box<NDIM>>>
+component_arrays(CellData<NDIM, double>& data, const Box<NDIM>& patch_box)
+{
+    return { { &data.getArrayData(), patch_box } };
+} // component_arrays
+
+std::vector<std::pair<ArrayData<NDIM, double>*, Box<NDIM>>>
+component_arrays(SideData<NDIM, double>& data, const Box<NDIM>& patch_box)
+{
+    std::vector<std::pair<ArrayData<NDIM, double>*, Box<NDIM>>> arrays;
+    for (unsigned int axis = 0; axis < NDIM; ++axis)
+    {
+        arrays.emplace_back(&data.getArrayData(axis), SideGeometry<NDIM>::toSideBox(patch_box, axis));
+    }
+    return arrays;
+} // component_arrays
+
+// Check that the accumulation is the transpose of the fill: (f, E u) = (E^T f, u), in which E is the fill with
+// homogeneous conditions, u vanishes outside the patch, and f is nonzero everywhere. If zero_dirichlet_faces is true, u
+// also vanishes at Dirichlet boundary faces.
+template <class DataType>
+void
+check_transpose(Patch<NDIM>& patch,
+                const int u_idx,
+                const int f_idx,
+                RobinPhysBdryPatchStrategy& homogeneous_bdry_op,
+                const bool zero_dirichlet_faces)
+{
+    Pointer<DataType> u_data = patch.getPatchData(u_idx);
+    Pointer<DataType> f_data = patch.getPatchData(f_idx);
+    const auto u_arrays = component_arrays(*u_data, patch.getBox());
+    const auto f_arrays = component_arrays(*f_data, patch.getBox());
+    // Call fcn(u, f, i, d, phase, is_interior) for each value of the data.
+    const auto for_each_value = [&](const auto& fcn)
+    {
+        for (std::size_t c = 0; c < u_arrays.size(); ++c)
+        {
+            for (Box<NDIM>::Iterator b(u_arrays[c].first->getBox()); b; b++)
+            {
+                for (int d = 0; d < u_data->getDepth(); ++d)
+                {
+                    double phase = 0.5 * c + 0.3 * d;
+                    for (unsigned int k = 0; k < NDIM; ++k)
+                    {
+                        phase += (0.7 + 0.6 * k) * b()(k);
+                    }
+                    fcn(*u_arrays[c].first, *f_arrays[c].first, b(), d, phase, u_arrays[c].second.contains(b()));
+                }
+            }
+        }
+    };
+
+    // If zero_dirichlet_faces is true, a first fill zeroes the values at Dirichlet boundary faces. The second fill uses
+    // only the values in the patch.
+    for_each_value(
+        [](ArrayData<NDIM, double>& u,
+           ArrayData<NDIM, double>& f,
+           const hier::Index<NDIM>& i,
+           const int d,
+           const double phase,
+           const bool is_interior)
+        {
+            u(i, d) = is_interior ? std::sin(phase) : 0.0;
+            f(i, d) = std::cos(phase);
+        });
+    homogeneous_bdry_op.setPatchDataIndex(u_idx);
+    if (zero_dirichlet_faces)
+    {
+        homogeneous_bdry_op.setPhysicalBoundaryConditions(patch, 0.0, u_data->getGhostCellWidth());
+    }
+    // The second fill computes E u in place and sets the Dirichlet boundary faces, which lie in the patch, to zero, so
+    // (E^T f, u) uses a copy of the values in the patch from before that fill.
+    std::vector<double> u_interior;
+    for_each_value(
+        [&](ArrayData<NDIM, double>& u,
+            ArrayData<NDIM, double>& /*f*/,
+            const hier::Index<NDIM>& i,
+            const int d,
+            const double /*phase*/,
+            const bool is_interior)
+        {
+            if (is_interior)
+            {
+                u_interior.push_back(u(i, d));
+            }
+        });
+    for_each_value(
+        [](ArrayData<NDIM, double>& u,
+           ArrayData<NDIM, double>& /*f*/,
+           const hier::Index<NDIM>& i,
+           const int d,
+           const double /*phase*/,
+           const bool is_interior)
+        {
+            if (!is_interior)
+            {
+                u(i, d) = 0.0;
+            }
+        });
+    homogeneous_bdry_op.setPhysicalBoundaryConditions(patch, 0.0, u_data->getGhostCellWidth());
+    double f_dot_Eu = 0.0;
+    double sum_abs_f_u = 0.0;
+    for_each_value(
+        [&](ArrayData<NDIM, double>& u,
+            ArrayData<NDIM, double>& f,
+            const hier::Index<NDIM>& i,
+            const int d,
+            const double /*phase*/,
+            const bool /*is_interior*/)
+        {
+            f_dot_Eu += f(i, d) * u(i, d);
+            sum_abs_f_u += std::abs(f(i, d) * u(i, d));
+        });
+    homogeneous_bdry_op.setPatchDataIndex(f_idx);
+    homogeneous_bdry_op.accumulateFromPhysicalBoundaryData(patch, 0.0, f_data->getGhostCellWidth());
+    double ETf_dot_u = 0.0;
+    std::size_t k = 0;
+    for_each_value(
+        [&](ArrayData<NDIM, double>& /*u*/,
+            ArrayData<NDIM, double>& f,
+            const hier::Index<NDIM>& i,
+            const int d,
+            const double /*phase*/,
+            const bool is_interior)
+        {
+            if (is_interior)
+            {
+                ETf_dot_u += f(i, d) * u_interior[k++];
+            }
+        });
+
+    if (!std::isfinite(f_dot_Eu) || !(std::abs(f_dot_Eu - ETf_dot_u) <= 1.0e-12 * sum_abs_f_u))
+    {
+        TBOX_ERROR("(f, E u) = " << f_dot_Eu << " and (E^T f, u) = " << ETf_dot_u << " differ\n");
+    }
+    const std::ios_base::fmtflags old_flags = pout.flags();
+    const std::streamsize old_precision = pout.precision();
+    pout << std::setprecision(10) << std::fixed << "(f, E u)   = " << f_dot_Eu << '\n'
+         << "(E^T f, u) = " << ETf_dot_u << '\n';
+    pout.flags(old_flags);
+    pout.precision(old_precision);
+} // check_transpose
 
 /*******************************************************************************
  * For each run, the input filename must be given on the command line.  In all *
@@ -156,11 +307,15 @@ main(int argc, char* argv[])
         Pointer<SideVariable<NDIM, double>> s_var = new SideVariable<NDIM, double>("s_v", depth);
         const int c_idx = var_db->registerVariableAndContext(c_var, context, gcw);
         const int s_idx = var_db->registerVariableAndContext(s_var, context, gcw);
+        const int c_f_idx = var_db->registerClonedPatchDataIndex(c_var, c_idx);
+        const int s_f_idx = var_db->registerClonedPatchDataIndex(s_var, s_idx);
         for (int ln = 0; ln <= patch_hierarchy->getFinestLevelNumber(); ++ln)
         {
             Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(ln);
             level->allocatePatchData(c_idx);
             level->allocatePatchData(s_idx);
+            level->allocatePatchData(c_f_idx);
+            level->allocatePatchData(s_f_idx);
             for (PatchLevel<NDIM>::Iterator p(level); p; p++)
             {
                 Pointer<Patch<NDIM>> patch = level->getPatch(p());
@@ -296,6 +451,21 @@ main(int argc, char* argv[])
                 else
                 {
                     pout << "possible errors encountered in extrapolated boundary data.\n";
+                }
+
+                // The check overwrites the data, so it comes after the checks of the filled values.
+                if (var_centering == "CELL")
+                {
+                    CartCellRobinPhysBdryOp homogeneous_bc_fill_op(c_idx, bc_coefs, true, extrap_type);
+                    check_transpose<CellData<NDIM, double>>(*patch, c_idx, c_f_idx, homogeneous_bc_fill_op, false);
+                }
+                else if (var_centering == "SIDE")
+                {
+                    // The transpose of the LINEAR fill sets a Dirichlet boundary face to its weighted ghost values in
+                    // place of zero, so it is checked with u zero there.
+                    CartSideRobinPhysBdryOp homogeneous_bc_fill_op(s_idx, bc_coefs, true, extrap_type);
+                    check_transpose<SideData<NDIM, double>>(
+                        *patch, s_idx, s_f_idx, homogeneous_bc_fill_op, extrap_type == "LINEAR");
                 }
             }
         }

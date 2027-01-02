@@ -1,1 +1,4 @@
-01_2d.side.dirichlet.quadratic.wide_ghost.output
+checking robin bc handling . . .
+boundary data appears to be correct.
+(f, E u)   = -5.7236465739
+(E^T f, u) = -5.7236465739

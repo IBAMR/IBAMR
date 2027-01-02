@@ -735,7 +735,8 @@ c
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     blower1,bupper1,
-     &     dx)
+     &     dx,
+     &     adjoint_op)
 c
       implicit none
 c
@@ -755,6 +756,8 @@ c
       REAL gcoef(blower1:bupper1)
 
       REAL dx(0:NDIM-1)
+
+      INTEGER adjoint_op
 c
 c     Input/Output.
 c
@@ -801,9 +804,15 @@ c
                f_i = den*(1.d0+n)*(4.d0*b-a*h*n*(2.d0+n))
                f_g = den*(4.d0*h*n*(1.d0+n))
                f_i2 = den*(a*h*n*n*n)
-               u_i = U(i_i-sgn*i,j)
-               u_i2 = U(i_i-sgn*(i+1),j)
-               U(i_g+sgn*i,j) = f_i*u_i + f_g*g + f_i2*u_i2
+               if (adjoint_op .eq. 0) then
+                  u_i = U(i_i-sgn*i,j)
+                  u_i2 = U(i_i-sgn*(i+1),j)
+                  U(i_g+sgn*i,j) = f_i*u_i + f_g*g + f_i2*u_i2
+               else
+                  u_g = U(i_g+sgn*i,j)
+                  U(i_i-sgn*i,j) = U(i_i-sgn*i,j) + f_i*u_g
+                  U(i_i-sgn*(i+1),j) = U(i_i-sgn*(i+1),j) + f_i2*u_g
+               endif
             enddo
          enddo
 
@@ -826,7 +835,8 @@ c
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     blower0,bupper0,
-     &     dx)
+     &     dx,
+     &     adjoint_op)
 c
       implicit none
 c
@@ -846,6 +856,8 @@ c
       REAL gcoef(blower0:bupper0)
 
       REAL dx(0:NDIM-1)
+
+      INTEGER adjoint_op
 c
 c     Input/Output.
 c
@@ -892,9 +904,15 @@ c
                f_i = den*(1.d0+n)*(4.d0*b-a*h*n*(2.d0+n))
                f_g = den*4.d0*h*n*(1.d0+n)
                f_i2 = den*a*h*n*n*n
-               u_i = U(i,j_i-sgn*j)
-               u_i2 = U(i,j_i-sgn*(j+1))
-               U(i,j_g+sgn*j) = f_i*u_i + f_g*g + f_i2*u_i2
+               if (adjoint_op .eq. 0) then
+                  u_i = U(i,j_i-sgn*j)
+                  u_i2 = U(i,j_i-sgn*(j+1))
+                  U(i,j_g+sgn*j) = f_i*u_i + f_g*g + f_i2*u_i2
+               else
+                  u_g = U(i,j_g+sgn*j)
+                  U(i,j_i-sgn*j) = U(i,j_i-sgn*j) + f_i*u_g
+                  U(i,j_i-sgn*(j+1)) = U(i,j_i-sgn*(j+1)) + f_i2*u_g
+               endif
             enddo
          enddo
 
@@ -917,7 +935,8 @@ c
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     blower1,bupper1,
-     &     dx)
+     &     dx,
+     &     adjoint_op)
 c
       implicit none
 c
@@ -937,6 +956,8 @@ c
       REAL gcoef(blower1:bupper1)
 
       REAL dx(0:NDIM-1)
+
+      INTEGER adjoint_op
 c
 c     Input/Output.
 c
@@ -980,15 +1001,26 @@ c
             if (b .eq. 0.d0) then
 c     Dirichlet boundary conditions
                u_b = g/a
-               u0(i_b,j) = u_b
+               if (adjoint_op .eq. 0) then
+                  u0(i_b,j) = u_b
+               else
+c     The fill sets the boundary value, so its transpose zeroes it.
+                  u0(i_b,j) = 0.d0
+               endif
                do i = 1,u_gcw
 c     The quadratic through u_b and the two nearest interior faces.
                   f_b = 0.5d0*dble((i+1)*(i+2))
                   f_i = -dble(i*(i+2))
                   f_i2 = 0.5d0*dble(i*(i+1))
-                  u_i = u0(i_b-sgn,j)
-                  u_i2 = u0(i_b-2*sgn,j)
-                  u0(i_b+sgn*i,j) = f_i2*u_i2 + f_i*u_i + f_b*u_b
+                  if (adjoint_op .eq. 0) then
+                     u_i = u0(i_b-sgn,j)
+                     u_i2 = u0(i_b-2*sgn,j)
+                     u0(i_b+sgn*i,j) = f_i2*u_i2 + f_i*u_i + f_b*u_b
+                  else
+                     u_g = u0(i_b+sgn*i,j)
+                     u0(i_b-2*sgn,j) = u0(i_b-2*sgn,j) + f_i2*u_g
+                     u0(i_b-sgn,j) = u0(i_b-sgn,j) + f_i*u_g
+                  endif
                enddo
             else
 c     Robin boundary conditions
@@ -998,8 +1030,14 @@ c     Robin boundary conditions
                   f_i = 1.d0
                   f_b = -a*n*h/b
                   f_g = n*h/b
-                  u_i = u0(i_b-sgn*i,j)
-                  u0(i_b+sgn*i,j) = f_i*u_i + f_b*u_b + f_g*g
+                  if (adjoint_op .eq. 0) then
+                     u_i = u0(i_b-sgn*i,j)
+                     u0(i_b+sgn*i,j) = f_i*u_i + f_b*u_b + f_g*g
+                  else
+                     u_g = u0(i_b+sgn*i,j)
+                     u0(i_b-sgn*i,j) = u0(i_b-sgn*i,j) + f_i*u_g
+                     u0(i_b,j) = u0(i_b,j) + f_b*u_g
+                  endif
                enddo
             endif
          enddo
@@ -1023,7 +1061,8 @@ c
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     blower0,bupper0,
-     &     dx)
+     &     dx,
+     &     adjoint_op)
 c
       implicit none
 c
@@ -1043,6 +1082,8 @@ c
       REAL gcoef(blower0:bupper0)
 
       REAL dx(0:NDIM-1)
+
+      INTEGER adjoint_op
 c
 c     Input/Output.
 c
@@ -1086,15 +1127,26 @@ c
             if (b .eq. 0.d0) then
 c     Dirichlet boundary conditions
                u_b = g/a
-               u1(i,j_b) = u_b
+               if (adjoint_op .eq. 0) then
+                  u1(i,j_b) = u_b
+               else
+c     The fill sets the boundary value, so its transpose zeroes it.
+                  u1(i,j_b) = 0.d0
+               endif
                do j = 1,u_gcw
 c     The quadratic through u_b and the two nearest interior faces.
                   f_b = 0.5d0*dble((j+1)*(j+2))
                   f_i = -dble(j*(j+2))
                   f_i2 = 0.5d0*dble(j*(j+1))
-                  u_i = u1(i,j_b-sgn)
-                  u_i2 = u1(i,j_b-2*sgn)
-                  u1(i,j_b+sgn*j) = f_i2*u_i2 + f_i*u_i + f_b*u_b
+                  if (adjoint_op .eq. 0) then
+                     u_i = u1(i,j_b-sgn)
+                     u_i2 = u1(i,j_b-2*sgn)
+                     u1(i,j_b+sgn*j) = f_i2*u_i2 + f_i*u_i + f_b*u_b
+                  else
+                     u_g = u1(i,j_b+sgn*j)
+                     u1(i,j_b-2*sgn) = u1(i,j_b-2*sgn) + f_i2*u_g
+                     u1(i,j_b-sgn) = u1(i,j_b-sgn) + f_i*u_g
+                  endif
                enddo
             else
 c     Robin boundary conditions
@@ -1104,8 +1156,14 @@ c     Robin boundary conditions
                   f_i = 1.d0
                   f_b = -a*n*h/b
                   f_g = n*h/b
-                  u_i = u1(i,j_b-sgn*j)
-                  u1(i,j_b+sgn*j) = f_i*u_i + f_b*u_b + f_g*g
+                  if (adjoint_op .eq. 0) then
+                     u_i = u1(i,j_b-sgn*j)
+                     u1(i,j_b+sgn*j) = f_i*u_i + f_b*u_b + f_g*g
+                  else
+                     u_g = u1(i,j_b+sgn*j)
+                     u1(i,j_b-sgn*j) = u1(i,j_b-sgn*j) + f_i*u_g
+                     u1(i,j_b) = u1(i,j_b) + f_b*u_g
+                  endif
                enddo
             endif
          enddo
@@ -1129,7 +1187,8 @@ c
      &     ilower0,iupper0,
      &     ilower1,iupper1,
      &     blower0,bupper0,
-     &     blower1,bupper1)
+     &     blower1,bupper1,
+     &     adjoint_op)
 c
       implicit none
 c
@@ -1144,6 +1203,8 @@ c
 
       INTEGER blower0,bupper0
       INTEGER blower1,bupper1
+
+      INTEGER adjoint_op
 c
 c     Input/Output.
 c
@@ -1151,7 +1212,7 @@ c
 c
 c     Local variables.
 c
-      REAL    p
+      REAL    U_g,p
       INTEGER i,i_bdry,i_next
       INTEGER j,j_bdry,j_next
 c
@@ -1193,10 +1254,20 @@ c
       do j = blower1,bupper1
          do i = blower0,bupper0
             p = dble(abs(i-i_bdry)*abs(j-j_bdry))
-            U(i,j) = U(i,j_bdry) + U(i_bdry,j)
-     &           + (p-1.d0)*U(i_bdry,j_bdry)
-     &           + p*(U(i_next,j_next) - U(i_next,j_bdry)
-     &           - U(i_bdry,j_next))
+            if (adjoint_op .eq. 0) then
+               U(i,j) = U(i,j_bdry) + U(i_bdry,j)
+     &              + (p-1.d0)*U(i_bdry,j_bdry)
+     &              + p*(U(i_next,j_next) - U(i_next,j_bdry)
+     &              - U(i_bdry,j_next))
+            else
+               U_g = U(i,j)
+               U(i,j_bdry) = U(i,j_bdry) + U_g
+               U(i_bdry,j) = U(i_bdry,j) + U_g
+               U(i_bdry,j_bdry) = U(i_bdry,j_bdry) + (p-1.d0)*U_g
+               U(i_next,j_next) = U(i_next,j_next) + p*U_g
+               U(i_next,j_bdry) = U(i_next,j_bdry) - p*U_g
+               U(i_bdry,j_next) = U(i_bdry,j_next) - p*U_g
+            endif
          enddo
       enddo
 c
