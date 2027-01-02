@@ -254,6 +254,7 @@ ENDIF()
 # IMP:
 IF(${IBAMR_HAVE_LIBMESH})
   SETUP_2D(IMP explicit_ex0.cpp)
+  SETUP_2D(IMP traction_layout_independence.cpp)
 ENDIF()
 
 # IIM:

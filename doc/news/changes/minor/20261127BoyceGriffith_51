@@ -1,0 +1,3 @@
+Fixed: IBAMR::IMPMethod::spreadForce() no longer drops the force that a point near a physical boundary spreads beyond the boundary.
+<br>
+(Boyce Griffith, 2026/11/27)
