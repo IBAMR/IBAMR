@@ -1,0 +1,6 @@
+Program abort called with error message
+
+    projection_pc::initializeSolverState():
+  the patch data for D cannot be used in StaggeredStokesProjectionPreconditioner
+  D must be constant
+

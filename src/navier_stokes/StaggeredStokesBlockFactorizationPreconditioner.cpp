@@ -379,6 +379,22 @@ StaggeredStokesBlockFactorizationPreconditioner::initializeSolverState(const SAM
 {
     IBAMR_TIMER_START(t_initialize_solver_state);
 
+    // The pressure update requires constant C and D.
+    if (d_U_problem_coefs.cIsVariable())
+    {
+        TBOX_ERROR(d_object_name
+                   << "::initializeSolverState():\n"
+                   << "  the patch data for C cannot be used in StaggeredStokesBlockFactorizationPreconditioner\n"
+                   << "  C must be zero or constant, and D must be constant\n");
+    }
+    if (d_U_problem_coefs.dIsVariable())
+    {
+        TBOX_ERROR(d_object_name
+                   << "::initializeSolverState():\n"
+                   << "  the patch data for D cannot be used in StaggeredStokesBlockFactorizationPreconditioner\n"
+                   << "  C must be zero or constant, and D must be constant\n");
+    }
+
     if (d_is_initialized) deallocateSolverState();
 
     // Parent class initialization.
