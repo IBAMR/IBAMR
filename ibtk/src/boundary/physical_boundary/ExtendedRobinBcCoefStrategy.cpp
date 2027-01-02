@@ -14,6 +14,13 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
+#include <ibtk/PhysicalBoundaryUtilities.h>
+#include <ibtk/private/depends_on_target_patch_data.h>
+
+#include <tbox/Array.h>
+
+#include <optional>
+#include <vector>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
 
@@ -49,9 +56,49 @@ ExtendedRobinBcCoefStrategy::setHomogeneousBc(bool homogeneous_bc)
     return;
 } // setHomogeneousBc
 
+bool
+ExtendedRobinBcCoefStrategy::dependsOnTargetPatchData(const Patch<NDIM>& /*patch*/,
+                                                      const BoundaryBox<NDIM>& /*bdry_box*/,
+                                                      const double /*fill_time*/) const
+{
+    return false;
+} // dependsOnTargetPatchData
+
 /////////////////////////////// PROTECTED ////////////////////////////////////
 
 /////////////////////////////// PRIVATE //////////////////////////////////////
+
+namespace detail
+{
+bool
+depends_on_target_patch_data(const RobinBcCoefStrategy<NDIM>* const bc_coef,
+                             const Patch<NDIM>& patch,
+                             const BoundaryBox<NDIM>& bdry_box,
+                             const double fill_time)
+{
+    const auto p_extended_bc_coef = dynamic_cast<const ExtendedRobinBcCoefStrategy*>(bc_coef);
+    return p_extended_bc_coef && p_extended_bc_coef->dependsOnTargetPatchData(patch, bdry_box, fill_time);
+} // depends_on_target_patch_data
+
+std::optional<BoundaryBox<NDIM>>
+find_patch_data_dependent_boundary_box(const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs,
+                                       const Patch<NDIM>& patch,
+                                       const double fill_time)
+{
+    const Array<BoundaryBox<NDIM>>& bdry_boxes = PhysicalBoundaryUtilities::getPhysicalBoundaryCodim1Boxes(patch);
+    for (int n = 0; n < bdry_boxes.size(); ++n)
+    {
+        for (const auto& bc_coef : bc_coefs)
+        {
+            if (depends_on_target_patch_data(bc_coef, patch, bdry_boxes[n], fill_time))
+            {
+                return bdry_boxes[n];
+            }
+        }
+    }
+    return std::nullopt;
+} // find_patch_data_dependent_boundary_box
+} // namespace detail
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 
