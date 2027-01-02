@@ -15,6 +15,7 @@
 
 #include <ibamr/StaggeredStokesPhysicalBoundaryHelper.h>
 #include <ibamr/VCStaggeredStokesOperator.h>
+#include <ibamr/ibamr_enums.h>
 #include <ibamr/ibamr_utilities.h>
 
 #include <ibtk/HierarchyGhostCellInterpolation.h>
@@ -33,6 +34,7 @@
 #include <SideVariable.h>
 #include <VariableFillPattern.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -120,7 +122,6 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
     d_hier_bdry_fill->fillData(d_solution_time);
     StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_U_bc_coefs, d_P_bc_coef);
     d_hier_bdry_fill->resetTransactionComponents(d_transaction_comps);
-    d_bc_helper->enforceDivergenceFreeConditionAtBoundary(U_idx);
 
     // Compute the action of the operator:
     //
@@ -133,6 +134,18 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                           P_cc_var,
                           d_no_fill,
                           d_new_time);
+    // Add the viscous part of the TRACTION and PSEUDO_TRACTION conditions before vc_laplace() synchronizes the
+    // coarse-fine interface, so that the fine values it restricts to the coarse level include it.
+    if (d_bc_helper)
+    {
+        d_bc_helper->addNormalTractionViscousTerm(A_U_idx,
+                                                  U_idx,
+                                                  d_U_problem_coefs.getDPatchDataId(),
+                                                  d_D_interp_type,
+                                                  d_U_bc_coefs,
+                                                  x.getCoarsestLevelNumber(),
+                                                  x.getFinestLevelNumber());
+    }
     // A_U += (C*I*L(D))*U
     double alpha = 1.0;
     double beta = 1.0;
@@ -168,11 +181,36 @@ VCStaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVector
                          d_no_fill,
                          d_new_time,
                          /*cf_bdry_synch*/ true);
-    d_bc_helper->copyDataAtDirichletBoundaries(A_U_idx, U_idx);
+    if (d_bc_helper) d_bc_helper->copyDataAtDirichletBoundaries(A_U_idx, U_idx);
 
     IBAMR_TIMER_STOP(t_apply);
     return;
 } // apply
+
+void
+VCStaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, double>& in,
+                                                   const SAMRAIVectorReal<NDIM, double>& out)
+{
+    StaggeredStokesOperator::initializeOperatorState(in, out);
+    // The viscous terms of the TRACTION and PSEUDO_TRACTION conditions are exact only for the boundary interpolation
+    // type LINEAR. A variable D coefficient counts as nonzero.
+    if (d_bc_helper && d_bdry_interp_type == "QUADRATIC")
+    {
+        if (const std::optional<TractionBcType> traction_type =
+                StaggeredStokesPhysicalBoundaryHelper::findNormalTractionBoundaryCondition(
+                    d_U_bc_coefs, d_new_time, in.getPatchHierarchy(), /*include_pseudo_traction*/ true))
+        {
+            TBOX_ERROR(
+                d_object_name << "::initializeOperatorState():\n"
+                              << "  VCStaggeredStokesOperator, used directly, requires the boundary interpolation "
+                                 "type \"LINEAR\" for "
+                              << enum_to_string<TractionBcType>(*traction_type)
+                              << " conditions for the normal velocity\n"
+                              << "  set bdry_interp_type to \"LINEAR\"\n");
+        }
+    }
+    return;
+} // initializeOperatorState
 
 void
 VCStaggeredStokesOperator::setDPatchDataInterpolationType(const IBTK::VCInterpType D_interp_type)
