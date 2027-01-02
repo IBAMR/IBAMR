@@ -247,6 +247,7 @@ SETUP_2D(IB interpolation_spreading_adjoint.cpp)
 SETUP_3D(IB interpolation_spreading_adjoint.cpp)
 SETUP_2D(IB interpolated_velocity_divergence.cpp)
 SETUP_3D(IB interpolated_velocity_divergence.cpp)
+SETUP_2D(IB open_boundary_force_convergence.cpp)
 
 # IBFE:
 IF(${IBAMR_HAVE_LIBMESH})

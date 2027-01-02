@@ -122,8 +122,11 @@ private:
         Pointer<ArrayData<NDIM, double>> acoef_data, bcoef_data, gcoef_data;
     };
 
-    // Evaluate the coefficients of each component on each boundary that the patch data extend to or beyond.
-    void evaluateBcCoefficients(const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs, double fill_time);
+    // Evaluate the coefficients of each tangential component on each boundary that the patch data extend to or beyond.
+    void evaluateBcCoefficients();
+
+    // Double the values of the normal velocity at the boundary faces in the filled data that have a traction condition.
+    void doubleNormalValuesAtTractionFaces();
 
     // Run the fill, or its transpose, on the arrays d_u.
     void apply(bool transpose, bool homogeneous_bc);
@@ -182,6 +185,8 @@ private:
     // Return how component c is determined across the boundary location_index at the boundary face i.
     TangentialRule getRule(unsigned int c, unsigned int location_index, const hier::Index<NDIM>& i) const;
 
+    const std::vector<RobinBcCoefStrategy<NDIM>*>& d_bc_coefs;
+    double d_fill_time;
     Patch<NDIM>& d_patch;
     Pointer<SideData<NDIM, double>> d_u_data;
     Pointer<Variable<NDIM>> d_u_var;
@@ -223,7 +228,9 @@ PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::PatchExtension(
     const int data_idx,
     const IntVector<NDIM>& ghost_width_to_fill,
     const int mu_interp_idx)
-    : d_patch(patch),
+    : d_bc_coefs(bc_coefs),
+      d_fill_time(fill_time),
+      d_patch(patch),
       d_u_data(patch.getPatchData(data_idx)),
       d_traction_bc_type(fluid_solver.getTractionBoundaryConditionType()),
       d_has_source(fluid_solver.hasVelocityDivergenceFunction()),
@@ -313,7 +320,7 @@ PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::PatchExtension(
                           "width\n");
         }
     }
-    evaluateBcCoefficients(bc_coefs, fill_time);
+    evaluateBcCoefficients();
 } // PatchExtension
 
 void
@@ -330,7 +337,8 @@ PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::setGhostValues()
 void
 PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::setGhostValuesTranspose()
 {
-    // A patch whose filled ghost cells are inside the domain has nothing to accumulate.
+    // A patch whose filled ghost cells are inside the domain has nothing to accumulate, but at a distance of the filled
+    // ghost width from a boundary, its data contain the boundary faces.
     const Box<NDIM> fill_cell_box = Box<NDIM>::grow(d_patch.getBox(), d_fill_ghost_width);
     bool is_inside_domain = true;
     for (unsigned int d = 0; d < NDIM; ++d)
@@ -340,6 +348,7 @@ PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::setGhostValuesTranspos
     }
     if (is_inside_domain)
     {
+        doubleNormalValuesAtTractionFaces();
         return;
     }
 
@@ -366,13 +375,15 @@ PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::setGhostValuesTranspos
         d_u[axis] = &u_array;
     }
     apply(/*transpose*/ true, /*homogeneous_bc*/ true);
+
+    // The weight comes after the transpose: the result is the inverse of the face weights times the transpose. Each
+    // patch doubles its own values, before the sum over patches.
+    doubleNormalValuesAtTractionFaces();
     return;
 } // setGhostValuesTranspose
 
 void
-PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::evaluateBcCoefficients(
-    const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs,
-    const double fill_time)
+PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::evaluateBcCoefficients()
 {
     Box<NDIM> cell_box = d_u_data->getGhostBox();
     cell_box.grow(1);
@@ -398,7 +409,7 @@ PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::evaluateBcCoefficients
                 {
                     continue;
                 }
-                if (bc_coefs.size() != NDIM || !bc_coefs[axis])
+                if (d_bc_coefs.size() != NDIM || !d_bc_coefs[axis])
                 {
                     TBOX_ERROR("PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::evaluateBcCoefficients():\n"
                                << "  the fluid solver has no velocity boundary conditions for component " << axis
@@ -423,18 +434,75 @@ PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::evaluateBcCoefficients
                 std::array<double, NDIM> shift{};
                 shift[axis] = -0.5 * d_dx[axis];
                 const IBTK::detail::ScopedShiftedPatchGeometry shifted_geometry(d_patch, shift);
-                bc_coefs[axis]->setBcCoefs(bc_coefficients.acoef_data,
-                                           bc_coefficients.bcoef_data,
-                                           bc_coefficients.gcoef_data,
-                                           d_u_var,
-                                           d_patch,
-                                           bdry_box,
-                                           fill_time);
+                d_bc_coefs[axis]->setBcCoefs(bc_coefficients.acoef_data,
+                                             bc_coefficients.bcoef_data,
+                                             bc_coefficients.gcoef_data,
+                                             d_u_var,
+                                             d_patch,
+                                             bdry_box,
+                                             d_fill_time);
             }
         }
     }
     return;
 } // evaluateBcCoefficients
+
+void
+PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::doubleNormalValuesAtTractionFaces()
+{
+    // The momentum equation of the normal velocity at a face on a boundary with a traction condition has half the
+    // control volume of a cell. The faces are those of the filled data on the boundary, with tangential indices in the
+    // domain, so a patch at a distance of the filled ghost width from the boundary has them too.
+    const std::array<int, NDIM> inside{};
+    for (unsigned int axis = 0; axis < NDIM; ++axis)
+    {
+        if (d_periodic[axis])
+        {
+            continue;
+        }
+        for (int side = 0; side < 2; ++side)
+        {
+            const bool is_upper = side == 1;
+            const int plane = is_upper ? d_domain_upper[axis] + 1 : d_domain_lower[axis];
+            Box<NDIM> face_box = getFaceBox(axis, inside);
+            if (plane < face_box.lower(axis) || plane > face_box.upper(axis))
+            {
+                continue;
+            }
+            face_box.lower()(axis) = plane;
+            face_box.upper()(axis) = plane;
+            if (d_bc_coefs.size() != NDIM || !d_bc_coefs[axis])
+            {
+                TBOX_ERROR(
+                    "PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::doubleNormalValuesAtTractionFaces():\n"
+                    << "  the fluid solver has no velocity boundary conditions for component " << axis << "\n"
+                    << "  register them with registerPhysicalBoundaryConditions()\n");
+            }
+            // Only a and b are needed. The faces of the normal component lie on the boundary, so the geometry is not
+            // shifted.
+            Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(face_box, 1);
+            Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(face_box, 1);
+            Pointer<ArrayData<NDIM, double>> gcoef_data;
+            Box<NDIM> bdry_cell_box = face_box;
+            if (!is_upper)
+            {
+                bdry_cell_box.shift(axis, -1);
+            }
+            const BoundaryBox<NDIM> bdry_box(bdry_cell_box, 1, get_location_index(axis, is_upper));
+            d_bc_coefs[axis]->setBcCoefs(acoef_data, bcoef_data, gcoef_data, d_u_var, d_patch, bdry_box, d_fill_time);
+            ArrayData<NDIM, double>& u_array = d_u_data->getArrayData(axis);
+            for (Box<NDIM>::Iterator b(face_box); b; b++)
+            {
+                if (classify_velocity_boundary_condition((*acoef_data)(b(), 0), (*bcoef_data)(b(), 0)) ==
+                    VelocityBoundaryConditionType::TRACTION)
+                {
+                    u_array(b(), 0) *= 2.0;
+                }
+            }
+        }
+    }
+    return;
+} // doubleNormalValuesAtTractionFaces
 
 void
 PhysicalBoundarySchemeDivergenceFreeSide::PatchExtension::apply(const bool transpose, const bool homogeneous_bc)

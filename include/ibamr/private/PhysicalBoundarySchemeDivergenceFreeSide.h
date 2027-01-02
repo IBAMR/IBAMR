@@ -54,6 +54,11 @@ namespace detail
  * setGhostValuesTranspose() runs the same loops in reverse. Both evaluate the coefficients once for each component and
  * boundary, and the scheme stores nothing between fills.
  *
+ * setGhostValuesTranspose() then doubles the normal velocity at each face on a boundary where that component has a
+ * traction condition, at every such face in the filled data. The result is the adjoint of the homogeneous fill for the
+ * inner product in which such a face has half a cell volume, the control volume of its momentum equation, so spreading
+ * passes the whole force of a point near an open boundary to the fluid.
+ *
  * The fill uses only the faces of the patch box grown by the filled ghost width, and ghost values that depend on a face
  * outside it are NaN. The scheme reads the traction interpretation, the velocity divergence function, the patch
  * hierarchy, and the constant viscosity of the Stokes specifications of the fluid solver at each fill.
@@ -95,7 +100,8 @@ public:
      * \brief Apply the transpose of the homogeneous extension: set the values at the faces that the extension cannot
      * compute to zero, which is their exact adjoint, then add each value outside the physical boundaries to the values
      * that it depends on, and set it to zero. A fill of zero data with homogeneous conditions finds those faces.
-     * Contributions to ghost faces inside the domain stay in place.
+     * Contributions to ghost faces inside the domain stay in place. Then double the normal velocity at the faces on
+     * boundaries with a traction condition.
      */
     void setGhostValuesTranspose(SAMRAI::hier::Patch<NDIM>& patch,
                                  int data_idx,

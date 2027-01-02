@@ -11,10 +11,10 @@ largest difference between a ghost copy and the copy of the patch with priority 
 (F, J u) = -2.592539017622
 sum of squares of J u = 93.159631267835
 max J u = 1.0907862106609
-sum of S F = -26.32300101753
-sum of squares of S F = 147210.32204884
+sum of S F = 35.087731466384
+sum of squares of S F = 189399.17303015
 max S F = 140.9503919434
-(S F, u) = -663.68998851123
+(S F, u) = -805.98073826629
 sum of N = 294.27909563706
 sum of squares of N = 6382.5362280605
 max N = 20.066556233704

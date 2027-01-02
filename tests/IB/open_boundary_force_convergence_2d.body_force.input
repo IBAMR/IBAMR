@@ -1,0 +1,136 @@
+// Points that fill the domain carry the force grad(phi) times their area. Exact solution u = 0, p = phi.
+
+test {
+   resolutions = 32, 64, 128
+   structure = "BODY_FORCE"
+}
+
+ExactVelocity {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+// x = 0 and x = 1 have TRACTION conditions; y = 0 and y = 1 have no slip. For a = 0 and b = 1, g is the stress in the
+// coordinate directions at both ends: sigma_xx = -p + 2 mu du/dx for component 0 and sigma_yx for component 1. The
+// program sets the data of component 0 at x = 0 and x = 1 to minus the face average of the exact pressure.
+VelocityBcCoefs_0 {
+   acoef_function_0 = "0.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+   bcoef_function_0 = "1.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+   gcoef_function_0 = "0.0"
+   gcoef_function_1 = "0.0"
+   gcoef_function_2 = "0.0"
+   gcoef_function_3 = "0.0"
+}
+
+VelocityBcCoefs_1 {
+   acoef_function_0 = "0.0"
+   acoef_function_1 = "0.0"
+   acoef_function_2 = "1.0"
+   acoef_function_3 = "1.0"
+   bcoef_function_0 = "1.0"
+   bcoef_function_1 = "1.0"
+   bcoef_function_2 = "0.0"
+   bcoef_function_3 = "0.0"
+   gcoef_function_0 = "0.0"
+   gcoef_function_1 = "0.0"
+   gcoef_function_2 = "0.0"
+   gcoef_function_3 = "0.0"
+}
+
+VelocityInitialConditions {
+   function_0 = "0.0"
+   function_1 = "0.0"
+}
+
+PressureInitialConditions {
+   function = "0.0"
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+// One step with rho = 0, creeping flow, and backward Euler is a solve of the steady Stokes equations.
+IBHierarchyIntegrator {
+   start_time                = 0.0
+   end_time                  = 0.01
+   num_cycles                = 1
+   regrid_fluid_cfl_interval = 0.5
+   time_stepping_type        = "MIDPOINT_RULE"
+   dt_max                    = 0.01
+   error_on_dt_change        = FALSE
+   tag_buffer                = 1
+   enable_logging            = FALSE
+}
+
+IBMethod {
+   delta_fcn      = "BSPLINE_3"
+   enable_logging = FALSE
+}
+
+IBRedundantInitializer {
+   max_levels = 1
+}
+
+INSStaggeredHierarchyIntegrator {
+   traction_bc_type           = "TRACTION"
+   mu                         = 1.0
+   rho                        = 0.0
+   creeping_flow              = TRUE
+   viscous_time_stepping_type = "BACKWARD_EULER"
+   normalize_pressure         = FALSE
+   start_time                 = 0.0
+   end_time                   = 0.01
+   cfl                        = 100.0
+   grow_dt                    = 2.0
+   dt_max                     = 0.01
+   tag_buffer                 = 1
+   output_U                   = FALSE
+   output_P                   = FALSE
+   output_F                   = FALSE
+   output_Omega               = FALSE
+   output_Div_U               = FALSE
+   enable_logging             = FALSE
+   stokes_solver_type         = "PETSC_KRYLOV_SOLVER"
+   stokes_solver_db {
+      ksp_type         = "fgmres"
+      rel_residual_tol = 1.0e-12
+      max_iterations   = 200
+   }
+}
+
+// The program sets domain_boxes for each resolution.
+CartesianGeometry {
+   domain_boxes       = [ (0,0),(31,31) ]
+   x_lo               = 0.0, 0.0
+   x_up               = 1.0, 1.0
+   periodic_dimension = 0, 0
+}
+
+GriddingAlgorithm {
+   max_levels = 1
+   largest_patch_size {
+      level_0 = 128, 128
+   }
+   smallest_patch_size {
+      level_0 = 8, 8
+   }
+   efficiency_tolerance = 0.85e0
+   combine_efficiency   = 0.85e0
+}
+
+StandardTagAndInitialize {
+   tagging_method = "GRADIENT_DETECTOR"
+}
+
+LoadBalancer {
+   bin_pack_method     = "SPATIAL"
+   max_workload_factor = 1
+}

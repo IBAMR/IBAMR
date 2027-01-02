@@ -24,7 +24,9 @@
 #include <ibtk/muParserCartGridFunction.h>
 #include <ibtk/muParserRobinBcCoefs.h>
 
+#include <ArrayData.h>
 #include <BergerRigoutsos.h>
+#include <BoundaryBox.h>
 #include <BoxArray.h>
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
@@ -36,6 +38,7 @@
 #include <NodeVariable.h>
 #include <RefineAlgorithm.h>
 #include <RefineSchedule.h>
+#include <RobinBcCoefStrategy.h>
 #include <SideData.h>
 #include <SideGeometry.h>
 #include <StandardTagAndInitialize.h>
@@ -169,7 +172,8 @@ check_divergence_free_extension(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                                 const int mu_interp_idx)
 {
     // Fill a multi-patch level and check the ghost divergence, the transpose identity (y, E u) = (E^T y, u) of the
-    // extension E, and the error in reproducing the velocity.
+    // extension E, and the error in reproducing the velocity. E^T is the accumulation, and the inner product on the
+    // right has the weights W of set_face_weights().
     if (IBTK_MPI::getNodes() > 1 || patch_hierarchy->getFinestLevelNumber() > 0)
     {
         TBOX_ERROR("check_divergence_free_extension():\n"
@@ -235,6 +239,55 @@ check_divergence_free_extension(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                 phase += coefficients[d] * i_d;
             }
             return std::sin(scale * phase);
+        };
+
+        // Set the weights W of the faces of the patch data: one half at the faces of the normal velocity on a boundary
+        // where it has a traction condition, the control volume of its momentum equation, and one elsewhere.
+        const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs =
+            ins_integrator->getRegisteredVelocityBoundaryConditions();
+        const auto set_face_weights = [&](Patch<NDIM>& patch, SideData<NDIM, double>& weights)
+        {
+            weights.fillAll(1.0);
+            for (unsigned int axis = 0; axis < NDIM; ++axis)
+            {
+                for (int side = 0; side < 2 && periodic_shift(axis) == 0; ++side)
+                {
+                    Box<NDIM> face_box = weights.getArrayData(axis).getBox();
+                    const int plane = side == 0 ? domain_box.lower(axis) : domain_box.upper(axis) + 1;
+                    if (plane < face_box.lower(axis) || plane > face_box.upper(axis)) continue;
+                    face_box.lower()(axis) = plane;
+                    face_box.upper()(axis) = plane;
+                    for (unsigned int d = 0; d < NDIM; ++d)
+                    {
+                        if (d != axis && periodic_shift(d) == 0)
+                        {
+                            face_box.lower()(d) = std::max(face_box.lower(d), domain_box.lower(d));
+                            face_box.upper()(d) = std::min(face_box.upper(d), domain_box.upper(d));
+                        }
+                    }
+                    if (face_box.empty()) continue;
+                    Pointer<ArrayData<NDIM, double>> acoef_data = new ArrayData<NDIM, double>(face_box, 1);
+                    Pointer<ArrayData<NDIM, double>> bcoef_data = new ArrayData<NDIM, double>(face_box, 1);
+                    Pointer<ArrayData<NDIM, double>> gcoef_data;
+                    Box<NDIM> bdry_cell_box = face_box;
+                    if (side == 0) bdry_cell_box.shift(axis, -1);
+                    const BoundaryBox<NDIM> bdry_box(bdry_cell_box, 1, 2 * axis + side);
+                    bc_coefs[axis]->setBcCoefs(acoef_data,
+                                               bcoef_data,
+                                               gcoef_data,
+                                               ins_integrator->getVelocityVariable(),
+                                               patch,
+                                               bdry_box,
+                                               fill_time);
+                    for (Box<NDIM>::Iterator b(face_box); b; b++)
+                    {
+                        if ((*acoef_data)(b(), 0) == 0.0 && (*bcoef_data)(b(), 0) == 1.0)
+                        {
+                            weights.getArrayData(axis)(b(), 0) = 0.5;
+                        }
+                    }
+                }
+            }
         };
 
         // Whether the face i of component axis (the cell i if axis = NDIM) lies beyond a boundary of the domain.
@@ -494,13 +547,16 @@ check_divergence_free_extension(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
                                        max_filled_after_transpose =
                                            std::max(max_filled_after_transpose, std::abs(value));
                                    });
+            SideData<NDIM, double> weights(patch->getBox(), 1, u_data->getGhostCellWidth());
+            set_face_weights(*patch, weights);
             for (unsigned int axis = 0; axis < NDIM; ++axis)
             {
                 for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(u_data->getGhostBox(), axis)); b; b++)
                 {
                     if (!is_beyond_boundary(axis, b()))
                     {
-                        ETy_dot_u += y_data->getArrayData(axis)(b(), 0) * u_data->getArrayData(axis)(b(), 0);
+                        ETy_dot_u += weights.getArrayData(axis)(b(), 0) * y_data->getArrayData(axis)(b(), 0) *
+                                     u_data->getArrayData(axis)(b(), 0);
                     }
                 }
             }

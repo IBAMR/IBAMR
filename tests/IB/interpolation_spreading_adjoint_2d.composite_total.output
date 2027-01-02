@@ -1,0 +1,6 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 3
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+component 0: composite total of the spread force = 1.75, total on level 0 = 1, applied total = 1.75
+component 1: composite total of the spread force = -0.25, total on level 0 = 0.25, applied total = -0.25

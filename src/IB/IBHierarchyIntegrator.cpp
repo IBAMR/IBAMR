@@ -22,6 +22,7 @@
 #include <ibtk/CartExtrapPhysBdryOp.h>
 #include <ibtk/CartGridFunction.h>
 #include <ibtk/CartGridFunctionSet.h>
+#include <ibtk/CartSideDoubleRT0Refine.h>
 #include <ibtk/HierarchyIntegrator.h>
 #include <ibtk/IBTK_MPI.h>
 #include <ibtk/RobinPhysBdryPatchStrategy.h>
@@ -387,8 +388,16 @@ IBHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHierarchy<NDIM
     d_u_coarsen_alg->registerCoarsen(d_u_idx, d_u_idx, d_u_coarsen_op);
     registerCoarsenAlgorithm(d_object_name + "::u::CONSERVATIVE_COARSEN", d_u_coarsen_alg);
 
+    // The prolongation of side-centered force reads no value beyond a physical boundary and keeps the composite total.
     d_f_prolong_alg = new RefineAlgorithm<NDIM>();
-    d_f_prolong_op = grid_geom->lookupRefineOperator(d_f_var, "CONSERVATIVE_LINEAR_REFINE");
+    if (Pointer<SideVariable<NDIM, double>>(d_f_var))
+    {
+        d_f_prolong_op = new CartSideDoubleRT0Refine();
+    }
+    else
+    {
+        d_f_prolong_op = grid_geom->lookupRefineOperator(d_f_var, "CONSERVATIVE_LINEAR_REFINE");
+    }
     d_f_prolong_alg->registerRefine(d_f_idx, d_f_idx, d_f_idx, d_f_prolong_op);
     registerProlongRefineAlgorithm(d_object_name + "::f", d_f_prolong_alg);
 

@@ -1,0 +1,3 @@
+Fixed: IBAMR::IBHierarchyIntegrator now prolongs the side-centered IB force to finer levels with the RT0 prolongation that IBAMR::IBFEMethod uses, which reads no coarse values beyond physical boundaries and keeps the total force. Previously, the force that IB points on a coarser level spread next to a physical boundary was wrong on the finer levels, because the prolongation read coarse values beyond the boundary that nothing sets.
+<br>
+(Boyce Griffith, 2026/12/28)
