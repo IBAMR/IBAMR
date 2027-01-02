@@ -38,6 +38,8 @@
 #include <string>
 #include <vector>
 
+#include "../tests.h"
+
 #include <ibamr/app_namespaces.h>
 
 // Check the velocity boundary conditions of the variable-coefficient staggered solver at boundaries with a traction
@@ -228,6 +230,8 @@ main(int argc, char* argv[])
                 "mu_fcn", app_initializer->getComponentDatabase("ViscosityFunction"), grid_geometry);
             ins_integrator->registerViscosityVariable(mu_var);
             ins_integrator->registerViscosityInitialConditions(mu_fcn);
+            ins_integrator->registerResetFluidViscosityFcn(&callSetFluidPropertyCallbackFunction,
+                                                           static_cast<void*>(mu_fcn.getPointer()));
             mu_bc_coef = std::make_unique<muParserRobinBcCoefs>(
                 "mu_bc_coef", app_initializer->getComponentDatabase("ViscosityBoundaryConditions"), grid_geometry);
             ins_integrator->registerViscosityBoundaryConditions(mu_bc_coef.get());
@@ -239,6 +243,8 @@ main(int argc, char* argv[])
             "rho_fcn", app_initializer->getComponentDatabase("DensityFunction"), grid_geometry);
         ins_integrator->registerMassDensityVariable(rho_var);
         ins_integrator->registerMassDensityInitialConditions(rho_fcn);
+        ins_integrator->registerResetFluidDensityFcn(&callSetFluidPropertyCallbackFunction,
+                                                     static_cast<void*>(rho_fcn.getPointer()));
 
         // A program may register velocity data after the integrator registers the viscosity, with a ghost width above
         // that of the viscosity. The boundary boxes are sized for the largest registered ghost width.
