@@ -22,6 +22,7 @@
 
 #include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/CoarseFineInterpolationSchemeQuadraticSide.h>
 
 #include <tbox/Pointer.h>
 
@@ -57,6 +58,8 @@ namespace IBTK
  * values for side-centered double precision patch data via quadratic
  * interpolation in the normal and tangential directions at coarse-fine
  * interfaces.
+ *
+ * postprocessRefine() and computeNormalExtension() set no values on the faces of the other patches of the level.
  *
  *
  * For the tangential component, postprocessRefine() computes a cubic approximation to A using coarse values O. As a
@@ -282,6 +285,11 @@ private:
      * \return A reference to this object.
      */
     CartSideDoubleQuadraticCFInterpolation& operator=(const CartSideDoubleQuadraticCFInterpolation& that) = delete;
+
+    /*!
+     * The scheme that computes the ghost values.
+     */
+    detail::CoarseFineInterpolationSchemeQuadraticSide d_scheme;
 
     /*!
      * The patch data indices corresponding to the "scratch" patch data that is

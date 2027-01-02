@@ -27,65 +27,11 @@
 #include <PatchLevel.h>
 #include <RefineOperator.h>
 
+#include <algorithm>
+#include <optional>
 #include <set>
 
 #include <ibtk/namespaces.h> // IWYU pragma: keep
-
-// FORTRAN ROUTINES
-#if (NDIM == 2)
-#define CC_QUAD_TANGENTIAL_INTERPOLATION_FC                                                                            \
-    IBTK_FC_FUNC(ccquadtangentialinterpolation2d, CCQUADTANGENTIALINTERPOLATION2D)
-#define CC_QUAD_NORMAL_INTERPOLATION_FC IBTK_FC_FUNC(ccquadnormalinterpolation2d, CCQUADNORMALINTERPOLATION2D)
-#endif
-#if (NDIM == 3)
-#define CC_QUAD_TANGENTIAL_INTERPOLATION_FC                                                                            \
-    IBTK_FC_FUNC(ccquadtangentialinterpolation3d, CCQUADTANGENTIALINTERPOLATION3D)
-#define CC_QUAD_NORMAL_INTERPOLATION_FC IBTK_FC_FUNC(ccquadnormalinterpolation3d, CCQUADNORMALINTERPOLATION3D)
-#endif
-
-// Function interfaces
-extern "C"
-{
-    void CC_QUAD_TANGENTIAL_INTERPOLATION_FC(double* U_fine,
-                                             const int& U_fine_gcw,
-                                             const double* U_coarse,
-                                             const int& U_crse_gcw,
-                                             const int& ilowerf0,
-                                             const int& iupperf0,
-                                             const int& ilowerf1,
-                                             const int& iupperf1,
-#if (NDIM == 3)
-                                             const int& ilowerf2,
-                                             const int& iupperf2,
-#endif
-                                             const int& ilowerc0,
-                                             const int& iupperc0,
-                                             const int& ilowerc1,
-                                             const int& iupperc1,
-#if (NDIM == 3)
-                                             const int& ilowerc2,
-                                             const int& iupperc2,
-#endif
-                                             const int& loc_index,
-                                             const int* ratio_to_coarser,
-                                             const int* blower,
-                                             const int* bupper);
-
-    void CC_QUAD_NORMAL_INTERPOLATION_FC(double* U,
-                                         const int& U_gcw,
-                                         const int& ilower0,
-                                         const int& iupper0,
-                                         const int& ilower1,
-                                         const int& iupper1,
-#if (NDIM == 3)
-                                         const int& ilower2,
-                                         const int& iupper2,
-#endif
-                                         const int& loc_index,
-                                         const int* ratio_to_coarser,
-                                         const int* blower,
-                                         const int* bupper);
-}
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 
@@ -95,8 +41,26 @@ namespace IBTK
 
 namespace
 {
-static const int REFINE_OP_STENCIL_WIDTH = 1;
 static const int GHOST_WIDTH_TO_FILL = 1;
+
+// The boundary fill box of a codimension-one coarse-fine boundary box, cut at the patch box along the axes other than
+// the normal.
+BoundaryBox<NDIM>
+get_boundary_fill_box(const BoundaryBox<NDIM>& bdry_box,
+                      const CartesianPatchGeometry<NDIM>& pgeom,
+                      const Box<NDIM>& patch_box,
+                      const IntVector<NDIM>& ghost_width_to_fill)
+{
+    Box<NDIM> box = pgeom.getBoundaryFillBox(bdry_box, patch_box, ghost_width_to_fill);
+    const int normal_axis = bdry_box.getLocationIndex() / 2;
+    for (int axis = 0; axis < NDIM; ++axis)
+    {
+        if (axis == normal_axis) continue;
+        box.lower(axis) = std::max(box.lower(axis), patch_box.lower(axis));
+        box.upper(axis) = std::min(box.upper(axis), patch_box.upper(axis));
+    }
+    return BoundaryBox<NDIM>(box, 1, bdry_box.getLocationIndex());
+} // get_boundary_fill_box
 } // namespace
 
 /////////////////////////////// PUBLIC ///////////////////////////////////////
@@ -120,9 +84,9 @@ IntVector<NDIM>
 CartCellDoubleQuadraticCFInterpolation::getRefineOpStencilWidth() const
 {
 #if !defined(NDEBUG)
-    TBOX_ASSERT(d_refine_op->getStencilWidth().max() <= REFINE_OP_STENCIL_WIDTH);
+    TBOX_ASSERT(d_refine_op->getStencilWidth().max() <= d_scheme.getCoarseStencilWidth());
 #endif
-    return REFINE_OP_STENCIL_WIDTH;
+    return IntVector<NDIM>(d_scheme.getCoarseStencilWidth());
 } // getRefineOpStencilWidth
 
 void
@@ -299,47 +263,16 @@ CartCellDoubleQuadraticCFInterpolation::postprocessRefine_optimized(Patch<NDIM>&
         TBOX_ASSERT(cdata);
         TBOX_ASSERT(cdata->getDepth() == fdata->getDepth());
 #endif
-        const int U_fine_ghosts = (fdata->getGhostCellWidth()).max();
-        const int U_crse_ghosts = (cdata->getGhostCellWidth()).max();
-        const int data_depth = fdata->getDepth();
         const IntVector<NDIM> ghost_width_to_fill = GHOST_WIDTH_TO_FILL;
         Pointer<CartesianPatchGeometry<NDIM>> pgeom_fine = fine.getPatchGeometry();
         const Box<NDIM>& patch_box_fine = fine.getBox();
-        const Box<NDIM>& patch_box_crse = coarse.getBox();
         for (int k = 0; k < cf_bdry_codim1_boxes.size(); ++k)
         {
-            const BoundaryBox<NDIM>& bdry_box = cf_bdry_codim1_boxes[k];
-            const Box<NDIM> bc_fill_box = pgeom_fine->getBoundaryFillBox(bdry_box, patch_box_fine, ghost_width_to_fill);
-            const unsigned int location_index = bdry_box.getLocationIndex();
-            for (int depth = 0; depth < data_depth; ++depth)
-            {
-                double* const U_fine = fdata->getPointer(depth);
-                const double* const U_crse = cdata->getPointer(depth);
-                CC_QUAD_TANGENTIAL_INTERPOLATION_FC(U_fine,
-                                                    U_fine_ghosts,
-                                                    U_crse,
-                                                    U_crse_ghosts,
-                                                    patch_box_fine.lower(0),
-                                                    patch_box_fine.upper(0),
-                                                    patch_box_fine.lower(1),
-                                                    patch_box_fine.upper(1),
-#if (NDIM == 3)
-                                                    patch_box_fine.lower(2),
-                                                    patch_box_fine.upper(2),
-#endif
-                                                    patch_box_crse.lower(0),
-                                                    patch_box_crse.upper(0),
-                                                    patch_box_crse.lower(1),
-                                                    patch_box_crse.upper(1),
-#if (NDIM == 3)
-                                                    patch_box_crse.lower(2),
-                                                    patch_box_crse.upper(2),
-#endif
-                                                    location_index,
-                                                    ratio,
-                                                    bc_fill_box.lower(),
-                                                    bc_fill_box.upper());
-            }
+            const BoundaryBox<NDIM> boundary_fill_box =
+                get_boundary_fill_box(cf_bdry_codim1_boxes[k], *pgeom_fine, patch_box_fine, ghost_width_to_fill);
+            if (boundary_fill_box.getBox().empty()) continue;
+            d_scheme.interpolateCoarseValues(
+                fdata->getArrayData(), cdata->getArrayData(), std::nullopt, boundary_fill_box, ratio);
         }
     }
     return;
@@ -366,34 +299,15 @@ CartCellDoubleQuadraticCFInterpolation::computeNormalExtension_optimized(Patch<N
 #if !defined(NDEBUG)
         TBOX_ASSERT(data);
 #endif
-        const int U_ghosts = (data->getGhostCellWidth()).max();
-        const int data_depth = data->getDepth();
         const IntVector<NDIM> ghost_width_to_fill = GHOST_WIDTH_TO_FILL;
         Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
         const Box<NDIM>& patch_box = patch.getBox();
         for (int k = 0; k < n_cf_bdry_codim1_boxes; ++k)
         {
-            const BoundaryBox<NDIM>& bdry_box = cf_bdry_codim1_boxes[k];
-            const Box<NDIM> bc_fill_box = pgeom->getBoundaryFillBox(bdry_box, patch_box, ghost_width_to_fill);
-            const unsigned int location_index = bdry_box.getLocationIndex();
-            for (int depth = 0; depth < data_depth; ++depth)
-            {
-                double* const U = data->getPointer(depth);
-                CC_QUAD_NORMAL_INTERPOLATION_FC(U,
-                                                U_ghosts,
-                                                patch_box.lower(0),
-                                                patch_box.upper(0),
-                                                patch_box.lower(1),
-                                                patch_box.upper(1),
-#if (NDIM == 3)
-                                                patch_box.lower(2),
-                                                patch_box.upper(2),
-#endif
-                                                location_index,
-                                                ratio,
-                                                bc_fill_box.lower(),
-                                                bc_fill_box.upper());
-            }
+            const BoundaryBox<NDIM> boundary_fill_box =
+                get_boundary_fill_box(cf_bdry_codim1_boxes[k], *pgeom, patch_box, ghost_width_to_fill);
+            if (boundary_fill_box.getBox().empty()) continue;
+            d_scheme.computeGhostValues(data->getArrayData(), std::nullopt, boundary_fill_box, ratio);
         }
     }
     return;

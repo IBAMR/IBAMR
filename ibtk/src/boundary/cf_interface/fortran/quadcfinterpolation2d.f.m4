@@ -65,6 +65,7 @@ c
 c
 c     Local variables.
 c
+      INTEGER ia,ja
       INTEGER i_wgt
       INTEGER i,ibeg,iend,i_c,i_p
       INTEGER j,jbeg,jend,j_c,j_p
@@ -73,11 +74,25 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blowerf(0),ilowerf0)
-      iend = min(bupperf(0),iupperf0)
+      ibeg = blowerf(0)
+      iend = bupperf(0)
 
-      jbeg = max(blowerf(1),ilowerf1)
-      jend = min(bupperf(1),iupperf1)
+      jbeg = blowerf(1)
+      jend = bupperf(1)
+c
+c     Start the loops over coarse cells at the cell that contains
+c     the first fine index.
+c
+      if (ibeg .lt. 0) then
+         ia = ((ibeg+1)/ratio_to_coarser(0)-1)*ratio_to_coarser(0)
+      else
+         ia = (ibeg/ratio_to_coarser(0))*ratio_to_coarser(0)
+      endif
+      if (jbeg .lt. 0) then
+         ja = ((jbeg+1)/ratio_to_coarser(1)-1)*ratio_to_coarser(1)
+      else
+         ja = (jbeg/ratio_to_coarser(1))*ratio_to_coarser(1)
+      endif
 
       if ( (location_index .eq. 0) .or.
      &     (location_index .eq. 1) ) then
@@ -95,7 +110,7 @@ c
      &           -eighth*(-4.d0*t1*t1+R1*R1)/(R1*R1)
          enddo
 
-         do j = jbeg,jend,ratio_to_coarser(1)
+         do j = ja,jend,ratio_to_coarser(1)
             if (j .lt. 0) then
                j_c = (j+1)/ratio_to_coarser(1)-1
             else
@@ -114,6 +129,7 @@ c
                enddo
 
                do j_p = 0,ratio_to_coarser(1) - 1
+                  if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
                   U_fine(i,j+j_p) = 0.d0
                   do i_wgt = -1,1
                      U_fine(i,j+j_p) = U_fine(i,j+j_p)
@@ -148,7 +164,7 @@ c
                j_c = j/ratio_to_coarser(1)
             endif
 
-            do i = ibeg,iend,ratio_to_coarser(0)
+            do i = ia,iend,ratio_to_coarser(0)
                if (i .lt. 0) then
                   i_c = (i+1)/ratio_to_coarser(0)-1
                else
@@ -160,6 +176,7 @@ c
                enddo
 
                do i_p = 0,ratio_to_coarser(0) - 1
+                  if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
                   U_fine(i+i_p,j) = 0.d0
                   do i_wgt = -1,1
                      U_fine(i+i_p,j) = U_fine(i+i_p,j)
@@ -222,12 +239,12 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blower(0),ilower0)
-      iend = min(bupper(0),iupper0)
+      ibeg = blower(0)
+      iend = bupper(0)
       igcw = abs(bupper(0)-blower(0))+1
 
-      jbeg = max(blower(1),ilower1)
-      jend = min(bupper(1),iupper1)
+      jbeg = blower(1)
+      jend = bupper(1)
       jgcw = abs(bupper(1)-blower(1))+1
 
       if ( (location_index .eq. 0) .or.
@@ -311,20 +328,20 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
 c     Compute a side-centered quadratic interpolation in the tangential
 c     direction at coarse-fine interfaces.
+c     It sets the values on the faces normal to face_axis only.
 c
 c     NOTE: This routine imposes a maximum refinement ratio of 16.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scquadtangentialinterpolation2d(
-     &     U_fine0,U_fine1,U_fine_gcw,
-     &     U_crse0,U_crse1,U_crse_gcw,
-     &     indicator0,indicator1,indicator_gcw,
+     &     U_fine,
      &     ilowerf0,iupperf0,
      &     ilowerf1,iupperf1,
+     &     U_crse,
      &     ilowerc0,iupperc0,
      &     ilowerc1,iupperc1,
-     &     location_index,ratio_to_coarser,
+     &     face_axis,location_index,ratio_to_coarser,
      &     blowerf,bupperf)
 c
       implicit none
@@ -345,37 +362,20 @@ c
       INTEGER ilowerf1,iupperf1
       INTEGER ilowerc0,iupperc0
       INTEGER ilowerc1,iupperc1
-      INTEGER U_fine_gcw,U_crse_gcw,indicator_gcw
 
-      INTEGER location_index,ratio_to_coarser(0:NDIM-1)
+      INTEGER face_axis,location_index,ratio_to_coarser(0:NDIM-1)
 
       INTEGER blowerf(0:NDIM-1), bupperf(0:NDIM-1)
 
-      REAL U_crse0(
-     &     SIDE2d0(ilowerc,iupperc,U_crse_gcw)
-     &     )
-      REAL U_crse1(
-     &     SIDE2d1(ilowerc,iupperc,U_crse_gcw)
-     &     )
-
-      INTEGER indicator0(
-     &     SIDE2d0(ilowerf,iupperf,indicator_gcw)
-     &     )
-      INTEGER indicator1(
-     &     SIDE2d1(ilowerf,iupperf,indicator_gcw)
-     &     )
+      REAL U_crse(ilowerc0:iupperc0,ilowerc1:iupperc1)
 c
 c     Input/Output.
 c
-      REAL U_fine0(
-     &     SIDE2d0(ilowerf,iupperf,U_fine_gcw)
-     &     )
-      REAL U_fine1(
-     &     SIDE2d1(ilowerf,iupperf,U_fine_gcw)
-     &     )
+      REAL U_fine(ilowerf0:iupperf0,ilowerf1:iupperf1)
 c
 c     Local variables.
 c
+      INTEGER ia,ja
       INTEGER i_wgt,j_wgt
       INTEGER i,ibeg,iend,i_c,i_f,i_p
       INTEGER j,jbeg,jend,j_c,j_f,j_p
@@ -385,11 +385,25 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blowerf(0),ilowerf0)
-      iend = min(bupperf(0),iupperf0)
+      ibeg = blowerf(0)
+      iend = bupperf(0)
 
-      jbeg = max(blowerf(1),ilowerf1)
-      jend = min(bupperf(1),iupperf1)
+      jbeg = blowerf(1)
+      jend = bupperf(1)
+c
+c     Start the loops over coarse cells at the cell that contains
+c     the first fine index.
+c
+      if (ibeg .lt. 0) then
+         ia = ((ibeg+1)/ratio_to_coarser(0)-1)*ratio_to_coarser(0)
+      else
+         ia = (ibeg/ratio_to_coarser(0))*ratio_to_coarser(0)
+      endif
+      if (jbeg .lt. 0) then
+         ja = ((jbeg+1)/ratio_to_coarser(1)-1)*ratio_to_coarser(1)
+      else
+         ja = (jbeg/ratio_to_coarser(1))*ratio_to_coarser(1)
+      endif
 
       if ( (location_index .eq. 0) .or.
      &     (location_index .eq. 1) ) then
@@ -433,7 +447,7 @@ c$$$     &           R1*R1*t1*t1+9.d0*R1*R1*R1*R1)/(R1*R1*R1*R1)
      &           -sixth*t1*(-t1*t1+R1*R1)/(R1*R1*R1)
          enddo
 
-         do j = jbeg,jend,ratio_to_coarser(1)
+         do j = ja,jend,ratio_to_coarser(1)
             if (j .lt. 0) then
                j_c = (j+1)/ratio_to_coarser(1)-1
             else
@@ -460,19 +474,20 @@ c     coarse-fine interface.
 
 c     Perform quadratic interpolation in the y-direction.
 
-            do j_wgt = -1,1
-               U_intrp(j_wgt) = U_crse0(i_c,j_c+j_wgt)
-            enddo
+            if (face_axis .eq. 0) then
+               do j_wgt = -1,1
+                  U_intrp(j_wgt) = U_crse(i_c,j_c+j_wgt)
+               enddo
 
-            do j_p = 0,ratio_to_coarser(1) - 1
-               if (.not.(indicator0(i_f,j+j_p).eq.1)) then
-                  U_fine0(i_f,j+j_p) = 0.d0
+               do j_p = 0,ratio_to_coarser(1) - 1
+                  if (j+j_p.lt.jbeg .or. j+j_p.gt.jend) cycle
+                  U_fine(i_f,j+j_p) = 0.d0
                   do j_wgt = -1,1
-                     U_fine0(i_f,j+j_p) = U_fine0(i_f,j+j_p) +
+                     U_fine(i_f,j+j_p) = U_fine(i_f,j+j_p) +
      &                    quad_wgt(j_wgt,j_p)*U_intrp(j_wgt)
                   enddo
-               endif
-            enddo
+               enddo
+            endif
 
 c     Shift i_c and i_f for interpolating the tangential component along
 c     the coarse-fine interface.
@@ -487,19 +502,20 @@ c     the coarse-fine interface.
 
 c     Perform cubic interpolation in the y-direction.
 
-            do j_wgt = -1,2
-               U_intrp(j_wgt) = U_crse1(i_c,j_c+j_wgt)
-            enddo
+            if (face_axis .eq. 1) then
+               do j_wgt = -1,2
+                  U_intrp(j_wgt) = U_crse(i_c,j_c+j_wgt)
+               enddo
 
-            do j_p = 0,ratio_to_coarser(1)
-               if (.not.(indicator1(i_f,j+j_p).eq.1)) then
-                  U_fine1(i_f,j+j_p) = 0.d0
+               do j_p = 0,ratio_to_coarser(1)
+                  if (j+j_p.lt.jbeg .or. j+j_p.gt.jend+1) cycle
+                  U_fine(i_f,j+j_p) = 0.d0
                   do j_wgt = -1,2
-                     U_fine1(i_f,j+j_p) = U_fine1(i_f,j+j_p) +
+                     U_fine(i_f,j+j_p) = U_fine(i_f,j+j_p) +
      &                    cubic_wgt(j_wgt,j_p)*U_intrp(j_wgt)
                   enddo
-               endif
-            enddo
+               enddo
+            endif
 
          enddo
          enddo
@@ -553,7 +569,7 @@ c$$$     &           R0*R0*t0*t0+9.d0*R0*R0*R0*R0)/(R0*R0*R0*R0)
                j_c = j/ratio_to_coarser(1)
             endif
 
-         do i = ibeg,iend,ratio_to_coarser(0)
+         do i = ia,iend,ratio_to_coarser(0)
             if (i .lt. 0) then
                i_c = (i+1)/ratio_to_coarser(0)-1
             else
@@ -573,19 +589,20 @@ c     coarse-fine interface.
 
 c     Perform quadratic interpolation in the x-direction.
 
-            do i_wgt = -1,1
-               U_intrp(i_wgt) = U_crse1(i_c+i_wgt,j_c)
-            enddo
+            if (face_axis .eq. 1) then
+               do i_wgt = -1,1
+                  U_intrp(i_wgt) = U_crse(i_c+i_wgt,j_c)
+               enddo
 
-            do i_p = 0,ratio_to_coarser(0) - 1
-               if (.not.(indicator1(i+i_p,j_f).eq.1)) then
-                  U_fine1(i+i_p,j_f) = 0.d0
+               do i_p = 0,ratio_to_coarser(0) - 1
+                  if (i+i_p.lt.ibeg .or. i+i_p.gt.iend) cycle
+                  U_fine(i+i_p,j_f) = 0.d0
                   do i_wgt = -1,1
-                     U_fine1(i+i_p,j_f) = U_fine1(i+i_p,j_f) +
+                     U_fine(i+i_p,j_f) = U_fine(i+i_p,j_f) +
      &                    quad_wgt(i_wgt,i_p)*U_intrp(i_wgt)
                   enddo
-               endif
-            enddo
+               enddo
+            endif
 
 c     Shift j_c and j_f for interpolating the tangential component along
 c     the coarse-fine interface.
@@ -600,19 +617,20 @@ c     the coarse-fine interface.
 
 c     Perform cubic interpolation in the x-direction.
 
-            do i_wgt = -1,2
-               U_intrp(i_wgt) = U_crse0(i_c+i_wgt,j_c)
-            enddo
+            if (face_axis .eq. 0) then
+               do i_wgt = -1,2
+                  U_intrp(i_wgt) = U_crse(i_c+i_wgt,j_c)
+               enddo
 
-            do i_p = 0,ratio_to_coarser(0)
-               if (.not.(indicator0(i+i_p,j_f).eq.1)) then
-                  U_fine0(i+i_p,j_f) = 0.d0
+               do i_p = 0,ratio_to_coarser(0)
+                  if (i+i_p.lt.ibeg .or. i+i_p.gt.iend+1) cycle
+                  U_fine(i+i_p,j_f) = 0.d0
                   do i_wgt = -1,2
-                     U_fine0(i+i_p,j_f) = U_fine0(i+i_p,j_f) +
+                     U_fine(i+i_p,j_f) = U_fine(i+i_p,j_f) +
      &                    cubic_wgt(i_wgt,i_p)*U_intrp(i_wgt)
                   enddo
-               endif
-            enddo
+               enddo
+            endif
 
          enddo
          enddo
@@ -626,18 +644,17 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
 c     Compute a side-centered quadratic interpolation in the normal
 c     direction at coarse-fine interfaces.
+c     It sets the values on the faces normal to face_axis only.
 c
 c     NOTE: This routine imposes a maximum ghost cell width of 8.
 c
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c
       subroutine scquadnormalinterpolation2d(
-     &     U0,U1,U_gcw,
-     &     W0,W1,W_gcw,
-     &     indicator0,indicator1,indicator_gcw,
+     &     U,
      &     ilower0,iupper0,
      &     ilower1,iupper1,
-     &     location_index,ratio_to_coarser,
+     &     face_axis,location_index,ratio_to_coarser,
      &     blower,bupper)
 c
       implicit none
@@ -651,34 +668,14 @@ c     Input.
 c
       INTEGER ilower0,iupper0
       INTEGER ilower1,iupper1
-      INTEGER U_gcw,W_gcw,indicator_gcw
 
-      INTEGER location_index,ratio_to_coarser(0:NDIM-1)
+      INTEGER face_axis,location_index,ratio_to_coarser(0:NDIM-1)
 
       INTEGER blower(0:NDIM-1), bupper(0:NDIM-1)
-
-      REAL W0(
-     &     SIDE2d0(ilower,iupper,W_gcw)
-     &     )
-      REAL W1(
-     &     SIDE2d1(ilower,iupper,W_gcw)
-     &     )
-
-      INTEGER indicator0(
-     &     SIDE2d0(ilower,iupper,indicator_gcw)
-     &     )
-      INTEGER indicator1(
-     &     SIDE2d1(ilower,iupper,indicator_gcw)
-     &     )
 c
 c     Input/Output.
 c
-      REAL U0(
-     &     SIDE2d0(ilower,iupper,U_gcw)
-     &     )
-      REAL U1(
-     &     SIDE2d1(ilower,iupper,U_gcw)
-     &     )
+      REAL U(ilower0:iupper0,ilower1:iupper1)
 c
 c     Local variables.
 c
@@ -689,12 +686,12 @@ c
 c
 c     Set the values along the appropriate side.
 c
-      ibeg = max(blower(0),ilower0)
-      iend = min(bupper(0),iupper0)
+      ibeg = blower(0)
+      iend = bupper(0)
       igcw = abs(bupper(0)-blower(0))+1
 
-      jbeg = max(blower(1),ilower1)
-      jend = min(bupper(1),iupper1)
+      jbeg = blower(1)
+      jend = bupper(1)
       jgcw = abs(bupper(1)-blower(1))+1
 
       if ( (location_index .eq. 0) .or.
@@ -720,27 +717,27 @@ c$$$     &           t0*(3.d0*t0+2.d0+t0*t0)/(R0+2.d0)/(R0+1.d0)/R0
          enddo
 
          if (location_index .eq. 0) then
-            do j = jbeg,jend
-               do i = 0,igcw-1
-                  if (.not.(indicator0(bupper(0)-i  ,j).eq.1)) then
-                     U0(bupper(0)-i  ,j) =
-     &                    quad_wgt(+1,i)*W0(bupper(0)-i  ,j)+
-     &                    quad_wgt( 0,i)*W0(bupper(0)+1  ,j)+
-     &                    quad_wgt(-1,i)*W0(bupper(0)+2  ,j)
-                  endif
+            if (face_axis .eq. 0) then
+               do j = jbeg,jend
+                  do i = 0,igcw-1
+                     U(bupper(0)-i  ,j) =
+     &                    quad_wgt(+1,i)*U(bupper(0)-i  ,j)+
+     &                    quad_wgt( 0,i)*U(bupper(0)+1  ,j)+
+     &                    quad_wgt(-1,i)*U(bupper(0)+2  ,j)
+                  enddo
                enddo
-            enddo
+            endif
          else
-            do j = jbeg,jend
-               do i = 0,igcw-1
-                  if (.not.(indicator0(blower(0)+i+1,j).eq.1)) then
-                     U0(blower(0)+i+1,j) =
-     &                    quad_wgt(+1,i)*W0(blower(0)+i+1,j)+
-     &                    quad_wgt( 0,i)*W0(blower(0)-1+1,j)+
-     &                    quad_wgt(-1,i)*W0(blower(0)-2+1,j)
-                  endif
+            if (face_axis .eq. 0) then
+               do j = jbeg,jend
+                  do i = 0,igcw-1
+                     U(blower(0)+i+1,j) =
+     &                    quad_wgt(+1,i)*U(blower(0)+i+1,j)+
+     &                    quad_wgt( 0,i)*U(blower(0)-1+1,j)+
+     &                    quad_wgt(-1,i)*U(blower(0)-2+1,j)
+                  enddo
                enddo
-            enddo
+            endif
          endif
 
          R0 = dble(ratio_to_coarser(0))
@@ -768,27 +765,27 @@ c$$$     &           (R0+3.d0)/(R0+1.d0)
          enddo
 
          if (location_index .eq. 0) then
-            do j = jbeg,jend+1
-               do i = 0,igcw-1
-                  if (.not.(indicator1(bupper(0)-i,j).eq.1)) then
-                     U1(bupper(0)-i,j) =
-     &                    quad_wgt(+1,i)*W1(bupper(0)-i,j)+
-     &                    quad_wgt( 0,i)*W1(bupper(0)+1,j)+
-     &                    quad_wgt(-1,i)*W1(bupper(0)+2,j)
-                  endif
+            if (face_axis .eq. 1) then
+               do j = jbeg,jend+1
+                  do i = 0,igcw-1
+                     U(bupper(0)-i,j) =
+     &                    quad_wgt(+1,i)*U(bupper(0)-i,j)+
+     &                    quad_wgt( 0,i)*U(bupper(0)+1,j)+
+     &                    quad_wgt(-1,i)*U(bupper(0)+2,j)
+                  enddo
                enddo
-            enddo
+            endif
          else
-            do j = jbeg,jend+1
-               do i = 0,igcw-1
-                  if (.not.(indicator1(blower(0)+i,j).eq.1)) then
-                     U1(blower(0)+i,j) =
-     &                    quad_wgt(+1,i)*W1(blower(0)+i,j)+
-     &                    quad_wgt( 0,i)*W1(blower(0)-1,j)+
-     &                    quad_wgt(-1,i)*W1(blower(0)-2,j)
-                  endif
+            if (face_axis .eq. 1) then
+               do j = jbeg,jend+1
+                  do i = 0,igcw-1
+                     U(blower(0)+i,j) =
+     &                    quad_wgt(+1,i)*U(blower(0)+i,j)+
+     &                    quad_wgt( 0,i)*U(blower(0)-1,j)+
+     &                    quad_wgt(-1,i)*U(blower(0)-2,j)
+                  enddo
                enddo
-            enddo
+            endif
          endif
 
       elseif ( (location_index .eq. 2) .or.
@@ -814,27 +811,27 @@ c$$$     &           t1*(3.d0*t1+2.d0+t1*t1)/(R1+2.d0)/(R1+1.d0)/R1
          enddo
 
          if (location_index .eq. 2) then
-            do j = 0,jgcw-1
-               do i = ibeg,iend
-                  if (.not.(indicator1(i,bupper(1)-j  ).eq.1)) then
-                     U1(i,bupper(1)-j  ) =
-     &                    quad_wgt(+1,j)*W1(i,bupper(1)-j  )+
-     &                    quad_wgt( 0,j)*W1(i,bupper(1)+1  )+
-     &                    quad_wgt(-1,j)*W1(i,bupper(1)+2  )
-                  endif
+            if (face_axis .eq. 1) then
+               do j = 0,jgcw-1
+                  do i = ibeg,iend
+                     U(i,bupper(1)-j  ) =
+     &                    quad_wgt(+1,j)*U(i,bupper(1)-j  )+
+     &                    quad_wgt( 0,j)*U(i,bupper(1)+1  )+
+     &                    quad_wgt(-1,j)*U(i,bupper(1)+2  )
+                  enddo
                enddo
-            enddo
+            endif
          else
-            do j = 0,jgcw-1
-               do i = ibeg,iend
-                  if (.not.(indicator1(i,blower(1)+j+1).eq.1)) then
-                     U1(i,blower(1)+j+1) =
-     &                    quad_wgt(+1,j)*W1(i,blower(1)+j+1)+
-     &                    quad_wgt( 0,j)*W1(i,blower(1)-1+1)+
-     &                    quad_wgt(-1,j)*W1(i,blower(1)-2+1)
-                  endif
+            if (face_axis .eq. 1) then
+               do j = 0,jgcw-1
+                  do i = ibeg,iend
+                     U(i,blower(1)+j+1) =
+     &                    quad_wgt(+1,j)*U(i,blower(1)+j+1)+
+     &                    quad_wgt( 0,j)*U(i,blower(1)-1+1)+
+     &                    quad_wgt(-1,j)*U(i,blower(1)-2+1)
+                  enddo
                enddo
-            enddo
+            endif
          endif
 
          R1 = dble(ratio_to_coarser(1))
@@ -862,27 +859,27 @@ c$$$     &           (R1+3.d0)/(R1+1.d0)
          enddo
 
          if (location_index .eq. 2) then
-            do j = 0,jgcw-1
-               do i = ibeg,iend+1
-                  if (.not.(indicator0(i,bupper(1)-j).eq.1)) then
-                     U0(i,bupper(1)-j) =
-     &                    quad_wgt(+1,j)*W0(i,bupper(1)-j)+
-     &                    quad_wgt( 0,j)*W0(i,bupper(1)+1)+
-     &                    quad_wgt(-1,j)*W0(i,bupper(1)+2)
-                  endif
+            if (face_axis .eq. 0) then
+               do j = 0,jgcw-1
+                  do i = ibeg,iend+1
+                     U(i,bupper(1)-j) =
+     &                    quad_wgt(+1,j)*U(i,bupper(1)-j)+
+     &                    quad_wgt( 0,j)*U(i,bupper(1)+1)+
+     &                    quad_wgt(-1,j)*U(i,bupper(1)+2)
+                  enddo
                enddo
-            enddo
+            endif
          else
-            do j = 0,jgcw-1
-               do i = ibeg,iend+1
-                  if (.not.(indicator0(i,blower(1)+j).eq.1)) then
-                     U0(i,blower(1)+j) =
-     &                    quad_wgt(+1,j)*W0(i,blower(1)+j)+
-     &                    quad_wgt( 0,j)*W0(i,blower(1)-1)+
-     &                    quad_wgt(-1,j)*W0(i,blower(1)-2)
-                  endif
+            if (face_axis .eq. 0) then
+               do j = 0,jgcw-1
+                  do i = ibeg,iend+1
+                     U(i,blower(1)+j) =
+     &                    quad_wgt(+1,j)*U(i,blower(1)+j)+
+     &                    quad_wgt( 0,j)*U(i,blower(1)-1)+
+     &                    quad_wgt(-1,j)*U(i,blower(1)-2)
+                  enddo
                enddo
-            enddo
+            endif
          endif
 
       endif
