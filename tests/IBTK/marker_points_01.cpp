@@ -24,7 +24,7 @@
 void
 test(MarkerPatch& marker_patch, std::ostream& output)
 {
-    output << "before pruning:\n";
+    output << "markers:\n";
     for (unsigned int i = 0; i < marker_patch.size(); ++i)
     {
         const auto marker = marker_patch[i];
@@ -39,30 +39,6 @@ test(MarkerPatch& marker_patch, std::ostream& output)
             output << std::get<2>(marker)[d] << ", ";
         }
         output << std::get<2>(marker)[NDIM - 1] << " contains = " << marker_patch.contains(std::get<1>(marker)) << '\n';
-    }
-
-    auto result = marker_patch.prune();
-    output << "after pruning:\n";
-    for (unsigned int i = 0; i < marker_patch.size(); ++i)
-    {
-        const auto marker = marker_patch[i];
-        output << "  index = " << std::get<0>(marker) << " X = ";
-        for (unsigned int d = 0; d < NDIM - 1; ++d)
-        {
-            output << std::get<1>(marker)[d] << ", ";
-        }
-        output << std::get<1>(marker)[NDIM - 1] << " V = ";
-        for (unsigned int d = 0; d < NDIM - 1; ++d)
-        {
-            output << std::get<2>(marker)[d] << ", ";
-        }
-        output << std::get<2>(marker)[NDIM - 1] << std::endl;
-    }
-
-    output << "pruned points:\n";
-    for (const auto& index : std::get<0>(result))
-    {
-        output << "  " << index << std::endl;
     }
 }
 

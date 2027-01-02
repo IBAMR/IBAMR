@@ -134,12 +134,19 @@ public:
     /*!
      * Set the marker points stored by this class. This call is collective and
      * @p markers should be the same set of marker points on all processors.
+     *
+     * Markers are assigned to patches again when the hierarchy is regridded and
+     * before a step once a marker has moved half a cell of its level since it
+     * was last assigned. A marker stays within one cell of its patch if no step
+     * moves it more than half a cell, for example with CFL numbers of at most
+     * 0.5. See IBTK::MarkerPatchHierarchy.
      */
     virtual void setMarkers(const std::vector<IBTK::Point>& markers);
 
     /*!
      * Collect all marker point positions and velocities. This call is
-     * collective.
+     * collective. Positions are wrapped at periodic boundaries only when the
+     * markers are assigned to patches.
      */
     virtual std::pair<std::vector<IBTK::Point>, std::vector<IBTK::Vector>> collectAllMarkers() const;
 
