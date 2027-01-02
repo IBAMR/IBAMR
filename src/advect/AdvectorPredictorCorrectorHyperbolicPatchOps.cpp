@@ -23,6 +23,7 @@
 #include <ibtk/CartGridFunctionSet.h>
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
+#include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -1165,6 +1166,15 @@ AdvectorPredictorCorrectorHyperbolicPatchOps::setPhysicalBoundaryConditions(Patc
     d_extrap_bc_helper.setPhysicalBoundaryConditions(patch, fill_time, ghost_width_to_fill);
     return;
 } // setPhysicalBoundaryConditions
+
+IntVector<NDIM>
+AdvectorPredictorCorrectorHyperbolicPatchOps::getRefineOpStencilWidth() const
+{
+    // This object is the patch strategy of its refine schedules, and setPhysicalBoundaryConditions() extrapolates on
+    // their temporary patches from the cells beyond the first that the extrapolation uses, at most the ghost width of
+    // the data, as CartExtrapPhysBdryOp::getRefineOpStencilWidth() declares. The schedules set only that many.
+    return IntVector<NDIM>(std::min(IBTK::detail::get_extrapolation_stencil_width(d_extrap_type), d_ghosts.min()));
+} // getRefineOpStencilWidth
 
 void
 AdvectorPredictorCorrectorHyperbolicPatchOps::putToDatabase(Pointer<Database> db)

@@ -28,10 +28,13 @@
 #include <CellData.h>
 #include <ComponentSelector.h>
 #include <Patch.h>
+#include <PatchDataFactory.h>
+#include <PatchDescriptor.h>
 #include <RobinBcCoefStrategy.h>
 #include <Variable.h>
 #include <VariableDatabase.h>
 
+#include <algorithm>
 #include <ostream>
 #include <set>
 #include <string>
@@ -408,7 +411,19 @@ CartCellRobinPhysBdryOp::setPhysicalBoundaryConditions(Patch<NDIM>& patch,
 IntVector<NDIM>
 CartCellRobinPhysBdryOp::getRefineOpStencilWidth() const
 {
-    return REFINE_OP_STENCIL_WIDTH;
+    // The interpolation sets every ghost layer. Layer k + 1 reads the cell k cells beyond the first for LINEAR
+    // interpolation and the cells up to k + 1 cells beyond the first for QUADRATIC interpolation, so the fill uses g -
+    // 1 or g cells beyond the first, in which g is the ghost cell width of the data. On a temporary patch of a refine
+    // schedule, the deeper layers would otherwise be computed from cells that the schedule does not set.
+    Pointer<PatchDescriptor<NDIM>> patch_descriptor = VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor();
+    int ghost_width = 0;
+    for (const int patch_data_idx : d_patch_data_indices)
+    {
+        ghost_width =
+            std::max(ghost_width, patch_descriptor->getPatchDataFactory(patch_data_idx)->getGhostCellWidth().max());
+    }
+    const int width = d_type == "QUADRATIC" ? ghost_width : ghost_width - 1;
+    return IntVector<NDIM>(std::max(REFINE_OP_STENCIL_WIDTH, width));
 } // getRefineOpStencilWidth
 
 void

@@ -15,6 +15,7 @@
 
 #include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/private/fill_physical_boundary_values.h>
+#include <ibtk/private/physical_boundary_geometry.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -248,6 +249,27 @@ PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(const BoundaryBox<NDIM>& bd
 
 namespace detail
 {
+int
+get_extrapolation_stencil_width(const std::string& extrap_type)
+{
+    if (extrap_type == "CONSTANT")
+    {
+        return 0;
+    }
+    if (extrap_type == "LINEAR")
+    {
+        return 1;
+    }
+    if (extrap_type == "QUADRATIC")
+    {
+        return 2;
+    }
+    TBOX_ERROR("IBTK::detail::get_extrapolation_stencil_width():\n"
+               << "  unknown extrapolation type: " << extrap_type << "\n"
+               << "  valid selections are: CONSTANT, LINEAR, or QUADRATIC\n");
+    return 0;
+} // get_extrapolation_stencil_width
+
 void
 fill_physical_boundary_values(PatchLevel<NDIM>& level,
                               RefinePatchStrategy<NDIM>& strategy,

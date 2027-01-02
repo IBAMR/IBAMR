@@ -81,6 +81,9 @@ namespace IBTK
  * \note In cases where physical boundary conditions are set via extrapolation
  * from interior values, setting ghost cell values may require both coarsening
  * and refining.
+ *
+ * \note The components share one refine schedule per level, so the smallest ghost width of all components limits
+ * the order of the physical boundary extrapolation of each on the temporary coarse patches of the schedules.
  */
 class HierarchyGhostCellInterpolation : public SAMRAI::tbox::DescribedClass
 {

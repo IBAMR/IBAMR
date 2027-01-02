@@ -1,0 +1,3 @@
+Fixed: The Robin and extrapolation fills of the physical boundaries no longer read ghost cells that were never set on the temporary coarse patches of a refine schedule. The operators now declare the stencil widths that they use beyond the first cell, and IBTK::CartExtrapPhysBdryOp extrapolates there with the order that the smallest ghost width of the data filled together allows.
+<br>
+(Boyce Griffith, 2026/11/04)
