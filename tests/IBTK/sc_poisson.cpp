@@ -142,7 +142,9 @@ main(int argc, char* argv[])
         poisson_spec.setCConstant(input_db->getDouble("C"));
         poisson_spec.setDConstant(input_db->getDouble("D"));
         vector<RobinBcCoefStrategy<NDIM>*> bc_coefs(NDIM, nullptr);
-        SCLaplaceOperator laplace_op("laplace_op");
+        Pointer<Database> laplace_db =
+            input_db->isDatabase("laplace_op") ? input_db->getDatabase("laplace_op") : nullptr;
+        SCLaplaceOperator laplace_op("laplace_op", laplace_db);
         laplace_op.setPoissonSpecifications(poisson_spec);
         laplace_op.setPhysicalBcCoefs(bc_coefs);
         laplace_op.initializeOperatorState(u_vec, f_vec);

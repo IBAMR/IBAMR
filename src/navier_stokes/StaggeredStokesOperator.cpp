@@ -193,26 +193,14 @@ StaggeredStokesOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorRe
     Pointer<CellVariable<NDIM, double>> A_P_cc_var = y.getComponentVariable(1);
 
     // Simultaneously fill ghost cell values for all components.
-    using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
-    std::vector<InterpolationTransactionComponent> transaction_comps(2);
-    transaction_comps[0] = InterpolationTransactionComponent(U_idx,
-                                                             d_refine_type,
-                                                             d_use_cf_interpolation,
-                                                             d_coarsen_type,
-                                                             d_bdry_extrap_type,
-                                                             d_consistent_type_2_bdry,
-                                                             d_U_bc_coefs,
-                                                             d_U_fill_pattern,
-                                                             d_bdry_interp_type);
-    transaction_comps[1] = InterpolationTransactionComponent(P_idx,
-                                                             d_refine_type,
-                                                             d_use_cf_interpolation,
-                                                             d_coarsen_type,
-                                                             d_bdry_extrap_type,
-                                                             d_consistent_type_2_bdry,
-                                                             d_P_bc_coef,
-                                                             d_P_fill_pattern,
-                                                             d_bdry_interp_type);
+    std::vector<HierarchyGhostCellInterpolation::InterpolationTransactionComponent> transaction_comps =
+        d_transaction_comps;
+    transaction_comps[0].d_dst_data_idx = U_idx;
+    transaction_comps[0].d_src_data_idx = U_idx;
+    transaction_comps[0].d_robin_bc_coefs = d_U_bc_coefs;
+    transaction_comps[1].d_dst_data_idx = P_idx;
+    transaction_comps[1].d_src_data_idx = P_idx;
+    transaction_comps[1].d_robin_bc_coefs = { d_P_bc_coef };
     d_hier_bdry_fill->resetTransactionComponents(transaction_comps);
     d_hier_bdry_fill->setHomogeneousBc(d_homogeneous_bc);
     StaggeredStokesPhysicalBoundaryHelper::setupBcCoefObjects(

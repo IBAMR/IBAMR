@@ -256,7 +256,7 @@ VCSCViscousOpPointRelaxationFACOperator::smoothError(SAMRAIVectorReal<NDIM, doub
     // Only the processor Gauss-Seidel smoother reads updated values of neighboring patches within a pass.
     const bool update_local_data = smoother_type == PROCESSOR_GAUSS_SEIDEL;
 
-    // The error is zero before the pre-smoothing sweeps, including its tangential values.
+    // The error is zero before the pre-smoothing sweeps, including its interpolated coarse values.
     if (performing_pre_sweeps) d_cf_fill->zero({ error_idx }, level_num);
 
     // Smooth the error by the specified number of sweeps.

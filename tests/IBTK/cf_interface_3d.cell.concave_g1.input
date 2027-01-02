@@ -1,0 +1,50 @@
+// The same L-shaped fine region in two layouts, ghost width 1, no refine operator.
+// With 16-byte vectors (two doubles; arm64 at -O3), position p of a slab of length n along x is in the vector body if
+// p < 2*floor(n/2). The shared values (6,y,10), y = 0..9, lie in a slab of 10 in the first layout (position 6, body)
+// and in a slab of 7 in the second layout (position 6, remainder).
+MAX_LEVELS = 2
+N = 16
+REF_RATIO = 2
+
+test {
+   centering = "CELL"
+   ghost_width = 1
+   refine_op = "NONE"
+   fine_boxes = [(0,0,0),(9,9,9)], [(10,0,0),(19,9,9)], [(0,10,0),(9,25,9)]
+   relayout_fine_boxes = [(0,0,0),(6,9,9)], [(7,0,0),(19,9,9)], [(0,10,0),(4,25,9)], [(5,10,0),(9,25,9)]
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0,0), (N - 1,N - 1,N - 1)]
+   x_lo               = 0,0,0
+   x_up               = 1,1,1
+   periodic_dimension = 0,0,0
+}
+
+GriddingAlgorithm {
+   max_levels = MAX_LEVELS
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512,512
+   }
+   smallest_patch_size {
+      level_0 = 4,4,4
+   }
+}
+
+StandardTagAndInitialize {
+  tagging_method = "REFINE_BOXES"
+  RefineBoxes {
+    level_0 = [(0,0,0),(N - 1,N - 1,N - 1)]
+  }
+}
+
+LoadBalancer {
+}

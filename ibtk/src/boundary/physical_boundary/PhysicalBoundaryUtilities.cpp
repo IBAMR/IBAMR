@@ -14,6 +14,7 @@
 /////////////////////////////// INCLUDES /////////////////////////////////////
 
 #include <ibtk/PhysicalBoundaryUtilities.h>
+#include <ibtk/private/fill_physical_boundary_values.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -21,8 +22,11 @@
 
 #include <BoundaryBox.h>
 #include <Box.h>
+#include <IntVector.h>
 #include <Patch.h>
 #include <PatchGeometry.h>
+#include <PatchLevel.h>
+#include <RefinePatchStrategy.h>
 
 #include <algorithm>
 
@@ -241,6 +245,25 @@ PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(const BoundaryBox<NDIM>& bd
 /////////////////////////////// PRIVATE //////////////////////////////////////
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
+
+namespace detail
+{
+void
+fill_physical_boundary_values(PatchLevel<NDIM>& level,
+                              RefinePatchStrategy<NDIM>& strategy,
+                              const double fill_time,
+                              const IntVector<NDIM>& ghost_width)
+{
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level.getPatch(p());
+        if (patch->getPatchGeometry()->getTouchesRegularBoundary())
+        {
+            strategy.setPhysicalBoundaryConditions(*patch, fill_time, ghost_width);
+        }
+    }
+} // fill_physical_boundary_values
+} // namespace detail
 
 } // namespace IBTK
 

@@ -20,6 +20,7 @@
 #include <ibtk/RefinePatchStrategySet.h>
 #include <ibtk/ibtk_utilities.h>
 #include <ibtk/private/CoarseFineGhostFill.h>
+#include <ibtk/private/fill_physical_boundary_values.h>
 #include <ibtk/private/transfer_operator_registration.h>
 
 #include <tbox/Pointer.h>
@@ -35,9 +36,8 @@
 #include <CoarsenSchedule.h>
 #include <EdgeVariable.h>
 #include <NodeVariable.h>
-#include <Patch.h>
-#include <PatchData.h>
-#include <PatchGeometry.h>
+#include <PatchDataFactory.h>
+#include <PatchDescriptor.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
 #include <RefineAlgorithm.h>
@@ -202,7 +202,9 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
     }
 
     // Setup cached refine algorithms and schedules.
+    std::vector<detail::CoarseFineGhostFill::ComponentSettings> cf_components;
     d_cf_data_idxs.clear();
+    d_cf_input_data_idxs.clear();
     d_extrap_bc_ops.resize(d_transaction_comps.size());
     d_cc_robin_bc_ops.resize(d_transaction_comps.size());
     d_sc_robin_bc_ops.resize(d_transaction_comps.size());
@@ -230,7 +232,10 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             }
             if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
             {
+                cf_components.push_back(
+                    { dst_data_idx, fill_pattern, d_transaction_comps[comp_idx].d_refine_op_name != "NONE" });
                 d_cf_data_idxs.push_back(dst_data_idx);
+                d_cf_input_data_idxs.push_back(src_data_idx);
             }
         }
         else if (nc_var)
@@ -252,7 +257,10 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
             }
             if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
             {
+                cf_components.push_back(
+                    { dst_data_idx, fill_pattern, d_transaction_comps[comp_idx].d_refine_op_name != "NONE" });
                 d_cf_data_idxs.push_back(dst_data_idx);
+                d_cf_input_data_idxs.push_back(src_data_idx);
             }
         }
         else if (ec_var)
@@ -315,7 +323,7 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
         }
     }
 
-    d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(d_hierarchy, d_coarsest_ln, d_finest_ln, d_cf_data_idxs);
+    d_cf_fill = std::make_unique<detail::CoarseFineGhostFill>(d_hierarchy, d_coarsest_ln, d_finest_ln, cf_components);
     refine_patch_strategies.push_back(d_cf_fill.get());
     d_refine_strategy =
         std::make_unique<RefinePatchStrategySet>(refine_patch_strategies.begin(), refine_patch_strategies.end(), false);
@@ -373,14 +381,19 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
                       "interpolation transaction components.\n");
     }
 
-    for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
+    // The coarse-fine fills are set up once, in initializeOperatorState(). The new components must be compatible with
+    // them.
+    for (unsigned int comp_idx = 0; comp_idx < transaction_comps.size(); ++comp_idx)
     {
-        if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation !=
-            transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
+        const InterpolationTransactionComponent& new_comp = transaction_comps[comp_idx];
+        const InterpolationTransactionComponent& old_comp = d_transaction_comps[comp_idx];
+        if (new_comp.d_use_cf_bdry_interpolation != old_comp.d_use_cf_bdry_interpolation)
         {
-            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():"
-                       << "  invalid reset operation.  attempting to change which interpolation transaction "
-                          "components use coarse-fine boundary interpolation.\n");
+            TBOX_ERROR("HierarchyGhostCellInterpolation::resetTransactionComponents():\n"
+                       << "  new transaction component " << comp_idx << " sets use_cf_bdry_interpolation to "
+                       << std::boolalpha << new_comp.d_use_cf_bdry_interpolation
+                       << ", but initializeOperatorState() set it to " << old_comp.d_use_cf_bdry_interpolation << "\n"
+                       << "  call initializeOperatorState() with the new transaction components instead\n");
         }
     }
 
@@ -422,6 +435,7 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
     // Reset cached refine algorithms and schedules.
     d_refine_alg = new RefineAlgorithm<NDIM>();
     d_cf_data_idxs.clear();
+    d_cf_input_data_idxs.clear();
     for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
     {
         const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
@@ -437,6 +451,7 @@ HierarchyGhostCellInterpolation::resetTransactionComponents(
         if (d_transaction_comps[comp_idx].d_use_cf_bdry_interpolation)
         {
             d_cf_data_idxs.push_back(dst_data_idx);
+            d_cf_input_data_idxs.push_back(src_data_idx);
         }
         if (cc_var)
         {
@@ -550,14 +565,6 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
 
     IBTK_TIMER_START(t_deallocate_operator_state);
 
-    // Clear cached refinement operators.
-    d_cf_fill.reset();
-    d_cf_data_idxs.clear();
-    d_extrap_bc_ops.clear();
-    d_cc_robin_bc_ops.clear();
-    d_sc_robin_bc_ops.clear();
-
-    // Clear cached communication schedules.
     d_coarsen_alg.setNull();
     d_coarsen_strategy = nullptr;
     d_coarsen_scheds.clear();
@@ -565,6 +572,14 @@ HierarchyGhostCellInterpolation::deallocateOperatorState()
     d_refine_alg.setNull();
     d_refine_strategy = nullptr;
     d_refine_scheds.clear();
+
+    // Clear cached refinement operators.
+    d_cf_fill.reset();
+    d_cf_data_idxs.clear();
+    d_cf_input_data_idxs.clear();
+    d_extrap_bc_ops.clear();
+    d_cc_robin_bc_ops.clear();
+    d_sc_robin_bc_ops.clear();
 
     // Indicate that the operator is NOT initialized.
     d_is_initialized = false;
@@ -602,7 +617,7 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     IBTK_TIMER_START(t_fill_data_refine);
     for (int dst_ln = d_coarsest_ln; dst_ln <= d_finest_ln; ++dst_ln)
     {
-        d_cf_fill->fill(d_cf_data_idxs, dst_ln, *d_refine_scheds[dst_ln], fill_time);
+        d_cf_fill->fill(d_cf_data_idxs, dst_ln, *d_refine_scheds[dst_ln], fill_time, d_cf_input_data_idxs);
     }
     IBTK_TIMER_STOP(t_fill_data_refine);
 
@@ -611,30 +626,20 @@ HierarchyGhostCellInterpolation::fillData(double fill_time)
     for (int ln = d_coarsest_ln; ln <= d_finest_ln; ++ln)
     {
         Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
-        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
         {
-            Pointer<Patch<NDIM>> patch = level->getPatch(p());
-            if (patch->getPatchGeometry()->getTouchesRegularBoundary())
+            const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
+            const IntVector<NDIM>& ghost_width_to_fill =
+                level->getPatchDescriptor()->getPatchDataFactory(dst_data_idx)->getGhostCellWidth();
+            if (d_cc_robin_bc_ops[comp_idx])
             {
-                for (unsigned int comp_idx = 0; comp_idx < d_transaction_comps.size(); ++comp_idx)
-                {
-                    if (d_cc_robin_bc_ops[comp_idx])
-                    {
-                        const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
-                        const IntVector<NDIM>& ghost_width_to_fill =
-                            patch->getPatchData(dst_data_idx)->getGhostCellWidth();
-                        d_cc_robin_bc_ops[comp_idx]->setPhysicalBoundaryConditions(
-                            *patch, fill_time, ghost_width_to_fill);
-                    }
-                    if (d_sc_robin_bc_ops[comp_idx])
-                    {
-                        const int dst_data_idx = d_transaction_comps[comp_idx].d_dst_data_idx;
-                        const IntVector<NDIM>& ghost_width_to_fill =
-                            patch->getPatchData(dst_data_idx)->getGhostCellWidth();
-                        d_sc_robin_bc_ops[comp_idx]->setPhysicalBoundaryConditions(
-                            *patch, fill_time, ghost_width_to_fill);
-                    }
-                }
+                detail::fill_physical_boundary_values(
+                    *level, *d_cc_robin_bc_ops[comp_idx], fill_time, ghost_width_to_fill);
+            }
+            if (d_sc_robin_bc_ops[comp_idx])
+            {
+                detail::fill_physical_boundary_values(
+                    *level, *d_sc_robin_bc_ops[comp_idx], fill_time, ghost_width_to_fill);
             }
         }
     }

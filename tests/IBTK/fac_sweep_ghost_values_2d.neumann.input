@@ -1,0 +1,47 @@
+// Two levels; the fine box spans the domain in y, so its coarse-fine interface meets the physical boundary.
+N = 8
+REF_RATIO = 2
+
+test {
+   fine_boxes = [(8,0),(15,15)]
+}
+
+FACOperator {
+   smoother_type = "PATCH_GAUSS_SEIDEL"
+   coarse_solver_type = "PATCH_GAUSS_SEIDEL"
+}
+
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+CartesianGeometry {
+   domain_boxes       = [(0,0), (N - 1,N - 1)]
+   x_lo               = 0,0
+   x_up               = 1,1
+   periodic_dimension = 0,0
+}
+
+GriddingAlgorithm {
+   max_levels = 2
+   ratio_to_coarser {
+      level_1 = REF_RATIO,REF_RATIO
+   }
+   largest_patch_size {
+      level_0 = 512,512
+   }
+   smallest_patch_size {
+      level_0 = 4,4
+   }
+}
+
+StandardTagAndInitialize {
+   tagging_method = "REFINE_BOXES"
+   RefineBoxes {
+      level_0 = [(0,0),(N - 1,N - 1)]
+   }
+}
+
+LoadBalancer {
+}
