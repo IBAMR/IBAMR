@@ -36,6 +36,8 @@
 
 #include <tbox/Array.h>
 
+#include "../tests.h"
+
 // Set up application namespace declarations
 #include <ibtk/app_namespaces.h>
 
@@ -73,6 +75,9 @@ main(int argc, char* argv[])
 {
     // Initialize IBAMR and libraries. Deinitialization is handled by this object as well.
     IBTKInit ibtk_init(argc, argv, MPI_COMM_WORLD);
+
+    // Do not print file names or line numbers to the output file.
+    Logger::getInstance()->setAbortAppender(Pointer<Logger::Appender>(new TestAppender()));
 
     { // cleanup dynamically allocated objects prior to shutdown
         // prevent a warning about timer initialization
@@ -112,9 +117,10 @@ main(int argc, char* argv[])
             ++level_number;
         }
 
-        std::string var_centering = input_db->getString("VAR_CENTERING");
-        std::string extrap_type = input_db->getString("EXTRAP_TYPE");
-        const int depth = input_db->getIntegerWithDefault("DEPTH", 1);
+        Pointer<Database> test_db = input_db->getDatabase("test");
+        std::string var_centering = test_db->getString("VAR_CENTERING");
+        std::string extrap_type = test_db->getString("EXTRAP_TYPE");
+        const int depth = test_db->getIntegerWithDefault("DEPTH", 1);
         TBOX_ASSERT(var_centering == "CELL" || var_centering == "SIDE");
         TBOX_ASSERT(extrap_type == "LINEAR" || extrap_type == "QUADRATIC");
 

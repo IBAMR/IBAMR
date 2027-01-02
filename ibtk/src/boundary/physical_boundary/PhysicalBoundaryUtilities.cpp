@@ -23,6 +23,7 @@
 
 #include <BoundaryBox.h>
 #include <Box.h>
+#include <CartesianPatchGeometry.h>
 #include <IntVector.h>
 #include <Patch.h>
 #include <PatchGeometry.h>
@@ -249,6 +250,36 @@ PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(const BoundaryBox<NDIM>& bd
 
 namespace detail
 {
+bool
+touches_physical_boundary(const Patch<NDIM>& patch, const int axis, const int side)
+{
+    const Array<BoundaryBox<NDIM>>& bdry_boxes = patch.getPatchGeometry()->getCodimensionBoundaries(1);
+    for (int n = 0; n < bdry_boxes.size(); ++n)
+    {
+        if (bdry_boxes[n].getLocationIndex() == 2 * axis + side)
+        {
+            return true;
+        }
+    }
+    return false;
+} // touches_physical_boundary
+
+void
+check_patch_width_between_boundaries(const Patch<NDIM>& patch, const int min_cells)
+{
+    for (int axis = 0; axis < NDIM; ++axis)
+    {
+        const int width = patch.getBox().numberCells(axis);
+        if (touches_physical_boundary(patch, axis, 0) && touches_physical_boundary(patch, axis, 1) && width < min_cells)
+        {
+            TBOX_ERROR("IBTK::detail::check_patch_width_between_boundaries():\n"
+                       << "  the patch has " << width << " cells along axis " << axis
+                       << " between two physical boundaries, but " << min_cells << " cells are required\n"
+                       << "  the domain must be at least " << min_cells << " cells wide along axis " << axis << "\n");
+        }
+    }
+} // check_patch_width_between_boundaries
+
 int
 get_extrapolation_stencil_width(const std::string& extrap_type)
 {
