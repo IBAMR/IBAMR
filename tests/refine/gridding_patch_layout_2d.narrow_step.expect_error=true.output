@@ -1,0 +1,4 @@
+Program abort called with error message
+
+    GriddingAlgorithm:  Ghost cell (32,12) of domain box [(0,16),(28,31)] lies outside the domain and in no boundary fill box for ghost cell width (4,4).
+
