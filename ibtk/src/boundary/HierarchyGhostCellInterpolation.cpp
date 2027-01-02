@@ -154,6 +154,16 @@ HierarchyGhostCellInterpolation::initializeOperatorState(
 
     // Reset the transaction components.
     d_transaction_comps = transaction_comps;
+    for (const auto& transaction_comp : d_transaction_comps)
+    {
+        if (transaction_comp.d_consistent_type_2_bdry)
+        {
+            IBTK_DO_ONCE(
+                TBOX_WARNING("HierarchyGhostCellInterpolation::initializeOperatorState():\n"
+                             << "  a transaction component sets consistent_type_2_bdry to TRUE, which has no effect\n"
+                             << "  set it to FALSE\n"));
+        }
+    }
 
     // Cache hierarchy data.
     d_hierarchy = hierarchy;
