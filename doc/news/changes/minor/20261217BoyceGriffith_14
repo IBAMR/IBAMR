@@ -1,0 +1,3 @@
+Fixed: IBTK::LDataManager redistributes its levels at the initial time, as at a regrid, so that IBTK::LDataManager::spread() no longer misses, before the first redistribution, the points stored in a neighboring patch or beyond a periodic boundary whose stencils overlap the patch. The time steps of IBAMR::IBHierarchyIntegrator were not affected, because it regrids before the first one.
+<br>
+(Boyce Griffith, 2026/12/17)
