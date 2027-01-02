@@ -25,6 +25,8 @@
 #include <ibtk/GeneralOperator.h>
 #include <ibtk/ibtk_utilities.h>
 
+#include <IntVector.h>
+
 #include <string>
 
 namespace SAMRAI
@@ -83,6 +85,13 @@ public:
      * \brief Compute N = u * grad Q.
      */
     virtual void applyConvectiveOperator(int Q_idx, int N_idx) = 0;
+
+    /*!
+     * \brief Return the ghost cell width of the velocity that applyConvectiveOperator() fills at physical boundaries
+     * with the velocity boundary operator of the fluid solver. The default implementation returns zero, which the
+     * operators that fill the velocity ghost values in other ways, such as the collocated ones, keep.
+     */
+    virtual SAMRAI::hier::IntVector<NDIM> getVelocityGhostCellWidth() const;
 
     /*!
      * \name General operator functionality.

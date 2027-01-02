@@ -68,6 +68,12 @@ ConvectiveOperator::getConvectiveDifferencingType() const
     return d_difference_form;
 } // getConvectiveDifferencingType
 
+IntVector<NDIM>
+ConvectiveOperator::getVelocityGhostCellWidth() const
+{
+    return IntVector<NDIM>(0);
+} // getVelocityGhostCellWidth
+
 void
 ConvectiveOperator::apply(SAMRAIVectorReal<NDIM, double>& x, SAMRAIVectorReal<NDIM, double>& y)
 {

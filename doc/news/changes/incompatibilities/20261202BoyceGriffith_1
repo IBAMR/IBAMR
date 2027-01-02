@@ -1,0 +1,3 @@
+Changed: The staggered convective operators and the factory functions of IBAMR::INSStaggeredConvectiveOperatorManager take the velocity boundary operator IBAMR::INSHierarchyIntegrator::getDivergenceFreeVelocityPhysicalBoundaryOperator() instead of the Robin boundary condition objects of the velocity. In IBAMR::INSVCStaggeredConservativeMassMomentumRKIntegrator, setVelocityPhysicalBoundaryOperator() replaces setSideCenteredVelocityBoundaryConditions(). IBAMR::StaggeredStokesPhysicalBoundaryHelper::enforceDivergenceFreeConditionAtBoundary() and its boundary tags are removed. Use the same operator to set velocity ghost values with zero discrete divergence.
+<br>
+(Boyce Griffith, 2026/12/02)
