@@ -42,6 +42,7 @@
 #include <ibtk/CartSideDoubleRT0Refine.h>
 #include <ibtk/CartSideDoubleSpecializedLinearRefine.h>
 #include <ibtk/CartSideRobinPhysBdryOp.h>
+#include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/HierarchyIntegrator.h>
 #include <ibtk/HierarchyMathOps.h>
@@ -52,6 +53,7 @@
 #include <ibtk/NewtonKrylovSolver.h>
 #include <ibtk/PETScKrylovLinearSolver.h>
 #include <ibtk/PETScKrylovPoissonSolver.h>
+#include <ibtk/PhysicalBoundaryUtilities.h>
 #include <ibtk/PoissonFACPreconditioner.h>
 #include <ibtk/PoissonSolver.h>
 #include <ibtk/SCPoissonSolverManager.h>
@@ -60,6 +62,7 @@
 #include <ibtk/VCSCViscousOperator.h>
 #include <ibtk/VCSCViscousPETScLevelSolver.h>
 #include <ibtk/ibtk_enums.h>
+#include <ibtk/private/robin_boundary_condition_classification.h>
 
 #include <tbox/Array.h>
 #include <tbox/Database.h>
@@ -72,6 +75,7 @@
 #include <ArrayData.h>
 #include <BasePatchHierarchy.h>
 #include <BasePatchLevel.h>
+#include <BoundaryBox.h>
 #include <Box.h>
 #include <CartesianGridGeometry.h>
 #include <CartesianPatchGeometry.h>
@@ -656,6 +660,122 @@ INSVCStaggeredHierarchyIntegrator::getStokesSolver()
 } // getStokesSolver
 
 void
+INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const double time)
+{
+    d_hier_cc_data_ops->copyData(d_mu_scratch_idx, mu_idx, /*interior_only*/ true);
+    d_mu_bdry_bc_fill_op->fillData(time);
+    limitMuGhostCells(time);
+
+    // Interpolate onto node or edge centers
+    if (d_mu_vc_interp_type == VC_AVERAGE_INTERP)
+    {
+        d_hier_math_ops->interp_ghosted(
+            d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, time);
+    }
+    else if (d_mu_vc_interp_type == VC_HARMONIC_INTERP)
+    {
+        d_hier_math_ops->harmonic_interp_ghosted(
+            d_mu_interp_idx, d_mu_interp_var, d_mu_scratch_idx, d_mu_var, d_no_fill_op, time);
+    }
+    else
+    {
+        TBOX_ERROR("this statement should not be reached");
+    }
+
+    // Store the viscosities for later use
+    d_hier_cc_data_ops->copyData(d_mu_linear_op_idx, d_mu_scratch_idx, /*interior_only*/ false);
+#if (NDIM == 2)
+    d_hier_nc_data_ops->copyData(d_mu_interp_linear_op_idx, d_mu_interp_idx, /*interior_only*/ false);
+#elif (NDIM == 3)
+    d_hier_ec_data_ops->copyData(d_mu_interp_linear_op_idx, d_mu_interp_idx, /*interior_only*/ false);
+#endif
+    return;
+} // setLinearOperatorMu
+
+void
+INSVCStaggeredHierarchyIntegrator::limitMuGhostCells(const double fill_time)
+{
+    // Without boundary conditions, constant extrapolation copies domain values, and the domain may be several boxes.
+    if (!d_mu_bc_coef && d_mu_bdry_extrap_type == "CONSTANT")
+    {
+        return;
+    }
+    // The boundary condition coefficients are evaluated as in the ghost cell fill.
+    auto const extended_bc_coef = dynamic_cast<ExtendedRobinBcCoefStrategy*>(d_mu_bc_coef);
+    if (extended_bc_coef)
+    {
+        extended_bc_coef->setTargetPatchDataIndex(d_mu_scratch_idx);
+        extended_bc_coef->setHomogeneousBc(false);
+    }
+    Pointer<CartesianGridGeometry<NDIM>> grid_geom = d_hierarchy->getGridGeometry();
+    for (int ln = 0; ln <= d_hierarchy->getFinestLevelNumber(); ++ln)
+    {
+        Pointer<PatchLevel<NDIM>> level = d_hierarchy->getPatchLevel(ln);
+        Box<NDIM> domain_box = grid_geom->getPhysicalDomain().getBoundingBox();
+        domain_box.refine(level->getRatio());
+        const IntVector<NDIM> periodic_shift = grid_geom->getPeriodicShift(level->getRatio());
+        for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+        {
+            Pointer<Patch<NDIM>> patch = level->getPatch(p());
+            Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+            Pointer<CellData<NDIM, double>> mu_data = patch->getPatchData(d_mu_scratch_idx);
+            for (int codim = 1; codim <= NDIM; ++codim)
+            {
+                const Array<BoundaryBox<NDIM>>& bdry_boxes = pgeom->getCodimensionBoundaries(codim);
+                for (int n = 0; n < bdry_boxes.size(); ++n)
+                {
+                    const unsigned int location_index = bdry_boxes[n].getLocationIndex();
+                    const Box<NDIM> fill_box =
+                        pgeom->getBoundaryFillBox(bdry_boxes[n], patch->getBox(), mu_data->getGhostCellWidth());
+                    // The coefficients on the faces of a codimension one boundary box.
+                    Pointer<ArrayData<NDIM, double>> a_data, b_data, g_data;
+                    Box<NDIM> face_box;
+                    if (codim == 1 && d_mu_bc_coef)
+                    {
+                        const BoundaryBox<NDIM> trimmed_box(bdry_boxes[n].getBox() * fill_box, 1, location_index);
+                        face_box = PhysicalBoundaryUtilities::makeSideBoundaryCodim1Box(trimmed_box);
+                        a_data = new ArrayData<NDIM, double>(face_box, 1);
+                        b_data = new ArrayData<NDIM, double>(face_box, 1);
+                        g_data = new ArrayData<NDIM, double>(face_box, 1);
+                        d_mu_bc_coef->setBcCoefs(a_data, b_data, g_data, d_mu_var, *patch, trimmed_box, fill_time);
+                    }
+                    for (Box<NDIM>::Iterator b(fill_box); b; b++)
+                    {
+                        hier::Index<NDIM> i_ref = b();
+                        for (unsigned int d = 0; d < NDIM; ++d)
+                        {
+                            if (periodic_shift(d) == 0)
+                            {
+                                i_ref(d) = std::clamp(i_ref(d), domain_box.lower(d), domain_box.upper(d));
+                            }
+                        }
+                        double reference = (*mu_data)(CellIndex<NDIM>(i_ref));
+                        if (a_data)
+                        {
+                            hier::Index<NDIM> i_face = b();
+                            i_face(location_index / 2) = face_box.lower(location_index / 2);
+                            const double a = (*a_data)(i_face, 0);
+                            if (IBTK::detail::classify_robin_boundary_condition(a, (*b_data)(i_face, 0)) ==
+                                IBTK::detail::RobinBoundaryConditionType::DIRICHLET)
+                            {
+                                reference = (*g_data)(i_face, 0) / a;
+                            }
+                        }
+                        double& mu = (*mu_data)(CellIndex<NDIM>(b()));
+                        mu = std::max(mu, 0.5 * reference);
+                    }
+                }
+            }
+        }
+    }
+    if (extended_bc_coef)
+    {
+        extended_bc_coef->clearTargetPatchDataIndex();
+    }
+    return;
+} // limitMuGhostCells
+
+void
 INSVCStaggeredHierarchyIntegrator::setStokesSolverNeedsInit()
 {
     d_stokes_solver_needs_init = true;
@@ -893,6 +1013,18 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
                 << "  mu_is_const == false but no viscosity variable has been "
                    "registered.\n");
         }
+    }
+
+    // The limit on the viscosity ghost values is patch independent only on a domain of one box.
+    if (!d_mu_is_const && (d_mu_bc_coef || d_mu_bdry_extrap_type != "CONSTANT") && !grid_geom->getDomainIsSingleBox())
+    {
+        const bool has_bc = d_mu_bc_coef != nullptr;
+        TBOX_ERROR("INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator():\n"
+                   << "  the viscosity ghost values with "
+                   << (has_bc ? "viscosity boundary conditions" : "mu_bdry_extrap_type = " + d_mu_bdry_extrap_type)
+                   << " require a physical domain whose boxes cover their bounding box\n"
+                   << "  use a rectangular physical domain, or use "
+                   << (has_bc ? "no viscosity boundary conditions and " : "") << "mu_bdry_extrap_type = CONSTANT\n");
     }
 
     if (d_mu_var)
