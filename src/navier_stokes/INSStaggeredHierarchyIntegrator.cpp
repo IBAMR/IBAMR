@@ -20,6 +20,7 @@
 #include <ibamr/INSProjectionBcCoef.h>
 #include <ibamr/INSStaggeredConvectiveOperatorManager.h>
 #include <ibamr/INSStaggeredHierarchyIntegrator.h>
+#include <ibamr/INSStaggeredPhysicalBoundaryOperatorDivergenceFree.h>
 #include <ibamr/INSStaggeredPressureBcCoef.h>
 #include <ibamr/INSStaggeredVelocityBcCoef.h>
 #include <ibamr/StaggeredStokesBlockPreconditioner.h>
@@ -113,6 +114,7 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -741,6 +743,17 @@ INSStaggeredHierarchyIntegrator::getPressureTime(const double current_time, cons
                new_time :
                INSHierarchyIntegrator::getPressureTime(current_time, new_time);
 } // getPressureTime
+
+IBTK::RobinPhysBdryPatchStrategy*
+INSStaggeredHierarchyIntegrator::getDivergenceFreeVelocityPhysicalBoundaryOperator()
+{
+    if (!d_divergence_free_velocity_phys_bdry_op)
+    {
+        d_divergence_free_velocity_phys_bdry_op =
+            std::make_unique<INSStaggeredPhysicalBoundaryOperatorDivergenceFree>(this, /*homogeneous_bc*/ false);
+    }
+    return d_divergence_free_velocity_phys_bdry_op.get();
+} // getDivergenceFreeVelocityPhysicalBoundaryOperator
 
 void
 INSStaggeredHierarchyIntegrator::setStokesSolverNeedsInit()

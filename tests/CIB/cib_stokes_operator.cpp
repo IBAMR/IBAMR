@@ -23,7 +23,11 @@
 #include <ibtk/HierarchyMathOps.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
+#include <ibtk/LDataManager.h>
+#include <ibtk/LMesh.h>
+#include <ibtk/LNode.h>
 #include <ibtk/PETScSAMRAIVectorReal.h>
+#include <ibtk/ibtk_utilities.h>
 #include <ibtk/muParserRobinBcCoefs.h>
 
 #include <BergerRigoutsos.h>
@@ -248,6 +252,217 @@ check_stokes_components(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
     return;
 } // check_stokes_components
 
+// Check that the coupling operators of the homogeneous CIB Stokes operator are adjoint: (L, J u) = (S L, u) for
+// constraint force L, velocity u, interpolation J, and spreading S, with each face counted once and weighted by the
+// cell volume. The operator scales J by -beta and S by -gamma.
+static void
+check_coupling_adjoint(Pointer<PatchHierarchy<NDIM>> patch_hierarchy,
+                       Pointer<INSStaggeredHierarchyIntegrator> navier_stokes_integrator,
+                       Pointer<IBHierarchyIntegrator> time_integrator,
+                       Pointer<CIBMethod> ib_method_ops,
+                       const vector<RobinBcCoefStrategy<NDIM>*>& u_bc_coefs)
+{
+    // The Eulerian inner product is taken over the finest level, because the hierarchy has a single level.
+    const int coarsest_ln = 0;
+    const int finest_ln = patch_hierarchy->getFinestLevelNumber();
+    Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(finest_ln);
+    const double current_time = time_integrator->getIntegratorTime();
+    const double new_time = current_time + time_integrator->getMaximumTimeStepSize();
+    const double dt = new_time - current_time;
+
+    // Configure the operator as CIBStaggeredStokesSolver does, but with
+    // homogeneous boundary conditions and non-unit scale factors.
+    const double scale_interp = 2.0;
+    const double scale_spread = 0.5;
+    Pointer<CIBStaggeredStokesOperator> A =
+        new CIBStaggeredStokesOperator("CIBStaggeredStokesOperator", ib_method_ops, /*homogeneous_bc*/ true);
+    A->setInterpScaleFactor(scale_interp);
+    A->setSpreadScaleFactor(scale_spread);
+    A->setRegularizeMobilityFactor(0.0);
+    A->setNormalizeSpreadForce(false);
+    const StokesSpecifications* problem_coefs = navier_stokes_integrator->getStokesSpecifications();
+    PoissonSpecifications U_problem_coefs("U_problem_coefs");
+    U_problem_coefs.setCConstant(problem_coefs->getRho() / dt + problem_coefs->getLambda());
+    U_problem_coefs.setDConstant(-problem_coefs->getMu());
+    A->setVelocityPoissonSpecifications(U_problem_coefs);
+    A->setPhysicalBcCoefs(navier_stokes_integrator->getVelocityBoundaryConditions(),
+                          navier_stokes_integrator->getPressureBoundaryConditions());
+    Pointer<StaggeredStokesPhysicalBoundaryHelper> bc_helper = new StaggeredStokesPhysicalBoundaryHelper();
+    bc_helper->cacheBcCoefData(u_bc_coefs, new_time, patch_hierarchy);
+    A->setPhysicalBoundaryHelper(bc_helper);
+    A->setSolutionTime(new_time);
+    A->setTimeInterval(current_time, new_time);
+
+    // Eulerian vectors with the ghost cell width that the IB operators require.
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    Pointer<VariableContext> ctx = var_db->getContext("check_coupling_adjoint");
+    Pointer<hier::Variable<NDIM>> u_var = navier_stokes_integrator->getVelocityVariable();
+    Pointer<hier::Variable<NDIM>> p_var = navier_stokes_integrator->getPressureVariable();
+    const int u_idx = var_db->registerVariableAndContext(u_var, ctx, ib_method_ops->getMinimumGhostCellWidth());
+    const int p_idx = var_db->registerVariableAndContext(p_var, ctx, IntVector<NDIM>(1));
+    const int A_u_idx = var_db->registerClonedPatchDataIndex(u_var, u_idx);
+    const int A_p_idx = var_db->registerClonedPatchDataIndex(p_var, p_idx);
+    const int u_save_idx = var_db->registerClonedPatchDataIndex(u_var, u_idx);
+    Pointer<HierarchyMathOps> hier_math_ops = navier_stokes_integrator->getHierarchyMathOps();
+    const int wgt_sc_idx = hier_math_ops->getSideWeightPatchDescriptorIndex();
+    const int wgt_cc_idx = hier_math_ops->getCellWeightPatchDescriptorIndex();
+    Pointer<SAMRAIVectorReal<NDIM, double>> x =
+        new SAMRAIVectorReal<NDIM, double>("x", patch_hierarchy, coarsest_ln, finest_ln);
+    x->addComponent(u_var, u_idx, wgt_sc_idx);
+    x->addComponent(p_var, p_idx, wgt_cc_idx);
+    Pointer<SAMRAIVectorReal<NDIM, double>> y =
+        new SAMRAIVectorReal<NDIM, double>("y", patch_hierarchy, coarsest_ln, finest_ln);
+    y->addComponent(u_var, A_u_idx, wgt_sc_idx);
+    y->addComponent(p_var, A_p_idx, wgt_cc_idx);
+    x->allocateVectorData(current_time);
+    y->allocateVectorData(current_time);
+    x->setToScalar(0.0);
+    y->setToScalar(0.0);
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        patch_hierarchy->getPatchLevel(ln)->allocatePatchData(u_save_idx, current_time);
+    }
+    A->initializeOperatorState(*x, *y);
+
+    // Rigid body vectors, combined as the solver combines them.
+    Vec L_ref, U_ref;
+    ib_method_ops->getConstraintForce(&L_ref, current_time);
+    ib_method_ops->getFreeRigidVelocities(&U_ref, current_time);
+    Vec L, U, V, F;
+    VecDuplicate(L_ref, &L);
+    VecDuplicate(U_ref, &U);
+    VecDuplicate(L, &V);
+    VecDuplicate(U, &F);
+    VecSet(L, 0.0);
+    VecSet(U, 0.0);
+    Vec u_p = PETScSAMRAIVectorReal::createPETScVector(x);
+    Vec g_f = PETScSAMRAIVectorReal::createPETScVector(y);
+    std::vector<Vec> vx = { u_p, L, U };
+    std::vector<Vec> vy = { g_f, V, F };
+    Vec mv_x, mv_y;
+    VecCreateNest(PETSC_COMM_WORLD, 3, nullptr, vx.data(), &mv_x);
+    VecCreateNest(PETSC_COMM_WORLD, 3, nullptr, vy.data(), &mv_y);
+
+    // Set an arbitrary velocity that depends only on position, with zero
+    // values on the Dirichlet boundary faces.
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        const Box<NDIM>& patch_box = patch->getBox();
+        Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+        const double* const x_lower = pgeom->getXLower();
+        const double* const dx = pgeom->getDx();
+        Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_save_idx);
+        u_data->fillAll(0.0);
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
+            {
+                double phase = 1.7 * axis;
+                for (unsigned int d = 0; d < NDIM; ++d)
+                {
+                    const double X = x_lower[d] + dx[d] * (b()(d) - patch_box.lower(d) + (d == axis ? 0.0 : 0.5));
+                    phase += (3.1 + 2.2 * d) * X;
+                }
+                u_data->getArrayData(axis)(b(), 0) = std::sin(phase);
+            }
+        }
+    }
+    bc_helper->copyDataAtDirichletBoundaries(u_save_idx, A_u_idx);
+
+    // Constraint row of A [u; 0; 0]: V = -beta J u.
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_idx);
+        Pointer<SideData<NDIM, double>> u_save_data = patch->getPatchData(u_save_idx);
+        u_data->copy(*u_save_data);
+    }
+    A->apply(mv_x, mv_y);
+    Vec Ju;
+    VecDuplicate(V, &Ju);
+    VecCopy(V, Ju);
+    VecScale(Ju, -1.0 / scale_interp);
+
+    // Momentum row of A [0; L; 0]: A_u = -gamma S L, with an arbitrary
+    // constraint force that depends only on the Lagrangian index.
+    x->setToScalar(0.0);
+    LDataManager* l_data_manager = ib_method_ops->getLDataManager();
+    {
+        double* L_array;
+        VecGetArray(L, &L_array);
+        for (const auto& node : l_data_manager->getLMesh(finest_ln)->getLocalNodes())
+        {
+            const int lag_idx = node->getLagrangianIndex();
+            const int petsc_idx = node->getLocalPETScIndex();
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                L_array[petsc_idx * NDIM + d] = std::cos(1.3 * lag_idx + 0.7 * d + 0.2);
+            }
+        }
+        VecRestoreArray(L, &L_array);
+    }
+    A->apply(mv_x, mv_y);
+    double L_dot_Ju = 0.0;
+    VecDot(L, Ju, &L_dot_Ju);
+    double SL_dot_u = 0.0;
+    for (PatchLevel<NDIM>::Iterator p(level); p; p++)
+    {
+        Pointer<Patch<NDIM>> patch = level->getPatch(p());
+        const Box<NDIM>& patch_box = patch->getBox();
+        Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch->getPatchGeometry();
+        const double* const dx = pgeom->getDx();
+        double cell_volume = 1.0;
+        for (unsigned int d = 0; d < NDIM; ++d)
+        {
+            cell_volume *= dx[d];
+        }
+        Pointer<SideData<NDIM, double>> u_data = patch->getPatchData(u_save_idx);
+        Pointer<SideData<NDIM, double>> A_u_data = patch->getPatchData(A_u_idx);
+        for (unsigned int axis = 0; axis < NDIM; ++axis)
+        {
+            for (Box<NDIM>::Iterator b(SideGeometry<NDIM>::toSideBox(patch_box, axis)); b; b++)
+            {
+                // Faces on the boundary of a patch that are not on a physical
+                // boundary are shared with another patch.
+                const bool on_lower_face = b()(axis) == patch_box.lower(axis);
+                const bool on_upper_face = b()(axis) == patch_box.upper(axis) + 1;
+                const bool shared = (on_lower_face && !pgeom->getTouchesRegularBoundary(axis, 0)) ||
+                                    (on_upper_face && !pgeom->getTouchesRegularBoundary(axis, 1));
+                const double weight = shared ? 0.5 * cell_volume : cell_volume;
+                SL_dot_u -= weight * A_u_data->getArrayData(axis)(b(), 0) * u_data->getArrayData(axis)(b(), 0);
+            }
+        }
+    }
+    SL_dot_u = IBTK_MPI::sumReduction(SL_dot_u) / scale_spread;
+
+    if (!IBTK::rel_equal_eps(L_dot_Ju, SL_dot_u, 1.0e-12))
+    {
+        TBOX_ERROR("(L, J u) = " << L_dot_Ju << " and (S L, u) = " << SL_dot_u << " differ\n");
+    }
+    pout << "patches on the level = " << level->getNumberOfPatches() << '\n';
+    pout << std::setprecision(12) << "(L, J u) = " << L_dot_Ju << '\n' << "(S L, u) = " << SL_dot_u << '\n';
+
+    // Cleanup.
+    A->deallocateOperatorState();
+    VecDestroy(&Ju);
+    VecDestroy(&mv_x);
+    VecDestroy(&mv_y);
+    PETScSAMRAIVectorReal::destroyPETScVector(u_p);
+    PETScSAMRAIVectorReal::destroyPETScVector(g_f);
+    VecDestroy(&L);
+    VecDestroy(&U);
+    VecDestroy(&V);
+    VecDestroy(&F);
+    for (int ln = coarsest_ln; ln <= finest_ln; ++ln)
+    {
+        patch_hierarchy->getPatchLevel(ln)->deallocatePatchData(u_save_idx);
+    }
+    x->deallocateVectorData();
+    y->deallocateVectorData();
+    return;
+} // check_coupling_adjoint
+
 int
 main(int argc, char* argv[])
 {
@@ -324,6 +539,7 @@ main(int argc, char* argv[])
         navier_stokes_integrator->registerPhysicalBoundaryConditions(u_bc_coefs);
 
         time_integrator->initializePatchHierarchy(patch_hierarchy, gridding_algorithm);
+        ib_method_ops->setVelocityPhysBdryOp(time_integrator->getVelocityPhysBdryOp());
 
         // Regrid first, as advanceHierarchy() does at the initial time, to set up the Lagrangian indices in ghost
         // cells. Preprocessing then sets up the boundary conditions and the Lagrangian data of the time step.
@@ -339,6 +555,7 @@ main(int argc, char* argv[])
                                 u_bc_coefs,
                                 app_initializer->getComponentDatabase("StokesOperator"),
                                 use_bc_helper);
+        check_coupling_adjoint(patch_hierarchy, navier_stokes_integrator, time_integrator, ib_method_ops, u_bc_coefs);
 
         for (unsigned int d = 0; d < NDIM; ++d)
         {

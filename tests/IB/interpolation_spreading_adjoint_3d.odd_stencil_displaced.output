@@ -2,6 +2,6 @@ IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 0
 INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
   projecting the interpolated velocity field
 IBRedundantInitializer:  Deallocating initialization data.
-patches on the level = 8
-(F, J u) = 0.862283751211
-(S F, u) = 0.862283751211
+patches on the level = 1
+(F, J u) = 0.861407113877
+(S F, u) = 0.861407113877

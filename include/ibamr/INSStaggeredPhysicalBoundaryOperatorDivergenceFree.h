@@ -25,6 +25,7 @@
 #include <IntVector.h>
 
 #include <memory>
+#include <set>
 #include <vector>
 
 namespace IBAMR
@@ -131,6 +132,12 @@ public:
     void accumulateFromPhysicalBoundaryData(SAMRAI::hier::Patch<NDIM>& patch,
                                             double fill_time,
                                             const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill) override;
+
+    /*!
+     * \brief Return the index of the interpolated viscosity if it is not constant, which the fill reads at the physical
+     * boundaries, and otherwise no index.
+     */
+    std::set<int> getOperatorCoefficientPatchDataIndices() const override;
 
     //\}
 

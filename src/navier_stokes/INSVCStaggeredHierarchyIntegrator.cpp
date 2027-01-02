@@ -20,6 +20,7 @@
 #include <ibamr/INSIntermediateVelocityBcCoef.h>
 #include <ibamr/INSProjectionBcCoef.h>
 #include <ibamr/INSStaggeredConvectiveOperatorManager.h>
+#include <ibamr/INSStaggeredPhysicalBoundaryOperatorDivergenceFree.h>
 #include <ibamr/INSVCStaggeredHierarchyIntegrator.h>
 #include <ibamr/INSVCStaggeredPressureBcCoef.h>
 #include <ibamr/INSVCStaggeredVelocityBcCoef.h>
@@ -102,6 +103,7 @@
 #include <MultiblockDataTranslator.h>
 #include <NodeVariable.h>
 #include <Patch.h>
+#include <PatchDescriptor.h>
 #include <PatchHierarchy.h>
 #include <PatchLevel.h>
 #include <PatchSideDataOpsReal.h>
@@ -207,6 +209,25 @@ namespace IBAMR
 
 namespace
 {
+// The widest ghost width of the registered patch data of var.
+IntVector<NDIM>
+get_widest_ghost_width(const Pointer<Variable<NDIM>>& var)
+{
+    VariableDatabase<NDIM>* var_db = VariableDatabase<NDIM>::getDatabase();
+    Pointer<PatchDescriptor<NDIM>> patch_descriptor = var_db->getPatchDescriptor();
+    IntVector<NDIM> widest(0);
+    for (int idx = 0; idx < patch_descriptor->getMaxNumberRegisteredComponents(); ++idx)
+    {
+        Pointer<Variable<NDIM>> idx_var;
+        var_db->mapIndexToVariable(idx, idx_var);
+        if (idx_var == var)
+        {
+            widest = IntVector<NDIM>::max(widest, patch_descriptor->getPatchDataFactory(idx)->getGhostCellWidth());
+        }
+    }
+    return widest;
+} // get_widest_ghost_width
+
 // Number of ghosts cells used for each variable quantity.
 static const int CELLG = 1;
 static const int SIDEG = 1;
@@ -658,6 +679,24 @@ INSVCStaggeredHierarchyIntegrator::getStokesSolver()
     }
     return d_stokes_solver;
 } // getStokesSolver
+
+IBTK::RobinPhysBdryPatchStrategy*
+INSVCStaggeredHierarchyIntegrator::getDivergenceFreeVelocityPhysicalBoundaryOperator()
+{
+    if (!d_integrator_is_initialized)
+    {
+        TBOX_ERROR(d_object_name << "::getDivergenceFreeVelocityPhysicalBoundaryOperator():\n"
+                                 << "  the integrator is not initialized\n");
+    }
+    if (!d_divergence_free_velocity_phys_bdry_op)
+    {
+        d_divergence_free_velocity_phys_bdry_op =
+            std::make_unique<INSStaggeredPhysicalBoundaryOperatorDivergenceFree>(this, /*homogeneous_bc*/ false);
+        d_divergence_free_velocity_phys_bdry_op->setMuPatchDataIndex(d_mu_is_const ? invalid_index :
+                                                                                     d_mu_interp_linear_op_idx);
+    }
+    return d_divergence_free_velocity_phys_bdry_op.get();
+} // getDivergenceFreeVelocityPhysicalBoundaryOperator
 
 void
 INSVCStaggeredHierarchyIntegrator::setLinearOperatorMu(const int mu_idx, const double time)
@@ -1279,11 +1318,14 @@ INSVCStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHi
     d_fill_after_regrid_phys_bdry_bc_op =
         std::make_unique<CartSideRobinPhysBdryOp>(d_U_scratch_idx, d_U_bc_coefs, false);
 
-    // Register the interpolated viscosity with the ghost width of the velocity scratch data, the widest fill that
-    // INSStaggeredPhysicalBoundaryOperatorDivergenceFree serves, because the operator reads the viscosity over the
-    // whole region that it fills.
-    d_mu_interp_linear_op_idx = var_db->registerVariableAndContext(
-        d_mu_interp_var, var_db->getContext(d_object_name + "::mu_interp_linear_op"), side_ghosts);
+    // Register the interpolated viscosity with the widest ghost width of the registered velocity data, which is the
+    // widest fill that INSStaggeredPhysicalBoundaryOperatorDivergenceFree serves, because the operator reads the
+    // viscosity over the whole region that it fills. The IB integrator registers velocity data with the ghost width of
+    // its kernel.
+    d_mu_interp_linear_op_idx =
+        var_db->registerVariableAndContext(d_mu_interp_var,
+                                           var_db->getContext(d_object_name + "::mu_interp_linear_op"),
+                                           IntVector<NDIM>::max(side_ghosts, get_widest_ghost_width(d_U_var)));
 
     // Indicate that the integrator has been initialized.
     d_integrator_is_initialized = true;

@@ -23,5 +23,8 @@ INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
 max norm of the velocity components = 132.6726552
 max norm of the pressure components = 18.92092702
 the components of the two operators agree to a relative tolerance of 1e-12
+patches on the level = 4
+(L, J u) = -0.598646253926
+(S L, u) = -0.598646253926
 IBStandardInitializer:  Deallocating initialization data.
 IBStandardInitializer:  Deallocating initialization data.

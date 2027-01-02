@@ -20,6 +20,7 @@
 #include <ibamr/INSProjectionBcCoef.h>
 #include <ibamr/StokesSpecifications.h>
 #include <ibamr/ibamr_enums.h>
+#include <ibamr/private/ins_staggered_traction_stencil.h>
 #include <ibamr/private/solver_input_utilities.h>
 
 #include <ibtk/CartGridFunction.h>
@@ -220,6 +221,21 @@ INSHierarchyIntegrator::getTractionBoundaryConditionType() const
 {
     return d_traction_bc_type;
 } // getTractionBoundaryConditionType
+
+bool
+INSHierarchyIntegrator::usesTractionGhostCellWidth(const CartesianGridGeometry<NDIM>& grid_geom) const
+{
+    // The registered conditions are used: the solvers may have switched to homogeneous ones, which would hide a
+    // nonzero b.
+    return d_traction_bc_type == TRACTION &&
+           detail::has_nonzero_robin_b_on_domain_side(d_bc_coefs, grid_geom, getIntegratorTime());
+} // usesTractionGhostCellWidth
+
+IBTK::RobinPhysBdryPatchStrategy*
+INSHierarchyIntegrator::getDivergenceFreeVelocityPhysicalBoundaryOperator()
+{
+    return nullptr;
+} // getDivergenceFreeVelocityPhysicalBoundaryOperator
 
 RobinBcCoefStrategy<NDIM>*
 INSHierarchyIntegrator::getPressureBoundaryConditions() const

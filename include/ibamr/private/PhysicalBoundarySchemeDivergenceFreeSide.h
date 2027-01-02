@@ -77,6 +77,11 @@ public:
     void setMuPatchDataIndex(int mu_interp_idx);
 
     /*!
+     * \brief Return the viscosity that setMuPatchDataIndex() set.
+     */
+    int getMuPatchDataIndex() const;
+
+    /*!
      * \name Implementation of IBTK::detail::PhysicalBoundaryScheme interface.
      */
     //\{

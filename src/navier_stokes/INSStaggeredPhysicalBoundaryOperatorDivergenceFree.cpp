@@ -31,6 +31,7 @@
 #include <VariableDatabase.h>
 
 #include <memory>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -95,6 +96,13 @@ INSStaggeredPhysicalBoundaryOperatorDivergenceFree::accumulateFromPhysicalBounda
         patch, d_patch_data_indices, d_schemes, d_bc_coefs, d_homogeneous_bc, fill_time, ghost_width_to_fill);
     return;
 } // accumulateFromPhysicalBoundaryData
+
+std::set<int>
+INSStaggeredPhysicalBoundaryOperatorDivergenceFree::getOperatorCoefficientPatchDataIndices() const
+{
+    const int mu_interp_idx = d_scheme->getMuPatchDataIndex();
+    return mu_interp_idx == invalid_index ? std::set<int>() : std::set<int>{ mu_interp_idx };
+} // getOperatorCoefficientPatchDataIndices
 
 /////////////////////////////// NAMESPACE ////////////////////////////////////
 
