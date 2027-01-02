@@ -17,6 +17,7 @@
 #include <ibtk/private/PhysicalBoundarySchemeRobinLinearSide.h>
 #include <ibtk/private/PhysicalBoundarySchemeRobinQuadraticCell.h>
 #include <ibtk/private/PhysicalBoundarySchemeRobinQuadraticSide.h>
+#include <ibtk/private/linear_robin_ghost_value_weights.h>
 
 #include <tbox/Utilities.h>
 
@@ -1005,6 +1006,16 @@ PhysicalBoundarySchemeRobinQuadraticSide::usesCoefficients() const
 {
     return true;
 } // usesCoefficients
+
+GhostValueWeights
+linear_robin_ghost_value_weights(const double a, const double b, const double dx, const int ghost_layer)
+{
+    const double n = 1.0 + 2.0 * ghost_layer;
+    GhostValueWeights w;
+    w.interior_weight = -(a * n * dx - 2.0 * b) / (a * n * dx + 2.0 * b);
+    w.g_weight = 2.0 * n * dx / (a * n * dx + 2.0 * b);
+    return w;
+} // linear_robin_ghost_value_weights
 
 /////////////////////////////// PROTECTED ////////////////////////////////////
 

@@ -17,6 +17,7 @@
 
 #include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/PhysicalBoundaryUtilities.h>
+#include <ibtk/private/linear_robin_ghost_value_weights.h>
 
 #include <tbox/Array.h>
 #include <tbox/Pointer.h>
@@ -134,11 +135,10 @@ AdvDiffPhysicalBoundaryUtilities::setPhysicalBoundaryConditions(Pointer<CellData
                     }
                     for (int k = 0; k < gcw(bdry_normal_axis); ++k)
                     {
-                        const double n = 1.0 + 2.0 * k;
-                        const double f_i = -(a * n * h - 2.0 * b) / (a * n * h + 2.0 * b);
-                        const double f_g = 2.0 * n * h / (a * n * h + 2.0 * b);
+                        const IBTK::detail::GhostValueWeights w =
+                            IBTK::detail::linear_robin_ghost_value_weights(a, b, h, k);
                         const double Q_i = (*Q_data)(i_i, depth);
-                        (*Q_data)(i_g, depth) = f_i * Q_i + f_g * g;
+                        (*Q_data)(i_g, depth) = w.interior_weight * Q_i + w.g_weight * g;
                         i_g(bdry_normal_axis) += sgn;
                         i_i(bdry_normal_axis) -= sgn;
                     }

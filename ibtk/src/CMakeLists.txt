@@ -90,6 +90,7 @@ SET(CXX_SRC
   boundary/physical_boundary/PhysicalBoundarySchemeExtrapolation.cpp
   boundary/physical_boundary/PhysicalBoundarySchemeRobin.cpp
   boundary/physical_boundary/PhysicalBoundaryUtilities.cpp
+  boundary/physical_boundary/robin_boundary_condition_classification.cpp
   boundary/physical_boundary/muParserRobinBcCoefs.cpp
   boundary/physical_boundary/ExtendedRobinBcCoefStrategy.cpp
   boundary/physical_boundary/RobinPhysBdryPatchStrategy.cpp
