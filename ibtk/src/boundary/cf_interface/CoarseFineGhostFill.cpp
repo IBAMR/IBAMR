@@ -494,12 +494,12 @@ make_robin_extension_op(const CoarseDataExtension& extension,
 /////////////////////////////// COMPONENT FILL ///////////////////////////////
 
 // The fill of one component of CoarseFineGhostFill, and the extension of its coarse data beyond physical boundaries.
-// The calls that read or write patch data use the data of the most recent setDataIndices(). CoarseFineGhostFill calls
+// The calls that read or write patch data use the data of the most recent setDataIndex(). CoarseFineGhostFill calls
 // the functions in this order:
-// - fill(): setDataIndices(), beginInputs(), the refine schedule (which calls extendCoarseData() and
+// - fill(): setDataIndex(), beginInputs(), the refine schedule (which calls extendCoarseData() and
 //   postprocessRefine()), finishInputs(), setInputsCurrent(), computeValues();
-// - prolong(): setDataIndices(), the refine schedule, setInputsCurrent();
-// - zero(), computeValues() and computeLocalValues(): setDataIndices(), then the call.
+// - prolong(): setDataIndex(), the refine schedule, setInputsCurrent();
+// - zero(), computeValues() and computeLocalValues(): setDataIndex(), then the call.
 class CoarseFineGhostFill::ComponentFill
 {
 public:
@@ -510,9 +510,9 @@ public:
                   const ComponentSettings& settings,
                   bool is_side_data);
 
-    // Set the data whose ghost values the following calls set (data_idx) and the data from which they read the fine
-    // values, on the patch and on other patches (input_data_idx).
-    void setDataIndices(int data_idx, int input_data_idx);
+    // Set the data whose ghost values the following calls set and from which they read the fine values, on the patch
+    // and on other patches.
+    void setDataIndex(int data_idx);
 
     // Set the boundary conditions of a QUADRATIC_ROBIN extension of the coarse data.
     void setPhysicalBcCoefs(const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs);
@@ -672,7 +672,7 @@ private:
     computeKernelCalls(int ln, int patch_number, std::vector<BoxList<NDIM>>& input_blocks) const;
 
     // Build the schedules that bring the fine values of other patches that the ghost values of level ln use into the
-    // input blocks. Their transactions read the data of the most recent setDataIndices() when they run.
+    // input blocks. Their transactions read the data of the most recent setDataIndex() when they run.
     void buildInputSchedules(int ln);
 
     // Allocate the interpolated coarse values and the work arrays of the local patches of level ln.
@@ -702,9 +702,8 @@ private:
     bool d_has_refine_op;
     Pointer<PatchDataFactory<NDIM>> d_factory;
 
-    // The patch data indices that the calls in progress use: the data whose ghost values they set and the data from
-    // which they read the fine values.
-    int d_data_idx = invalid_index, d_input_data_idx = invalid_index;
+    // The patch data index that the calls in progress read and write.
+    int d_data_idx = invalid_index;
 
     // The ghost width of the data, the width of the fill, the ghost width of the work data, and the width around a
     // patch within which the fine layers that its values use lie.
@@ -750,7 +749,7 @@ CoarseFineGhostFill::ComponentFill::ComponentFill(Pointer<PatchHierarchy<NDIM>> 
     d_factory = VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor()->getPatchDataFactory(data_idx);
     d_depth = d_is_side_data ? Pointer<SideDataFactory<NDIM, double>>(d_factory)->getDefaultDepth() :
                                Pointer<CellDataFactory<NDIM, double>>(d_factory)->getDefaultDepth();
-    d_data_idx = d_input_data_idx = data_idx;
+    d_data_idx = data_idx;
     if (d_extension.kind == CoarseDataExtension::Kind::LINEAR_EXTRAPOLATION)
     {
         d_extrap_extension_op = std::make_unique<CartExtrapPhysBdryOp>(data_idx, "LINEAR");
@@ -769,10 +768,10 @@ CoarseFineGhostFill::ComponentFill::ComponentFill(Pointer<PatchHierarchy<NDIM>> 
 } // ComponentFill
 
 void
-CoarseFineGhostFill::ComponentFill::setDataIndices(const int data_idx, const int input_data_idx)
+CoarseFineGhostFill::ComponentFill::setDataIndex(const int data_idx)
 {
 #if !defined(NDEBUG)
-    if (data_idx != d_data_idx || input_data_idx != d_input_data_idx)
+    if (data_idx != d_data_idx)
     {
         TBOX_ASSERT(detail::has_uniform_ghost_cell_width(data_idx));
         Pointer<PatchDataFactory<NDIM>> factory =
@@ -786,8 +785,7 @@ CoarseFineGhostFill::ComponentFill::setDataIndices(const int data_idx, const int
         if (d_extrap_extension_op) d_extrap_extension_op->setPatchDataIndex(data_idx);
     }
     d_data_idx = data_idx;
-    d_input_data_idx = input_data_idx;
-} // setDataIndices
+} // setDataIndex
 
 void
 CoarseFineGhostFill::ComponentFill::setPhysicalBcCoefs(const std::vector<RobinBcCoefStrategy<NDIM>*>& bc_coefs)
@@ -1556,7 +1554,7 @@ CoarseFineGhostFill::ComponentFill::buildInputSchedules(const int ln)
                         Pointer<PatchLevel<NDIM>> level = level_data.level;
                         auto src = [this, level, src_patch, array_number]() -> ArrayData<NDIM, double>&
                         {
-                            Pointer<PatchData<NDIM>> data = level->getPatch(src_patch)->getPatchData(d_input_data_idx);
+                            Pointer<PatchData<NDIM>> data = level->getPatch(src_patch)->getPatchData(d_data_idx);
                             return getArray(*data, getFaceAxis(array_number));
                         };
                         auto dst = [dst_data]() -> ArrayData<NDIM, double>& { return *dst_data; };
@@ -1692,8 +1690,7 @@ CoarseFineGhostFill::ComponentFill::extendCoarseData(Patch<NDIM>& coarse, const 
                 << "conditions\n  of the intermediate velocity\n");
         }
     }
-    // The values on the Dirichlet faces of side-centered data come first: if the source of the fill differs from the
-    // destination, the fill sets them only in the destination data.
+    // The values on the Dirichlet faces of side-centered data come first, because the extension reads them.
     if (d_is_side_data)
     {
         set_side_data_at_dirichlet_boundaries(coarse, d_data_idx, d_bc_coefs, d_homogeneous_bc, fill_time);
@@ -1708,16 +1705,16 @@ CoarseFineGhostFill::ComponentFill::computeKernelCallValues(PatchFillData& patch
                                                             const KernelCall& call,
                                                             const bool use_inputs) const
 {
-    Pointer<PatchData<NDIM>> input_data = patch.getPatchData(d_input_data_idx);
+    Pointer<PatchData<NDIM>> data = patch.getPatchData(d_data_idx);
     const int location_index = get_location_index(call.axis, call.sign);
     const std::size_t array_number = array_index(call.face_axis);
     const Box<NDIM> filled = filled_index_box(call.kernel_box, call.face_axis, call.axis, call.sign);
 
     // The interpolated coarse values and the fine values that the formula uses, where the kernel uses them. The
-    // fine values of the patch come from its input data, and those of other patches from the input blocks.
+    // fine values of the patch come from its data, and those of other patches from the input blocks.
     ArrayData<NDIM, double>& work = *patch_data.work[location_index][array_number];
     copy_on(work, *patch_data.interpolated_coarse_values[location_index][array_number], filled);
-    copy_on(work, getArray(*input_data, call.face_axis), call.stencil);
+    copy_on(work, getArray(*data, call.face_axis), call.stencil);
     if (use_inputs)
     {
         for (const auto& block : patch_data.input_blocks[array_number])
@@ -1821,14 +1818,12 @@ void
 CoarseFineGhostFill::fill(const std::vector<int>& data_idxs,
                           const int ln,
                           RefineSchedule<NDIM>& schedule,
-                          const double time,
-                          const std::vector<int>& input_data_idxs)
+                          const double time)
 {
     TBOX_ASSERT(data_idxs.size() == d_components.size());
-    TBOX_ASSERT(input_data_idxs.empty() || input_data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k]->setDataIndices(data_idxs[k], input_data_idxs.empty() ? data_idxs[k] : input_data_idxs[k]);
+        d_components[k]->setDataIndex(data_idxs[k]);
     }
     // The input messages travel while the schedule runs.
     for (auto& component : d_components)
@@ -1857,7 +1852,7 @@ CoarseFineGhostFill::prolong(const std::vector<int>& data_idxs,
     TBOX_ASSERT(data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k]->setDataIndices(data_idxs[k], data_idxs[k]);
+        d_components[k]->setDataIndex(data_idxs[k]);
     }
     schedule.fillData(time);
     for (auto& component : d_components)
@@ -1893,7 +1888,7 @@ CoarseFineGhostFill::zero(const std::vector<int>& data_idxs, const int ln)
     TBOX_ASSERT(data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k]->setDataIndices(data_idxs[k], data_idxs[k]);
+        d_components[k]->setDataIndex(data_idxs[k]);
         d_components[k]->zero(ln);
     }
     return;
@@ -1905,7 +1900,7 @@ CoarseFineGhostFill::computeValues(const std::vector<int>& data_idxs, const int 
     TBOX_ASSERT(data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k]->setDataIndices(data_idxs[k], data_idxs[k]);
+        d_components[k]->setDataIndex(data_idxs[k]);
         d_components[k]->computeValues(ln);
     }
     return;
@@ -1917,7 +1912,7 @@ CoarseFineGhostFill::computeLocalValues(const std::vector<int>& data_idxs, const
     TBOX_ASSERT(data_idxs.size() == d_components.size());
     for (std::size_t k = 0; k < d_components.size(); ++k)
     {
-        d_components[k]->setDataIndices(data_idxs[k], data_idxs[k]);
+        d_components[k]->setDataIndex(data_idxs[k]);
         d_components[k]->computeLocalValues(ln);
     }
     return;

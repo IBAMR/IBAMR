@@ -392,8 +392,12 @@ public:
      * \brief Fill coarse-fine boundary and physical boundary ghost cells on all
      * levels of the patch hierarchy.
      *
-     * An out-of-place fill requires the source data to contain the Dirichlet
-     * boundary values.
+     * An out-of-place fill copies the source data to the destination and then
+     * fills the destination in place: the result equals an in-place fill of a
+     * copy of the source, and the source data are not modified. Such a fill
+     * requires a coarsest level of 0. A destination that is not allocated on a
+     * level is allocated for the duration of the fill, as SAMRAI's refine
+     * schedules do for their scratch data.
      */
     void fillData(double fill_time);
 
@@ -443,10 +447,10 @@ private:
     std::unique_ptr<SAMRAI::xfer::RefinePatchStrategy<NDIM>> d_refine_strategy;
     std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>> d_refine_scheds;
 
-    // The coarse-fine ghost fill of the components that use coarse-fine interpolation, and their destination and
-    // source patch data indices.
+    // The coarse-fine ghost fill of the components that use coarse-fine interpolation, and their destination
+    // patch data indices.
     std::unique_ptr<detail::CoarseFineGhostFill> d_cf_fill;
-    std::vector<int> d_cf_data_idxs, d_cf_input_data_idxs;
+    std::vector<int> d_cf_data_idxs;
 
     // The smallest ghost width of the destination data of all components at set-up.
     int d_smallest_ghost_width = 0;
@@ -459,6 +463,10 @@ private:
     std::vector<SAMRAI::tbox::Pointer<CartExtrapPhysBdryOp>> d_extrap_bc_ops;
     std::vector<SAMRAI::tbox::Pointer<CartCellRobinPhysBdryOp>> d_cc_robin_bc_ops;
     std::vector<SAMRAI::tbox::Pointer<CartSideRobinPhysBdryOp>> d_sc_robin_bc_ops;
+
+    // Whether a fill of level 0 alone sets the side-centered data at Dirichlet boundaries first, because a patch holds
+    // boundary faces in its ghost box without touching the boundary.
+    bool d_prefill_one_level = false;
 };
 } // namespace IBTK
 

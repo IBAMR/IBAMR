@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------
 
 // Set-up and checks of the ghost values on the finest level of a hierarchy, shared by the cf_interface,
-// interface_face_ghost_copy, fac_sweep_ghost_values, and stokes_fac_sweep_ghost_values tests.
+// interface_face_ghost_copy, fac_sweep_ghost_values, out_of_place_ghost_fill, and stokes_fac_sweep_ghost_values tests.
 
 #ifndef included_ibamr_coarse_fine_ghost_values_h
 #define included_ibamr_coarse_fine_ghost_values_h
