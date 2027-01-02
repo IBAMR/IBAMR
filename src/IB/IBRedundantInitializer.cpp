@@ -33,6 +33,7 @@
 #include <ibtk/LSiloDataWriter.h>
 #include <ibtk/Streamable.h>
 #include <ibtk/ibtk_utilities.h>
+#include <ibtk/private/wrap_into_periodic_interval.h>
 
 #include <tbox/Database.h>
 #include <tbox/MathUtilities.h>
@@ -1465,9 +1466,7 @@ IBRedundantInitializer::getShiftedVertexPosn(const std::pair<int, int>& point_in
     {
         if (periodic_shift[d])
         {
-            double domain_length = domain_x_upper[d] - domain_x_lower[d];
-            while (X[d] < domain_x_lower[d]) X[d] += domain_length;
-            while (X[d] >= domain_x_upper[d]) X[d] -= domain_length;
+            X[d] = IBTK::detail::wrap_into_periodic_interval(X[d], domain_x_lower[d], domain_x_upper[d]);
             TBOX_ASSERT(X[d] >= domain_x_lower[d] && X[d] < domain_x_upper[d]);
             X[d] = IndexUtilities::clampToDomain(X[d], domain_x_lower[d], domain_x_upper[d]);
         }

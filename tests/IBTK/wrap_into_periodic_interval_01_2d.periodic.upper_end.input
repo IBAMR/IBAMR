@@ -1,0 +1,12 @@
+// A position at the upper end of the interval [0.3, 3.0), which is not exact in binary, shifted by whole periods.
+Main {
+   log_file_name = "output"
+   log_all_nodes = FALSE
+}
+
+test {
+   x_lo = 0.3
+   x_up = 3.0
+   x = 3.0
+   num_periods = 0, -1, 1, 2
+}
