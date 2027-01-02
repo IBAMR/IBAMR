@@ -1,0 +1,3 @@
+Changed: Calls of IBTK::LDataManager::interp() or spread() that pass empty braces for a schedule vector, such as interp(idx, F, X, level_num, {}), are now ambiguous. Omit the argument to use the single-level overload; for interp(), an explicit std::vector<SAMRAI::tbox::Pointer<SAMRAI::xfer::RefineSchedule<NDIM>>>() also works, but for spread() it selects the deprecated overload.
+<br>
+(Boyce Griffith, 2026/11/27)
