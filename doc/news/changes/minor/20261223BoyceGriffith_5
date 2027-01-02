@@ -1,0 +1,3 @@
+Changed: The INS integrators stop with an error if a TRACTION velocity boundary condition with a nonzero Robin coefficient b appears on a physical boundary during a run that started without one, unless the input key use_traction_ghost_cell_width is TRUE. Set the key to TRUE if a boundary changes to this condition during a run.
+<br>
+(Boyce Griffith, 2026/12/23)

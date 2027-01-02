@@ -1,0 +1,44 @@
+IBHierarchyIntegrator::initializePatchHierarchy(): tag_buffer = 3
+INSStaggeredHierarchyIntegrator::initializeCompositeHierarchyData():
+  projecting the interpolated velocity field
+IBRedundantInitializer:  Deallocating initialization data.
+At beginning of timestep # 0
+Error in u at time 0.000125:
+  L1-norm:  0.003002808722
+  L2-norm:  0.01442889794
+  max-norm: 0.5159675161
+Error in p at time 6.25e-05:
+  L1-norm:  1.622782119
+  L2-norm:  2.172705263
+  max-norm: 27.31189336
+
+At beginning of timestep # 1
+Error in u at time 0.00025:
+  L1-norm:  0.005980075947
+  L2-norm:  0.02865700652
+  max-norm: 1.032681621
+Error in p at time 0.0001875:
+  L1-norm:  1.626737376
+  L2-norm:  2.179008689
+  max-norm: 30.17924374
+
+At beginning of timestep # 2
+Error in u at time 0.000375:
+  L1-norm:  0.008931193263
+  L2-norm:  0.04238162777
+  max-norm: 1.504952357
+Error in p at time 0.0003125:
+  L1-norm:  1.639525674
+  L2-norm:  2.193559451
+  max-norm: 31.51505194
+
+At beginning of timestep # 3
+Error in u at time 0.0005:
+  L1-norm:  0.01191402299
+  L2-norm:  0.05563280889
+  max-norm: 1.952230635
+Error in p at time 0.0004375:
+  L1-norm:  1.657144768
+  L2-norm:  2.212093802
+  max-norm: 30.30481677
+
