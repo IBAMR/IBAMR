@@ -113,6 +113,7 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -733,6 +734,14 @@ INSStaggeredHierarchyIntegrator::getStokesSolver()
     return d_stokes_solver;
 } // getStokesSolver
 
+double
+INSStaggeredHierarchyIntegrator::getPressureTime(const double current_time, const double new_time) const
+{
+    return is_bdf_time_stepping_type(d_viscous_time_stepping_type) ?
+               new_time :
+               INSHierarchyIntegrator::getPressureTime(current_time, new_time);
+} // getPressureTime
+
 void
 INSStaggeredHierarchyIntegrator::setStokesSolverNeedsInit()
 {
@@ -1081,6 +1090,21 @@ INSStaggeredHierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarchy
 {
     HierarchyIntegrator::initializePatchHierarchy(hierarchy, gridding_alg);
 
+    // The viscous term of the TRACTION conditions is exact only for the boundary interpolation type LINEAR.
+    if (d_U_P_bdry_interp_type == "QUADRATIC" && d_problem_coefs.getMu() != 0.0)
+    {
+        if (const std::optional<TractionBcType> traction_type =
+                StaggeredStokesPhysicalBoundaryHelper::findNormalTractionBoundaryCondition(
+                    d_U_bc_coefs, d_integrator_time, d_hierarchy))
+        {
+            TBOX_ERROR(d_object_name << "::initializePatchHierarchy():\n"
+                                     << "  " << enum_to_string<TractionBcType>(*traction_type)
+                                     << " conditions for the normal velocity require the boundary interpolation type "
+                                        "\"LINEAR\"\n"
+                                     << "  set U_P_bdry_interp_type to \"LINEAR\"\n");
+        }
+    }
+
     // When necessary, initialize the value of the advection velocity registered
     // with a coupled advection-diffusion solver.
     for (const auto& adv_diff_hier_integrator : d_adv_diff_hier_integrators)
@@ -1205,8 +1229,23 @@ INSStaggeredHierarchyIntegrator::preprocessIntegrateHierarchy(const double curre
         d_U_bdry_bc_fill_op->fillData(current_time);
         StaggeredStokesPhysicalBoundaryHelper::resetBcCoefObjects(d_U_bc_coefs,
                                                                   /*P_bc_coef*/ nullptr);
-        d_hier_math_ops->laplace(
-            U_rhs_idx, U_rhs_var, U_rhs_problem_coefs, d_U_scratch_idx, d_U_var, d_no_fill_op, current_time);
+        d_hier_math_ops->laplace(U_rhs_idx,
+                                 U_rhs_var,
+                                 U_rhs_problem_coefs,
+                                 d_U_scratch_idx,
+                                 d_U_var,
+                                 d_no_fill_op,
+                                 current_time,
+                                 0.0,
+                                 invalid_index,
+                                 Pointer<SideVariable<NDIM, double>>(nullptr),
+                                 /*dst_cf_bdry_synch*/ false);
+
+        // Add the viscous part of the TRACTION conditions before synchronizeCoarseFineBoundary(), so that the fine
+        // values it restricts include it.
+        d_bc_helper->addNormalTractionViscousTerm(
+            U_rhs_idx, d_U_scratch_idx, U_rhs_problem_coefs.getDConstant(), d_U_bc_coefs);
+        d_hier_math_ops->synchronizeCoarseFineBoundary({ U_rhs_idx });
     }
 
     // Set up inhomogeneous BCs.
@@ -1511,15 +1550,7 @@ INSStaggeredHierarchyIntegrator::setupSolverVectors(const Pointer<SAMRAIVectorRe
     // Account for body forcing terms.
     if (d_F_fcn)
     {
-        double data_time;
-        if (is_bdf_time_stepping_type(d_viscous_time_stepping_type))
-        {
-            data_time = new_time;
-        }
-        else
-        {
-            data_time = half_time;
-        }
+        const double data_time = getPressureTime(current_time, new_time);
         d_F_fcn->setDataOnPatchHierarchy(d_F_scratch_idx, d_F_var, d_hierarchy, data_time);
         d_hier_sc_data_ops->add(
             rhs_vec->getComponentDescriptorIndex(0), rhs_vec->getComponentDescriptorIndex(0), d_F_scratch_idx);
@@ -2519,7 +2550,7 @@ INSStaggeredHierarchyIntegrator::reinitializeOperatorsAndSolvers(const double cu
     }
     auto P_bc_coef = dynamic_cast<INSStaggeredPressureBcCoef*>(d_P_bc_coef);
     P_bc_coef->setStokesSpecifications(&d_problem_coefs);
-    P_bc_coef->setSolutionTime(new_time);
+    P_bc_coef->setSolutionTime(getPressureTime(current_time, new_time));
     P_bc_coef->setTimeInterval(current_time, new_time);
     for (unsigned int d = 0; d < NDIM; ++d)
     {
