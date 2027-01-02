@@ -61,6 +61,15 @@ public:
      */
     ~PETScKrylovStaggeredStokesSolver() = default;
 
+    /*!
+     * \brief Compute hierarchy dependent data required for solving \f$Ax=b\f$.
+     *
+     * Stop with an error if the solver applies the boundary interpolation type QUADRATIC with the KSP type preonly,
+     * which applies only the preconditioner, whose boundary interpolation is LINEAR.
+     */
+    void initializeSolverState(const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& x,
+                               const SAMRAI::solv::SAMRAIVectorReal<NDIM, double>& b) override;
+
 protected:
 private:
     /*!

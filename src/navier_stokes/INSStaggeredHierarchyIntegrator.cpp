@@ -582,7 +582,19 @@ INSStaggeredHierarchyIntegrator::INSStaggeredHierarchyIntegrator(const std::stri
     }
     d_staggered_pressure_bc_coef = new INSStaggeredPressureBcCoef(this, d_bc_coefs, d_traction_bc_type);
     d_P_bc_coef = d_staggered_pressure_bc_coef;
-    d_U_P_bdry_interp_type = input_db->getStringWithDefault("U_P_bdry_interp_type", d_U_P_bdry_interp_type);
+    if (input_db->keyExists("U_P_bdry_interp_type"))
+    {
+        TBOX_WARNING(d_object_name << "::INSStaggeredHierarchyIntegrator():\n"
+                                   << "  input key U_P_bdry_interp_type is deprecated\n"
+                                   << "  set bdry_interp_type instead\n");
+        d_bdry_interp_type = input_db->getString("U_P_bdry_interp_type");
+    }
+    d_bdry_interp_type = input_db->getStringWithDefault("bdry_interp_type", d_bdry_interp_type);
+    // The Stokes operator of the Krylov Stokes solver reads stokes_solver_db.
+    if (!d_stokes_solver_db->keyExists("bdry_interp_type"))
+    {
+        d_stokes_solver_db->putString("bdry_interp_type", d_bdry_interp_type);
+    }
 
     // Initialize all variables.  The velocity, pressure, body force, and fluid
     // source variables were created above in the constructor for the
@@ -1063,6 +1075,15 @@ INSStaggeredHierarchyIntegrator::initializeHierarchyIntegrator(Pointer<PatchHier
 
     // Setup the Stokes solver.
     d_stokes_solver = getStokesSolver();
+    if (d_stokes_solver->getBoundaryInterpolationType() != d_bdry_interp_type)
+    {
+        TBOX_ERROR(d_object_name << "::initializeHierarchyIntegrator():\n"
+                                 << "  the Stokes solver applies bdry_interp_type = "
+                                 << d_stokes_solver->getBoundaryInterpolationType()
+                                 << ", but the integrator uses bdry_interp_type = " << d_bdry_interp_type << "\n"
+                                 << "  set the integrator's value in stokes_solver_db, or use a Stokes solver that "
+                                    "applies it\n");
+    }
     Pointer<LinearSolver> p_stokes_linear_solver = d_stokes_solver;
     if (!p_stokes_linear_solver)
     {
@@ -1117,7 +1138,7 @@ INSStaggeredHierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarchy
     HierarchyIntegrator::initializePatchHierarchy(hierarchy, gridding_alg);
 
     // The viscous term of the TRACTION conditions is exact only for the boundary interpolation type LINEAR.
-    if (d_U_P_bdry_interp_type == "QUADRATIC" && d_problem_coefs.getMu() != 0.0)
+    if (d_bdry_interp_type == "QUADRATIC" && d_problem_coefs.getMu() != 0.0)
     {
         if (const std::optional<TractionBcType> traction_type =
                 StaggeredStokesPhysicalBoundaryHelper::findNormalTractionBoundaryCondition(
@@ -1127,7 +1148,7 @@ INSStaggeredHierarchyIntegrator::initializePatchHierarchy(Pointer<PatchHierarchy
                                      << "  " << enum_to_string<TractionBcType>(*traction_type)
                                      << " conditions for the normal velocity require the boundary interpolation type "
                                         "\"LINEAR\"\n"
-                                     << "  set U_P_bdry_interp_type to \"LINEAR\"\n");
+                                     << "  set bdry_interp_type to \"LINEAR\"\n");
         }
     }
 
@@ -2042,7 +2063,7 @@ INSStaggeredHierarchyIntegrator::resetHierarchyConfigurationSpecialized(
                                                      CONSISTENT_TYPE_2_BDRY,
                                                      d_U_bc_coefs,
                                                      nullptr,
-                                                     d_U_P_bdry_interp_type);
+                                                     d_bdry_interp_type);
     d_U_bdry_bc_fill_op = new HierarchyGhostCellInterpolation();
     d_U_bdry_bc_fill_op->initializeOperatorState(U_bc_component, d_hierarchy);
 
