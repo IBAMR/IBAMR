@@ -1,0 +1,6 @@
+ghost sides in the side box of another patch that has no cell in the ghost region = 0
+number of levels: 2
+number of patches on level 0: 1
+largest accumulated value on level 0 = 7.621825207
+number of patches on level 1: 2
+largest accumulated value on level 1 = 0.9999829782
