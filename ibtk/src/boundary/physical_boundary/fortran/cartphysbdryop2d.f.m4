@@ -1115,3 +1115,91 @@ c
       return
       end
 c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+c     Set cell centered boundary values along the codimension 2 boundary
+c     from the codimension 1 boundary values, exactly for quadratic
+c     functions.
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+      subroutine ccrobinphysbdryquadop22d(
+     &     U,U_gcw,
+     &     location_index,
+     &     ilower0,iupper0,
+     &     ilower1,iupper1,
+     &     blower0,bupper0,
+     &     blower1,bupper1)
+c
+      implicit none
+c
+c     Input.
+c
+      INTEGER U_gcw
+
+      INTEGER location_index
+
+      INTEGER ilower0,iupper0
+      INTEGER ilower1,iupper1
+
+      INTEGER blower0,bupper0
+      INTEGER blower1,bupper1
+c
+c     Input/Output.
+c
+      REAL U(CELL2d(ilower,iupper,U_gcw))
+c
+c     Local variables.
+c
+      REAL    p
+      INTEGER i,i_bdry,i_next
+      INTEGER j,j_bdry,j_next
+c
+c     With the corner cell at (0,0) and positive indices pointing into
+c     the patch, so that (a,b) is a ghost cell for negative a and b
+c     while (1,1) is inside, the value at (a,b) is U(a,0) + U(0,b)
+c     - U(0,0) + a*b*(U(1,1) - U(1,0) - U(0,1) + U(0,0)).
+c
+      if     (location_index .eq. 0) then
+
+         i_bdry = ilower0       ! lower x, lower y
+         j_bdry = ilower1
+         i_next = ilower0+1
+         j_next = ilower1+1
+
+      elseif (location_index .eq. 1) then
+
+         i_bdry = iupper0       ! upper x, lower y
+         j_bdry = ilower1
+         i_next = iupper0-1
+         j_next = ilower1+1
+
+      elseif (location_index .eq. 2) then
+
+         i_bdry = ilower0       ! lower x, upper y
+         j_bdry = iupper1
+         i_next = ilower0+1
+         j_next = iupper1-1
+
+      else
+
+         i_bdry = iupper0       ! upper x, upper y
+         j_bdry = iupper1
+         i_next = iupper0-1
+         j_next = iupper1-1
+
+      endif
+
+      do j = blower1,bupper1
+         do i = blower0,bupper0
+            p = dble(abs(i-i_bdry)*abs(j-j_bdry))
+            U(i,j) = U(i,j_bdry) + U(i_bdry,j)
+     &           + (p-1.d0)*U(i_bdry,j_bdry)
+     &           + p*(U(i_next,j_next) - U(i_next,j_bdry)
+     &           - U(i_bdry,j_next))
+         enddo
+      enddo
+c
+      return
+      end
+c

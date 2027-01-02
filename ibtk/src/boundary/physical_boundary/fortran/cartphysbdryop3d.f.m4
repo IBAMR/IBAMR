@@ -2337,3 +2337,314 @@ c
       return
       end
 c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+c     Set cell centered boundary values along the codimension 2 boundary
+c     from the codimension 1 boundary values, exactly for quadratic
+c     functions.
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+      subroutine ccrobinphysbdryquadop23d(
+     &     U,U_gcw,
+     &     location_index,
+     &     ilower0,iupper0,
+     &     ilower1,iupper1,
+     &     ilower2,iupper2,
+     &     blower0,bupper0,
+     &     blower1,bupper1,
+     &     blower2,bupper2)
+c
+      implicit none
+c
+c     Input.
+c
+      INTEGER U_gcw
+
+      INTEGER location_index
+
+      INTEGER ilower0,iupper0
+      INTEGER ilower1,iupper1
+      INTEGER ilower2,iupper2
+
+      INTEGER blower0,bupper0
+      INTEGER blower1,bupper1
+      INTEGER blower2,bupper2
+c
+c     Input/Output.
+c
+      REAL U(CELL3d(ilower,iupper,U_gcw))
+c
+c     Local variables.
+c
+      REAL    p
+      INTEGER i,i_bdry,i_next
+      INTEGER j,j_bdry,j_next
+      INTEGER k,k_bdry,k_next
+c
+c     With the edge cell at (0,0) in the plane normal to the edge and
+c     positive indices pointing into the patch, so that (a,b) is a ghost
+c     cell for negative a and b while (1,1) is inside, the value at
+c     (a,b) is U(a,0) + U(0,b) - U(0,0) + a*b*(U(1,1) - U(1,0) - U(0,1)
+c     + U(0,0)).
+c
+      i_bdry = 0
+      j_bdry = 0
+      k_bdry = 0
+
+      i_next = 0
+      j_next = 0
+      k_next = 0
+
+      if     (location_index .eq.  0) then
+
+         j_bdry = ilower1       ! lower y, lower z
+         k_bdry = ilower2
+         j_next = ilower1+1
+         k_next = ilower2+1
+
+      elseif (location_index .eq.  1) then
+
+         j_bdry = iupper1       ! upper y, lower z
+         k_bdry = ilower2
+         j_next = iupper1-1
+         k_next = ilower2+1
+
+      elseif (location_index .eq.  2) then
+
+         j_bdry = ilower1       ! lower y, upper z
+         k_bdry = iupper2
+         j_next = ilower1+1
+         k_next = iupper2-1
+
+      elseif (location_index .eq.  3) then
+
+         j_bdry = iupper1       ! upper y, upper z
+         k_bdry = iupper2
+         j_next = iupper1-1
+         k_next = iupper2-1
+
+      elseif (location_index .eq.  4) then
+
+         i_bdry = ilower0       ! lower x, lower z
+         k_bdry = ilower2
+         i_next = ilower0+1
+         k_next = ilower2+1
+
+      elseif (location_index .eq.  5) then
+
+         i_bdry = ilower0       ! lower x, upper z
+         k_bdry = iupper2
+         i_next = ilower0+1
+         k_next = iupper2-1
+
+      elseif (location_index .eq.  6) then
+
+         i_bdry = iupper0       ! upper x, lower z
+         k_bdry = ilower2
+         i_next = iupper0-1
+         k_next = ilower2+1
+
+      elseif (location_index .eq.  7) then
+
+         i_bdry = iupper0       ! upper x, upper z
+         k_bdry = iupper2
+         i_next = iupper0-1
+         k_next = iupper2-1
+
+      elseif (location_index .eq.  8) then
+
+         i_bdry = ilower0       ! lower x, lower y
+         j_bdry = ilower1
+         i_next = ilower0+1
+         j_next = ilower1+1
+
+      elseif (location_index .eq.  9) then
+
+         i_bdry = iupper0       ! upper x, lower y
+         j_bdry = ilower1
+         i_next = iupper0-1
+         j_next = ilower1+1
+
+      elseif (location_index .eq. 10) then
+
+         i_bdry = ilower0       ! lower x, upper y
+         j_bdry = iupper1
+         i_next = ilower0+1
+         j_next = iupper1-1
+
+      else
+
+         i_bdry = iupper0       ! upper x, upper y
+         j_bdry = iupper1
+         i_next = iupper0-1
+         j_next = iupper1-1
+
+      endif
+
+      if     ((location_index.ge.0).and.(location_index.lt.4)) then
+c
+c     Set x-edge values.
+c
+         do k = blower2,bupper2
+            do j = blower1,bupper1
+               do i = blower0,bupper0
+                  p = dble(abs(j-j_bdry)*abs(k-k_bdry))
+                  U(i,j,k) = U(i,j,k_bdry) + U(i,j_bdry,k)
+     &                 + (p-1.d0)*U(i,j_bdry,k_bdry)
+     &                 + p*(U(i,j_next,k_next) - U(i,j_next,k_bdry)
+     &                 - U(i,j_bdry,k_next))
+               enddo
+            enddo
+         enddo
+
+      elseif ((location_index.ge.4).and.(location_index.lt.8)) then
+c
+c     Set y-edge values.
+c
+         do k = blower2,bupper2
+            do j = blower1,bupper1
+               do i = blower0,bupper0
+                  p = dble(abs(i-i_bdry)*abs(k-k_bdry))
+                  U(i,j,k) = U(i,j,k_bdry) + U(i_bdry,j,k)
+     &                 + (p-1.d0)*U(i_bdry,j,k_bdry)
+     &                 + p*(U(i_next,j,k_next) - U(i_next,j,k_bdry)
+     &                 - U(i_bdry,j,k_next))
+               enddo
+            enddo
+         enddo
+
+      elseif ((location_index.ge.8).and.(location_index.lt.12)) then
+c
+c     Set z-edge values.
+c
+         do k = blower2,bupper2
+            do j = blower1,bupper1
+               do i = blower0,bupper0
+                  p = dble(abs(i-i_bdry)*abs(j-j_bdry))
+                  U(i,j,k) = U(i,j_bdry,k) + U(i_bdry,j,k)
+     &                 + (p-1.d0)*U(i_bdry,j_bdry,k)
+     &                 + p*(U(i_next,j_next,k) - U(i_next,j_bdry,k)
+     &                 - U(i_bdry,j_next,k))
+               enddo
+            enddo
+         enddo
+
+      endif
+c
+      return
+      end
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+c     Set cell centered boundary values along the codimension 3 boundary
+c     from the codimension 1 and 2 boundary values, exactly for
+c     quadratic functions.
+c
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+c
+      subroutine ccrobinphysbdryquadop33d(
+     &     U,U_gcw,
+     &     location_index,
+     &     ilower0,iupper0,
+     &     ilower1,iupper1,
+     &     ilower2,iupper2,
+     &     blower0,bupper0,
+     &     blower1,bupper1,
+     &     blower2,bupper2)
+c
+      implicit none
+c
+c     Input.
+c
+      INTEGER U_gcw
+
+      INTEGER location_index
+
+      INTEGER ilower0,iupper0
+      INTEGER ilower1,iupper1
+      INTEGER ilower2,iupper2
+
+      INTEGER blower0,bupper0
+      INTEGER blower1,bupper1
+      INTEGER blower2,bupper2
+c
+c     Input/Output.
+c
+      REAL U(CELL3d(ilower,iupper,U_gcw))
+c
+c     Local variables.
+c
+      INTEGER i,i_bdry
+      INTEGER j,j_bdry
+      INTEGER k,k_bdry
+c
+c     With the corner cell at (0,0,0) and positive indices pointing into
+c     the patch, so that (a,b,c) is a ghost cell for negative a, b and
+c     c, the value at (a,b,c) is U(a,b,0) + U(a,0,c) + U(0,b,c)
+c     - U(a,0,0) - U(0,b,0) - U(0,0,c) + U(0,0,0).
+c
+      if     (location_index .eq.  0) then
+
+         i_bdry = ilower0
+         j_bdry = ilower1       ! lower x, lower y, lower z
+         k_bdry = ilower2
+
+      elseif (location_index .eq.  1) then
+
+         i_bdry = iupper0
+         j_bdry = ilower1       ! upper x, lower y, lower z
+         k_bdry = ilower2
+
+      elseif (location_index .eq.  2) then
+
+         i_bdry = ilower0
+         j_bdry = iupper1       ! lower x, upper y, lower z
+         k_bdry = ilower2
+
+      elseif (location_index .eq.  3) then
+
+         i_bdry = iupper0
+         j_bdry = iupper1       ! upper x, upper y, lower z
+         k_bdry = ilower2
+
+      elseif (location_index .eq.  4) then
+
+         i_bdry = ilower0
+         j_bdry = ilower1       ! lower x, lower y, upper z
+         k_bdry = iupper2
+
+      elseif (location_index .eq.  5) then
+
+         i_bdry = iupper0
+         j_bdry = ilower1       ! upper x, lower y, upper z
+         k_bdry = iupper2
+
+      elseif (location_index .eq.  6) then
+
+         i_bdry = ilower0
+         j_bdry = iupper1       ! lower x, upper y, upper z
+         k_bdry = iupper2
+
+      else
+
+         i_bdry = iupper0
+         j_bdry = iupper1       ! upper x, upper y, upper z
+         k_bdry = iupper2
+
+      endif
+
+      do k = blower2,bupper2
+         do j = blower1,bupper1
+            do i = blower0,bupper0
+               U(i,j,k) = U(i,j,k_bdry) + U(i,j_bdry,k)
+     &              + U(i_bdry,j,k) - U(i,j_bdry,k_bdry)
+     &              - U(i_bdry,j,k_bdry) - U(i_bdry,j_bdry,k)
+     &              + U(i_bdry,j_bdry,k_bdry)
+            enddo
+         enddo
+      enddo
+c
+      return
+      end
+c

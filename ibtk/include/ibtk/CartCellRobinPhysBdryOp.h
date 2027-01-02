@@ -66,7 +66,9 @@ namespace IBTK
  * specification of boundary conditions for vector-valued quantities.
  *
  * With "QUADRATIC" interpolation and ghost cell width g, a patch that touches both physical boundaries along an axis
- * must have at least g + 1 cells along that axis.
+ * must have at least g + 1 cells along that axis. At corners and edges, "QUADRATIC" interpolation is exact for
+ * quadratic functions and uses only the ghost values at the adjacent boundaries and the two cells nearest to the
+ * corner along each boundary normal.
  */
 class CartCellRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {
