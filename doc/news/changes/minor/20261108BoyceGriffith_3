@@ -1,0 +1,3 @@
+Fixed: The convective operators of the INS integrators and IBAMR::INSVCStaggeredConservativeMassMomentumRKIntegrator now extend the coarse velocity linearly beyond physical boundaries by default, which corrects the fine ghost values next to a physical boundary at a coarse-fine boundary; the collocated operators extrapolate linearly at all physical boundaries. The default of their bdry_extrap_type (velocity_bdry_extrap_type for the mass and momentum integrator) is now LINEAR instead of CONSTANT; setting the key to CONSTANT in the database of the object selects the previous extension.
+<br>
+(Boyce Griffith, 2026/11/08)
