@@ -28,6 +28,7 @@
 #include <PatchHierarchy.h>
 #include <RefinePatchStrategy.h>
 #include <RefineSchedule.h>
+#include <RobinBcCoefStrategy.h>
 #include <VariableFillPattern.h>
 
 #include <memory>
@@ -39,6 +40,60 @@ namespace IBTK
 {
 namespace detail
 {
+class CoarseFineInterpolationScheme;
+
+/*!
+ * \brief How a CoarseFineGhostFill extends the coarse data beyond physical boundaries before it computes the coarse
+ * parts of the ghost values.
+ */
+struct CoarseDataExtension
+{
+    enum class Kind
+    {
+        // The coarse data keep the ghost values that the schedule sets on its temporary coarse patches.
+        NONE,
+        // The ghost values of the Robin conditions with "QUADRATIC" interpolation, in ghost_layers layers. For
+        // side-centered data, the values on the faces with Dirichlet conditions are set first.
+        QUADRATIC_ROBIN,
+        // Linear extrapolation in ghost_layers layers, for data without Robin coefficients.
+        LINEAR_EXTRAPOLATION,
+        // Quadratic extrapolation in ghost_layers layers, for data without Robin coefficients, if the data filled
+        // together all have at least two ghost cells.
+        QUADRATIC_EXTRAPOLATION
+    };
+
+    Kind kind = Kind::NONE;
+
+    // The number of ghost layers that the extension sets: the smallest ghost cell width of the data filled together,
+    // at most two. The normal stress term of TRACTION conditions reads two layers.
+    int ghost_layers = 1;
+
+    bool operator==(const CoarseDataExtension& that) const
+    {
+        return kind == that.kind && ghost_layers == that.ghost_layers;
+    }
+};
+
+/*!
+ * \brief Return the stencil width that the coarse-fine ghost fill of a component reads on the temporary coarse patches
+ * of its schedules: the larger of the coarse stencil width of its scheme and the width that the extension of its coarse
+ * data reads.
+ *
+ * Quadratic extrapolation reads two cells beyond the first, linear extrapolation reads one, the Robin extension reads
+ * as many cells beyond the first as the layers that it sets, and no extension reads none.
+ */
+int coarse_fine_ghost_fill_stencil_width(const CoarseFineInterpolationScheme& scheme,
+                                         const CoarseDataExtension& extension);
+
+/*!
+ * \brief Return whether the coarse data of a component with the Robin conditions \a bc_coefs may be extended with
+ * QUADRATIC_ROBIN: false if an object of \a bc_coefs returns false from
+ * ExtendedRobinBcCoefStrategy::allowsQuadraticCoarseDataExtension(). Otherwise the extension is NONE, and the coarse
+ * data keep the values of the physical boundary extrapolation of the schedule. Every fill with these conditions uses
+ * this function, so that all of them extend the coarse data alike.
+ */
+bool allows_quadratic_coarse_data_extension(const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs);
+
 /*!
  * \brief Class CoarseFineGhostFill fills the ghost cells (cell data) or ghost faces (side data) of a patch level at
  * coarse-fine interfaces by quadratic interpolation, with the coarse-fine interpolation scheme of the data centering
@@ -64,7 +119,7 @@ namespace detail
  * Each object serves the components that one refine schedule fills, such as the velocity and the pressure of a Stokes
  * solver. Each component is a CellVariable<double> or a SideVariable<double>. Every call takes the patch data indices
  * of the components, in the order of the constructor. The object is the RefinePatchStrategy of the schedules that fill
- * the patch data.
+ * the patch data, or the last one of a RefinePatchStrategySet that they have.
  *
  * Usage in a solver that fills a level after a prolongation, and in later sweeps:
  * \code
@@ -110,6 +165,22 @@ public:
          * layers that the fill sets: the smaller of the refinement ratio and the maximum ghost width of the scheme.
          */
         bool has_refine_op = true;
+
+        /*!
+         * The extension of the coarse data beyond physical boundaries before the coarse values are interpolated.
+         *
+         * When a fill() or prolong() interpolates from the next coarser level, setPhysicalBoundaryConditions()
+         * extends the data of each temporary coarse patch that touches a physical boundary as this says, at the fill
+         * time of the schedule and with the boundary conditions bc_coefs for QUADRATIC_ROBIN. The refine operator and
+         * the coarse values of the fine patches then read the extended data. The extension adds no communication. It
+         * widens the stencil width of the object.
+         */
+        CoarseDataExtension coarse_data_extension = {};
+
+        /*!
+         * The boundary conditions of a QUADRATIC_ROBIN extension of the coarse data.
+         */
+        std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*> bc_coefs = {};
     };
 
     /*!
@@ -129,6 +200,17 @@ public:
      * \brief Destructor.
      */
     ~CoarseFineGhostFill();
+
+    /*!
+     * \brief Set the boundary conditions of a QUADRATIC_ROBIN extension of the coarse data of the component at
+     * position \a comp of the constructor arguments.
+     */
+    void setPhysicalBcCoefs(unsigned int comp, const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs);
+
+    /*!
+     * \brief Set whether the QUADRATIC_ROBIN extensions of the coarse data use homogeneous boundary conditions.
+     */
+    void setHomogeneousBc(bool homogeneous_bc);
 
     /*!
      * \brief Fill the ghost values of data_idxs on level ln from the next coarser level.
@@ -201,6 +283,15 @@ public:
      */
     //\{
 
+    /*!
+     * \brief Extend the data of a temporary coarse patch of a schedule beyond the physical boundaries that it touches,
+     * as the coarse_data_extension of each component says. Patches of the hierarchy are left alone.
+     *
+     * The object must be the last RefinePatchStrategy of the schedule, so that the extension follows the physical
+     * boundary fills of the patch. Stops with an error if the boundary data of a QUADRATIC_ROBIN extension in one layer
+     * depend on the patch data, as the normal stress term of TRACTION conditions does: it reads the normal velocity two
+     * layers beyond the patch faces.
+     */
     void setPhysicalBoundaryConditions(SAMRAI::hier::Patch<NDIM>& patch,
                                        double fill_time,
                                        const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill) override;
@@ -225,7 +316,8 @@ private:
     CoarseFineGhostFill& operator=(const CoarseFineGhostFill& that) = delete;
 
     /*!
-     * \brief The fill of one component. It is defined in the source file.
+     * \brief The fill of one component and the extension of its coarse data beyond physical boundaries. It is defined
+     * in the source file.
      */
     class ComponentFill;
 

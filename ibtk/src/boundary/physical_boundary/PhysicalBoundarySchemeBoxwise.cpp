@@ -487,7 +487,7 @@ PhysicalBoundarySchemeBoxwise::fillCodim1Normal(const int data_idx,
 
     // The check is made here because SAMRAI's temporary coarse patches exist only during the fill.
     check_patch_width_between_boundaries(patch,
-                                         getMinInwardLayers(data_gcw_vec.max(),
+                                         getMinInwardLayers(gcw_to_fill.max(),
                                                             /*normal_component*/ is_side,
                                                             conditions.max_stencil_width));
 
@@ -560,7 +560,7 @@ PhysicalBoundarySchemeBoxwise::fillCodim1Transverse(const int data_idx,
 
     // The check is made here because SAMRAI's temporary coarse patches exist only during the fill.
     check_patch_width_between_boundaries(patch,
-                                         getMinInwardLayers(patch_data->getGhostCellWidth().max(),
+                                         getMinInwardLayers(gcw_to_fill.max(),
                                                             /*normal_component*/ false,
                                                             conditions.max_stencil_width));
 

@@ -185,6 +185,15 @@ public:
                                   const SAMRAI::hier::BoundaryBox<NDIM>& bdry_box,
                                   double fill_time) const override;
 
+    /*!
+     * \brief Return true if the viscosity of the fluid solver is constant. A variable viscosity enters the conditions
+     * of the tangential components, and the temporary coarse patches of the coarse-fine interpolation have no
+     * viscosity data, so every fill of these conditions keeps the physical boundary extrapolation of the coarse data
+     * instead. All fills then extend the coarse data alike, which the solvers need: the right-hand side of a solve
+     * takes the boundary data from a fill with inhomogeneous conditions, and its iterations use homogeneous ones.
+     */
+    bool allowsQuadraticCoarseDataExtension() const override;
+
     //\}
 
     /*!

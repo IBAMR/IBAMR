@@ -1,0 +1,3 @@
+Improved: The coarse-fine ghost values of IBTK::HierarchyGhostCellInterpolation within one coarse cell of a physical boundary are now third-order accurate. The coarse data beyond the boundary take the quadratic Robin ghost value, or a quadratic extrapolation for components without Robin coefficients if all data filled together have two ghost cells. To keep the previous extrapolation, override the new function IBTK::ExtendedRobinBcCoefStrategy::allowsQuadraticCoarseDataExtension() in a boundary condition class, or set the new member d_extend_coarse_data of IBTK::HierarchyGhostCellInterpolation::InterpolationTransactionComponent to false for a component. Results change on grids with a refined region at a physical boundary.
+<br>
+(Boyce Griffith, 2026/10/13)

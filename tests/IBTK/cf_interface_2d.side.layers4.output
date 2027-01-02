@@ -8,4 +8,4 @@ Compared 532 ghost values of ghost width 1 with those of ghost width 3: 0 differ
 Compared 1104 ghost values of ghost width 2 with those of ghost width 3: 0 differ.
 ghost locations = 964
 coarse-fine ghost locations = 871
-largest absolute coarse-fine ghost value = 3.7249145507812
+largest absolute coarse-fine ghost value = 4.3163452148438

@@ -8,19 +8,19 @@ WARNING: CartCellDoubleCubicCoarsen::coarsen():
 
 N = 16
   converged: yes
-  velocity errors: max = 0.006734879492, L2 = 0.002358081093, L1 = 0.002380728864
-  pressure errors: max = 0.4726518319, L2 = 0.0748086164, L1 = 0.04813623774
-  errors in the cells next to x = 0: pressure max = 0.0299701979, normal stress max = 0.02704888125
+  velocity errors: max = 0.006734879418, L2 = 0.002358081023, L1 = 0.002380728786
+  pressure errors: max = 0.4726518314, L2 = 0.07480861703, L1 = 0.04813623738
+  errors in the cells next to x = 0: pressure max = 0.02997019992, normal stress max = 0.02704887589
 N = 32
   converged: yes
-  velocity errors: max = 0.002429677425, L2 = 0.000651241945, L1 = 0.000645688521
-  pressure errors: max = 0.26021489, L2 = 0.02279431955, L1 = 0.013147518
-  errors in the cells next to x = 0: pressure max = 0.01320583438, normal stress max = 0.006673395147
+  velocity errors: max = 0.002429677447, L2 = 0.0006512419608, L1 = 0.0006456885361
+  pressure errors: max = 0.2602149016, L2 = 0.02279431929, L1 = 0.01314751807
+  errors in the cells next to x = 0: pressure max = 0.01320583832, normal stress max = 0.006673396295
 N = 64
   converged: yes
-  velocity errors: max = 0.0007296882045, L2 = 0.0001681208515, L1 = 0.0001652712892
-  pressure errors: max = 0.1350504242, L2 = 0.006517704543, L1 = 0.003396782739
-  errors in the cells next to x = 0: pressure max = 0.005690522584, normal stress max = 0.001668010478
+  velocity errors: max = 0.0007296882098, L2 = 0.000168120876, L1 = 0.0001652713169
+  pressure errors: max = 0.1350504311, L2 = 0.006517703998, L1 = 0.003396782246
+  errors in the cells next to x = 0: pressure max = 0.005690512575, normal stress max = 0.001668011076
 Observed order from N = 16 to 32
   velocity: max = 1.471, L2 = 1.856, L1 = 1.882
   pressure: max = 0.8611, L2 = 1.715, L1 = 1.872

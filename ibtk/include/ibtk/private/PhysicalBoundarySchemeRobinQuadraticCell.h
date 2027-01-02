@@ -36,10 +36,10 @@ namespace detail
  * \brief Class PhysicalBoundarySchemeRobinQuadraticCell sets the ghost values of cell-centered data by quadratic
  * interpolation of the Robin boundary condition.
  *
- * With ghost width g, a patch that touches both physical boundaries along an axis must have at least g + 1 cells along
- * that axis. At edges and corners, it is exact for quadratic functions and uses only the values set at the boundary
- * boxes of lower codimension and the two cells nearest to the corner along each boundary normal. The argument axis
- * must be std::nullopt. The scheme provides
+ * A fill of w ghost layers needs at least w + 1 cells along an axis of a patch that touches both physical boundaries
+ * of that axis. The stencil width of the refine operator is the ghost width of the data. At edges and corners, it is
+ * exact for quadratic functions and uses only the values set at the boundary boxes of lower codimension and the two
+ * cells nearest to the corner along each boundary normal. The argument axis must be std::nullopt. The scheme provides
  * the transposes.
  */
 class PhysicalBoundarySchemeRobinQuadraticCell final : public PhysicalBoundarySchemeBoxwise

@@ -35,6 +35,7 @@
 #include <VariableFillPattern.h>
 
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -47,6 +48,7 @@ class CartSideRobinPhysBdryOp;
 class RobinPhysBdryPatchStrategy;
 namespace detail
 {
+struct CoarseDataExtension;
 class CoarseFineGhostFill;
 } // namespace detail
 } // namespace IBTK
@@ -84,7 +86,26 @@ namespace IBTK
  * and refining.
  *
  * \note The components share one refine schedule per level, so the smallest ghost width of all components limits
- * the order of the physical boundary extrapolation of each on the temporary coarse patches of the schedules.
+ * the order of the physical boundary extrapolation of each on the temporary coarse patches of the schedules, and the
+ * extension of its coarse data described below.
+ *
+ * Coarse-fine interpolation is third-order accurate within one coarse cell of
+ * a physical boundary if the coarse data are extended beyond it with the
+ * quadratic Robin ghost value of a component with Robin coefficients, or by
+ * quadratic extrapolation if the component has none and the smallest ghost
+ * width of all components is at least two. Otherwise, as for a component with
+ * d_extend_coarse_data false, the coarse data keep the values of the physical
+ * boundary fill, and the interpolation is second-order accurate there.
+ *
+ * The extension sets as many layers beyond the physical boundaries as the
+ * smallest ghost width of all components, at most two, on the temporary coarse
+ * patches of the refine schedules, before the refine operator and the
+ * coarse-fine interpolation read them. Boundary data that read the patch data
+ * two layers beyond the patch faces, such as the normal stress term of
+ * TRACTION conditions, need two ghost cells in all components; a fill that
+ * interpolates from a coarser level stops with an error if such boundary data
+ * are filled with data with one ghost cell. The fill does not change the fill
+ * patterns that it is given.
  */
 class HierarchyGhostCellInterpolation : public SAMRAI::tbox::DescribedClass
 {
@@ -234,7 +255,8 @@ public:
               d_robin_bc_coefs(from.d_robin_bc_coefs),
               d_fill_pattern(from.d_fill_pattern),
               d_phys_bdry_type(from.d_phys_bdry_type),
-              d_sc_phys_bdry_op(from.d_sc_phys_bdry_op)
+              d_sc_phys_bdry_op(from.d_sc_phys_bdry_op),
+              d_extend_coarse_data(from.d_extend_coarse_data)
         {
             // intentionally blank
             return;
@@ -262,6 +284,7 @@ public:
                 d_fill_pattern = that.d_fill_pattern;
                 d_phys_bdry_type = that.d_phys_bdry_type;
                 d_sc_phys_bdry_op = that.d_sc_phys_bdry_op;
+                d_extend_coarse_data = that.d_extend_coarse_data;
             }
             return *this;
         } // operator=
@@ -291,6 +314,13 @@ public:
          * the Robin fill. Only the constructor that takes sc_phys_bdry_op sets it. Null selects the Robin fill.
          */
         RobinPhysBdryPatchStrategy* d_sc_phys_bdry_op = nullptr;
+
+        /*!
+         * Whether to extend the coarse data of the coarse-fine interpolation beyond physical boundaries. Set it to
+         * false for data, such as the pressure, that do not satisfy the condition of their Robin coefficients: their
+         * coarse data then keep the values of the physical boundary fill. No constructor sets it.
+         */
+        bool d_extend_coarse_data = true;
     };
 
     /*!
@@ -417,6 +447,13 @@ private:
     // source patch data indices.
     std::unique_ptr<detail::CoarseFineGhostFill> d_cf_fill;
     std::vector<int> d_cf_data_idxs, d_cf_input_data_idxs;
+
+    // The smallest ghost width of the destination data of all components at set-up.
+    int d_smallest_ghost_width = 0;
+
+    // The extension of the coarse data of each component beyond physical boundaries at set-up, which is empty if the
+    // component has no coarse-fine ghost fill.
+    std::vector<std::optional<detail::CoarseDataExtension>> d_cf_coarse_data_extensions;
 
     // Cached physical boundary condition handlers.
     std::vector<SAMRAI::tbox::Pointer<CartExtrapPhysBdryOp>> d_extrap_bc_ops;

@@ -1,0 +1,3 @@
+Changed: If a TRACTION velocity boundary condition with a nonzero Robin coefficient b is registered at the start or restart of a run, the scratch velocity and pressure of the staggered-grid incompressible Navier-Stokes integrators have two ghost cells instead of one. If such a condition appears only later in the run, set the new integrator key use_traction_ghost_cell_width to TRUE. IBTK::HierarchyGhostCellInterpolation stops with an error if it applies such a condition while it interpolates from a coarser level into data with one ghost cell; register all data of that fill with two ghost cells. IBAMR::INSHierarchyIntegrator::registerPhysicalBoundaryConditions() stops with an error after initializeHierarchyIntegrator().
+<br>
+(Boyce Griffith, 2026/12/18)

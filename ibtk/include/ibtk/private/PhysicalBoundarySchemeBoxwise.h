@@ -125,7 +125,7 @@ protected:
      * \brief Return the minimum number of cells along an axis of a patch that touches both physical boundaries of that
      * axis for computeGhostValues(), or zero if there is no minimum.
      *
-     * \param ghost_width       The ghost width of the data.
+     * \param ghost_width       The number of ghost layers that the fill sets.
      * \param normal_component  Whether the values are those of the component of side-centered data normal to the
      *                          boundary.
      * \param max_stencil_width The largest stencil width that the steps can use.

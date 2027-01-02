@@ -16,6 +16,7 @@
 #include <ibtk/CartSideDoubleQuadraticCFInterpolation.h>
 #include <ibtk/CellNoCornersFillPattern.h>
 #include <ibtk/CoarseFineBoundaryRefinePatchStrategy.h>
+#include <ibtk/ExtendedRobinBcCoefStrategy.h>
 #include <ibtk/HierarchyGhostCellInterpolation.h>
 #include <ibtk/IBTKInit.h>
 #include <ibtk/IBTK_MPI.h>
@@ -26,19 +27,25 @@
 
 #include <petscsys.h>
 
+#include <ArrayData.h>
+#include <BoundaryBox.h>
 #include <CartesianGridGeometry.h>
+#include <CartesianPatchGeometry.h>
 #include <CoarsenAlgorithm.h>
 #include <CoarsenSchedule.h>
 #include <RefineAlgorithm.h>
 #include <RefineOperator.h>
 #include <RefineSchedule.h>
+#include <RobinBcCoefStrategy.h>
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iomanip>
 #include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../coarse_fine_ghost_values.h"
@@ -53,6 +60,81 @@ using namespace coarse_fine_ghost_values;
 // coarse-fine ghost value equals the quadratic function, that all patches agree to the bit on every ghost value outside
 // the fine level, that the no-corners fill gives the values of the default fill in the ghost cells across the faces of
 // each patch, and that the interior values are unchanged. The command line is: executable <input file name>
+
+// Dirichlet data equal to a function at the physical boundary, evaluated at the cell centers along the boundary. For
+// side-centered data, the boundary operator shifts the patch geometry. With depends_on_target_patch_data, the object
+// says that its boundary data read the patch data, as the normal stress term of TRACTION conditions does.
+class FunctionDirichletBoundaryCondition : public ExtendedRobinBcCoefStrategy
+{
+public:
+    FunctionDirichletBoundaryCondition(std::function<double(const VectorNd&)> fcn,
+                                       const bool depends_on_target_patch_data)
+        : d_fcn(std::move(fcn)), d_depends_on_target_patch_data(depends_on_target_patch_data)
+    {
+    }
+
+    bool dependsOnTargetPatchData(const Patch<NDIM>& /*patch*/,
+                                  const BoundaryBox<NDIM>& /*bdry_box*/,
+                                  double /*fill_time*/) const override
+    {
+        return d_depends_on_target_patch_data;
+    }
+
+    void setBcCoefs(Pointer<ArrayData<NDIM, double>>& acoef_data,
+                    Pointer<ArrayData<NDIM, double>>& bcoef_data,
+                    Pointer<ArrayData<NDIM, double>>& gcoef_data,
+                    const Pointer<SAMRAI::hier::Variable<NDIM>>& /*variable*/,
+                    const Patch<NDIM>& patch,
+                    const BoundaryBox<NDIM>& bdry_box,
+                    double /*fill_time*/) const override
+    {
+        Pointer<CartesianPatchGeometry<NDIM>> pgeom = patch.getPatchGeometry();
+        const double* const x_lower = pgeom->getXLower();
+        const double* const x_upper = pgeom->getXUpper();
+        const double* const dx = pgeom->getDx();
+        const hier::Index<NDIM>& patch_lower = patch.getBox().lower();
+        const unsigned int location_index = bdry_box.getLocationIndex();
+        const unsigned int normal_axis = location_index / 2;
+        const Box<NDIM>& box = (acoef_data ? acoef_data->getBox() : gcoef_data->getBox());
+        for (Box<NDIM>::Iterator b(box); b; b++)
+        {
+            const hier::Index<NDIM>& i = b();
+            VectorNd x;
+            for (unsigned int d = 0; d < NDIM; ++d)
+            {
+                if (d == normal_axis)
+                {
+                    x[d] = location_index % 2 == 0 ? x_lower[d] : x_upper[d];
+                }
+                else
+                {
+                    x[d] = x_lower[d] + dx[d] * (static_cast<double>(i(d) - patch_lower(d)) + 0.5);
+                }
+            }
+            if (acoef_data)
+            {
+                (*acoef_data)(i, 0) = 1.0;
+            }
+            if (bcoef_data)
+            {
+                (*bcoef_data)(i, 0) = 0.0;
+            }
+            if (gcoef_data)
+            {
+                (*gcoef_data)(i, 0) = d_fcn(x);
+            }
+        }
+    }
+
+    IntVector<NDIM> numberOfExtensionsFillable() const override
+    {
+        return IntVector<NDIM>(128);
+    }
+
+private:
+    std::function<double(const VectorNd&)> d_fcn;
+    bool d_depends_on_target_patch_data;
+};
 
 // Summary of the ghost values at the distinct ghost locations outside the fine level that are away from the physical
 // boundary. The ghost locations are cells (or faces) in the ghost region of some patch. The coarse-fine locations are
@@ -98,6 +180,12 @@ main(int argc, char* argv[])
         const int ghost_width = test_db->getIntegerWithDefault("ghost_width", 1);
         const std::string refine_op_name = test_db->getStringWithDefault("refine_op", "NONE");
         const bool is_cell = test_db->getString("centering").compare("CELL") == 0;
+        // With bc_type = "ROBIN", the component has Dirichlet data equal to the function. With
+        // boundary_data_depend_on_patch_data, the boundary condition objects say that their data read the patch data,
+        // which needs two ghost cells.
+        const bool use_robin = test_db->getStringWithDefault("bc_type", "EXTRAPOLATION") == "ROBIN";
+        const bool boundary_data_depend_on_patch_data =
+            test_db->getBoolWithDefault("boundary_data_depend_on_patch_data", false);
 
         // Create cell-centered or side-centered quantities, and initialize them with a quadratic function. The second
         // quantity is filled with a no-corners fill pattern.
@@ -149,9 +237,29 @@ main(int argc, char* argv[])
         // Fill the ghost cells with the coarse-fine interface operator, with the default fill pattern and with a
         // no-corners fill pattern.
         using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
+        std::vector<std::unique_ptr<FunctionDirichletBoundaryCondition>> bcs;
+        std::vector<RobinBcCoefStrategy<NDIM>*> bc_coefs;
+        if (use_robin)
+        {
+            for (int c = 0; c < (is_cell ? 1 : NDIM); ++c)
+            {
+                bcs.push_back(
+                    std::make_unique<FunctionDirichletBoundaryCondition>(Q_fcn, boundary_data_depend_on_patch_data));
+                bc_coefs.push_back(bcs.back().get());
+            }
+        }
         std::vector<InterpolationTransactionComponent> ghost_cell_comps(1);
-        ghost_cell_comps[0] = InterpolationTransactionComponent(
-            Q_idx, refine_op_name, true, "NONE", "NONE", false, nullptr /*bdry_conds*/);
+        ghost_cell_comps[0] = InterpolationTransactionComponent(Q_idx,
+                                                                Q_idx,
+                                                                refine_op_name,
+                                                                true,
+                                                                "NONE",
+                                                                "LINEAR",
+                                                                false,
+                                                                bc_coefs,
+                                                                nullptr /*fill_pattern*/,
+                                                                "LINEAR",
+                                                                nullptr /*sc_phys_bdry_op*/);
         HierarchyGhostCellInterpolation hier_ghost_cell;
         hier_ghost_cell.initializeOperatorState(ghost_cell_comps, patch_hierarchy);
         hier_ghost_cell.fillData(0.0);
@@ -171,16 +279,19 @@ main(int argc, char* argv[])
                                                                 refine_op_name,
                                                                 true,
                                                                 "NONE",
-                                                                "NONE",
+                                                                "LINEAR",
                                                                 false,
-                                                                nullptr /*bdry_conds*/,
-                                                                no_corners_pattern);
+                                                                bc_coefs,
+                                                                no_corners_pattern,
+                                                                "LINEAR",
+                                                                nullptr /*sc_phys_bdry_op*/);
         HierarchyGhostCellInterpolation hier_ghost_cell_no_corners;
         hier_ghost_cell_no_corners.initializeOperatorState(no_corners_comps, patch_hierarchy);
         hier_ghost_cell_no_corners.fillData(0.0);
 
         Pointer<PatchLevel<NDIM>> level = patch_hierarchy->getPatchLevel(patch_hierarchy->getFinestLevelNumber());
-        const FineLevel fine = make_fine_level(patch_hierarchy, grid_geometry);
+        FineLevel fine = make_fine_level(patch_hierarchy, grid_geometry);
+        fine.coarse_data_extended = use_robin || ghost_width >= 2;
         const std::vector<int> axes = data_axes(is_cell);
 
         // The exact value of the quadratic function at a ghost cell or face of a patch.
@@ -454,6 +565,9 @@ main(int argc, char* argv[])
         // function. Nothing is printed if they are right.
         if (test_db->getBoolWithDefault("check_patch_strategy", true))
         {
+            // The adapter classes extend no coarse data beyond the physical boundary.
+            FineLevel unextended = fine;
+            unextended.coarse_data_extended = false;
             std::unique_ptr<CoarseFineBoundaryRefinePatchStrategy> cf_strategy;
             if (is_cell)
             {
@@ -502,8 +616,8 @@ main(int argc, char* argv[])
                                                ++num_outside;
                                            }
                                        }
-                                       if (num_outside != 1 || !away_from_boundary(fine, i) ||
-                                           coarse_fine_terms(fine, ax, i, 1).size() != 1)
+                                       if (num_outside != 1 || !away_from_boundary(unextended, i) ||
+                                           coarse_fine_terms(unextended, ax, i, 1).size() != 1)
                                        {
                                            return;
                                        }
@@ -596,9 +710,12 @@ main(int argc, char* argv[])
         // Fill a function that is not quadratic with each ghost width up to that of the test, and compare the values of
         // the layers that a smaller width has with those of the full width, away from the physical boundary. A ghost
         // takes only the directions in which it lies in the smallest layer, so its value does not depend on the ghost
-        // width.
+        // width. The fills have no Robin coefficients, so only those of ghost width 2 or more extend the coarse data
+        // beyond the physical boundary, and the comparison leaves out the cells (faces) near it.
         if (ghost_width > 1)
         {
+            FineLevel unextended = fine;
+            unextended.coarse_data_extended = false;
             const IntVector<NDIM> periodic_shift = grid_geometry->getPeriodicShift(IntVector<NDIM>(1));
             const auto R_fcn = [&](const VectorNd& x) -> double
             {
@@ -657,7 +774,7 @@ main(int argc, char* argv[])
                                        {
                                            const double value = get_value(patch, R_idx, ax, i);
                                            const double full_value = get_value(patch, full_idx, ax, i);
-                                           if (interior_box.contains(i) || !away_from_boundary(fine, i) ||
+                                           if (interior_box.contains(i) || !away_from_boundary(unextended, i) ||
                                                (value == SENTINEL && full_value == SENTINEL))
                                            {
                                                return;

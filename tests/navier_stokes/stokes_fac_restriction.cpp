@@ -35,8 +35,8 @@
 
 #include <ibamr/app_namespaces.h>
 
-// Restrict fine velocity data whose ghost cells contain arbitrary values with
-// StaggeredStokesLevelRelaxationFACOperator::restrictResidual() on a two-level hierarchy.
+// Restrict fine velocity data whose ghost cells contain arbitrary values with the restriction of the Stokes FAC
+// preconditioner on a two-level hierarchy.
 int
 main(int argc, char* argv[])
 {
@@ -102,7 +102,7 @@ main(int argc, char* argv[])
     f_u_fcn.setDataOnPatchHierarchy(f_u_idx, f_u_var, hierarchy, 0.0, /*initial_time*/ false, 1, 1);
 
     Pointer<Database> fac_db = input_db->getDatabase("FACPreconditioner");
-    Pointer<StaggeredStokesLevelRelaxationFACOperator> fac_op =
+    Pointer<StaggeredStokesFACPreconditionerStrategy> fac_op =
         new StaggeredStokesLevelRelaxationFACOperator("fac_op", fac_db, "fac_");
     StaggeredStokesFACPreconditioner fac("fac", fac_op, fac_db, "fac_");
     PoissonSpecifications poisson_spec("poisson_spec");

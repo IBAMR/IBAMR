@@ -72,10 +72,11 @@ namespace IBTK
  * boundary conditions for the normal component of the vector field.  Mixed
  * (Robin) boundary conditions are \em not supported in the normal direction.
  *
- * With "QUADRATIC" interpolation and ghost cell width g, a patch that touches both physical boundaries along an axis
- * must have at least max(2, g) + 1 cells along that axis. At corners and edges, "QUADRATIC" interpolation is exact for
- * quadratic functions and uses only the ghost values at the adjacent boundaries and the two cells nearest to the
- * corner along each boundary normal.
+ * A fill to ghost width w sets the first w ghost layers normal to each boundary. With "QUADRATIC" interpolation, a
+ * patch that touches both physical boundaries along an axis must have at least max(2, w) + 1 cells along that axis.
+ * The stencil width is the ghost width of the data for "QUADRATIC" interpolation and one less, at least one, for
+ * "LINEAR" interpolation. At corners and edges, "QUADRATIC" interpolation is exact for quadratic functions and uses
+ * only the ghost values at the adjacent boundaries and the two cells nearest to the corner along each boundary normal.
  */
 class CartSideRobinPhysBdryOp : public RobinPhysBdryPatchStrategy
 {

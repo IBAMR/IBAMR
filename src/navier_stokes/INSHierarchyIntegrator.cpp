@@ -199,6 +199,13 @@ INSHierarchyIntegrator::registerPhysicalBoundaryConditions(const std::vector<Rob
     TBOX_ASSERT(!d_integrator_is_initialized);
     TBOX_ASSERT(bc_coefs.size() == NDIM);
 #endif
+    if (d_uses_traction_ghost_cell_width)
+    {
+        TBOX_ERROR(
+            d_object_name << "::registerPhysicalBoundaryConditions():\n"
+                          << "  the boundary conditions must be registered before initializeHierarchyIntegrator() is "
+                             "called, because the ghost cell width of the velocity data depends on them\n");
+    }
     d_bc_coefs = bc_coefs;
     setSolverPhysicalBcCoefs(SolverPhysicalBcCoefs::REGISTERED);
     return;
@@ -227,8 +234,9 @@ INSHierarchyIntegrator::usesTractionGhostCellWidth(const CartesianGridGeometry<N
 {
     // The registered conditions are used: the solvers may have switched to homogeneous ones, which would hide a
     // nonzero b.
-    return d_traction_bc_type == TRACTION &&
-           detail::has_nonzero_robin_b_on_domain_side(d_bc_coefs, grid_geom, getIntegratorTime());
+    return d_traction_ghost_cell_width_requested ||
+           (d_traction_bc_type == TRACTION &&
+            detail::has_nonzero_robin_b_on_domain_side(d_bc_coefs, grid_geom, getIntegratorTime()));
 } // usesTractionGhostCellWidth
 
 IBTK::RobinPhysBdryPatchStrategy*
@@ -1105,6 +1113,8 @@ INSHierarchyIntegrator::getFromInput(Pointer<Database> db, const bool is_from_re
     if (db->keyExists("output_EE")) d_output_EE = db->getBool("output_EE");
     if (db->keyExists("traction_bc_type"))
         d_traction_bc_type = string_to_enum<TractionBcType>(db->getString("traction_bc_type"));
+    d_traction_ghost_cell_width_requested =
+        db->getBoolWithDefault("use_traction_ghost_cell_width", d_traction_ghost_cell_width_requested);
     if (db->keyExists("use_div_sink_drag_term")) d_use_div_sink_drag_term = db->getBool("use_div_sink_drag_term");
 
     // Reject a solver or preconditioner database given without its type key.

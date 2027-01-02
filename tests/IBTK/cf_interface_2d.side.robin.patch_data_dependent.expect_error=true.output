@@ -1,0 +1,9 @@
+Program abort called with error message
+
+    CoarseFineGhostFill::setPhysicalBoundaryConditions():
+  the boundary data of variable Q at location index 2 read the patch data two layers beyond the patch faces,
+  but the coarse data of the coarse-fine interpolation are extended by one layer, because the smallest
+  ghost cell width of the data filled together is one
+  register all data of the fill with two ghost cells, or give a preconditioner the boundary conditions
+  of the intermediate velocity
+

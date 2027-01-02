@@ -35,11 +35,13 @@
 #include <IntVector.h>
 #include <LocationIndexRobinBcCoefs.h>
 #include <MultiblockDataTranslator.h>
+#include <PatchDescriptor.h>
 #include <PatchHierarchy.h>
 #include <PoissonSpecifications.h>
 #include <RobinBcCoefStrategy.h>
 #include <SAMRAIVectorReal.h>
 #include <SideVariable.h>
+#include <VariableDatabase.h>
 #include <VariableFillPattern.h>
 
 #include <algorithm>
@@ -59,7 +61,6 @@ namespace
 {
 // Number of ghosts cells used for each variable quantity.
 static const int CELLG = 1;
-static const int SIDEG = 1;
 
 // Timers.
 static Timer* t_apply;
@@ -303,8 +304,12 @@ StaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, do
         }
     }
 
-    // Setup the interpolation transaction information.
-    d_U_fill_pattern = new SideNoCornersFillPattern(SIDEG, /*overwrite_interior*/ false);
+    // Setup the interpolation transaction information. The velocity pattern fills, without corners, as many layers as
+    // the velocity data have ghost cells, at most two: the boundary data of TRACTION conditions read the normal
+    // velocity in the second layer. The operator itself reads one layer.
+    Pointer<PatchDescriptor<NDIM>> pd = VariableDatabase<NDIM>::getDatabase()->getPatchDescriptor();
+    const IntVector<NDIM>& U_gcw = pd->getPatchDataFactory(in.getComponentDescriptorIndex(0))->getGhostCellWidth();
+    d_U_fill_pattern = new SideNoCornersFillPattern(std::min(2, U_gcw.min()), /*overwrite_interior*/ false);
     d_P_fill_pattern = new CellNoCornersFillPattern(CELLG, /*overwrite_interior*/ false);
     using InterpolationTransactionComponent = HierarchyGhostCellInterpolation::InterpolationTransactionComponent;
     d_transaction_comps.resize(2);
@@ -326,6 +331,7 @@ StaggeredStokesOperator::initializeOperatorState(const SAMRAIVectorReal<NDIM, do
                                                                d_P_bc_coef,
                                                                d_P_fill_pattern,
                                                                d_bdry_interp_type);
+    d_transaction_comps[1].d_extend_coarse_data = false;
 
     // Initialize the interpolation operators.
     d_hier_bdry_fill = new HierarchyGhostCellInterpolation();
