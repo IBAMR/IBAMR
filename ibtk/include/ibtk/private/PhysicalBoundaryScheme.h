@@ -186,6 +186,19 @@ accumulate_physical_boundary_ghost_values(SAMRAI::hier::Patch<NDIM>& patch,
                                           bool homogeneous_bc,
                                           double fill_time,
                                           const SAMRAI::hier::IntVector<NDIM>& ghost_width_to_fill);
+
+/*!
+ * \brief Set the boundary faces of the side-centered data data_idx on patch at which the normal component has a
+ * Dirichlet condition (b = 0 in a*u + b*du/dn = g) to g/a, or to zero for homogeneous conditions. The coefficient
+ * objects \a bc_coefs, one for each axis for each depth of the data, are evaluated at \a fill_time on the boundary
+ * boxes trimmed to the ghost width of the data. Stops with an error if the number of coefficient objects does not match
+ * the depth of the data.
+ */
+void set_side_data_at_dirichlet_boundaries(SAMRAI::hier::Patch<NDIM>& patch,
+                                           int data_idx,
+                                           const std::vector<SAMRAI::solv::RobinBcCoefStrategy<NDIM>*>& bc_coefs,
+                                           bool homogeneous_bc,
+                                           double fill_time);
 } // namespace detail
 } // namespace IBTK
 
