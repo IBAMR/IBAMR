@@ -36,9 +36,9 @@ namespace detail
  * \brief Class PhysicalBoundarySchemeRobinQuadraticSide sets the ghost values of side-centered data by quadratic
  * interpolation of the Robin boundary condition.
  *
- * With ghost width g, a patch that touches both physical boundaries along an axis must have at least g + 2 cells along
- * that axis. At edges and corners, it extrapolates linearly from the values set at the
- * boundary boxes of lower codimension. The argument axis must be set. The scheme has no transposes: they stop with an
+ * With ghost width g, a patch that touches both physical boundaries along an axis must have at least max(2, g) + 1
+ * cells along that axis. At edges and corners, it extrapolates linearly from the values set at the boundary boxes of
+ * lower codimension. The argument axis must be set. The scheme has no transposes: they stop with an
  * error.
  */
 class PhysicalBoundarySchemeRobinQuadraticSide final : public PhysicalBoundarySchemeBoxwise
