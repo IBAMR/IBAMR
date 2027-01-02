@@ -112,6 +112,15 @@ LIndexSetData<T>::getGhostPeriodicShifts() const
     return d_ghost_periodic_shifts;
 } // getGhostPeriodicShifts
 
+/////////////////////////////// PRIVATE //////////////////////////////////////
+
+template <class T>
+inline const std::optional<typename LIndexSetData<T>::LevelGridGeometry>&
+LIndexSetData<T>::getLevelGridGeometry() const
+{
+    return d_level_grid_geometry;
+} // getLevelGridGeometry
+
 //////////////////////////////////////////////////////////////////////////////
 
 } // namespace IBTK
